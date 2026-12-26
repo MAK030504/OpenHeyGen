@@ -55,3 +55,11 @@ test('copying a scene gives new ids and shares nothing', () => {
   const copy = createScene(from);
   expect(copy.id).not.toBe(from.id); expect(copy.elements[0]!.id).not.toBe('e'); expect(copy.layout).toEqual(from.layout); expect(copy.layout).not.toBe(from.layout);
 });
+
+test('tells other tabs about writes', async () => {
+  const here = await openStore('tabs'); const there = await openStore('tabs'); const seen: string[] = [];
+  there.subscribe((c) => seen.push(c));
+  await here.projects.put({ ...createProject(), id: 'p' });
+  await here.projects.remove('p');
+  await vi.waitFor(() => expect(seen).toEqual(['projects', 'projects']));
+});
