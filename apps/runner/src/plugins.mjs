@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runCommand } from './run.mjs';
 
@@ -68,6 +68,7 @@ export function validateManifest(m) {
   }
   if (m.gpu !== undefined && typeof m.gpu !== 'boolean') out.push('gpu must be true or false');
   if (m.platforms !== undefined && !Array.isArray(m.platforms)) out.push('platforms must be a list');
+  if (m.setup !== undefined && !(isObject(m.setup) && isText(m.setup.creates) && isText(m.setup.command))) out.push('setup must give creates, a file in the plugin folder, and command');
   if (strings(m).some((s) => s.includes('FILL_IN'))) out.push('replace every FILL_IN value first');
   return out;
 }
@@ -96,6 +97,7 @@ export async function loadPlugins(roots, { platform = process.platform } = {}) {
       if (problems.length) { skip(problems); continue; }
       if (m.platforms && !m.platforms.includes(platform)) { skip([`it only runs on ${m.platforms.join(', ')}`]); continue; }
       if (plugins.some((p) => p.id === m.id)) { skip([`another plugin already uses the id ${m.id}`]); continue; }
+      if (m.setup) try { await access(join(dir, m.setup.creates)); } catch { skip([`${m.name} is not set up yet. To add it, run: ${m.setup.command}`]); continue; }
       let voices = [];
       if (m.stage === 'voice') try { voices = await readVoices(m, dir); } catch { skip(['its voice list could not be read']); continue; }
       if (m.license.commercialUse !== true) warnings.push(`${m.name}: ${m.license.commercialUse === false ? 'not licensed for commercial use' : 'commercial use is not confirmed'}. ${m.license.notice ?? ''} Source: ${m.license.verifiedFrom}`);

@@ -47,6 +47,12 @@ it('says when a feature is not installed or a part is too long', async () => {
   const long = setup(); expect((await failure(local.talkingPhoto!.animate({ ...photo, durationSec: 13 }, long.ctx))).code).toBe('invalid-input');
   expect(long.to('POST')).toEqual([]);
 });
+it('shows the explanation of a model as it is', async () => {
+  const s = setup({ [`GET ${API}/capabilities`]: caps(), [`POST ${API}/voice`]: json({ error: { code: 'plugin-problem', message: 'Cannot say "ж".' } }, 422) });
+  const e = await local.voice!.speak({ text: 'ж', voiceId: 'x', speed: 1 }, s.ctx).catch((x: unknown) => x) as { code: string; message: string };
+  expect([e.code, e.message]).toEqual(['rejected', 'Cannot say "ж".']);
+});
+
 it.each([[401, 'auth'], [400, 'invalid-input'], [422, 'rejected'], [429, 'rate-limit'], [500, 'unknown']] as const)('maps %i to %s', async (status, code) => {
   const e = await failure(local.talkingPhoto!.animate(photo, setup({ [`POST ${API}/talking-photo`]: json({ error: { code: 'x', message: `why ${TOKEN}` } }, status, { 'Retry-After': '9' }) }).ctx));
   expect(e.code).toBe(code); expect(e.message).not.toContain(TOKEN); if (status === 400) expect(e.message).toContain('why');

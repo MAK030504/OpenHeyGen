@@ -20,7 +20,7 @@ Features that people expect from a commercial avatar studio, and where OpenHeyGe
 | Translated copy of a project | works | New scripts, then you generate it again |
 | Export as MP4 or WebM, 720p | works | In real time. The format depends on the browser |
 | Phone layout, dark mode | works | |
-| Local voices and models | in progress | The plugin system works. No face model has been tested |
+| Local voices and models | in progress | English voices work on Windows and Linux after `npm run voices`. No face model has been tested |
 | 1080p and faster export | plan | v1.2 |
 | Several looks for one person | plan | v2a |
 | Translate a finished video, keeping the voice | plan | v2b, needs voice cloning for the last part |

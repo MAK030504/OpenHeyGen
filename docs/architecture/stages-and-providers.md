@@ -7,7 +7,7 @@ Read from public documents on 25 and 26 December 2026. Prices and limits change,
 | Source | Voice | Talking photo | Script | Translation | Image | After an interruption |
 |---|---|---|---|---|---|---|
 | Still photo (no AI) | | The photo stays still | | | | Nothing to collect |
-| Local runner | Through a plugin, or macOS voices | Through a plugin | | | | Collects the same job |
+| Local runner | English after `npm run voices`, macOS voices, or through a plugin | Through a plugin | | | | Collects the same job |
 | ImagineArt | None in its public API | 1 to 60 seconds, 480p or 720p | | | Yes | Collects the same video job |
 | ElevenLabs | Yes, with word timing | | | | | Asks before sending again |
 | OpenAI, or a server like it | Yes | | Yes | Yes | | Asks before sending again |
