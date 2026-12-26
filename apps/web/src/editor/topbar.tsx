@@ -1,7 +1,8 @@
 import type { Aspect } from '@openheygen/contracts';
 import { buildSrt } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
-import { ArrowLeft, Captions, ChevronDown, CloudAlert, CloudCheck, CloudUpload, Copy, Languages, Menu, Palette, Pencil, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Captions, ChevronDown, CloudAlert, CloudCheck, CloudUpload, Copy, Image, Languages, Menu, Palette, Pencil, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { CoverPicker } from './cover-picker.tsx';
 import { useState } from 'react';
 import { download, fileName } from '../pages/common/format.ts';
 import { duplicateProject, openNew, projectAssetIds, removeUnusedAssets } from '../pages/common/projects.ts';
@@ -20,7 +21,8 @@ const SAVED: Record<SaveStatus, { text: string; icon: typeof CloudCheck }> = {
 };
 
 export function TopBar({ generator, onGenerate }: { generator: Generator; onGenerate: () => void }) {
-  const { state, snap, project, live, setView } = useEditor(); const { store, toast } = useApp(); const kits = useCollection('brandKits');
+  const { state, snap, project, live, setView, player, sceneIndex } = useEditor(); const { store, toast } = useApp(); const kits = useCollection('brandKits');
+  const [cover, setCover] = useState<{ index: number; time: number } | null>(null);
   const [deleting, setDeleting] = useState(false); const [leaving, setLeaving] = useState<string | null>(null);
   const aspect = ASPECTS.find((a) => a.value === project.aspect)!; const kit = kits?.find((k) => k.id === project.brandKitId);
   const { text, icon: SaveIcon } = snap.conflict ? SAVED.failed : SAVED[snap.save];
@@ -43,6 +45,11 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
       <MenuItem icon={<Pencil size={15} />} onClick={() => { close(); rename(); }}>Rename</MenuItem>
       <MenuItem icon={<Copy size={15} />} onClick={() => { close(); if (generator.busy) toast('Wait for the current work to finish, then duplicate.'); else void duplicate(); }}>Duplicate</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={() => { close(); captions(); }}>Export captions (SRT)</MenuItem>
+      <MenuItem icon={<Image size={15} />} onClick={() => {
+        close();
+        player.pause();
+        setCover({ index: sceneIndex, time: player.getSnapshot().time });
+      }}>Choose cover image</MenuItem>
       <MenuItem icon={<Trash2 size={15} />} danger onClick={() => { close(); setDeleting(true); }}>Delete project</MenuItem>
     </>}</Popover>
     <div className="ed-top-mid">
@@ -65,6 +72,9 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     </div>
     <div className="ed-top-end"><PlayButton className="icon-btn outlined" size={16} /><Button variant="primary" className="ed-gen-btn" onClick={onGenerate}><Sparkles size={15} />{generator.label ?? 'Generate'}</Button></div>
 
+    <Modal title="Choose cover image" width={680} open={cover !== null} onClose={() => setCover(null)}>
+      {cover && <CoverPicker project={project} initial={cover} />}
+    </Modal>
     <Modal title="Delete this project?" open={deleting} onClose={() => setDeleting(false)}>
       <p>"{project.title}" and the voices and scenes made for it will be deleted from this browser. This cannot be undone. Videos you already exported are kept.</p>
       <div className="ed-row ed-end"><Button onClick={() => setDeleting(false)}>Keep it</Button><Button className="btn-danger" onClick={() => void remove()}>Delete project</Button></div>

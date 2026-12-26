@@ -10,3 +10,4 @@ export { buildSrt, CAPTION_STYLES, sceneDuration, sceneWords } from './captions.
 export { AI_LABEL_TEXT, assetKey, avatarBox, avatarKey, drawFrame, FRAME_FONT_FAMILY, loadFrameFonts } from './compose.ts';
 export { buildTimeline, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 export { createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProblems, renderProject } from './render.ts';
+export { prepareCover } from './cover.ts';
