@@ -12,7 +12,12 @@ function connect(ctx: RunContext): Client {
     timeoutMs: 600_000,
     unreachable: 'Could not reach the local runner. Start it on this computer, allow this page with --allow-origin, and say yes if your browser asks to use the local network.',
     detail: (b) => textAt(b, 'error.message'),
-    explain: (status) => status === 401 ? { code: 'auth', message: 'The local runner did not accept your token. Copy the one it shows when it starts.' } : undefined,
+    explain: (status, b) => {
+      if (status === 401) return { code: 'auth', message: 'The local runner did not accept your token. Copy the one it shows when it starts.' };
+      // The model's own explanation says what to change, so nothing general is put in front of it.
+      const problem = at(b, 'error.code') === 'plugin-problem' ? textAt(b, 'error.message') : undefined;
+      return problem ? { code: 'rejected', message: problem } : undefined;
+    },
   });
 }
 

@@ -44,6 +44,12 @@
 
 HeyGen is famous for turning scripts into polished presenter videos with AI Avatars, Video Agent, a multi-scene AI Studio, voice narration, captions, and multi-language translation. **OpenHeyGen brings that entire AI avatar video platform into the open**, ready to use in your browser right now for free:
 
+| Mode | What you can do | What you need |
+| --- | --- | --- |
+| **Browser only** | Edit scenes and play recorded audio over a still photo. | A browser, a portrait, and audio. No API key required. |
+| **Local runner** | Generate speech or animate a portrait on your own machine. | Node.js 22.18 or later. English voices install with one command, and a Mac also has its built-in ones. Talking photos need a [local model plugin](apps/runner/README.md). |
+| **Hosted APIs** | Animate a portrait with ImagineArt or fal, generate speech with ElevenLabs or fal, create pictures with ImagineArt, or use an OpenAI-compatible service for scripts, speech, and translation. | Your own API keys. Providers may charge for generation. |
+
 - **AI Avatars & Talking Photos:** Turn any presenter photo (with permission) and script or voice recording into a talking video with lip-sync.
 - **Video Agent (Script to Storyboard):** Paste a product update, lesson, ad brief, or welcome message and automatically break it into editable scenes.
 - **Full 8-Panel AI Video Studio:** Drag, resize, and snap scenes with dedicated panels for Avatar, AI Tools, Media, Elements, Music, Captions, Templates, and Layers.
@@ -92,6 +98,7 @@ Unchanged scenes reuse cached audio and video takes automatically, so fixing a c
 git clone https://github.com/imagine-art/OpenHeyGen.git
 cd OpenHeyGen
 npm ci
+npm run voices   # once, optional: downloads free offline English voices (about 310 MB)
 npm run local
 ```
 

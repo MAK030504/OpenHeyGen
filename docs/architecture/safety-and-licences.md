@@ -28,13 +28,13 @@ Summaries of the EU AI Act say that the duty in Article 50 to disclose synthetic
 
 ## Model licences
 
-A model has up to four licences: code, weights, bundled parts and training data. A runner plugin must state the first two and where they were read. These were read on 25 December 2026. We ran none of them.
+A model has up to four licences: code, weights, bundled parts and training data. A runner plugin must state the first two and where they were read. These were read on 25 December 2026. We ran only Kokoro.
 
 **First choices to test**
 
 | Stage | Model | Licence | Memory stated by its authors |
 |---|---|---|---|
-| Voice | `hexgrad/Kokoro-82M` | Apache 2.0. Check whether your installation adds espeak-ng, which is GPL | Not stated |
+| Voice | `hexgrad/Kokoro-82M` | Apache 2.0. In use, English only, in `apps/runner/plugins/kokoro`, without espeak-ng, which is GPL | Not stated. We measured up to 1.2 GB of normal memory |
 | Voice, with cloning | `openbmb/VoxCPM2` | Apache 2.0 | About 8 GB |
 | Talking photo | `BadToBest/EchoMimicV3` | Apache 2.0. The licence of its RetinaFace face-detection weights is not confirmed | 12 GB |
 | Talking photo, larger | `meituan-longcat/LongCat-Video-Avatar-1.6` | MIT. It bundles a voice separator whose licence is not confirmed | Not stated |
@@ -69,4 +69,5 @@ Labels on model pages often leave out what a model depends on. Read the licences
 - **EchoMimicV3** loads its RetinaFace detector in the example app. Its `flash` path, or MediaPipe or YuNet for the face position, avoids that. The 12 GB figure comes from the example app, so measure it again.
 - **`rembg`** is MIT, but its default model, `RMBG-2.0`, needs a paid licence for commercial use. Always choose the model yourself.
 - **Apple's system voices** are for personal, non-commercial use, and not for public sharing. The app shows this wherever they can be used.
+- **ONNX Runtime**, which runs Kokoro, stays at 1.27.0. Later ready-made builds send usage data to Microsoft unless `ORT_DISABLE_TELEMETRY=1` is set (`docs/Privacy.md` in its repository).
 - **Fine on fal does not mean fine at home.** A service may have its own agreement with a model's owner.

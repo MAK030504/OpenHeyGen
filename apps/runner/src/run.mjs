@@ -28,6 +28,12 @@ function fillBody(node, values) {
   return node;
 }
 
+/** What a program says about its own failure: the last line it prints to its error output that starts with "problem:". */
+function problemIn(errors) {
+  const line = errors.split(/\r?\n/).findLast((l) => l.startsWith('problem:'));
+  return line?.slice('problem:'.length).replace(/[\0-\x1f\x7f]/g, ' ').trim().slice(0, 300) || undefined;
+}
+
 /** Ends the program and any helpers it started. */
 function kill(child, signal) {
   if (!child.pid) return;
@@ -44,17 +50,25 @@ export function runCommand(run, values, { cwd, signal, capture = false }) {
   Object.assign(env, { TMPDIR: cwd, TEMP: cwd, TMP: cwd });
   return new Promise((done, fail) => {
     const child = spawn(command, buildArgs(run.args, values), {
-      cwd, env, shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', capture ? 'pipe' : 'ignore', 'ignore'],
+      cwd, env, shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', capture ? 'pipe' : 'ignore', 'pipe'],
     });
-    let printed = ''; let force;
+    let printed = ''; let errors = ''; let force;
     child.stdout?.setEncoding('utf8').on('data', (d) => { if (printed.length < 1_000_000) printed += d; });
+    // Only the end is kept, because some models print a lot.
+    child.stderr.setEncoding('utf8').on('data', (d) => { errors = (errors + d).slice(-8000); });
     const stop = () => { kill(child, 'SIGTERM'); force = setTimeout(() => kill(child, 'SIGKILL'), 3000); };
     signal.addEventListener('abort', stop, { once: true });
     const settle = (fn) => { clearTimeout(force); signal.removeEventListener('abort', stop); fn(); };
     child.on('error', () => settle(() => fail(new RunnerError(502, 'plugin-failed', `Could not start ${run.command}. Check that it is installed and that the path in plugin.json is right.`))));
-    child.on('exit', () => kill(child, 'SIGKILL'));
+    child.on('exit', () => {
+      kill(child, 'SIGKILL');
+      // A helper that outlives the program may hold its error output open. Do not wait for that.
+      setTimeout(() => child.stderr.destroy(), 1000);
+    });
     child.on('close', (code) => settle(() => {
       if (signal.aborted) return fail(signal.reason);
+      const problem = code !== 0 && problemIn(errors);
+      if (problem) return fail(new RunnerError(422, 'plugin-problem', problem));
       if (code !== 0) return fail(new RunnerError(502, 'plugin-failed', `The program stopped early (${code === null ? 'it was ended by the system' : `exit code ${code}`}). Run its command by hand in a terminal to see why.`));
       done(printed);
     }));
