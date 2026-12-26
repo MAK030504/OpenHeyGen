@@ -31,6 +31,20 @@ it('handles missing or uneven timing', () => {
   expect(toWords({ ...timing('abc'), character_end_times_seconds: [1] })).toBeUndefined();
   expect(toWords(timing('  a\n b '))?.map((w) => w.text)).toEqual(['a', 'b']);
 });
+it('splits text written without spaces into words, keeping their times', () => {
+  const words = toWords(timing('今天天气很好。我们走吧'))!;
+  expect(words.length).toBeGreaterThan(3);
+  expect(words.map((w) => w.text).join('')).toBe('今天天气很好。我们走吧');
+  expect(words.every((w) => !w.text.startsWith('。'))).toBe(true);
+  let at = 0;
+  for (const w of words) {
+    expect(w.start).toBe(at / 10); at += w.text.length; expect(w.end).toBe(at / 10);
+  }
+});
+it('keeps times in place after characters that take two UTF-16 units', () => {
+  expect(toWords(timing('𠮷野 ok, then'))?.at(-1)).toEqual({ text: 'then', start: 0.7, end: 1.1 });
+  expect(toWords(timing('𠮷。ok'))?.at(-1)).toEqual({ text: 'ok', start: 0.2, end: 0.4 });
+});
 it.each([
   [401, 'invalid_api_key', 'auth'], [401, 'missing_permissions', 'auth'], [402, 'insufficient_credits', 'balance'], [401, 'quota_exceeded', 'balance'],
   [404, 'voice_not_found', 'invalid-input'], [422, 'x', 'rejected'], [429, 'rate_limit_exceeded', 'rate-limit'],
