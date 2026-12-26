@@ -1,4 +1,4 @@
-import type { Project, Scene, Word } from '@openheygen/contracts';
+import type { CaptionTiming, Project, Scene, Word } from '@openheygen/contracts';
 import type { CaptionStyle } from './api.ts';
 import { estimateSpeechSeconds } from './speech.ts';
 import { joinWords, tokenize } from './text.ts';
@@ -36,15 +36,23 @@ export function placeWords(words: readonly Word[], durationSec: number, offset =
 
 /** Seconds a scene lasts: the real take, or an estimate from the script before it is generated. */
 export function sceneDuration(scene: Scene): number {
-  return scene.take ? scene.take.durationSec : Math.max(2, estimateSpeechSeconds(scene.script, scene.voice?.speed));
+  if (scene.take) return scene.take.durationSec;
+  if (scene.audioAssetId && scene.captionTiming && validCaptionTiming(scene.captionTiming)) return scene.captionTiming.durationSec;
+  return Math.max(2, estimateSpeechSeconds(scene.script, scene.voice?.speed));
 }
 
 /** Word timing from the start of the scene. A recording's captions follow the script as it is now, not as it was generated. */
 export function sceneWords(scene: Scene): Word[] {
+  const timed = timedCues(scene);
+  if (timed) return timed.flatMap((cue) => cue.words);
+  return defaultWords(scene);
+}
+
+function defaultWords(scene: Scene): Word[] {
   return scene.take?.words.length && !scene.audioAssetId ? scene.take.words : estimateWords(scene.script, sceneDuration(scene));
 }
 
-export interface Cue { words: Word[]; start: number; end: number }
+export interface Cue { words: Word[]; start: number; end: number; exact?: boolean }
 export function buildCues(words: readonly Word[], maxChars = 42, maxSeconds = 5): Cue[] {
   const cues: Cue[] = [];
   let current: Word[] = [];
@@ -58,10 +66,56 @@ export function buildCues(words: readonly Word[], maxChars = 42, maxSeconds = 5)
   flush();
   return cues;
 }
-/** The caption on screen now. It stays for a moment after the last word so short pauses do not flicker. */
+/** Keep editable lines independent of aspect ratio, playback speed and export format. */
+export function recordingCues(script: string, duration: number): Cue[] {
+  return buildCues(estimateWords(script, duration), 30, Infinity);
+}
+
+export function cueText(cue: Cue): string {
+  return joinWords(cue.words.map((word) => word.text));
+}
+
+export function validCaptionTiming(timing: CaptionTiming): boolean {
+  const { durationSec, ranges } = timing;
+  if (!Number.isFinite(durationSec) || durationSec <= 0 || !ranges.length) return false;
+  let end = 0;
+  for (const range of ranges) {
+    if (!Number.isFinite(range.start) || !Number.isFinite(range.end) ||
+        range.start < end || range.end <= range.start || range.end > durationSec) return false;
+    end = range.end;
+  }
+  return true;
+}
+
+export function timedCues(scene: Scene): Cue[] | null {
+  const timing = scene.captionTiming;
+  if (!scene.audioAssetId || !timing || !validCaptionTiming(timing)) return null;
+  const duration = scene.take?.durationSec ?? timing.durationSec;
+  if (duration <= 0) return null;
+  const lines = recordingCues(scene.script, timing.durationSec);
+  if (lines.length !== timing.ranges.length) return null;
+  const scale = duration / timing.durationSec;
+  return lines.map((line, index) => {
+    const range = timing.ranges[index]!;
+    const start = range.start * scale; const end = Math.min(duration, range.end * scale);
+    const span = line.end - line.start;
+    const words = line.words.map((word) => ({
+      text: word.text,
+      start: word.start === line.start ? start : start + (word.start - line.start) / span * (end - start),
+      end: word.end === line.end ? end : start + (word.end - line.start) / span * (end - start),
+    }));
+    return { start, end, words, exact: true };
+  });
+}
+
+export function sceneCues(scene: Scene, maxChars: number, maxSeconds = 5): Cue[] {
+  return timedCues(scene) ?? buildCues(defaultWords(scene), maxChars, maxSeconds);
+}
+
+/** Estimated captions linger briefly. An edited end is a hard stop, even in a short pause. */
 export function cueAt(cues: readonly Cue[], time: number): Cue | undefined {
   const cue = cues.findLast((c) => c.start <= time);
-  return cue && time < cue.end + 0.35 ? cue : undefined;
+  return cue && time < cue.end + (cue.exact ? 0 : 0.35) ? cue : undefined;
 }
 
 const stamp = (ms: number) => {
@@ -73,10 +127,10 @@ export function buildSrt(project: Project): string {
   const blocks: string[] = [];
   let offset = 0; let lastEnd = 0;
   for (const scene of project.scenes) {
-    for (const cue of buildCues(sceneWords(scene), 74, 6)) {
+    for (const cue of sceneCues(scene, 74, 6)) {
       const start = Math.max(lastEnd, Math.round((offset + cue.start) * 1000));
       lastEnd = Math.max(start + 1, Math.round((offset + cue.end) * 1000));
-      const text = joinWords(cue.words.map((w) => w.text)).replaceAll('-->', '→');
+      const text = cueText(cue).replaceAll('-->', '→');
       blocks.push(`${blocks.length + 1}\n${stamp(start)} --> ${stamp(lastEnd)}\n${text}\n`);
     }
     offset += sceneDuration(scene);

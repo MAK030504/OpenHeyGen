@@ -10,7 +10,7 @@ Checked on 2026-12-25. Companions: [ARCHITECTURE.md](../../ARCHITECTURE.md).
 | Text-to-speech catalog, speed/volume, sample cache | **v1 (`works`)** | `voices`, `providers` | `elevenlabs`, `openai-compatible`, `local-runner` (`macos-say` + custom plugins) |
 | Upload or record own scene audio with speaker consent | **v1 (`works`)** | `consent`, `projects`, `media` | WAV encoding in browser, silent-point splitting for long clips |
 | Studio canvas (drag, resize, snap, layers, timing, undo) | **v1 (`works`)** | `projects`, `web` | Multi-tab conflict detection via Web Locks |
-| Word-highlighted captions (7 styles) & SRT export | **v1 (`works`)** | `captions` | Provider word timestamps or syllable-weighted timing |
+| Word-highlighted captions (7 styles) & SRT export | **v1 (`works`)** | `captions` | Provider word timestamps, syllable-weighted estimates or editable waveform timing for recordings |
 | Brand kits (palettes + logo) & starter templates | **v1 (`works`)** | `brand`, `templates` | 8 original multi-scene templates across `16:9`, `9:16`, `1:1` |
 | AI script writer & background/layer image creation | **v1 (`works`)** | `providers`, `web` | Explicit user action with cost/data disclosure |
 | Script-level project translation with proofread UI | **v1 (`works`)** | `translation` | Creates an editable translated project copy |

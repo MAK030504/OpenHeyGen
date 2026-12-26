@@ -84,7 +84,11 @@ export class EditorState {
     this.commit(next);
   }
   updateScene(id: string, patch: Partial<Scene> | ((s: Scene) => Scene), options?: EditOptions): void {
-    this.update((p) => ({ ...p, scenes: p.scenes.map((s) => (s.id === id ? (typeof patch === 'function' ? patch(s) : { ...s, ...patch }) : s)) }), options);
+    this.update((p) => ({ ...p, scenes: p.scenes.map((s) => {
+      if (s.id !== id) return s;
+      const next = typeof patch === 'function' ? patch(s) : { ...s, ...patch };
+      return next.audioAssetId === s.audioAssetId ? next : { ...next, captionTiming: null };
+    }) }), options);
   }
   updateElement(sceneId: string, id: string, patch: Partial<SceneElement>, options?: EditOptions): void {
     this.updateScene(sceneId, (s) => ({ ...s, elements: s.elements.map((e) => (e.id === id ? { ...e, ...patch } as SceneElement : e)) }), options);

@@ -1,5 +1,5 @@
 import type { Aspect } from '@openheygen/contracts';
-import { buildSrt } from '@openheygen/studio-core';
+import { buildSrt, timedCues } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { ArrowLeft, Captions, ChevronDown, CloudAlert, CloudCheck, CloudUpload, Copy, Languages, Menu, Palette, Pencil, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
@@ -31,7 +31,7 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     const srt = buildSrt(live);
     if (!srt) { toast('There are no words to caption yet. Write a script first.'); return; }
     download(new Blob([srt], { type: 'application/x-subrip' }), fileName(project.title, 'srt'));
-    if (live.scenes.some((s) => !s.take)) toast('Some scenes are not generated yet, so their caption timing is estimated.');
+    if (live.scenes.some((s) => !s.take && !timedCues(s))) toast('Some scenes are not generated yet, so their caption timing is estimated.');
   };
   const remove = async () => {
     generator.cancel();

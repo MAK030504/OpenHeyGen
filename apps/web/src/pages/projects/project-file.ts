@@ -2,7 +2,7 @@
 import {
   PROJECT_SCHEMA_VERSION, type Asset, type AssetKind, type Avatar, type Background, type Project, type Scene, type SceneElement, type SceneTake, type VoiceChoice,
 } from '@openheygen/contracts';
-import { sceneInputHash, type StudioStore } from '@openheygen/studio-core';
+import { sceneInputHash, validCaptionTiming, type StudioStore } from '@openheygen/studio-core';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
 
 const FORMAT = 'talking-video-project'; const VERSION = 1;
@@ -27,6 +27,7 @@ function withoutMissing(p: Project, has: (id: string) => boolean, avatarIds: Set
     void _dropped;
     return {
       ...rest, avatarId: s.avatarId && avatarIds.has(s.avatarId) ? s.avatarId : null, audioAssetId: s.audioAssetId && has(s.audioAssetId) ? s.audioAssetId : null,
+      captionTiming: s.audioAssetId && has(s.audioAssetId) ? s.captionTiming : null,
       background: s.background.kind === 'image' && !has(s.background.assetId) ? { kind: 'color', color: '#ffffff' } : s.background,
       elements: s.elements.filter((e) => e.type !== 'image' || has(e.assetId)),
       take: s.take?.segments.every((t) => has(t.audioAssetId) && (!t.videoAssetId || has(t.videoAssetId))) ? s.take : null,
@@ -101,7 +102,18 @@ function readTake(v: unknown, at: string): SceneTake {
 }
 function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
+  const captionTiming = maybe(s.captionTiming, (value) => {
+    const timing = obj(value, 'caption timing');
+    const durationSec = num(timing.durationSec, 'caption duration', 0, DAY);
+    const ranges = list(timing.ranges, 'caption range', 100_000, (range, label) => {
+      const r = obj(range, label);
+      return { start: num(r.start, label, 0, durationSec), end: num(r.end, label, 0, durationSec) };
+    });
+    if (!s.audioAssetId || !validCaptionTiming({ durationSec, ranges })) throw damaged('caption timing');
+    return { durationSec, ranges };
+  });
   return {
+    captionTiming,
     id: id(s.id, at), script: str(s.script, at, 200_000), avatarId: maybe(s.avatarId, (x) => id(x, at)), voice: maybe(s.voice, (x) => readVoice(x, `${at} voice`)),
     audioAssetId: maybe(s.audioAssetId, (x) => id(x, at)), motionPrompt: str(s.motionPrompt, at, 10_000), background: readBackground(s.background, `${at} background`),
     layout: { mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },

@@ -58,6 +58,21 @@ function recorder() {
   });
   return { ctx: ctx as unknown as CanvasRenderingContext2D, log };
 }
+test('the frame painter clears a manually timed caption at its exact end', () => {
+  const scene = { ...createScene(), audioAssetId: 'voice', script: 'First. Second.',
+    captionTiming: { durationSec: 5, ranges: [{ start: 0.5, end: 1 }, { start: 1.2, end: 3 }] } };
+  const project = { ...createProject('9:16'), scenes: [scene], aiLabel: false };
+  const wordsAt = (time: number) => {
+    const { ctx, log } = recorder();
+    drawFrame(ctx, project, 0, time, new Map());
+    return log.filter((item) => item.startsWith('text:'));
+  };
+  expect(wordsAt(0.5)).toEqual(['text:First.']);
+  expect(wordsAt(1)).toEqual([]);
+  expect(wordsAt(1.2)).toEqual(['text:Second.']);
+  expect(wordsAt(3)).toEqual([]);
+});
+
 test('drawFrame paints background, avatar, elements, captions, and the default AI-generated label', () => {
   const el = { x: 0.1, y: 0.1, w: 0.5, h: 0.3, from: 0, to: 1 };
   const project: Project = { ...createProject(), scenes: [{ ...createScene(), script: 'Hello', background: { kind: 'image', assetId: 'bg' }, elements: [

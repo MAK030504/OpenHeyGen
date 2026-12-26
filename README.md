@@ -13,6 +13,21 @@ OpenHeyGen runs as a **static web app** (deployable straight to GitHub Pages wit
 - **Cost & privacy transparency:** Every paid action shows which provider runs, what data leaves the browser, and the estimated cost before anything is sent. Unchanged scenes reuse cached voice and video takes, and mid-job reload tracking asks before re-sending a request that may already have been billed.
 - **Built-in consent & disclosure:** Requires explicit permission attestation for both presenter photos and uploaded/recorded voice audio (stripped from exported backup files so recipients re-confirm locally), strips EXIF metadata from uploaded images, and draws an `"AI-generated"` disclosure label on exported videos by default.
 
+## Time captions to a recording
+
+Add a recording to a scene and type what it says. Open **Captions**, then
+**Recording timing**. Pick a caption and use **Listen** to hear just that part.
+Drag either edge on the waveform, use the sliders with the arrow keys, or
+enter seconds directly. To line up an edge with a nearby quiet stretch, use
+**Snap start** or **Snap end**. The controls keep captions in order.
+
+Timing edits are saved with the project and its JSON backup. They affect
+preview, video export and SRT without regenerating the scene. The editor
+estimates word highlights within each timed caption. If an edit changes the
+number of captions, the editor uses estimates until you adjust the timing
+again. Replacing the recording clears its timing. Use Undo to reverse an
+edit or **Reset timing** to restore estimates for the whole scene.
+
 ## Quick start
 
 Requires **Node.js 22+**.

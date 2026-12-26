@@ -48,11 +48,16 @@ describe('project files', () => {
     const rec = await store.addAsset({ kind: 'audio', name: 'rec', blob: new Blob(['abc'], { type: 'audio/wav' }) });
     project.scenes[0]!.audioAssetId = rec.id;
     project.scenes[0]!.audioConsent = { basis: 'self', attestedAt: 99 };
+    project.scenes[0]!.captionTiming = { durationSec: 1, ranges: [{ start: 0.1, end: 0.9 }] };
     const exported = await (await exportProject(store, project)).text();
     expect(exported).not.toContain('attestedAt');
     const other = await openStore(`other-audio-${n}`);
     const { project: imported } = await importProject(other, exported);
     expect(imported.scenes[0]!.audioConsent?.attestedAt).toBe(0);
+    expect(imported.scenes[0]!.captionTiming).toEqual(project.scenes[0]!.captionTiming);
+    const damaged = JSON.parse(exported);
+    damaged.project.scenes[0].captionTiming.ranges[0].end = 2;
+    expect(() => parseProjectFile(JSON.stringify(damaged))).toThrow(/caption range/);
   });
   it('keeps a confirmed avatar when its photo is identical, and never replaces it otherwise', async () => {
     const text = await edit(() => undefined);

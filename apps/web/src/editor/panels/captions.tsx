@@ -6,10 +6,11 @@ import { download, fileName } from '../../pages/common/format.ts';
 import { useApp } from '../../services.tsx';
 import { percent, Section } from '../controls.tsx';
 import { useEditor } from '../context.tsx';
+import { CaptionTimingEditor } from './caption-timing.tsx';
 
 export default function CaptionsPanel() {
   const { toast } = useApp();
-  const { state, project, live } = useEditor();
+  const { state, project, live, scene } = useEditor();
   const { captions } = project;
 
   const setCaptions = (patch: Partial<typeof captions>, key?: string) =>
@@ -55,6 +56,7 @@ export default function CaptionsPanel() {
       <Button block onClick={exportSrt}><Download size={15} />Download subtitles (.srt)</Button>
     </Section>
 
+    {scene.audioAssetId && <CaptionTimingEditor key={scene.id + ':' + scene.audioAssetId} scene={scene} />}
     <Section title="AI disclosure">
       <label className="ed-check">
         <input type="checkbox" checked={project.aiLabel !== false} onChange={(e) => state.update((p) => ({ ...p, aiLabel: e.target.checked }))} />

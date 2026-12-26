@@ -1,7 +1,7 @@
 /** Paints one frame. The canvas, thumbnails, preview and export all use drawFrame, so they always match. */
 import { FRAME_SIZE, type Aspect, type AvatarLayout, type CaptionSettings, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
 import type { FrameImages } from './api.ts';
-import { buildCues, captionStyle, cueAt, sceneDuration, sceneWords, type Cue } from './captions.ts';
+import { captionStyle, cueAt, sceneDuration, sceneCues, type Cue } from './captions.ts';
 import { graphemes, isRtl, needsSpace, tokenize } from './text.ts';
 
 /**
@@ -228,7 +228,7 @@ function cuesFor(scene: Scene, maxChars: number): Cue[] {
   const key = JSON.stringify([maxChars, scene.script, scene.audioAssetId, scene.voice?.speed, scene.take?.inputHash, scene.take?.createdAt, scene.take?.durationSec]);
   const hit = cueCache.get(scene);
   if (hit?.key === key) return hit.cues;
-  const cues = buildCues(sceneWords(scene), maxChars);
+  const cues = sceneCues(scene, maxChars);
   cueCache.set(scene, { key, cues });
   return cues;
 }
