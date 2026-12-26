@@ -13,7 +13,7 @@ export interface StudioStore {
   projects: Collection<Project>; avatars: Collection<Avatar>; assets: Collection<Asset>;
   brandKits: Collection<BrandKit>; exports: Collection<ExportedVideo>;
   addAsset(input: { kind: AssetKind; name: string; blob: Blob }): Promise<Asset>;
-  /** Fires after any write, with the collection name. Returns an unsubscribe function. */
+  /** Fires after any write, in this tab or another, with the collection name. Returns an unsubscribe function. */
   subscribe(listener: (collection: string) => void): () => void;
 }
 
