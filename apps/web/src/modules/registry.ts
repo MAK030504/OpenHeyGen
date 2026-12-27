@@ -3,13 +3,13 @@
  * To fill a slot: put the module in modules/<page>/index.tsx with a default export that takes no props, and set `Module` here:
  * Module: lazy(() => import('./podcast/index.tsx')). Then remove its entry from stubs/apps.ts.
  */
-import type { ComponentType, LazyExoticComponent } from 'react';
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { StubId } from '../stubs/index.ts';
 
-export interface ModuleSlot { title: string; /** What the page says while the slot is empty. */ stub: StubId; Module?: LazyExoticComponent<ComponentType> }
+export interface ModuleSlot { title: string; /** What the page says while the slot is empty. */ stub?: StubId; Module?: LazyExoticComponent<ComponentType> }
 /** The key is the page name in features.ts. */
 export const modules: Record<string, ModuleSlot> = {
-  podcast: { title: 'Video podcast', stub: 'app-podcast' },
+  podcast: { title: 'Video podcast', Module: lazy(() => import('./podcast/index.tsx')) },
   cinematic: { title: 'Cinematic shots', stub: 'app-cinematic' },
   card: { title: 'AI business card', stub: 'app-card' },
   remix: { title: 'Video remix', stub: 'app-remix' },

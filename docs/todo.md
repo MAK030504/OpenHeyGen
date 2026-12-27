@@ -425,14 +425,6 @@ Gives every avatar in the batch its own voice, with a short sample.
 - Can run in the browser
 - Start in [apps/web/src/pages/batch.tsx](../apps/web/src/pages/batch.tsx), id `batch-voice`
 
-### Video podcast
-
-Turns a topic or a script into a talk between two avatars, cut between them as they speak.
-
-- Needs: A module that splits a script by speaker, gives each one an avatar and a voice, and adds the cuts as scenes.
-- Can run in the browser
-- Start in [apps/web/src/modules/registry.ts](../apps/web/src/modules/registry.ts), id `app-podcast`
-
 ### Cinematic shots
 
 Places your avatar in a described setting, with camera movement and light.
