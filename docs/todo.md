@@ -115,14 +115,6 @@ Gives other people a link to a project, with a choice between watching and editi
 - Needs a service with accounts
 - Start in [apps/web/src/pages/projects.tsx](../apps/web/src/pages/projects.tsx), id `share-project`
 
-### Collections
-
-Puts finished videos on one page that you can show to somebody.
-
-- Needs: A collection type in the contracts package, a place to store it, and a page that plays the list.
-- Can run in the browser
-- Start in [packages/contracts/src/project.ts](../packages/contracts/src/project.ts), id `collections`
-
 ### Share a video link
 
 Gives the finished video an address that anyone with the link can open.

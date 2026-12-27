@@ -4,7 +4,8 @@ import { Clapperboard, Copy, FileDown, FileUp, Folder as FolderIcon, FolderInput
 import { useEffect, useMemo, useState } from 'react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useProjects } from '../services.tsx';
-import { StubButton, useStub } from '../stubs/ui.tsx';
+import { useStub } from '../stubs/ui.tsx';
+import { CollectDialog } from './collections/collect.tsx';
 import { CardMenu } from './common/card-menu.tsx';
 import { inItem, useKeepFocus } from './common/focus.ts';
 import { download, fileName, plural } from './common/format.ts';
@@ -43,6 +44,7 @@ function Library({ folderId }: { folderId: string | null }) {
   const [renaming, setRenaming] = useState<string | null>(null); const [naming, setNaming] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]); const [moving, setMoving] = useState<Folder | string[] | null>(null);
   const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
+  const [collecting, setCollecting] = useState<string[] | null>(null);
   const task = useTask(); const undo = useUndo(); const keep = useKeepFocus(); const ready = useReady(projects);
   const words = query.trim().toLowerCase();
   const shown = useMemo(() => {
@@ -118,11 +120,12 @@ function Library({ folderId }: { folderId: string | null }) {
           title={renaming === p.id ? <RenameForm label="Project name" value={p.title} onSave={(t) => void rename(p, t)} onCancel={() => setRenaming(null)} /> : undefined} />)}</ul>}</section>
     {chosen.length ? <div className="pr-bulk" role="region" aria-label="Selected projects"><b role="status">{chosen.length} selected</b>
       <Button aria-label="Move the selected projects" onClick={() => setMoving(chosen)}><FolderInput size={16} aria-hidden="true" /><span>Move</span></Button>
-      <StubButton stub="collections" className="btn" aria-label="Add to a collection"><LibraryBig size={16} aria-hidden="true" /><span>Collect</span></StubButton>
+      <Button aria-label="Add to a collection" onClick={() => setCollecting(chosen)}><LibraryBig size={16} aria-hidden="true" /><span>Collect</span></Button>
       <Button variant="danger" aria-label="Move the selected projects to the trash" onClick={() => void trash(chosen)}><Trash2 size={16} aria-hidden="true" /><span>Trash</span></Button>
       <IconButton label="Clear the selection" onClick={() => { const id = chosen[0]!; setPicked([]); keep(() => inItem(id)); }}><X size={17} /></IconButton></div> : null}
     <MoveDialog open={moving !== null} title={Array.isArray(moving) ? `Move ${names(moving)}` : `Move the folder "${moving?.name ?? ''}"`} folders={folders} moving={Array.isArray(moving) ? undefined : moving?.id}
       current={Array.isArray(moving) ? here?.id ?? null : moving?.parentId ?? null} onClose={() => setMoving(null)} onPick={(to) => { if (Array.isArray(moving)) void move(moving, to); else if (moving) void nest(moving.id, to); setMoving(null); }} />
+    <CollectDialog projectIds={collecting} onClose={() => setCollecting(null)} />
     {undo.bar}
   </Page>;
 }
