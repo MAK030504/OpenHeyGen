@@ -393,14 +393,6 @@ Lets the model copy the look, movement or face of something you add. A face need
 - Can run in the browser
 - Start in [apps/web/src/pages/creative.tsx](../apps/web/src/pages/creative.tsx), id `creative-reference`
 
-### Turn a slide file into scenes
-
-Makes one scene for each slide, with the slide as the picture and the speaker notes as the script.
-
-- Needs: A reader for PDF and PowerPoint files that runs in the browser and gives one picture and one text per page.
-- Can run in the browser
-- Start in [apps/web/src/pages/slides.tsx](../apps/web/src/pages/slides.tsx), id `slides-file`
-
 ### Write new slides from an idea
 
 Drafts a short set of slides from a description or a document, then turns them into scenes.
