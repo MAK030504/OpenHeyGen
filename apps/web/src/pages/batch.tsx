@@ -1,12 +1,14 @@
-import type { Aspect } from '@openheygen/contracts';
+import type { Aspect, Project } from '@openheygen/contracts';
 import { BRAND, Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { AudioLines, ChevronLeft, Play, Plus, RectangleHorizontal, RectangleVertical, Trash2, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import '../modules/frame.css';
 import { go } from '../router.ts';
 import { useApp, useAssetUrl, useCollection } from '../services.tsx';
-import { StubBanner, StubButton } from '../stubs/ui.tsx';
+import { StubButton } from '../stubs/ui.tsx';
 import './batch/batch.css';
+import { GenerateBatch } from './batch/generate-batch.tsx';
+import { loadQueue, saveQueue, unfinished } from './batch/run.ts';
 import { draftProject } from './common/projects.ts';
 import { parseScript } from './common/script-text.ts';
 import { useTask } from './common/use-task.ts';
@@ -24,16 +26,22 @@ export default function Batch() {
   useEffect(() => { document.title = `Batch mode - ${BRAND.name}`; }, []);
   const now = scripts[at]!; const change = (patch: Partial<Script>) => setScripts((all) => all.map((s, i) => (i === at ? { ...s, ...patch } : s)));
   const usable = avatars?.filter((a) => a.consent.attestedAt) ?? []; const total = scripts.reduce((n, s) => n + s.avatars.length, 0);
-  const save = () => task.run(async () => {
+  const drafts = (): Project[] => {
     const filled = scripts.map((s, i) => ({ ...s, n: i + 1 })).filter((s) => s.text.trim() || s.avatars.length);
     if (!filled.length) throw new Error('Write a script and add an avatar to it first.');
     // Leaving one out would lose it, because only the projects are kept.
     const half = filled.find((s) => !s.text.trim() || !s.avatars.length);
     if (half) { setAt(half.n - 1); throw new Error(half.avatars.length ? `Script ${half.n} has an avatar but no text. Write it, or remove the avatar.` : `Script ${half.n} has no avatar. Add one, or delete its text.`); }
-    const made = filled.flatMap((s) => s.avatars.map((id) => draftProject({ title: `${name.trim() || 'Batch'}: script ${s.n}, ${usable.find((a) => a.id === id)?.name ?? 'avatar'}`, aspect, scripts: parseScript(s.text), avatarId: id })));
+    return filled.flatMap((s) => s.avatars.map((id) => draftProject({ title: `${name.trim() || 'Batch'}: script ${s.n}, ${usable.find((a) => a.id === id)?.name ?? 'avatar'}`, aspect, scripts: parseScript(s.text), avatarId: id })));
+  };
+  const save = () => task.run(async () => {
+    const made = drafts();
     for (const p of made) await store.projects.put(p);
     toast(`Saved ${made.length} ${made.length === 1 ? 'project' : 'projects'}. Nothing has been generated yet.`); go('projects');
   });
+  const [making, setMaking] = useState<(() => Promise<Project[]>) | null>(null); const [left, setLeft] = useState(0);
+  useEffect(() => { if (!making) void unfinished(store, loadQueue()).then((p) => setLeft(p.length)); }, [store, making]);
+  const generate = () => task.run(async () => { const made = drafts(); setMaking(() => async () => made); });
   return <div className="af bt">
     <header><a className="icon-btn" href="#/apps" aria-label="Back to apps" title="Back to apps"><ChevronLeft size={16} aria-hidden="true" /></a><div><h1>Batch mode</h1><p>Several videos at once, with a different script or avatar in each.</p></div></header>
     <section className="bt-card bt-top"><label><b>Project name</b><input className="input" placeholder="Name this batch" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -49,8 +57,9 @@ export default function Batch() {
           <li className="bt-add"><button type="button" onClick={() => setAdding(true)}><span className="bt-photo"><Plus size={18} aria-hidden="true" /></span><b>Add avatar</b></button></li></ul></div>
     </section>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-    <div className="bt-foot"><Button disabled={task.busy} onClick={() => void save()}>Save as projects</Button><StubButton stub="batch-run" className="btn btn-primary">Generate {total ? videos(total) : 'videos'}</StubButton></div>
-    <StubBanner stub="batch-run" />
+    <div className="bt-foot"><Button disabled={task.busy} onClick={() => void save()}>Save as projects</Button><Button variant="primary" disabled={task.busy} onClick={() => void generate()}>Generate {total ? videos(total) : 'videos'}</Button></div>
+    {left ? <Notice tone="hint">An earlier batch has {videos(left)} left to make. <button type="button" className="btn" onClick={() => setMaking(() => () => unfinished(store, loadQueue()))}>Continue it</button> <button type="button" className="btn btn-quiet" onClick={() => { saveQueue([]); setLeft(0); }}>Forget it</button></Notice> : null}
+    {making ? <GenerateBatch prepare={making} onClose={() => setMaking(null)} /> : null}
     <Modal title="Add avatar" open={adding} onClose={() => setAdding(false)} width={420}>
       {usable.length ? <ul className="bt-pick">{usable.map((a) => <li key={a.id}><button type="button" disabled={now.avatars.includes(a.id)} onClick={() => { change({ avatars: [...now.avatars, a.id] }); setAdding(false); }}><span className="bt-photo"><Photo assetId={a.photoAssetId} /></span><b>{a.name}</b>{now.avatars.includes(a.id) ? <small>Added</small> : null}</button></li>)}</ul>
         : <><p className="muted">You have no avatar that is ready to use yet.</p><a className="btn btn-primary" href="#/avatars?new=1">Create an avatar</a></>}</Modal>
