@@ -35,7 +35,12 @@ export async function prepareCover(store: StudioStore, project: Project, index: 
   if (!scene) throw new Error('Choose a scene first.');
   throwIfCancelled(signal);
   const avatars = await cancellable(signal, store.avatars.list());
-  const blocked = sceneProblems(scene, avatars).find((p) => p.code === 'no-consent' || p.code === 'no-audio-consent' ||
+  const recording = scene.audioAssetId ? await cancellable(signal, store.assets.get(scene.audioAssetId)) : undefined;
+  if (scene.audioAssetId && recording?.kind !== 'audio') {
+    throw new Error('The recording is missing. Restore it before saving a cover.');
+  }
+  const blocked = sceneProblems(scene, avatars, recording ? [recording] : []).find((p) =>
+    p.code === 'no-consent' || p.code === 'no-recording-consent' ||
     (p.code === 'no-avatar' && (!!scene.avatarId || !!scene.take)));
   if (blocked) throw new Error(blocked.message);
   if (scene.take && (!scene.take.segments.length || !await cancellable(signal, isTakeCurrent(scene)))) {
