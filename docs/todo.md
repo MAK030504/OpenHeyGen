@@ -465,14 +465,6 @@ Makes a picture or a video larger and sharper.
 - Has to run on your own computer
 - Start in [apps/web/src/modules/registry.ts](../apps/web/src/modules/registry.ts), id `app-upscale`
 
-### Interactive video
-
-Lets viewers press a button in the video and choose what they see next.
-
-- Needs: Buttons as a scene element, links between scenes, and a player page that follows them.
-- Can run in the browser
-- Start in [apps/web/src/modules/registry.ts](../apps/web/src/modules/registry.ts), id `app-interactive`
-
 ### AI clipping
 
 Finds the strong moments in a long video and cuts them into short clips with captions.
