@@ -1,5 +1,5 @@
 /** Page registry. Adding a page = one file in pages/ and one line here. */
-import { Aperture, AudioLines, Blocks, BookA, Brush, Cable, CircleUserRound, Files, Film, FolderClosed, House, IdCard, ImageUpscale, Languages, LayoutTemplate, MousePointerClick, PencilRuler, Play, Podcast, Presentation, Scissors, Shuffle, SwatchBook, Trash2, WandSparkles, type LucideIcon } from 'lucide-react';
+import { Aperture, AudioLines, Blocks, BookA, Brush, Cable, CircleUserRound, Files, Film, FolderClosed, House, IdCard, ImageUpscale, Languages, LayoutTemplate, LibraryBig, MousePointerClick, PencilRuler, Play, Podcast, Presentation, Scissors, Shuffle, SwatchBook, Trash2, WandSparkles, type LucideIcon } from 'lucide-react';
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 
 /** The icon rail. A section with a title opens a second panel that lists its pages. Home gets one when the first steps are done. */
@@ -27,6 +27,7 @@ export const features: Feature[] = [
   { page: 'translate', label: 'Translate', icon: Languages, section: 'apps', listed: false, Page: lazy(() => import('./pages/translate.tsx')) },
   { page: 'projects', label: 'My projects', icon: FolderClosed, section: 'projects', listed: true, Page: lazy(() => import('./pages/projects.tsx')) },
   { page: 'videos', label: 'Exported videos', icon: Film, section: 'projects', listed: true, Page: lazy(() => import('./pages/videos.tsx')) },
+  { page: 'collections', label: 'Collections', icon: LibraryBig, section: 'projects', listed: true, Page: lazy(() => import('./pages/collections.tsx')) },
   { page: 'glossary', label: 'Brand glossary', icon: BookA, section: 'brand', listed: true, Page: lazy(() => import('./pages/glossary.tsx')) },
   { page: 'trash', label: 'Trash', icon: Trash2, section: 'projects', listed: true, Page: lazy(() => import('./pages/trash.tsx')) },
   { page: 'watch', label: 'Watch', icon: Play, section: 'projects', listed: false, under: 'videos', Page: lazy(() => import('./pages/watch.tsx')) },
