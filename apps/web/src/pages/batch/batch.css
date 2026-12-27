@@ -13,3 +13,4 @@
 @media (hover: hover) { .bt-body li:not(:hover, :focus-within) .bt-remove { opacity: 0; } }
 @media (max-width: 1100px) { .bt-body { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 18px; } .bt-body small { margin-top: 8px; } .bt-main { min-height: 0; } }
 @media (max-width: 799px) { .bt { --af-top: 12px; } .bt-top { grid-template-columns: minmax(0, 1fr); padding: 18px; } .bt-body { padding: 14px; } .bt-tabs > div { padding-left: 18px; } .bt-shape button { font-size: 12.5px; } }
+.bt-run { display: grid; gap: 12px; } .bt-voice { display: grid; gap: 6px; } .bt ul.bt-rows { max-height: 260px; overflow: auto; } .bt-rows li { display: grid; gap: 4px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere; } .bt-rows span { color: var(--ink-2); font-size: 13px; }

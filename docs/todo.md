@@ -409,14 +409,6 @@ Drafts a short set of slides from a description or a document, then turns them i
 - Can run in the browser
 - Start in [apps/web/src/pages/slides.tsx](../apps/web/src/pages/slides.tsx), id `slides-write`
 
-### Generate many videos in one go
-
-Works through every script and avatar in the batch, one after the other, and keeps the finished videos.
-
-- Needs: A queue around the scene generator that shows one total cost first, survives a reload and can be stopped.
-- Can run in the browser
-- Start in [apps/web/src/pages/batch.tsx](../apps/web/src/pages/batch.tsx), id `batch-run`
-
 ### Hear and choose a voice for each avatar
 
 Gives every avatar in the batch its own voice, with a short sample.
