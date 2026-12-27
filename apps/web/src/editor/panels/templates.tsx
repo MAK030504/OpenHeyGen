@@ -33,7 +33,8 @@ function Layouts({ template }: { template: Template }) {
   const built = useMemo<Project>(() => { const p = projectFromTemplate(template); return { ...p, captions: { ...p.captions, enabled: false } }; }, [template]);
   const apply = (i: number) => {
     const { background, layout, elements } = built.scenes[i]!;
-    state.updateScene(scene.id, { background, layout, elements: elements.map((e) => ({ ...e, id: crypto.randomUUID() })) });
+    // No layout has pictures of its own, so the ones in the scene stay, in front.
+    state.updateScene(scene.id, (s) => ({ ...s, background, layout, elements: [...elements.map((e) => ({ ...e, id: crypto.randomUUID() })), ...s.elements.filter((e) => e.type === 'image')] }));
     toast('Layout applied. Use undo to go back.');
   };
   return <>{built.scenes.map((s, i) => <button key={s.id} type="button" className="ed-layout" aria-label={`Apply ${template.name}, layout ${i + 1}`} onClick={() => apply(i)}><Thumb project={built} index={i} images={NO_IMAGES} /><span>{template.name} {i + 1}</span></button>)}</>;
