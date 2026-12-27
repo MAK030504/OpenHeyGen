@@ -1,0 +1,7 @@
+.iv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; } .iv ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.iv-title { display: grid; gap: 4px; font-weight: 600; } .iv-title .input { width: 100%; }
+.iv-screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.iv-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; overflow-wrap: anywhere; }
+.iv-choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; width: 100%; align-items: center; } .iv-choice .input { width: 100%; min-width: 0; }
+.iv-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; } .iv-preview { display: grid; justify-items: center; gap: 12px; } .iv-preview video { max-width: 100%; max-height: 60vh; border-radius: 12px; background: #000; } .iv-preview > div { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; min-height: 44px; }
+@media (max-width: 599px) { .iv-choice { grid-template-columns: minmax(0, 1fr) auto; } .iv-choice select { grid-column: 1; } }
