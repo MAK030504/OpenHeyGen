@@ -1,7 +1,7 @@
 import { FRAME_SIZE, type Aspect, type Scene } from '@openheygen/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioStore } from '../src/api.ts';
-import { AI_LABEL_TEXT } from '../src/compose.ts';
+import { AI_LABEL } from '../src/compose.ts';
 import { coverMoment, prepareCover } from '../src/cover.ts';
 import { sceneInputHash } from '../src/hash.ts';
 import { createProject, createScene } from '../src/project.ts';
@@ -41,6 +41,7 @@ describe('cover rendering', () => {
     assets: { get: async (id: string) => {
       reads.push(id);
       if (id === 'missing') return undefined;
+      if (id === 'voice') return { id, kind: 'audio', blob: new Blob() };
       return { kind: id === 'photo' ? 'image' : 'video', blob: new Blob([id]) };
     } },
   } as unknown as StudioStore;
@@ -71,11 +72,11 @@ describe('cover rendering', () => {
     const png = await paint(0, false, signal());
     expect(png.type).toBe('image/png');
     expect(await png.text()).toBe(FRAME_SIZE[aspect].width + 'x' + FRAME_SIZE[aspect].height);
-    expect(log).toEqual(['photo', AI_LABEL_TEXT]);
+    expect(log).toEqual(['photo', AI_LABEL]);
     expect(project.captions.enabled).toBe(true);
     log.length = 0;
     await paint(0, true, signal());
-    expect(log).toEqual(['photo', 'Hello.', AI_LABEL_TEXT]);
+    expect(log).toEqual(['photo', 'Hello.', AI_LABEL]);
     expect(reads).toEqual(['photo']);
   });
 
@@ -106,11 +107,11 @@ describe('cover rendering', () => {
 
   it('checks permission before loading a portrait or a recording from an imported project', async () => {
     const project = createProject();
-    const unconfirmed = { ...scene(), audioAssetId: 'voice', audioConsent: null };
-    await expect(prepareCover(store, { ...project, scenes: [unconfirmed] }, 0, signal())).rejects.toThrow(/permission/);
+    const unconfirmed = { ...scene(), audioAssetId: 'voice' };
+    await expect(prepareCover(store, { ...project, scenes: [unconfirmed] }, 0, signal())).rejects.toThrow(/Confirm whose voice/);
     const unconfirmedPhoto = { ...scene(), avatarId: 'unknown' };
     await expect(prepareCover(store, { ...project, scenes: [unconfirmedPhoto] }, 0, signal())).rejects.toThrow(/deleted/);
-    expect(reads).toEqual([]);
+    expect(reads).toEqual(['voice']);
   });
 
   it('releases a pending video when a newer selection cancels the old seek', async () => {
