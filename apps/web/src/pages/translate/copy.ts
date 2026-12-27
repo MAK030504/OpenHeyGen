@@ -6,6 +6,6 @@ export function translatedCopy(project: Project, language: string, texts: Record
   const now = Date.now();
   return {
     ...structuredClone(project), id: crypto.randomUUID(), title: `${project.title} (${language})`, createdAt: now, updatedAt: now,
-    scenes: project.scenes.map((s) => ({ ...createScene(s), script: texts[s.id] ?? s.script, voice: voice ? { ...voice, volume: s.voice?.volume ?? voice.volume } : s.voice, audioAssetId: null, take: null })),
+    scenes: project.scenes.map((s) => ({ ...createScene(s), script: texts[s.id] ?? s.script, voice: voice ? { ...voice, speed: s.voice?.speed ?? voice.speed, volume: s.voice?.volume ?? voice.volume } : s.voice, audioAssetId: null, take: null })),
   };
 }
