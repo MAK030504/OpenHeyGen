@@ -58,11 +58,15 @@ test('a repeated word keeps its layer after a script edit, reload and local expo
   const start = page.locator('#ed-time-from');
   await expect(start).toHaveAttribute('aria-valuenow', '6');
   await start.press('Enter');
-  await page.getByLabel('Script for scene 1', { exact: true }).fill('Start early. Pack a compass. ' + script);
+  const field = page.getByLabel('Script for scene 1', { exact: true });
+  const edited = 'Start early. Pack a compass. ' + script;
+  await field.fill(edited);
   await button(page, 'Select marker.png').click();
   await expect(start).toHaveAttribute('aria-valuenow', '11');
   await button(page, /Save now/).click();
+  await expect(button(page, 'Saved in this browser. Save now')).toBeVisible();
   await page.reload();
+  await expect(field).toHaveValue(edited);
   await button(page, 'Layers').click();
   await button(page, 'Select marker.png').click();
   await expect(start).toHaveAttribute('aria-valuenow', '11');
