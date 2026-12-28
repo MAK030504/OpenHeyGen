@@ -1,7 +1,7 @@
 /** Preview and export. Both run the same player, so what you see is what you get. */
 import { FRAME_SIZE, type Project, type TakeSegment } from '@openheygen/contracts';
 import type { FrameImages, PreviewHandle, RenderOptions, RenderResult, StudioStore } from './api.ts';
-import { assetKey, avatarKey, drawFrame, loadFrameFonts, projectText } from './compose.ts';
+import { assetKey, avatarKey, drawFrame, loadFrameFonts, projectText, stillFrameKey } from './compose.ts';
 import { cancellable, throwIfCancelled } from './errors.ts';
 import { isTakeCurrent } from './hash.ts';
 import { FrameVideo, loadImage } from './media.ts';
@@ -9,8 +9,7 @@ import { sceneProblems } from './project.ts';
 import { buildTimeline, clipIndexAt, speechRanges, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 import { addWebmDuration } from './webm.ts';
 
-/** Browsers stop drawing hidden pages, so export pauses there and continues when the page is visible again. */
-export const EXPORT_TAB_HINT = 'Keep this tab visible. Export takes as long as the video, and pauses while the tab is hidden.';
+export const EXPORT_TAB_HINT = 'Keep this tab visible until your video is ready. Some browsers pause export in the background.';
 const MUSIC_DUCK = 0.55;
 
 const pictureAssets = (project: Project) => new Set(project.scenes.flatMap((s) => [
@@ -62,6 +61,7 @@ class Player {
   private readonly videos = new Map<number, FrameVideo>();
   private readonly holds = new Set<'video' | 'hidden'>();
   private readonly paint: CanvasRenderingContext2D;
+  private lastStill?: string;
 
   constructor(
     canvas: HTMLCanvasElement, private readonly project: Project, private readonly audio: AudioContext, private readonly output: AudioNode,
@@ -100,7 +100,9 @@ class Player {
     await this.show(this.position, turn);
     if (turn !== this.turn) return;
     this.playing = true;
-    this.schedule(onStart);
+    this.startedAt = this.audio.currentTime + 0.03; this.startedFrom = this.position;
+    onStart?.();
+    this.schedule(this.audio, this.output, this.startedFrom, this.startedAt);
     this.tick();
   }
   /** A sleeping sound device can take seconds to wake after the browser says "running". Recording before that adds a silent, still start. */
@@ -180,21 +182,35 @@ class Player {
     if (video && !await video.seek(time - this.timeline.clips[index]!.start) && this.hooks.strict) throw this.videoError(index);
     if (turn === this.turn) this.draw(time, index);
   }
+  /** Export can reuse an unchanged still, but a talking portrait must advance every frame. */
+  async drawExportFrame(time: number): Promise<boolean> {
+    const clip = this.timeline.clips[clipIndexAt(this.timeline, time)]!;
+    const key = clip.segment?.videoAssetId ? undefined : stillFrameKey(this.project, clip.sceneIndex, clip.inScene + (time - clip.start));
+    if (key && key === this.lastStill) return false;
+    await this.show(time, this.turn);
+    this.lastStill = key;
+    return true;
+  }
   private draw(time: number, index: number): void {
     const clip = this.timeline.clips[index];
     if (!clip) return;
     const video = this.videos.get(index); const key = avatarKey(clip.sceneIndex);
-    const frames: FrameImages = { get: (k) => (k === key && video && !video.failed && video.el.readyState >= 2 ? video.el : this.images.get(k)) };
-    drawFrame(this.paint, this.project, clip.sceneIndex, clip.inScene + (time - clip.start), frames);
+    const frame = video?.snapshot();
+    const portrait = frame ?? (video && !video.failed && video.el.readyState >= 2 ? video.el : null);
+    const frames: FrameImages = { get: (k) => k === key && portrait ? portrait : this.images.get(k) };
+    try { drawFrame(this.paint, this.project, clip.sceneIndex, clip.inScene + (time - clip.start), frames); }
+    finally { frame?.close(); }
   }
 
-  private schedule(onStart?: () => void): void {
-    const from = this.position; const { clips, duration } = this.timeline;
-    const at = this.audio.currentTime + 0.03;
-    this.startedAt = at; this.startedFrom = from;
-    onStart?.();
-    const gain = (value: number) => { const g = this.audio.createGain(); g.gain.value = value; g.connect(this.output); this.nodes.push(g); return g; };
-    const source = (buffer: AudioBuffer, to: AudioNode) => { const s = this.audio.createBufferSource(); s.buffer = buffer; s.connect(to); this.sources.push(s); this.nodes.push(s); return s; };
+  mix(audio: OfflineAudioContext): Promise<AudioBuffer> {
+    this.schedule(audio, audio.destination, 0, 0);
+    return audio.startRendering();
+  }
+
+  private schedule(audio: BaseAudioContext, output: AudioNode, from: number, at: number): void {
+    const { clips, duration } = this.timeline;
+    const gain = (value: number) => { const g = audio.createGain(); g.gain.value = value; g.connect(output); this.nodes.push(g); return g; };
+    const source = (buffer: AudioBuffer, to: AudioNode) => { const s = audio.createBufferSource(); s.buffer = buffer; s.connect(to); this.sources.push(s); this.nodes.push(s); return s; };
     const sceneGains = new Map<number, GainNode>();
     for (const clip of clips) {
       const buffer = clip.segment && this.speech.get(clip.segment.audioAssetId);
@@ -212,8 +228,8 @@ class Player {
       if (r.start > from) music.gain.setTargetAtTime(full * MUSIC_DUCK, Math.max(at, at + r.start - from - 0.15), 0.12);
       if (r.end > from) music.gain.setTargetAtTime(full, at + r.end - from, 0.3);
     }
-    const fade = this.audio.createGain(); this.nodes.push(fade);
-    music.disconnect(); music.connect(fade); fade.connect(this.output);
+    const fade = audio.createGain(); this.nodes.push(fade);
+    music.disconnect(); music.connect(fade); fade.connect(output);
     fade.gain.setValueAtTime(1, Math.max(at, end - 0.6)); fade.gain.linearRampToValueAtTime(0, end);
     const track = source(this.music, music);
     track.loop = true; track.start(at, from % this.music.duration); track.stop(end);
@@ -332,18 +348,49 @@ export async function renderProblems(project: Project, store: StudioStore): Prom
 }
 
 const recordingType = () => (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream ? null : pickRecordingType((t) => MediaRecorder.isTypeSupported(t)));
+function hasWebCodecs(): boolean {
+  return typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined' && typeof OfflineAudioContext !== 'undefined'
+    && !!document.createElement('video').canPlayType('video/webm; codecs="vp8, opus"');
+}
 /** Check before the user pays for anything that could then not be exported. */
-export const canExport = (): boolean => recordingType() !== null;
+export const canExport = (): boolean => recordingType() !== null || hasWebCodecs();
 
-/** Records the project in real time. Rejects before recording if any scene is not ready. */
+/** Preserve native MP4 where available. For WebM, render on the project clock whenever possible. */
 export async function renderProject({ store, project, signal, onProgress }: RenderOptions): Promise<RenderResult> {
   throwIfCancelled(signal);
   const problems = await renderProblems(project, store);
   if (problems.length) throw new Error(problems.join(' '));
   const type = recordingType();
-  if (!type) throw new Error('This browser cannot record video. Use a current version of Chrome, Edge, Firefox or Safari.');
+  const { width, height } = FRAME_SIZE[project.aspect];
+  const encoder = !type?.startsWith('video/mp4') && hasWebCodecs() ? await import('./encode.ts') : null;
+  const mode = await encoder?.webmMode(width, height);
+  throwIfCancelled(signal);
 
   const canvas = document.createElement('canvas');
+  if (encoder && mode) {
+    const player = await loadForExport({ canvas, project, store, signal, output: (a) => a.destination, hooks: { strict: true } });
+    try {
+      const durationSec = player.timeline.duration;
+      const blob = await encoder.encodeWebm({
+        canvas, mode, durationSec, signal, onProgress,
+        mix: (a) => player.mix(a), draw: (sec) => player.drawExportFrame(sec),
+      });
+      onProgress?.(1);
+      return { blob, mimeType: blob.type, durationSec };
+    } finally { player.destroy(); }
+  }
+  if (!type) throw new Error('This browser cannot record video or export a file. Use a current version of Chrome, Edge, Firefox or Safari.');
+  return recordProject({ store, project, signal, onProgress }, canvas, type);
+}
+
+async function loadForExport(options: LoadOptions & { signal: AbortSignal }): Promise<Player> {
+  const loading = loadPlayer(options);
+  // If the user cancels while files load, close the player when it arrives.
+  loading.then((p) => { if (options.signal.aborted) p.destroy(); }, () => undefined);
+  return cancellable(options.signal, loading);
+}
+
+async function recordProject({ store, project, signal, onProgress }: RenderOptions, canvas: HTMLCanvasElement, type: string): Promise<RenderResult> {
   let player: Player | undefined; let recorder: MediaRecorder | undefined; let sound: MediaStreamAudioDestinationNode | undefined; let picture: MediaStream | undefined;
   const chunks: Blob[] = [];
   let finish!: () => void; let fail!: (error: Error) => void;
@@ -351,7 +398,7 @@ export async function renderProject({ store, project, signal, onProgress }: Rend
   ended.catch(() => undefined);
   const onVisibility = () => player?.hold('hidden', document.hidden);
   try {
-    const loading = loadPlayer({
+    player = await loadForExport({
       canvas, project, store, signal, output: (a) => (sound = a.createMediaStreamDestination()),
       hooks: {
         strict: true, onEnd: finish, onError: fail,
@@ -359,9 +406,6 @@ export async function renderProject({ store, project, signal, onProgress }: Rend
         onHold: (held) => { if (held && recorder?.state === 'recording') recorder.pause(); if (!held && recorder?.state === 'paused') recorder.resume(); },
       },
     });
-    // If the user cancels while files load, close the player when it arrives.
-    loading.then((p) => { if (signal.aborted) p.destroy(); }, () => undefined);
-    player = await cancellable(signal, loading);
     picture = canvas.captureStream(30);
     recorder = new MediaRecorder(new MediaStream([...picture.getVideoTracks(), ...sound!.stream.getAudioTracks()]), { mimeType: type, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 160_000 });
     recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };

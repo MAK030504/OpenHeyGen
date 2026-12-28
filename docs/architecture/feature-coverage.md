@@ -18,7 +18,7 @@ Features that people expect from a commercial avatar studio, and where OpenHeyGe
 | Script writing with AI | works | One result to accept or discard, with a target length. No chat |
 | Video agent: brief to storyboard to studio | works | Writes with a script source, or divides your own text without one. It does not pick pictures |
 | Translated copy of a project | works | New scripts, then you generate it again |
-| Export as MP4 or WebM, 720p | works | In real time. The format depends on the browser |
+| Export as MP4 or WebM, 720p | works | The browser determines the format. WebM supports frame-by-frame export |
 | Phone layout, dark mode | works | |
 | Local voices and models | in progress | The plugin system works. No face model has been tested |
 | 1080p and faster export | plan | v1.2 |
