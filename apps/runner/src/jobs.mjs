@@ -76,7 +76,7 @@ export class Jobs {
   /** For long work. Returns an id at once. */
   start(plugin, work) {
     const id = randomUUID(); const dir = join(this.#root, id);
-    const job = { status: 'queued', controller: new AbortController(), dir, result: null, error: undefined };
+    const job = { status: 'queued', controller: new AbortController(), dir, result: null, error: undefined, readers: 0, removed: false };
     this.#jobs.set(id, job); this.#controllers.add(job.controller);
     this.#track(this.#execute(plugin, work, job.controller, dir, () => { job.status = 'running'; }).then(
       (result) => { if (job.controller.signal.aborted) return rm(dir, { recursive: true, force: true }); job.result = result; job.status = 'done'; },
@@ -90,12 +90,23 @@ export class Jobs {
     if (!job) throw new RunnerError(404, 'not-found', 'This job does not exist. It may have been cancelled, or removed an hour after it finished.');
     return job;
   }
+  /** Keeps a finished job's folder on disk until an in-flight download ends. */
+  hold(job) {
+    job.readers++;
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      job.readers--;
+      if (job.removed && job.readers === 0) void rm(job.dir, { recursive: true, force: true }).catch(() => {});
+    };
+  }
   async remove(id) {
-    const job = this.get(id); this.#jobs.delete(id);
-    const wasActive = this.#controllers.has(job.controller);
+    const job = this.get(id); this.#jobs.delete(id); job.removed = true;
+    const stillRunning = job.status === 'queued' || job.status === 'running';
     job.controller.abort(cancelled());
-    // While it runs, the files go when the program has really stopped.
-    if (!wasActive) await rm(job.dir, { recursive: true, force: true });
+    // While it runs or is being downloaded, the files go when that work ends.
+    if (!stillRunning && job.readers === 0) await rm(job.dir, { recursive: true, force: true });
   }
   async close() {
     for (const c of this.#controllers) c.abort(cancelled());

@@ -30,7 +30,7 @@ test('makes a talking photo, one job at a time, in order', async (t) => {
   const folder = join(lines(log)[0].split(' ').slice(2).join(' '), '..');
   assert.ok(existsSync(folder));
   assert.equal((await s.call('DELETE', `/v1/jobs/${ids[0]}`)).status, 204);
-  assert.ok(!existsSync(folder)); assert.equal((await s.call('GET', `/v1/jobs/${ids[0]}`)).status, 404);
+  await until(() => !existsSync(folder)); assert.equal((await s.call('GET', `/v1/jobs/${ids[0]}`)).status, 404);
 });
 
 test('cancel stops the program and its helpers, removes files and frees the queue', { skip: process.platform === 'win32' }, async (t) => {
@@ -154,4 +154,18 @@ test('closing removes every temporary file', async (t) => {
   const before = mine(); const { id } = (await s.animate()).json;
   await until(async () => (await s.status(id)).status === 'running'); await sleep(50);
   await s.runner.close(); assert.equal(mine(), before - 1);
+});
+
+test('deleting a finished job waits until active result reads finish', async (t) => {
+  const root = await tempDir(t); const log = join(root, 'log');
+  const s = await start(t, { plugins: [await plugin(root, { id: 'photo', stage: 'talking-photo' }, slow(log, 50))] });
+  const { id } = (await s.animate()).json;
+  await until(async () => (await s.status(id)).status === 'done');
+  const job = s.runner.jobs.get(id);
+  const release = s.runner.jobs.hold(job);
+  assert.equal((await s.call('DELETE', `/v1/jobs/${id}`)).status, 204);
+  assert.equal((await s.call('GET', `/v1/jobs/${id}`)).status, 404);
+  assert.ok(existsSync(job.dir));
+  release();
+  await until(() => !existsSync(job.dir));
 });
