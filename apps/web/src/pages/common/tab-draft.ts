@@ -13,12 +13,17 @@ export function readDraft<T extends object>(value: unknown, initial: T, valid?: 
 }
 
 /** Keep unfinished writing in this tab while visiting settings or picking media. Never store credentials here. */
-export function useTabDraft<T extends object>(id: string, initial: T, valid?: (draft: T) => boolean, incoming?: Partial<T>) {
+export function useTabDraft<T extends object>(
+  id: string, initial: T, valid?: (draft: T) => boolean, incoming?: Partial<T>,
+  migrate?: (saved: unknown) => unknown,
+) {
   const key = 'ov.draft.' + id;
   const [draft, setDraft] = useState<T>(() => {
     if (incoming) return { ...initial, ...incoming };
-    try { return readDraft(JSON.parse(sessionStorage.getItem(key) ?? 'null'), initial, valid); }
-    catch { return initial; }
+    try {
+      const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      return readDraft(migrate ? migrate(saved) : saved, initial, valid);
+    } catch { return initial; }
   });
   useEffect(() => {
     try {
