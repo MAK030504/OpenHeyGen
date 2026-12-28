@@ -166,6 +166,8 @@
 }
 @media (max-width: 379px) { .ed-rail { padding-inline: 2px; } .ed-rail-btn { font-size: 9px; } }
 @media (max-width: 360px) {
+  .ed-top { padding-inline: 6px; column-gap: 2px; }
+  .ed-back { padding-inline: 10px; } .ed-back svg { display: none; }
   .ed-shapes button { width: 24px; }
   .ed-top .sh-ask { padding-inline: 4px 7px; gap: 3px; }
   .ed-top .sh-ask img { width: 20px; height: 20px; }

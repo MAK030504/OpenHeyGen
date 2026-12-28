@@ -96,6 +96,17 @@ test('mobile navigation keeps Home and Ask Vee reachable by keyboard across layo
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(home).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Menu', exact: true })).toHaveCount(0);
+
+  await button(page, 'Open menu').press('Enter');
+  await button(page, 'Single scene').press('Enter');
+  const shapes = page.getByRole('group', { name: 'Video shape' });
+  await expect(shapes).toBeVisible();
+  await expect(ask).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => document.fonts.ready);
+  // Keep the badge on the shape controls' row, even with fractional text widths.
+  const row = await shapes.boundingBox();
+  const badge = await ask.boundingBox();
+  expect(badge.y + badge.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
 });
 
 test('the storyboard preserves a draft across reload and undoes a split at the caret', async ({ page }) => {
