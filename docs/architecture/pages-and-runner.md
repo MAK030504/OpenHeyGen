@@ -6,7 +6,7 @@
 |---|---|---|
 | All pages, projects, brand kits, templates | Yes, in this browser | Yes |
 | Voice and talking photo through an online source | Yes, with your key | Yes, with your key |
-| Export | 720p, in real time | The same today. Faster and larger is a plan |
+| Export | 720p in the browser | The same today. Larger exports are planned |
 | Voices and models on your computer | No | Yes, through plugins |
 | Work goes on after you close the tab | A job at an online source goes on. The next steps wait for you | The same today |
 | Accounts, share links, webhooks, public API | No | Plan, server version only |
@@ -22,15 +22,15 @@
 
 ## Which file the export makes
 
-The browser records the video, so the browser decides. `packages/studio-core/src/render.ts` asks for MP4 first.
+The available codecs determine the file format. The studio checks capabilities in `packages/studio-core/src/render.ts`.
 
-| Browser | Usual result |
+| Browser capability | Export |
 |---|---|
-| Chrome and Edge on macOS and Windows | MP4 |
-| Safari | MP4 |
-| Firefox, and Chromium on Linux | WebM. The app adds the missing length, so players can seek |
+| Native MP4 recording | MP4 in real time |
+| VP8 frames and Opus audio | WebM with a seek index. The studio draws frames on a 30 fps timeline, so a slow draw cannot skip a cue |
+| WebM recording only | WebM in real time. The studio adds the duration if the recorder leaves it out |
 
-Keep the tab visible while it records. MP4 for everyone comes with export in the runner (v1.2).
+Keep the tab visible while exporting. Preview and export use the same audio mix, captions and layer timing. If the browser can encode VP8 only as lossy WebP, the studio holds unchanged stills until the next visual change or one second, whichever comes first.
 
 ## The runner
 

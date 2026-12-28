@@ -57,7 +57,7 @@ export function useGenerator(ed: Editor): Generator {
     try {
       const { blob, mimeType, durationSec } = await renderProject({ store, project, signal, onProgress: (fraction) => { if (!signal.aborted) setExporting({ kind: 'running', fraction }); } });
       const name = fileName(project.title, mimeType.includes('mp4') ? 'mp4' : 'webm');
-      // Real-time work must not be lost because storage is full, so the download is offered either way.
+      // Offer the download even if the browser has no space for a saved copy.
       const saved = await store.addAsset({ kind: 'video', name, blob }).then((asset) => store.exports.put({ id: crypto.randomUUID(), projectId: project.id, title: project.title, assetId: asset.id, mimeType, durationSec, createdAt: Date.now() })).then(() => true, () => false);
       setExporting({ kind: 'done', project, video: { blob, name, durationSec, saved } });
     } catch (e) { setExporting(signal.aborted ? { kind: 'idle' } : { kind: 'failed', message: messageOf(e) }); }

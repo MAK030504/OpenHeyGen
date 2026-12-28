@@ -234,7 +234,7 @@ Each release has one test that decides whether it is finished.
 
 1. No online source has been tried with a real account. Test ImagineArt and fal first.
 2. The hosted page talking to the runner has not been tried in any browser.
-3. Export runs in real time and needs a visible tab. Long videos are slow.
+3. WebM export can encode frames on the project timeline and mix audio offline. Native MP4 and browsers without suitable encoders use real-time recording, which needs a visible tab. Long projects can use substantial memory.
 4. ImagineArt, ElevenLabs and fal advise against keys in browser code. Ask them before promoting that use.
 
 ## More detail

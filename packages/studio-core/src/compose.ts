@@ -216,9 +216,23 @@ function cuesFor(scene: Scene, maxChars: number): Cue[] {
 /** Characters that fit two caption lines comfortably. */
 const CAPTION_CHARS: Record<Aspect, number> = { '16:9': 56, '9:16': 30, '1:1': 40 };
 
+function captionAt(scene: Scene, aspect: Aspect, time: number) {
+  const cue = cueAt(cuesFor(scene, CAPTION_CHARS[aspect]), time);
+  return { cue, spoken: cue?.words.findLastIndex((w) => w.start <= time) };
+}
+
+/** In a fixed project with a still portrait, only the layers and caption change with time. */
+export function stillFrameKey(project: Project, sceneIndex: number, time: number): string {
+  const scene = project.scenes[sceneIndex]!;
+  const caption = project.captions.enabled ? captionAt(scene, project.aspect, time) : null;
+  const style = captionStyle(project.captions.styleId);
+  const highlight = style.highlight === style.color ? null : caption?.spoken;
+  return JSON.stringify([sceneIndex, visibleLayers(scene, time).map((layer) => layer.id), caption?.cue?.start, highlight]);
+}
+
 /** captions.y is the middle of the caption as a fraction of the height. The caption always stays inside the frame. */
 function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number): void {
-  const cue = cueAt(cuesFor(scene, CAPTION_CHARS[aspect]), time);
+  const { cue, spoken } = captionAt(scene, aspect, time);
   if (!cue) return;
   const frame = FRAME_SIZE[aspect]; const style = captionStyle(settings.styleId);
   const words = cue.words.map((w) => (style.uppercase ? w.text.toLocaleUpperCase() : w.text));
@@ -239,7 +253,6 @@ function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSe
   }
   const rtl = isRtl(words.join(' '));
   ctx.direction = rtl ? 'rtl' : 'ltr';
-  const spoken = cue.words.findLastIndex((w) => w.start <= time);
   lines.forEach((line, row) => {
     const left = (frame.width - line.width) / 2; const y = top + lineHeight * (row + 0.5);
     for (const { index, x, width: w } of line.words) {
