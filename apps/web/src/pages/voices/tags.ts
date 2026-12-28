@@ -16,4 +16,4 @@ const LIKED = 'ov.voices';
 export function loadLiked(): string[] {
   try { const v = JSON.parse(localStorage.getItem(LIKED) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; }
 }
-export function saveLiked(keys: string[]): void { localStorage.setItem(LIKED, JSON.stringify(keys)); }
+export function saveLiked(keys: string[]): void { try { localStorage.setItem(LIKED, JSON.stringify(keys)); } catch { /* Storage is full or turned off. */ } }
