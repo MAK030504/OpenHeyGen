@@ -36,4 +36,8 @@ export function fit(ratio: number, width: number, height: number): { width: numb
 }
 /** Two digits for the minutes, for the playhead. */
 export const stamp = (sec: number): string => clock(sec).padStart(5, '0');
-export const clock = (sec: number): string => { const s = Math.max(0, Math.floor(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const clock = (sec: number): string => {
+  // Audio resampling can land a few samples short of a whole second. Match the SRT clock.
+  const s = Math.max(0, Math.floor(Math.round(sec * 1000) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
