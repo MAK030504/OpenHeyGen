@@ -8,6 +8,8 @@ import { AppPage } from '../modules/frame.tsx';
 import { useApp, useCollection } from '../services.tsx';
 import { StubButton } from '../stubs/ui.tsx';
 import { forgetBrief, LENGTHS, planScenes, STYLES, waitingBrief } from './agent/brief.ts';
+import { appendMessages, chatMessage, clarifyingQuestions, formatQuestionsReply, runChatTurn, validChatMessages, type AgentMode, type ChatMessage } from './agent/chat.ts';
+import { AgentChat } from './agent/chat.tsx';
 import { AvatarPart, BrandPart, ModePart, SettingsPart, VoicePart, type Choices } from './agent/parts.tsx';
 import { plural } from './common/format.ts';
 import { draftProject, openNew } from './common/projects.ts';
@@ -24,12 +26,14 @@ const IDEAS: Array<[string, string]> = [
 ];
 interface Draft extends Choices {
   text: string; title: string; rows: Panel[]; avatarId: string; kitId: string; voice: VoiceChoice | null;
+  mode: AgentMode; messages: ChatMessage[];
 }
-const initial: Draft = { text: '', title: '', rows: [], avatarId: '', kitId: '', voice: null, aspect: '16:9', seconds: 60, style: 'explainer', split: 'auto' };
+const initial: Draft = { text: '', title: '', rows: [], avatarId: '', kitId: '', voice: null, aspect: '16:9', seconds: 60, style: 'explainer', split: 'auto', mode: 'storyboard', messages: [] };
 function validDraft(d: Draft): boolean {
   const v = d.voice;
   return STYLES.some((s) => s.id === d.style) && LENGTHS.some((s) => s === d.seconds)
     && ['16:9', '9:16', '1:1'].includes(d.aspect) && ['auto', 'paragraph', 'sentence'].includes(d.split)
+    && (d.mode === 'storyboard' || d.mode === 'chat') && validChatMessages(d.messages)
     && d.rows.every((r) => r && typeof r.id === 'string' && typeof r.text === 'string')
     && (v === null || (typeof v.voiceId === 'string' && typeof v.providerId === 'string' && typeof v.name === 'string' && Number.isFinite(v.speed) && Number.isFinite(v.volume)));
 }
@@ -60,10 +64,10 @@ export default function VideoAgent() {
     target?.scrollIntoView({ block: 'nearest' });
   }, [plan]);
   const avatar = avatars.find((a) => a.id === avatarId); const kit = kits.find((k) => k.id === kitId);
-  const change = (rows: Panel[], focus: string, nextTitle = title) => {
+  const change = (rows: Panel[], focus: string, nextTitle = title, extra?: Partial<Draft>) => {
     next.current = focus;
     if (plan.length) setHistory((previous) => [...previous.slice(-19), { rows: plan, title }]);
-    patch({ rows, title: nextTitle });
+    patch({ rows, title: nextTitle, ...extra });
   };
   const undo = () => {
     const previous = history.at(-1);
@@ -88,6 +92,25 @@ export default function VideoAgent() {
     const scenes = await planScenes(draft, source, ctx);
     if (!ctx.signal.aborted) change(scenes.map(panel), 'ag-plan', titleFrom(text));
   });
+  const sendChat = async (message: string): Promise<boolean> => {
+    const clean = message.trim();
+    if (!clean || task.busy) return false;
+    const outcome = await task.run((ctx) => runChatTurn({
+      brief: text, style: draft.style, seconds: draft.seconds,
+      scenes: plan.map((r) => r.text), history: draft.messages, message: clean,
+    }, source, ctx));
+    if (!outcome) return false;
+    const messages = appendMessages(draft.messages, [
+      chatMessage('user', clean),
+      chatMessage('assistant', outcome.reply, outcome.scenes.length),
+    ]);
+    change(outcome.scenes.map(panel), 'agent-chat-input', outcome.nextTitle ?? title, { messages });
+    return true;
+  };
+  const askUnclear = () => {
+    const reply = formatQuestionsReply(clarifyingQuestions(text, draft.messages));
+    patch({ messages: appendMessages(draft.messages, [chatMessage('assistant', reply)]) });
+  };
   const open = () => task.run(async () => {
     const scripts = plan.map((r) => r.text.trim()).filter(Boolean);
     if (!scripts.length) throw new Error('Write something in at least one scene first.');
@@ -107,7 +130,7 @@ export default function VideoAgent() {
 
   return <AppPage title="What should we make?" name="Video agent" className="ag">
     <p className="ag-under">Write a brief or paste a script. You can edit each scene before opening the studio.</p>
-    <form className="ag-card" inert={task.busy} onSubmit={(e) => { e.preventDefault(); if (text.trim() && !task.busy) void make(); }}>
+    <form className="ag-card" inert={task.busy} onSubmit={(e) => { e.preventDefault(); if (text.trim() && !task.busy) void (draft.mode === 'chat' && writes ? sendChat(text) : make()); }}>
       <div className="ag-parts">
         <AvatarPart avatars={avatars} value={avatar} onChange={(id) => patch({ avatarId: id ?? '' })} />
         <VoicePart value={voice} onChange={(voice) => patch({ voice })} />
@@ -124,7 +147,7 @@ export default function VideoAgent() {
       <div className="ag-foot">
         <StubButton stub="agent-files" className="ag-round ag-grey" aria-label="Add a file"><Plus size={18} aria-hidden="true" /></StubButton>
         <SettingsPart value={draft} onChange={patch} writes={writes} />
-        <ModePart />
+        <ModePart value={draft.mode} onChange={(mode) => patch({ mode })} />
         <button type="submit" className="ag-round ag-send" aria-label="Make the storyboard" title="Make the storyboard" disabled={!text.trim() || task.busy}><ArrowUp size={18} aria-hidden="true" /></button>
       </div>
     </form>
@@ -137,6 +160,17 @@ export default function VideoAgent() {
     <div className="ag-note">{writes ? <><DataNote stage="script" /><p className="small muted">The cost is not known before it runs, because script sources do not report a price.</p></>
       : <p className="small muted">This browser splits your text into scenes. <a href="#/settings?stage=script">Choose a script source</a> to have the scenes written for you.</p>}
       {plan.length ? <p className="small muted">Making another storyboard replaces the scenes below. You can undo this until you edit the text.</p> : null}</div>
+    {draft.mode === 'chat' ? <AgentChat
+      messages={draft.messages}
+      hasPlan={plan.length > 0}
+      canUndo={history.length > 0}
+      writes={writes}
+      busy={task.busy}
+      onSend={sendChat}
+      onAskUnclear={askUnclear}
+      onUndo={undo}
+      onClear={() => patch({ messages: [] })}
+    /> : null}
     {plan.length ? <section inert={task.busy} className="ag-plan" aria-labelledby="ag-plan">
       <header><h2 id="ag-plan" tabIndex={-1}>Storyboard</h2><span>{plural(plan.length, 'scene')}{seconds ? `, about ${plural(seconds, 'second')}` : ''}</span>
         <IconButton label="Undo scene change" disabled={!history.length} onClick={undo}><Undo2 size={16} /></IconButton>

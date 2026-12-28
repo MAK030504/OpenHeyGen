@@ -345,14 +345,6 @@ Takes your recording with its timing and feeling, and says the same words in the
 
 ## Apps
 
-### Talk the plan through with the agent
-
-Asks what is unclear before it writes, picks a picture for each scene, and changes the storyboard when you ask for it in words.
-
-- Needs: A chat view over the script stage that keeps the earlier messages, a picture step with the image stage, and a cost check before each paid step.
-- Can run in the browser
-- Start in [apps/web/src/pages/agent.tsx](../apps/web/src/pages/agent.tsx), id `agent-chat`
-
 ### Give the agent a file
 
 Lets the agent read a document, a picture or a link before it plans the video.
