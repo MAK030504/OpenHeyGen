@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://imagine-art.github.io/OpenHeyGen/"><strong>Open the studio</strong></a> ·
+  <a href="https://imagine-art.github.io/OpenHeyGen/"><strong>Open the deployed version</strong></a> ·
   <a href="#quick-start">Run locally</a> ·
   <a href="docs/architecture/stages-and-providers.md">Supported models</a> ·
   <a href="#pick-an-image-model">Image model picker</a> ·
@@ -22,12 +22,14 @@
 
 ## From a brief to an editable video
 
-[![OpenHeyGen homepage with the script composer and example gallery](docs/screens/preview/landing-1440.jpg)](https://imagine-art.github.io/OpenHeyGen/)
+The screenshots show the [preview branch](#quick-start). The deployed version can differ. Use the preview for the storyboard exchange, Identity Vault and browser export tests.
 
-| [Edit a sample in AI Studio](https://imagine-art.github.io/OpenHeyGen/#/platform/ai-studio) | [Start with a storyboard](https://imagine-art.github.io/OpenHeyGen/#/platform/mcp) |
+[![OpenHeyGen homepage with the script composer and example gallery](docs/screens/preview/landing-1440.jpg)](docs/local-screen-check.md)
+
+| [Sample project in AI Studio](docs/screens/preview/platform-ai-studio-1440.jpg) | [Storyboard exchange](docs/screens/preview/platform-mcp-1440.jpg) |
 | --- | --- |
 | ![Sample project with script and scene thumbnails](docs/screens/preview/platform-ai-studio-1440.jpg) | ![Studio for agents with the client picker](docs/screens/preview/platform-mcp-1440.jpg) |
-| [Manage portrait permissions](https://imagine-art.github.io/OpenHeyGen/#/platform/identity-vault) | [Test export on your device](https://imagine-art.github.io/OpenHeyGen/#/platform/research) |
+| [Portrait permissions](docs/screens/preview/platform-identity-vault-1440.jpg) | [Browser export tests](docs/screens/preview/platform-research-1440.jpg) |
 | ![Identity Vault and its local permission controls](docs/screens/preview/platform-identity-vault-1440.jpg) | ![Browser video encoding experiment](docs/screens/preview/platform-research-1440.jpg) |
 
 - **Try it without an API key.** Choose **MCP → Load example**, preview three scenes and open them in Studio. To use your own script, paste it on the homepage with blank lines between scenes. Attach a picture, document or reference clip.
@@ -38,6 +40,12 @@
 [Walk through the workflows](docs/creator-workflows.md) · [Browse desktop and mobile screenshots](docs/local-screen-check.md)
 
 ## Pick an image model
+
+Open **AI Sources → Image creation → ComfyUI**. A background model can supply the image for a scene you already have.
+
+![Example of Image creation showing the suggested SDXL model and license](docs/screens/model-picker.png)
+
+*Example with a sample hardware report. A separate live check on a Mac with 24 GB of unified memory also suggested SDXL Base. The check stopped before downloading the weights.*
 
 Open **AI Sources → Image creation** to make scene backgrounds and illustrations. GitHub Pages serves the editor. Your computer or a provider you choose runs the image model.
 
@@ -108,7 +116,7 @@ The [control registry](docs/todo.md) has no remaining placeholders. Public cloud
 [Try the web studio](https://imagine-art.github.io/OpenHeyGen/) or run it locally with **Node.js 22.18 or later**.
 
 ```bash
-git clone https://github.com/imagine-art/OpenHeyGen.git
+git clone --branch studio-preview-20261229 --single-branch https://github.com/imagine-art/OpenHeyGen.git
 cd OpenHeyGen
 npm ci
 npm run dev
