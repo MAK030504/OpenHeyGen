@@ -149,9 +149,17 @@ export function parseProjectFile(text: string): ProjectFile {
   return { project, assets, avatars };
 }
 function toBlob({ data, type }: FileAsset): Blob {
-  let bytes: string;
-  try { bytes = atob(data); } catch { throw damaged('media'); }
-  return new Blob([Uint8Array.from(bytes, (c) => c.charCodeAt(0))], { type });
+  // Decode in multiples of 4 base64 characters to avoid allocating one huge binary string for large media.
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  try {
+    for (let i = 0; i < data.length; i += 32_768) {
+      const bin = atob(data.slice(i, i + 32_768));
+      const out = new Uint8Array(new ArrayBuffer(bin.length));
+      for (let j = 0; j < bin.length; j++) out[j] = bin.charCodeAt(j);
+      chunks.push(out);
+    }
+  } catch { throw damaged('media'); }
+  return new Blob(chunks, { type });
 }
 async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   if (a.size !== b.size) return false;
