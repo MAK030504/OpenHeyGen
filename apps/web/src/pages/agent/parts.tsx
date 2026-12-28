@@ -1,13 +1,13 @@
 /** The choices around the brief. Each one is a button that opens a short list. */
 import type { Aspect, Avatar, BrandKit, VoiceChoice } from '@openheygen/contracts';
 import { Popover } from '@openheygen/ui-theme';
-import { AudioLines, Check, ChevronDown, CircleUserRound, SlidersHorizontal, SwatchBook, Text, type LucideIcon } from 'lucide-react';
+import { AudioLines, Check, ChevronDown, CircleUserRound, MessageSquare, SlidersHorizontal, SwatchBook, Text, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useAssetUrl } from '../../services.tsx';
-import { StubButton } from '../../stubs/ui.tsx';
 import { useVoices, voiceChoice } from '../common/sources.tsx';
 import { ASPECTS } from '../common/ui.tsx';
 import { lengthName, LENGTHS, STYLES, type PlanRequest } from './brief.ts';
+import type { AgentMode } from './chat.ts';
 
 function Option({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return <button type="button" aria-pressed={on} onClick={onClick}><span>{children}</span>{on ? <Check size={16} aria-hidden="true" /> : null}</button>;
@@ -50,8 +50,9 @@ export function SettingsPart({ value, onChange, writes }: { value: Choices; onCh
     {writes ? null : <p>Style and length need a script source. <a href="#/settings?stage=script">Choose one in AI sources</a></p>}
   </div>}</Popover>;
 }
-export function ModePart() {
-  return <Popover label="Way of working: storyboard" className="ag-mode" width={260} align="end" trigger={<><Text size={16} aria-hidden="true" />Storyboard<ChevronDown size={14} aria-hidden="true" /></>}>{(close) => <div className="ag-list">
-    <Option on onClick={close}>Storyboard<small>All scenes at once, for you to change</small></Option>
-    <StubButton stub="agent-chat"><span>Chat<small>Asks you questions first. Not built yet</small></span></StubButton></div>}</Popover>;
+export function ModePart({ value, onChange }: { value: AgentMode; onChange: (mode: AgentMode) => void }) {
+  const chat = value === 'chat';
+  return <Popover label={`Way of working: ${chat ? 'chat' : 'storyboard'}`} className="ag-mode" width={260} align="end" trigger={<>{chat ? <MessageSquare size={16} aria-hidden="true" /> : <Text size={16} aria-hidden="true" />}{chat ? 'Chat' : 'Storyboard'}<ChevronDown size={14} aria-hidden="true" /></>}>{(close) => <div className="ag-list">
+    <Option on={!chat} onClick={() => { onChange('storyboard'); close(); }}>Storyboard<small>All scenes at once, for you to change</small></Option>
+    <Option on={chat} onClick={() => { onChange('chat'); close(); }}>Chat<small>Talk through the plan and refine scenes</small></Option></div>}</Popover>;
 }
