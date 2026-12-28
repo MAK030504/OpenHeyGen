@@ -11,7 +11,7 @@ import { SceneThumb } from './common/scene-thumb.tsx';
 import { DataNote } from './common/sources.tsx';
 import { Loading, SearchBox } from './common/ui.tsx';
 import { progressText, useTask } from './common/use-task.ts';
-import { LanguagePicker } from './translate/language-picker.tsx';
+import { LanguagePicker, OriginalPicker } from './translate/language-picker.tsx';
 import { useTabDraft } from './common/tab-draft.ts';
 import { translationLines } from './translate/copy.ts';
 import { Review, type Result } from './translate/review.tsx';
@@ -31,22 +31,28 @@ function validDraft({ languages, results }: TranslationDraft) {
       && r.texts.every((s) => typeof s === 'string'));
 }
 
+/** An empty original means that the translation source finds it. */
+interface Languages { original: string; targets: string[] }
+
 export default function Translate() {
   const id = useRoute().query.get('project') ?? '';
-  const [targets, setTargets] = useState<string[]>([]);
-  return <Translator key={id} projectId={id} targets={targets} onChoose={setTargets} />;
+  const [chosen, setChosen] = useState<Languages>({ original: '', targets: [] });
+  return <Translator key={id} projectId={id} chosen={chosen} onChoose={setChosen} />;
 }
 
-function Translator({ projectId, targets, onChoose }: { projectId: string; targets: string[]; onChoose: (languages: string[]) => void }) {
+function Translator({ projectId, chosen, onChoose }: { projectId: string; chosen: Languages; onChoose: (languages: Languages) => void }) {
   const app = useApp();
   const projects = useProjects();
   const stub = useStub();
   const [choosing, setChoosing] = useState(false);
   const [over, setOver] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  const [initial] = useState<TranslationDraft>({ languages: targets, includeLayers: false, revision: 0, results: [] });
+  const [initial] = useState<TranslationDraft>({ languages: chosen.targets, includeLayers: false, revision: 0, results: [] });
   const { draft, patch, clear } = useTabDraft('translate.' + projectId, initial, validDraft);
   const { languages, includeLayers, results } = draft;
+  // Kept apart, because a draft that lacks a new field is dropped, and its translations with it.
+  const [first] = useState({ original: chosen.original });
+  const { draft: { original }, patch: patchOriginal } = useTabDraft('translate-original.' + projectId, first);
   const review = useRef<HTMLElement>(null);
   const task = useTask();
   const source = app.bound('translate');
@@ -59,7 +65,7 @@ function Translator({ projectId, targets, onChoose }: { projectId: string; targe
   const stale = results.length > 0 && (draft.revision !== project?.updatedAt || results.some((r) => r.texts.length !== lines.length));
   const canStart = !stale && !task.busy && lines.length > 0 && pending.length > 0;
   const choose = (id: string) => {
-    onChoose(languages);
+    onChoose({ original, targets: languages });
     go(id ? 'translate?project=' + encodeURIComponent(id) : 'translate');
     setChoosing(false);
   };
@@ -75,7 +81,7 @@ function Translator({ projectId, targets, onChoose }: { projectId: string; targe
       for (const language of pending) {
         const texts = manual || !source || !stage
           ? lines.map(() => '')
-          : (await stage.translate({ texts: lines.map((l) => l.text), targetLanguage: language }, { credentials: source.credentials, ...ctx })).texts;
+          : (await stage.translate({ texts: lines.map((l) => l.text), targetLanguage: language, ...(original && { sourceLanguage: original }) }, { credentials: source.credentials, ...ctx })).texts;
         if (ctx.signal.aborted) return;
         if (texts.length !== lines.length || texts.some((s) => typeof s !== 'string')) throw new Error(`The translation to ${language} came back incomplete. Try again.`);
         // Keep completed languages, even when the next request fails or is cancelled.
@@ -89,7 +95,7 @@ function Translator({ projectId, targets, onChoose }: { projectId: string; targe
   return <AppPage title="Translate a video" name="Translate" className="tr">
     <nav className="tr-pills" aria-label="Translation"><a href="#/translate" aria-current="page">Translate</a><a href="#/glossary">Glossary and rules</a></nav>
     <form className="tr-form" inert={task.busy} onSubmit={(e) => { e.preventDefault(); translate(!source?.adapter.translate); }}>
-      <div>Original language<StubButton stub="translate-source" className="tr-field" aria-label="Original language: Auto-detect"><span>Auto-detect</span><ChevronDown size={16} aria-hidden="true" /></StubButton></div><ArrowRight size={18} aria-hidden="true" />
+      <div>Original language<OriginalPicker value={original} onChange={(original) => patchOriginal({ original })} /></div><ArrowRight size={18} aria-hidden="true" />
       <div>Translate to<LanguagePicker value={languages} onChange={(languages) => patch({ languages })} /></div>
       <div>Lips<StubButton stub="translate-engine" className="tr-field" aria-label="Lips: Original"><span>Original</span><ChevronDown size={16} aria-hidden="true" /></StubButton></div>
       <Button type="submit" variant="primary" disabled={!canStart}

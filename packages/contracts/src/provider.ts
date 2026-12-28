@@ -87,7 +87,8 @@ export interface TalkingPhotoStage {
   estimate(req: { durationSec: number; resolution: '480p' | '720p' }): Estimate;
 }
 export interface ScriptStage { write(req: { instruction: string; language?: string; targetSeconds?: number }, ctx: RunContext): Promise<{ scenes: string[] }> }
-export interface TranslateStage { translate(req: { texts: string[]; targetLanguage: string }, ctx: RunContext): Promise<{ texts: string[] }> }
+/** Without a sourceLanguage, the source works out the original language itself. */
+export interface TranslateStage { translate(req: { texts: string[]; targetLanguage: string; sourceLanguage?: string }, ctx: RunContext): Promise<{ texts: string[] }> }
 export interface ImageStage {
   create(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1' }, ctx: RunContext): Promise<{ image: Blob }>;
   estimate(): Estimate;

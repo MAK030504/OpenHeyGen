@@ -16,7 +16,7 @@ vi.mock('@openheygen/providers', async (load) => {
   const cloud: ProviderAdapter = {
     manifest: { id: 'cloud', name: 'Cloud', tagline: 'Test source.', location: 'remote', stages: ['translate'], worksInBrowser: true, dataSent: 'Everything.', credentials: [{ key: 'apiKey', label: 'API key', secret: true, required: true }] },
     check: async () => ({ ok: true, message: 'Works.' }),
-    translate: { translate: async ({ texts, targetLanguage }) => { if (targetLanguage === 'Thai') throw new Error('Thai is not possible.'); return { texts: texts.map((t) => `${targetLanguage}: ${t}`) }; } },
+    translate: { translate: async ({ texts, targetLanguage, sourceLanguage }) => { if (targetLanguage === 'Thai') throw new Error('Thai is not possible.'); return { texts: texts.map((t) => `${sourceLanguage ? `${sourceLanguage} to ` : ''}${targetLanguage}: ${t}`) }; } },
   };
   const providers = [...real.providers, cloud]; return { ...real, providers, getProvider: (id: string) => providers.find((p) => p.manifest.id === id) };
 });
@@ -66,6 +66,28 @@ test('several languages become several copies, and one that fails does not cost 
   await press('Create 2 translated copies');
   const copies = await until('two copies', async () => { const all = (await store.projects.list()).filter((p) => p.id !== original.id); return all.length === 2 && all; });
   expect(copies.map((p) => [p.title, p.scenes[0]!.script]).sort()).toEqual([['Tour (Dutch)', 'Dutch: Hello.'], ['Tour (Spanish)', 'Spanish: Hello.']]); await until('the projects page', () => location.hash === '#/projects');
+});
+
+test('the original language goes to the translation source, and can go back to being found', async () => {
+  localStorage.setItem('ov.settings', JSON.stringify({ sources: { translate: 'cloud' } })); sessionStorage.setItem('ov.keys.cloud', '{"apiKey":"k"}');
+  const original = await add('Tour'); await open(`translate?project=${original.id}`);
+  const pick = async (group: string, label: string) => click(await until(`${label} in ${group}`, () => [...document.querySelectorAll(`.tr-langs [role="${group}"] label`)].find((l) => l.textContent === label)?.querySelector('input')));
+  const translated = (text: string) => until(text, () => [...document.querySelectorAll('textarea')].some((t) => t.value === text));
+  const again = async () => { await press('Discard drafts'); await press('Discard all'); await press('Translate 1 scene'); };
+  await press('Translate to: Choose languages'); await pick('group', 'Spanish');
+  await press('Original language: Auto-detect'); await pick('radiogroup', 'Dutch'); await named('button', 'Original language: Dutch');
+  await press('Translate 1 scene'); await translated('Dutch to Spanish: Hello.');
+  await pick('radiogroup', 'Auto-detect'); await named('button', 'Original language: Auto-detect'); await again(); await translated('Spanish: Hello.');
+  await type(await until('the search', () => [...document.querySelectorAll('.tr-langs')].find((l) => l.querySelector('[role="radiogroup"]'))?.querySelector<HTMLInputElement>('input[type="search"]')), 'Frisian');
+  await press('Use "Frisian"'); await again(); await translated('Frisian to Spanish: Hello.');
+});
+
+test('translations from before the original language could be chosen are kept, and the choice survives a reload', async () => {
+  const project = await add('Tour'); const key = `ov.draft.translate.${project.id}`;
+  sessionStorage.setItem(key, JSON.stringify({ languages: ['Spanish'], includeLayers: false, revision: project.updatedAt, results: [{ language: 'Spanish', texts: ['Hola a mano.'] }] }));
+  sessionStorage.setItem(`ov.draft.translate-original.${project.id}`, JSON.stringify({ original: 'Dutch' }));
+  await open(`translate?project=${project.id}`); await named('button', 'Original language: Dutch');
+  await until('the old translation', () => [...document.querySelectorAll('textarea')].some((t) => t.value === 'Hola a mano.'));
 });
 
 test('a brand style becomes a system of its own', async () => {

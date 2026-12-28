@@ -26,6 +26,13 @@ it('translates in order and keeps blank scenes', async () => {
   const none = setup(answer({}));
   expect(await ai.translate!.translate({ texts: ['', ' '], targetLanguage: 'French' }, none.ctx)).toEqual({ texts: ['', ' '] }); expect(none.calls).toEqual([]);
 });
+it('names the original language only when it is given', async () => {
+  const system = async (sourceLanguage?: string) => {
+    const t = setup(answer({ texts: ['Salut'] })); await ai.translate!.translate({ texts: ['Hoi'], targetLanguage: 'French', ...(sourceLanguage && { sourceLanguage }) }, t.ctx);
+    return (t.calls[0]!.body as { messages: { content: string }[] }).messages[0]!.content;
+  };
+  expect(await system('Dutch')).toContain('list from Dutch into French.'); expect(await system()).toContain('list into French.');
+});
 it('reports a refusal and a cut-off answer', async () => {
   expect((await failure(ai.script!.write({ instruction: 'x' }, setup(answer(null, { refusal: 'No' })).ctx))).code).toBe('rejected');
   expect((await failure(ai.script!.write({ instruction: 'x' }, setup(answer('{"scenes":["a', {}, 'length')).ctx))).message).toMatch(/cut off/);

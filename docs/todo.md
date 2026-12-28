@@ -245,14 +245,6 @@ Fetches a video from an address you have the rights to, then translates it.
 - Has to run on your own computer
 - Start in [apps/web/src/pages/translate.tsx](../apps/web/src/pages/translate.tsx), id `translate-link`
 
-### Choose the original language
-
-Tells the translation source which language the video is in, for when guessing goes wrong.
-
-- Needs: A sourceLanguage field in the translate stage of the provider contract, passed on by every adapter.
-- Can run in the browser
-- Start in [packages/contracts/src/provider.ts](../packages/contracts/src/provider.ts), id `translate-source`
-
 ### Match the lips
 
 Changes the mouth in the picture so that it fits the new language.
