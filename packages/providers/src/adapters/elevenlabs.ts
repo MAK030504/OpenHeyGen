@@ -57,6 +57,7 @@ const voice: VoiceStage = {
         if (id) voices.push({
           id, name: textAt(v, 'name') ?? 'Unnamed voice', language: textAt(v, 'labels.language') ?? textAt(v, 'verified_languages.0.language'),
           gender: textAt(v, 'labels.gender'), description: textAt(v, 'description') ?? textAt(v, 'labels.accent'), previewUrl: textAt(v, 'preview_url'),
+          age: textAt(v, 'labels.age'), style: textAt(v, 'labels.descriptive'), use: textAt(v, 'labels.use_case'),
         });
       }
       token = at(reply, 'has_more') === true ? textAt(reply, 'next_page_token') ?? '' : '';

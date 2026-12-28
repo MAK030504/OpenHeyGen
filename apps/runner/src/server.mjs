@@ -63,7 +63,7 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
         talkingPhoto: { available: photoPlugin !== null, minSeconds: photoPlugin?.limits.minSeconds ?? 0, maxSeconds: photoPlugin?.limits.maxSeconds ?? 0, notice: notice(photoPlugin ? [photoPlugin] : []) },
       });
     },
-    'GET /v1/voices': (req, res) => json(res, 200, { voices: [...voices].map(([id, { voice: v }]) => ({ id, name: v.name, language: v.language, gender: v.gender })) }),
+    'GET /v1/voices': (req, res) => json(res, 200, { voices: [...voices].map(([id, { voice: v }]) => ({ id, name: v.name, language: v.language, gender: v.gender, age: v.age, style: v.style, use: v.use })) }),
 
     'POST /v1/voice': async (req, res) => {
       if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw bad('Send JSON.', 415);

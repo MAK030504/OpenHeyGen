@@ -110,6 +110,12 @@ test('checks voice requests', async (t) => {
   assert.equal((await s.animate()).status, 501);
 });
 
+test('passes on the details a plugin gives about a voice', async (t) => {
+  const v = await plugin(await tempDir(t), { id: 'v', stage: 'voice' }, '');
+  const s = await start(t, { plugins: [{ ...v, voices: [{ id: 'one', name: 'One', age: 'young', style: 'calm', use: 'news', other: 'x' }] }] });
+  assert.deepEqual((await s.call('GET', '/v1/voices')).json, { voices: [{ id: 'v:one', name: 'One', age: 'young', style: 'calm', use: 'news' }] });
+});
+
 test('a voice request that is abandoned stops the program', async (t) => {
   const root = await tempDir(t); const log = join(root, 'pid');
   const s = await start(t, { plugins: [await plugin(root, { id: 'v', stage: 'voice' }, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(log)}, String(process.pid)); setInterval(() => {}, 1000)`)] });
