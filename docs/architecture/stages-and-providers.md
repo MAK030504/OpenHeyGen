@@ -10,7 +10,7 @@ Read from public documents on 25 and 26 December 2026. Prices and limits change,
 | Local runner | Through a plugin, or macOS voices | Through a plugin | | | | Collects the same job |
 | ImagineArt | None in its public API | 1 to 60 seconds, 480p or 720p | | | Yes | Collects the same video job |
 | ElevenLabs | Yes, with word timing | | | | | Asks before sending again |
-| OpenAI, or a server like it | Yes | | Yes | Yes | | Asks before sending again |
+| OpenAI, or a server like it | Not from OpenAI itself | | Yes | Yes | | Asks before sending again |
 | fal | 42 voices from two models | Up to 60 seconds with the default model | | | | Collects the same job |
 
 ## Prices we found
@@ -28,7 +28,7 @@ One minute of talking photo at 720p is therefore about $2.16 with ImagineArt and
 
 - **ImagineArt** finished files can be fetched for 166 hours, so the app copies them at once. Jobs cannot be stopped once they start.
 - **fal's default model** ignores movement directions. The app says so and leaves them out.
-- **OpenAI** speech models `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` are reported to shut down on 6 January 2027. Several sources agree, but we could not confirm it on OpenAI's own page. Use another voice source.
+- **OpenAI** speech models `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` shut down on 6 January 2027, and their replacement does not run on `/audio/speech` ([OpenAI's list](https://developers.openai.com/api/docs/deprecations), read 28 December 2026). The app no longer uses OpenAI's own address for voices. Scripts and translation still work there, and compatible servers keep all three.
 - **Replicate** refuses calls from web pages, so it would need the runner. No adapter exists.
 - **Browser access.** ImagineArt, ElevenLabs, OpenAI and fal accepted a test request from a `github.io` address. ImagineArt's separate upload address could not be tested without a key.
 
