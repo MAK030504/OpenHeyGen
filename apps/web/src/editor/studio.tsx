@@ -53,7 +53,12 @@ function Workspace({ state }: { state: EditorState }) {
   const app = useApp(); const { store, toast } = app;
   const snap = useSyncExternalStore(state.subscribe, state.getSnapshot); const { project } = snap;
   const avatarList = useCollection('avatars'); const avatars = useMemo(() => avatarList ?? [], [avatarList]); const assets = useCollection('assets'); const kits = useCollection('brandKits');
-  const [{ tool, page }, setPanel] = useState<{ tool: ToolId | null; page: string | null }>({ tool: null, page: null }); const [head, setHead] = useState<ReactNode>(null); const [view, setView] = useState<View>('script'); const [generating, setGenerating] = useState(false);
+  const { query } = useRoute();
+  const [start] = useState(() => query.get('start'));
+  useEffect(() => {
+    if (start === 'audio' || start === 'captions') history.replaceState(history.state, '', '#/studio/' + project.id);
+  }, [start, project.id]);
+  const [{ tool, page }, setPanel] = useState<{ tool: ToolId | null; page: string | null }>({ tool: start === 'captions' ? 'captions' : null, page: null }); const [head, setHead] = useState<ReactNode>(null); const [view, setView] = useState<View>(start === 'captions' ? 'tools' : 'script'); const [generating, setGenerating] = useState(false);
   const live = useLiveProject(project); const images = useFrameImages(store, live, avatars);
   const timeline = useMemo(() => buildTimeline(live), [live]);
   const player = useRef<Player>(null);
@@ -121,11 +126,11 @@ function Workspace({ state }: { state: EditorState }) {
     {snap.conflict ? <ConflictBar /> : null}
     <nav className="ed-views" aria-label="Studio sections">{([['script', 'Script'], ['canvas', 'Canvas'], ['tools', 'Tools']] as const).map(([v, label]) =>
       <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); if (v === 'tools' && !tool) setPanel({ tool: 'avatar', page: null }); }}>{label}</button>)}</nav>
-    <div className={`ed-body ${tool ? 'with-panel' : ''}`}>
-      <ScriptPanel />
-      <main className="ed-centre"><Stage /><Strip /></main>
+    <main aria-labelledby="ed-project-title" className={`ed-body ${tool ? 'with-panel' : ''}`}>
+      <ScriptPanel addNarration={start === 'audio'} />
+      <div className="ed-centre"><Stage /><Strip /></div>
       <Tools head={head} />
-    </div>
+    </main>
     <GenerateModal open={generating} onClose={() => setGenerating(false)} generator={generator} />
   </div></EditorContext>;
 }

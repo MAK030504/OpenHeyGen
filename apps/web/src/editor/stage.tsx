@@ -1,12 +1,12 @@
 /** The canvas. Pixels come from drawFrame. Selection is a transparent layer on top. */
 import { FRAME_SIZE, type SceneElement, type TextElement } from '@openheygen/contracts';
-import { avatarBox, drawFrame, FRAME_FONT_FAMILY } from '@openheygen/studio-core';
+import { avatarBox, drawFrame, FRAME_FONT_FAMILY, layerTiming, visibleLayers } from '@openheygen/studio-core';
+import { MenuItem, Popover } from '@openheygen/ui-theme';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useEditor, usePlayer } from './context.tsx';
 import { clamp, fit, HANDLES, move, resize, type Box, type Handle } from './geometry.ts';
 import { percent } from './controls.tsx';
-import { MenuItem, Popover } from './menu.tsx';
 import { AVATAR } from './state.ts';
 import { AvatarToolbar, ElementToolbar } from './toolbar.tsx';
 
@@ -60,17 +60,20 @@ export function Stage() {
 
   const length = (timeline.sceneStarts[sceneIndex + 1] ?? timeline.duration) - (timeline.sceneStarts[sceneIndex] ?? 0);
   const at = length > 0 ? Math.max(0, time) / length : 0;
+  const preview = live.scenes[sceneIndex]!;
+  const selectionTiming = ed.element && layerTiming(preview, ed.element);
   // Selecting a layer that is not on screen yet moves the playhead to where it appears.
   useEffect(() => {
-    const e = ed.element; if (!e || e.hidden || playing) return;
-    if (at < e.from || (at >= e.to && e.to < 1)) player.seek(e.from * length + 0.001);
-  }, [ed.element?.id, ed.element?.from, ed.element?.to]);
+    if (!selectionTiming || ed.element?.hidden || playing) return;
+    const { from, to } = selectionTiming;
+    if (at < from || (at >= to && to < 1)) player.seek(from * length + 0.001);
+  }, [ed.element?.id, selectionTiming?.from, selectionTiming?.to]);
 
   const items = useMemo<Item[]>(() => {
     const a = avatarBox(scene.layout, frame);
     return [...(scene.avatarId ? [{ id: AVATAR, name: 'Avatar', element: null, box: { x: a.x / frame.width, y: a.y / frame.height, w: a.width / frame.width, h: a.height / frame.height } }] : []),
-      ...scene.elements.filter((e) => !e.hidden && at >= e.from && (at < e.to || e.to >= 1)).map((e) => ({ id: e.id, name: e.name, element: e, box: { x: e.x, y: e.y, w: e.w, h: e.h } }))];
-  }, [scene, frame, at]);
+      ...visibleLayers(preview, Math.max(0, time)).map((e) => ({ id: e.id, name: e.name, element: e, box: { x: e.x, y: e.y, w: e.w, h: e.h } }))];
+  }, [scene, frame, preview, time]);
 
   // item and scene are the ones from the start of a drag, so scaling does not build on itself.
   const place = (item: Item, box: Box, key?: string) => {
@@ -110,6 +113,9 @@ export function Stage() {
   };
   const selected = items.find((i) => i.id === ed.snap.elementId);
 
+  const dimensions = selected?.element && editing !== selected.id
+    ? Math.round(selected.box.w * frame.width) + ' x ' + Math.round(selected.box.h * frame.height)
+    : null;
   return <div className="ed-stage" onPointerDown={() => state.select(scene.id)}>
     <div className="ed-toolbar-row" onPointerDown={(e) => e.stopPropagation()}>{playing ? null : ed.element ? <ElementToolbar key={ed.element.id} element={ed.element} /> : selected && !selected.element ? <AvatarToolbar /> : null}</div>
     <div ref={area} className="ed-area" onScroll={(e) => { const el = e.currentTarget; centre.current = { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight }; }}>
@@ -117,18 +123,18 @@ export function Stage() {
         <canvas ref={canvas} width={frame.width} height={frame.height} role="img" aria-label={`Scene ${sceneIndex + 1}`} />
         {playing ? null : <div className="ed-overlay">
           {items.map((item) => <div key={item.id} role="button" tabIndex={0} aria-pressed={item === selected} aria-describedby="ed-canvas-help"
-            aria-label={item.element?.type === 'text' ? `Text: ${item.element.text || 'empty'}` : item.name} className={`ed-box ${item === selected ? 'on' : ''}`}
+            aria-label={(item.element?.type === 'text' ? `Text: ${item.element.text || 'empty'}` : item.name) + (item === selected && dimensions ? ', ' + dimensions : '')} className={`ed-box ${item === selected ? 'on' : ''}`}
             style={{ left: `${item.box.x * 100}%`, top: `${item.box.y * 100}%`, width: `${item.box.w * 100}%`, height: `${item.box.h * 100}%` }}
             onPointerDown={(e) => drag(e, item)} onFocus={(e) => { if (e.target === e.currentTarget) state.select(scene.id, item.id); }} onKeyDown={(e) => keys(e, item)}
             onDoubleClick={() => { if (item.element?.type === 'text') setEditing(item.id); else if (!item.element) ed.openTool('avatar'); }}>
             {editing === item.id && item.element?.type === 'text' ? <InlineText element={item.element} scale={size.width / frame.width} onDone={() => setEditing(null)} />
               : item === selected ? handlesFor(item, size.height).map((h) => <i key={h} className={`ed-handle ${h}`} onPointerDown={(e) => drag(e, item, h)} />) : null}
-            {item === selected && item.element && editing !== item.id ? <span className="ed-size" aria-hidden="true">{Math.round(item.box.w * frame.width)} x {Math.round(item.box.h * frame.height)}</span> : null}
           </div>)}
           {guides.x ? <i className="ed-guide x" /> : null}{guides.y ? <i className="ed-guide y" /> : null}
         </div>}
       </div>
     </div>
+    {!playing && dimensions ? <span className="ed-size" aria-hidden="true">{dimensions}</span> : null}
     <div className="ed-zoom" role="group" aria-label="Zoom" onPointerDown={(e) => e.stopPropagation()}>
       <button type="button" aria-label="Zoom out" title="Zoom out" disabled={shown <= MIN_ZOOM + 0.001} onClick={() => step(-1)}><Minus size={14} /></button>
       <Popover menu label={`Zoom, ${percent(shown)}`} className="ed-zoom-now" width={130} trigger={percent(shown)}>{(close) => <>
