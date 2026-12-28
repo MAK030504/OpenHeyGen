@@ -105,6 +105,7 @@ export function createClient(o: ClientOptions) {
       return api(path, { ...init, headers: { ...(init.headers as Record<string, string>), ...headers } }, (r) => r.json());
     },
     postForm: (path: string, body: FormData): Promise<unknown> => api(path, { method: 'POST', body }, (r) => r.json()),
+    postFormForBlob: (path: string, body: FormData, type: string) => api(path, { method: 'POST', body }, (r) => media(r, type)),
     postForBlob: (path: string, body: unknown, type: string) => api(path, asJson(body), (r) => media(r, type)),
     getBlob: (path: string, type: string) => send(o.base + path, authed({}), (r) => media(r, type), offline),
     /** Tells the vendor to stop. Runs after the user's signal has fired, so it must not use that signal. */

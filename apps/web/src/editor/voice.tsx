@@ -1,7 +1,7 @@
 /** Hearing and choosing voices. */
 import type { Scene, Voice, VoiceChoice } from '@openheygen/contracts';
 import type { BoundProvider } from '@openheygen/studio-core';
-import { Button, IconButton, Notice, Popover, Slider } from '@openheygen/ui-theme';
+import { Button, IconButton, Notice, Slider } from '@openheygen/ui-theme';
 import { AudioLines, Check, Pause, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SetupNotice, useVoices, voiceChoice } from '../pages/common/sources.tsx';
@@ -11,6 +11,7 @@ import { useApp } from '../services.tsx';
 import { useEditor } from './context.tsx';
 import { percent } from './controls.tsx';
 import { describeEstimate } from './generate.ts';
+import { Popover } from './menu.tsx';
 import { playSound, stopSound, usePlaying } from './sound.ts';
 
 const SAMPLE = 'Hello. This is how I sound when I read your script.';
@@ -27,7 +28,7 @@ const samples = new Map<string, Blob>();
 const sampleKey = (v: VoiceChoice, text: string) => JSON.stringify([v.providerId, v.voiceId, v.speed, text]);
 
 export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { scene: Scene; voice: VoiceChoice; source: BoundProvider | null; className?: string }) {
-  const { toast } = useApp();
+  const { toast } = useApp(); const size = className === 'ed-mini' ? 13 : 16;
   const text = sampleText(scene.script); const key = sampleKey(voice, text); const stage = source?.adapter.voice;
   const playing = usePlaying(key); const { run, busy, error, cancel } = useTask();
   if (!stage || !source) return null;
@@ -38,8 +39,8 @@ export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { s
     if (made) { samples.set(key, made.audio); close?.(); await play(made.audio); }
   };
   const saved = samples.get(key); const free = cost.usd === 0 && location !== 'remote';
-  if (saved || playing) return <button type="button" className={className} aria-label={playing ? 'Stop the sample' : `Play a sample of ${voice.name}`} title={playing ? 'Stop' : 'Play the sample again. No extra cost.'} onClick={() => (playing ? stopSound() : saved && void play(saved))}>{playing ? <Pause size={13} /> : <Play size={13} />}</button>;
-  return <Popover label={`Hear a sample of ${voice.name}`} title={`Hear this script in ${voice.name}. ${free ? 'Free.' : `Cost: ${describeEstimate(cost)}.`}`} className={className} width={250} trigger={<Play size={13} />}>
+  if (saved || playing) return <button type="button" className={className} aria-label={playing ? 'Stop the sample' : `Play a sample of ${voice.name}`} title={playing ? 'Stop' : 'Play the sample again. No extra cost.'} onClick={() => (playing ? stopSound() : saved && void play(saved))}>{playing ? <Pause size={size} /> : <Play size={size} />}</button>;
+  return <Popover label={`Hear a sample of ${voice.name}`} title={`Hear this script in ${voice.name}. ${free ? 'Free.' : `Cost: ${describeEstimate(cost)}.`}`} className={className} width={250} trigger={<Play size={size} />}>
     {(close) => <div className="ed-form">
       <p className="small">Sends {text.length} characters to {name}. Cost: {describeEstimate(cost)}. {cost.usd === null ? cost.note : ''}</p>
       {error ? <Notice tone="danger">{error}</Notice> : null}

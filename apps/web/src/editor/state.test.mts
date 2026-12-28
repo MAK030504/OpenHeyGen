@@ -94,6 +94,7 @@ describe('saving', () => {
     expect(current().conflict).toBe('newer');
     expect(rows.get('p')!.scenes[0]!.script).toBe('theirs');
   });
+
   it('does not overwrite a newer copy from another tab', async () => {
     const other = (await openProject(store, 'p'))!;
     other.updateScene('a', { script: 'theirs' }); await other.flush();
@@ -129,6 +130,7 @@ describe('geometry', () => {
     const b = resize(box, 'nw', 0.1, 0.1); expect(b.x + b.w).toBeCloseTo(0.6); expect(b.y + b.h).toBeCloseTo(0.4);
     expect(resize(box, 'e', -9, 0)).toMatchObject({ x: 0.2, w: 0.02 });
   });
+  it('keeps the shape at an edge too, around the middle of the other side', () => { const b = resize(box, 'e', 0.4, 0, true); expect(b.w / b.h).toBeCloseTo(2); expect(b.x).toBeCloseTo(box.x); expect(b.y + b.h / 2).toBeCloseTo(box.y + box.h / 2); });
   it('keeps the shape when asked', () => { const b = resize(box, 'se', 0.4, 0, true); expect(b.w / b.h).toBeCloseTo(2); });
 });
 

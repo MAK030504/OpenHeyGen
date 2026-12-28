@@ -18,7 +18,7 @@ export default function Trash() {
   const onward = (gone: Project[]) => { const list = shown ?? []; const left = list.filter((p) => !gone.includes(p)); const next = left[Math.min(list.findIndex((p) => gone.includes(p)), left.length - 1)]; keep(() => (next ? inItem(next.id) : null), () => document.querySelector<HTMLElement>('main .empty a, main input')); };
   const restore = (p: Project) => task.run(async () => { onward([p]); await patchProjects(store, [p.id], { trashedAt: null }); toast(`Restored "${p.title}"`); });
   const remove = (list: Project[]) => task.run(async () => { setAsking(null); onward(list); await deleteForEver(store, list.map((p) => p.id)); toast(`Deleted ${plural(list.length, 'project')}`); });
-  return <Page title="Trash" className="pg-lib" back={{ href: '#/projects', label: 'Back to projects' }}
+  return <Page title="Trash" className="pg-lib pg-wide" back={{ href: '#/projects', label: 'Back to projects' }}
     beside={trashed?.length ? <><SearchBox label="Search the trash" value={query} onChange={setQuery} /><Button variant="danger" disabled={task.busy} onClick={() => setAsking(trashed)}><Trash2 size={16} aria-hidden="true" />Empty the trash</Button></> : undefined}>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {!shown || !trashed ? <Loading /> : !trashed.length ? <EmptyState icon={<Trash2 />} title="The trash is empty" action={<a className="btn" href="#/projects">Go to projects</a>}>Projects you move to the trash wait here until you delete them yourself.</EmptyState>
@@ -26,7 +26,7 @@ export default function Trash() {
         : <ul className="lc-grid">{shown.map((p) => <ProjectCard key={p.id} project={p} openable={false} meta={`Moved here ${relativeTime(p.trashedAt!)}`}>
           <div className="lc-foot"><Button disabled={task.busy} aria-label={`Restore ${p.title}`} onClick={() => void restore(p)}><RotateCcw size={15} aria-hidden="true" />Restore</Button><Button variant="danger" disabled={task.busy} aria-label={`Delete ${p.title} for ever`} onClick={() => setAsking([p])}>Delete</Button></div></ProjectCard>)}</ul>}
     <Modal title="Delete for ever?" open={asking !== null} onClose={() => setAsking(null)} width={460}>{asking ? <>
-      <p>{asking.length === 1 ? `"${asking[0]!.title}"` : `All ${plural(asking.length, 'project')} in the trash`} and the voices, scenes and pictures that nothing else uses will be deleted from this browser. This cannot be undone.</p><p className="muted">Videos you exported stay in Exported videos.</p>
+      <p>{asking.length === 1 ? `"${asking[0]!.title}"` : `All ${plural(asking.length, 'project')} in the trash`} and the voices, scenes and pictures that nothing else uses will be deleted from this browser. This cannot be undone.</p><p className="muted">Videos you exported stay in Exported Videos.</p>
       <div className="pg-row"><Button variant="danger" onClick={() => void remove(asking)}>Delete for ever</Button><Button onClick={() => setAsking(null)}>Keep</Button></div></> : null}</Modal>
   </Page>;
 }

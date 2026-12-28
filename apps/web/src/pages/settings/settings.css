@@ -1,3 +1,8 @@
 /* The same outer frame as the other library pages: title 36/40 and one 992 wide column. */
-.sh-app[data-page='settings'] .pg { --page-max: 992px; } [data-page='settings'] .pg-head h1 { font-size: 36px; line-height: 40px; font-weight: 800; }
+.sh-app[data-page='settings'] .pg { --page-max: 992px; } [data-page='settings'] .pg-head h1 { font-size: 36px; line-height: 40px; font-family: var(--font-display); font-weight: 900; letter-spacing: var(--display-spacing); word-spacing: 0; }
 @media (max-width: 799px) { [data-page='settings'] .pg-head h1 { font-size: 24px; line-height: 36px; } }
+[data-page='settings'] .pg > .small > a { white-space: nowrap; }
+.pg-runner, .pg-model { min-width: 0; overflow-wrap: anywhere; }
+.pg-model { display: grid; gap: 9px; justify-items: start; padding: 16px; background: var(--surface-2); border-radius: var(--r-l); }
+.pg-model [role='status'], .pg-model progress { display: block; width: 100%; accent-color: var(--accent); }
+.pg-runner code { white-space: normal; }

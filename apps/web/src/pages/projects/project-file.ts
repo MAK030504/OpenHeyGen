@@ -25,7 +25,7 @@ function withoutMissing({ folderId: _folder, trashedAt: _trashed, ...p }: Projec
   return { ...p, brandKitId: null, music: p.music && has(p.music.assetId) ? p.music : null, scenes: p.scenes.map((s) => ({
     ...s, avatarId: s.avatarId && avatarIds.has(s.avatarId) ? s.avatarId : null, audioAssetId: s.audioAssetId && has(s.audioAssetId) ? s.audioAssetId : null,
     background: s.background.kind === 'image' && !has(s.background.assetId) ? { kind: 'color', color: '#ffffff' } : s.background,
-    elements: s.elements.filter((e) => e.type !== 'image' || has(e.assetId)),
+    elements: s.elements.filter((e) => e.type !== 'image' || has(e.assetId)).map(e => e.type === 'image' && e.clipAssetId && !has(e.clipAssetId) ? { ...e, clipAssetId:null } : e),
     take: s.take?.segments.every((t) => has(t.audioAssetId) && (!t.videoAssetId || has(t.videoAssetId))) ? s.take : null,
   })) };
 }
@@ -67,6 +67,16 @@ function readBackground(v: unknown, at: string): Background {
   const b = obj(v, at);
   return oneOf(b.kind, at, ['color', 'image'] as const) === 'color' ? { kind: 'color', color: color(b.color, at) } : { kind: 'image', assetId: id(b.assetId, at) };
 }
+function readEffects(e: Obj, at: string) {
+  const choices = ['none','fade','rise','slide','grow'] as const;
+  return {
+    ...(e.opacity === undefined ? {} : { opacity: num(e.opacity, at, 0, 1) }),
+    ...(e.zoom === undefined ? {} : { zoom: bool(e.zoom, at) }),
+    ...(e.enter === undefined ? {} : { enter: oneOf(e.enter, at, choices) }),
+    ...(e.exit === undefined ? {} : { exit: oneOf(e.exit, at, choices) }),
+    ...(e.transitionMs === undefined ? {} : { transitionMs: num(e.transitionMs, at, 100, 2000) }),
+  };
+}
 function readCue(v: unknown, at: string): LayerCue {
   const cue = obj(v, at);
   const anchor = (value: unknown) => {
@@ -82,8 +92,8 @@ function readElement(v: unknown, at: string): SceneElement {
   const e = obj(v, at);
   const base = {
     id: id(e.id, at), name: str(e.name, at), x: num(e.x, at, -10, 10), y: num(e.y, at, -10, 10), w: num(e.w, at, 0, 20), h: num(e.h, at, 0, 20),
-    from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
-    ...(e.cue === undefined ? {} : { cue: readCue(e.cue, `${at} cue`) }),
+    ...(e.cue === undefined ? {} : { cue: readCue(e.cue, at) }),
+    ...readEffects(e, at), from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
   };
   switch (oneOf(e.type, at, ['text', 'shape', 'image'] as const)) {
     case 'text': return {
@@ -91,7 +101,7 @@ function readElement(v: unknown, at: string): SceneElement {
       align: oneOf(e.align, at, ['left', 'center', 'right'] as const), ...(e.background === undefined ? {} : { background: color(e.background, at) }),
     };
     case 'shape': return { ...base, type: 'shape', shape: oneOf(e.shape, at, ['rect', 'circle', 'line'] as const), color: color(e.color, at) };
-    case 'image': return { ...base, type: 'image', assetId: id(e.assetId, at) };
+    case 'image': return { ...base, type: 'image', assetId: id(e.assetId, at), ...(e.clipAssetId != null ? {clipAssetId:id(e.clipAssetId,at)} : {}) };
   }
 }
 function readVoice(v: unknown, at: string): VoiceChoice {
@@ -105,16 +115,31 @@ function readTake(v: unknown, at: string): SceneTake {
     inputHash: str(t.inputHash, at), durationSec: num(t.durationSec, at, 0, DAY), createdAt: num(t.createdAt, at, 0, 1e14), talkingPhotoProviderId: maybe(t.talkingPhotoProviderId, (x) => str(x, at)),
     ...(t.redo === undefined ? {} : { redo: str(t.redo, at, 100) }), ...(t.ignoresMotion === undefined ? {} : { ignoresMotion: bool(t.ignoresMotion, at) }),
     segments: list(t.segments, at, 2000, (x) => { const s = obj(x, at); return { audioAssetId: id(s.audioAssetId, at), videoAssetId: maybe(s.videoAssetId, (y) => id(y, at)), durationSec: num(s.durationSec, at, 0, DAY) }; }),
-    words: list(t.words, at, 100_000, (x) => { const w = obj(x, at); return { text: str(w.text, at, 1000), start: num(w.start, at, 0, DAY), end: num(w.end, at, 0, DAY) }; }),
     ...(t.wordTiming === undefined ? {} : { wordTiming: oneOf(t.wordTiming, at, ['provider', 'estimated', 'mixed'] as const) }),
+    words: list(t.words, at, 100_000, (x) => { const w = obj(x, at); return { text: str(w.text, at, 1000), start: num(w.start, at, 0, DAY), end: num(w.end, at, 0, DAY) }; }),
   };
 }
 function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
+  const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
   const scene: Scene = {
+    ...(s.language !== undefined && { language: str(s.language, at, 120) }),
+    ...(s.waitForClick !== undefined && { waitForClick: bool(s.waitForClick, at) }),
+    ...(quiz && { quiz: {
+      question: str(quiz.question, at, 240), explanation: str(quiz.explanation, at, 600),
+      answers: list(quiz.answers, at, 12, x => {
+        const answer = obj(x, at);
+        return { label: str(answer.label, at, 160), correct: bool(answer.correct, at) };
+      }),
+    } }),
+    ...(s.interactions !== undefined && { interactions: list(s.interactions, at, 20, (x) => {
+      const action = obj(x,at);
+      return { label:str(action.label,at,80), target:id(action.target,at), question:str(action.question ?? '',at,240),
+        ...(action.url !== undefined && { url: str(action.url, at, 2048) }) };
+    }) }),
     id: id(s.id, at), script: str(s.script, at, 200_000), avatarId: maybe(s.avatarId, (x) => id(x, at)), voice: maybe(s.voice, (x) => readVoice(x, `${at} voice`)),
     audioAssetId: maybe(s.audioAssetId, (x) => id(x, at)), motionPrompt: str(s.motionPrompt, at, 10_000), background: readBackground(s.background, `${at} background`),
-    layout: { mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },
+    layout: { ...readEffects(l, at), mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },
     elements: list(s.elements, `${at} element`, 1000, readElement), take: maybe(s.take, (x) => readTake(x, `${at} take`)),
   };
   for (const { cue } of scene.elements) {
@@ -159,7 +184,7 @@ export function parseProjectFile(text: string): ProjectFile {
   project.scenes.forEach((s, i) => {
     const at = `scene ${i + 1} media`;
     need(s.audioAssetId, 'audio', at); if (s.background.kind === 'image') need(s.background.assetId, 'image', at);
-    s.elements.forEach((e) => { if (e.type === 'image') need(e.assetId, 'image', at); });
+    s.elements.forEach((e) => { if (e.type === 'image') { need(e.assetId, 'image', at); need(e.clipAssetId, 'video', at); } });
     s.take?.segments.forEach((t) => { need(t.audioAssetId, 'audio', at); need(t.videoAssetId, 'video', at); });
     if (s.avatarId && !people.has(s.avatarId)) throw damaged(`scene ${i + 1} avatar is missing`);
   });
@@ -209,7 +234,7 @@ export async function importProject(store: StudioStore, text: string): Promise<{
     const scenes = await Promise.all(file.project.scenes.map((s) => rehash(s, {
       ...s, avatarId: s.avatarId && (avatarIds.get(s.avatarId) ?? null), audioAssetId: s.audioAssetId && asset(s.audioAssetId),
       background: s.background.kind === 'image' ? { kind: 'image', assetId: asset(s.background.assetId) } : s.background,
-      elements: s.elements.map((e) => (e.type === 'image' ? { ...e, assetId: asset(e.assetId) } : e)),
+      elements: s.elements.map((e) => (e.type === 'image' ? { ...e, assetId: asset(e.assetId), ...(e.clipAssetId && { clipAssetId: asset(e.clipAssetId) }) } : e)),
       take: s.take && { ...s.take, segments: s.take.segments.map((t) => ({ ...t, audioAssetId: asset(t.audioAssetId), videoAssetId: t.videoAssetId && asset(t.videoAssetId) })) },
     })));
     const project: Project = { ...file.project, id: crypto.randomUUID(), scenes, music: file.project.music && { ...file.project.music, assetId: asset(file.project.music.assetId) }, updatedAt: Date.now() };

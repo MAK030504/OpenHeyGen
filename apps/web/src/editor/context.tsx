@@ -23,9 +23,9 @@ export function useEditor(): Editor { const v = useContext(EditorContext); if (!
 export function usePlayer<T>(player: Player, pick: (s: PlayerSnapshot) => T): T { return useSyncExternalStore(player.subscribe, () => pick(player.getSnapshot())); }
 
 /** Shown at the top of the open panel in place of the tool's name. */
-export function usePanelHead(title: string | null): void {
+export function usePanelHead(title: string | null, detail?: string): void {
   const { setHead } = useEditor();
-  useLayoutEffect(() => { setHead(title && <span>{title}</span>); return () => setHead(null); }, [setHead, title]);
+  useLayoutEffect(() => { setHead(title && <span>{title}{detail ? <small> {detail}</small> : null}</span>); return () => setHead(null); }, [setHead, title, detail]);
 }
 
 /** Only ever the source the user chose. A project file can name any source, so its scripts must not follow it there. */

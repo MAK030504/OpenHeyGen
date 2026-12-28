@@ -7,7 +7,10 @@ export async function sha256(data: string | ArrayBuffer): Promise<string> {
 export async function hashBlob(blob: Blob): Promise<string> { return sha256(await blob.arrayBuffer()); }
 
 /** The words that are spoken, without differences nobody can hear. */
-export const spokenText = (scene: Scene): string => scene.script.replace(/\r\n?/g, '\n').trim();
+type Pronouncer = (text:string,language?:string)=>string;
+let pronounce:Pronouncer=(text)=>text;
+export function setPronouncer(apply:Pronouncer){pronounce=apply;}
+export const spokenText = (scene: Scene): string => pronounce(scene.script,scene.language).replace(/\r\n?/g, '\n').trim();
 
 /**
  * Covers only what a provider receives. Layout, elements, background, volume and names are applied while drawing

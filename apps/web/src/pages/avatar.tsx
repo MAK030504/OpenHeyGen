@@ -14,8 +14,8 @@ export default function AvatarPage() {
   return <div className="av">
     <h1>What should your avatar say?</h1>
     <Composer />
-    <section><header><h2>Recent creations</h2><a href="#/projects">All projects<ChevronRight size={14} aria-hidden="true" /></a></header>
+    <section><header><h2>Recent Creations</h2><a href="#/projects">All Projects<ChevronRight size={14} aria-hidden="true" /></a></header>
       <div className="av-recent">{!recent ? <Loading /> : recent.length ? <ul>{recent.map((p) => <RecentCard key={p.id} project={p} />)}</ul>
-        : <div className="av-none"><EmptyArt /><b>No projects here yet</b><p>Videos you start above are kept here, in this browser.</p></div>}</div></section>
+        : <div className="av-none"><EmptyArt /><b>No projects here yet</b><p>Videos you start above are all kept here, in this browser, on this device</p></div>}</div></section>
   </div>;
 }

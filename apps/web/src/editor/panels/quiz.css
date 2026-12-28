@@ -1,0 +1,9 @@
+.ed-quiz,.ed-trial { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); }
+.ed-quiz { padding:14px; border:1px solid var(--line); border-radius:16px; }
+.ed-quiz .ed-row { display:flex; flex-wrap:nowrap; justify-content:space-between; }
+.ed-quiz .input { min-width:0; }
+.ed-quiz input[type=checkbox], .ed-trial input { flex:none; accent-color:var(--accent); width:18px; height:18px; margin:0; }
+.ed-trial { overflow-wrap:anywhere; text-align:center; }
+.ed-trial .ed-thumb { max-height:34dvh; width:100%; object-fit:contain; border-radius:15px; }
+.ed-trial label { display:flex; align-items:center; text-align:left; background:var(--surface-2); border-radius:12px; padding:12px; gap:10px; }
+.ed-trial .btn { white-space:normal; }

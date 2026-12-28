@@ -1,18 +1,19 @@
 /** Notes for the people making the video. They stay in the project and are never drawn, spoken or sent to an AI source. */
 import { NOTE_LIMIT, type SceneNote } from '@openheygen/contracts';
-import { Button, Popover } from '@openheygen/ui-theme';
-import { StickyNote, Trash2 } from 'lucide-react';
+import { Button } from '@openheygen/ui-theme';
+import { BookA, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../services.tsx';
 import { useEditor } from './context.tsx';
+import { Popover } from './menu.tsx';
 
 export function NotesButton() {
-  const { project } = useEditor(); const open = project.notes?.filter((n) => !n.done).length ?? 0;
-  return <Popover label={open ? `Notes, ${open} open` : 'Notes'} className="ed-mini" width={320} trigger={<><StickyNote size={16} />{open ? <span className="ed-count" aria-hidden="true">{open > 99 ? '99+' : open}</span> : null}</>}>{() => <Notes />}</Popover>;
+  const { project } = useEditor(); const open = project.notes?.filter((n) => !n.author && !n.done).length ?? 0;
+  return <Popover label={open ? `Notes, ${open} open` : 'Notes'} className="ed-mini" width={320} trigger={<><BookA size={17} />{open ? <span className="ed-count" aria-hidden="true">{open > 99 ? '99+' : open}</span> : null}</>}>{() => <Notes />}</Popover>;
 }
 function Notes() {
   const { state, project, scene, sceneIndex } = useEditor(); const { toast } = useApp(); const [text, setText] = useState('');
-  const notes = project.notes ?? []; const full = notes.length >= NOTE_LIMIT.count;
+  const notes = project.notes?.filter((n) => !n.author) ?? []; const full = (project.notes?.length ?? 0) >= NOTE_LIMIT.count;
   const add = () => { if (!text.trim() || full) return; state.setNotes((all) => [...all, { id: crypto.randomUUID(), sceneId: scene.id, text: text.trim(), createdAt: Date.now(), done: false }]); setText(''); };
   return <div className="ed-form">
     <h3>Notes</h3>

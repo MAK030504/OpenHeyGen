@@ -44,7 +44,48 @@ function toBlob(base64: string): Blob | undefined {
   try { return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'audio/mpeg' }); } catch { return undefined; }
 }
 
+function requireOwnRecording(c: Client, file: File, confirmed: boolean) {
+  if (confirmed !== true) throw c.fail('invalid-input', 'Confirm that this is your own voice first.');
+  if (!file.size || file.size > 25 * 1024 * 1024 || !file.type.startsWith('audio/')) throw c.fail('invalid-input', 'Choose an audio file up to 25 MB.');
+}
+
 const voice: VoiceStage = {
+  lab: {
+    version: 1,
+    async design(description, ctx) {
+      const c = connect(ctx);
+      if (description.trim().length < 20 || description.length > 1000) throw c.fail('invalid-input', 'Use 20 to 1,000 characters.');
+      const response = await submit(ctx, ID, NAME, () => c.post('/v1/text-to-voice/design', { voice_description: description, auto_generate_text: true }));
+      const rows = at(response, 'previews');
+      if (!Array.isArray(rows) || !rows.length) throw c.fail('unknown', 'No voice previews returned.');
+      return rows.map((row: unknown) => {
+        const audio = toBlob(c.need(row,'audio_base_64'));
+        if (!audio?.size) throw c.fail('unknown', 'Invalid voice preview.');
+        return { id: c.need(row,'generated_voice_id'), audio };
+      });
+    },
+    async save({name,description,previewId}, ctx) {
+      const c = connect(ctx);
+      const response = await submit(ctx, ID, NAME, () => c.post('/v1/text-to-voice', { voice_name:name, voice_description:description, generated_voice_id:previewId }));
+      return c.need(response, 'voice_id');
+    },
+    async clone({file,name,confirmedOwnVoice}, ctx) {
+      const c = connect(ctx);
+      requireOwnRecording(c, file, confirmedOwnVoice);
+      if (!name.trim()) throw c.fail('invalid-input', 'Give the voice a name.');
+      const form = new FormData();
+      form.append('files', file); form.append('name', name);
+      const response = await submit(ctx, ID, NAME, () => c.postForm('/v1/voices/add', form));
+      return { id:c.need(response,'voice_id'), requiresVerification:at(response,'requires_verification') === true };
+    },
+    async convert({file,voiceId,confirmedOwnVoice}, ctx) {
+      const c = connect(ctx);
+      requireOwnRecording(c, file, confirmedOwnVoice);
+      const form = new FormData();
+      form.append('audio', file); form.append('model_id','eleven_multilingual_sts_v2');
+      return submit(ctx, ID, NAME, () => c.postFormForBlob('/v1/voice-changer/' + encodeURIComponent(voiceId) + '?output_format=mp3_44100_128',form,'audio/mpeg'));
+    },
+  },
   maxChars: MAX_CHARS, speed: { min: 0.7, max: 1.2 },
   async listVoices(ctx) {
     const c = connect(ctx); const voices: Voice[] = []; let token = '';
@@ -56,7 +97,7 @@ const voice: VoiceStage = {
         const id = textAt(v, 'voice_id');
         if (id) voices.push({
           id, name: textAt(v, 'name') ?? 'Unnamed voice', language: textAt(v, 'labels.language') ?? textAt(v, 'verified_languages.0.language'),
-          gender: textAt(v, 'labels.gender'), description: textAt(v, 'description') ?? textAt(v, 'labels.accent'), previewUrl: textAt(v, 'preview_url'),
+          age: textAt(v, 'labels.age'), style: textAt(v,'labels.description'), use: textAt(v,'labels.use_case'), gender: textAt(v, 'labels.gender'), description: textAt(v, 'description') ?? textAt(v, 'labels.accent'), previewUrl: textAt(v, 'preview_url'),
         });
       }
       token = at(reply, 'has_more') === true ? textAt(reply, 'next_page_token') ?? '' : '';
@@ -90,10 +131,10 @@ export const elevenlabs: ProviderAdapter = {
     id: ID, name: NAME, location: 'remote', stages: ['voice'], worksInBrowser: true,
     tagline: 'Natural voices with word timing for captions, including voices you cloned there.',
     credentials: [
-      { key: 'apiKey', label: 'API key', secret: true, required: true, help: 'Allow only text to speech and reading voices, and set a credit limit.' },
+      { key: 'apiKey', label: 'API key', secret: true, required: true, help: 'Allow text to speech and reading voices. Enable voice creation or conversion only for the tools you use. Set a credit limit.' },
       { key: 'model', label: 'Model', secret: false, required: false, defaultValue: MODEL, placeholder: MODEL, help: 'Version 3 and 4 models cannot change speed.' },
     ],
-    dataSent: 'Your script and the chosen voice go to ElevenLabs. Photos are not sent.',
+    dataSent: 'Your script and the chosen voice go to ElevenLabs. Voice tools also send the selected audio or voice description when you confirm. Photos are not sent.',
     keyUrl: 'https://elevenlabs.io/app/settings/api-keys', docsUrl: 'https://elevenlabs.io/docs/api-reference/introduction',
   },
   check: (ctx) => checked(async () => { await connect(ctx).get('/v2/voices?page_size=1&include_total_count=false'); return 'The key works. This does not check your credits.'; }),

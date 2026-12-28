@@ -75,7 +75,6 @@ async function createAvatar(): Promise<void> {
   await press('Save avatar');
 }
 
-// These two flows load several pages and render a take. Each step still has its own limit in until().
 test('first visit: photo, consent, script, recording and a finished scene, with no AI source', async () => {
   await open('avatars?new=1'); await createAvatar();
   await press('New video with Ada');
@@ -95,7 +94,7 @@ test('first visit: photo, consent, script, recording and a finished scene, with 
   expect(scene.take).toMatchObject({ talkingPhotoProviderId: 'still-photo', durationSec: 6, segments: [{ audioAssetId: scene.audioAssetId, videoAssetId: null }] });
   expect(scene.take!.words.map((w) => w.text).join(' ')).toBe('Hello there. This is my first video.');
   expect(fake.spoken).toEqual([]); expect(fake.animated).toEqual([]);
-}, 15_000);
+});
 
 test('a key entered in AI sources lasts for the tab, then makes a long script in parts that fit', async () => {
   await open('settings?stage=voice');
@@ -123,15 +122,15 @@ test('a key entered in AI sources lasts for the tab, then makes a long script in
   const calls = fake.spoken.length; await press('Make scene 1 again');
   const second = await until('a new take', async () => { const t = (await project()).scenes[0]!.take!; return t.createdAt !== first.createdAt && t; });
   expect(fake.spoken).toHaveLength(calls * 2); expect(second.inputHash).toBe(first.inputHash); expect(second.segments).not.toEqual(first.segments);
-}, 15_000);
+});
 
 test('a template becomes a project, and the studio shortcut translates that project', async () => {
   localStorage.setItem('ov.settings', JSON.stringify({ sources: { translate: 'cloud' } })); sessionStorage.setItem('ov.keys.cloud', '{"apiKey":"k"}');
-  await open('templates'); await press(/^Open the template Quick update, /); await press('Use template');
+  await open('templates'); await press('See Recommended'); await press('Open the template Quick update'); await press('Use template');
   await one('textarea.ed-text'); const original = await project(); expect(original.scenes).toHaveLength(3);
   await press('Project menu'); await press('Make a translated copy');
   await named('[aria-label="Chosen project"] h2', 'Quick update'); expect(location.hash).toBe(`#/translate?project=${original.id}`);
-  await press('Translate to: Choose languages'); await click(await until('Spanish in the list', () => [...document.querySelectorAll('.tr-langs label')].find((l) => l.textContent === 'Spanish')?.querySelector('input'))); await press('Translate 3 scenes'); await press('Create translated copy');
+  await press('Translate to: Choose languages'); await click(await until('Spanish in the list', () => [...document.querySelectorAll('.tr-langs label')].find((l) => l.textContent === 'Spanish')?.querySelector('input'))); vi.spyOn(window,'confirm').mockReturnValueOnce(true); await press('Translate 3 scenes'); await press('Create translated copy');
   const copy = await until('the copy', async () => (await store.projects.list()).find((p) => p.id !== original.id));
   expect(copy.title).toBe('Quick update (Spanish)'); expect(copy.scenes.map((s) => s.script)).toEqual(original.scenes.map((s) => `Spanish: ${s.script}`));
   expect(copy.scenes.every((s) => !s.take)).toBe(true); expect(copy.scenes[0]!.elements.map((e) => e.type)).toEqual(original.scenes[0]!.elements.map((e) => e.type));

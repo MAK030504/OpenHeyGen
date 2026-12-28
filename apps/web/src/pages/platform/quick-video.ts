@@ -1,0 +1,132 @@
+import type { Aspect, Consent } from '@openheygen/contracts';
+import type { StudioStore } from '@openheygen/studio-core';
+import { movie } from '../../modules/common/convert.ts';
+import type { Media } from '../../modules/common/files.tsx';
+import { cleanPicture } from '../common/photo.ts';
+import { draftProject, openNew } from '../common/projects.ts';
+import { applyStyle } from '../agent/style.ts';
+
+export type Recording = { file: File; buffer: AudioBuffer; peaks: number[] };
+export const movements = ['Still', 'Push in', 'Pull back', 'Pan right'];
+export interface VideoOptions {
+  aspect: Aspect;
+  title: string;
+  motion: string;
+  seconds: number;
+  recording?: Recording;
+  picture?: Media;
+  waveform: boolean;
+  consent: Consent | null;
+}
+export function waveform(samples: Float32Array, count = 80) {
+  let loudest = 0;
+  const bars = Array.from({ length: count }, (_, i) => {
+    let peak = 0;
+    for (let j = Math.floor((i * samples.length) / count); j < Math.floor(((i + 1) * samples.length) / count); j++)
+      peak = Math.max(peak, Math.abs(samples[j]!));
+    loudest = Math.max(loudest, peak);
+    return peak;
+  });
+  return bars.map((v) => (loudest ? v / loudest : 0));
+}
+export async function recordingFrom(file: File) {
+  if (file.size > 50 * 1024 ** 2) throw Error('Choose a recording up to 50 MB.');
+  const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await file.arrayBuffer()).catch(() => {
+    throw Error('Cannot read this recording. Try WAV, MP3 or M4A.');
+  });
+  if (!buffer.duration || buffer.duration > 600) throw Error('Choose a recording up to ten minutes.');
+  return { file, buffer, peaks: waveform(buffer.getChannelData(0)) };
+}
+export function path(w: number, h: number, pw: number, ph: number, move: string, t: number) {
+  const zoom = move === 'Push in' ? t : move === 'Pull back' ? 1 - t : move === 'Pan right' ? 1 : 0;
+  const scale = Math.max(w / pw, h / ph) * (1 + zoom * 0.16);
+  return [(w - pw * scale) * (move === 'Pan right' ? t : 0.5), (h - ph * scale) / 2, pw * scale, ph * scale] as const;
+}
+export function dimensions(aspect: Aspect) {
+  return { width: aspect === '16:9' ? 1280 : 720, height: aspect === '9:16' ? 1280 : 720 };
+}
+export function drawFrame(ctx: CanvasRenderingContext2D, v: VideoOptions, t: number, picture?: ImageBitmap) {
+  const { width: w, height: h } = ctx.canvas;
+  ctx.save();
+  if (picture) ctx.drawImage(picture, ...path(w, h, picture.width, picture.height, v.motion, t));
+  else {
+    const fill = ctx.createLinearGradient(0, 0, w, h);
+    fill.addColorStop(0, '#032731');
+    fill.addColorStop(0.55, '#0c4358');
+    fill.addColorStop(1, '#462789');
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (v.title.trim()) {
+    const size = Math.min(w, h) * 0.069;
+    ctx.font = 'bold ' + size + 'px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'white';
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = '#000b';
+    ctx.fillText(v.title.trim(), w / 2, v.recording && v.waveform ? h * 0.43 : h * 0.79, w * 0.88);
+    ctx.shadowBlur = 0;
+  }
+  if (v.recording && v.waveform) {
+    const bars = v.recording.peaks;
+    const step = (w * 0.77) / bars.length;
+    bars.forEach((v, i) => {
+      const height = Math.max(4, v * h * 0.22);
+      ctx.fillStyle = i / bars.length <= t ? '#58e8f8' : '#ffffffba';
+      ctx.fillRect(0.115 * w + i * step, h * 0.63 - height / 2, step * 0.67, height);
+    });
+  }
+  ctx.restore();
+}
+function check(v: VideoOptions) {
+  if (v.recording && !v.consent) throw Error('Confirm permission for the recording.');
+  if (!v.recording && !v.picture) throw Error('Choose a picture or a recording.');
+}
+export async function renderQuick(v: VideoOptions, mp4: boolean, signal: AbortSignal, tick: (n: number) => void) {
+  check(v);
+  const { width, height } = dimensions(v.aspect);
+  const photo = v.picture ? await createImageBitmap(v.picture.blob) : undefined;
+  try {
+    signal.throwIfAborted();
+    return await movie(
+      width,
+      height,
+      v.recording?.buffer.duration ?? v.seconds,
+      (ctx, t) => drawFrame(ctx, v, t, photo),
+      signal,
+      tick,
+      { audio: v.recording?.buffer, mp4 },
+    );
+  } finally {
+    photo?.close();
+  }
+}
+export async function editSources(store: StudioStore, v: VideoOptions, signal: AbortSignal) {
+  check(v);
+  const title = v.title.trim() || v.picture?.name || v.recording!.file.name;
+  const project = draftProject({ title, aspect: v.aspect });
+  const scene = project.scenes[0]!;
+  const created: string[] = [];
+  try {
+    if (v.picture) {
+      const blob = await cleanPicture(v.picture.blob);
+      signal.throwIfAborted();
+      const asset = await store.addAsset({ kind: 'image', blob, name: v.picture.name });
+      created.push(asset.id);
+      scene.background = { kind: 'image', assetId: asset.id };
+    } else scene.background = { kind: 'color', color: '#0c4358' };
+    if (v.title.trim()) applyStyle(project, { intro: 'Quiet frame' }, false);
+    if (v.recording && v.consent) {
+      signal.throwIfAborted();
+      const asset = await store.addAsset({ kind: 'audio', blob: v.recording.file, name: v.recording.file.name });
+      created.push(asset.id);
+      await store.assets.put({ ...asset, consent: v.consent });
+      scene.audioAssetId = asset.id;
+    }
+    signal.throwIfAborted();
+    await openNew(store, project);
+  } catch (e) {
+    await Promise.allSettled(created.map((id) => store.assets.remove(id)));
+    throw e;
+  }
+}

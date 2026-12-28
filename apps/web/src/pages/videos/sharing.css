@@ -1,0 +1,10 @@
+.ov-stack { display: grid; min-width: 0; gap: 14px; overflow-wrap: anywhere; margin-block: 12px; }
+.ov-stack :is(textarea, input,select), .ov-field { max-width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--surface); font: inherit; }
+.ov-stack .pg-row { flex-wrap: wrap; }
+.ov-stack .pg-row input { flex: 1; }
+.ov-stack [aria-pressed=true], .wa-react > button[aria-pressed=true] { outline: 2px solid var(--accent); }
+.ov-comment { border-top: 1px solid var(--line); padding-top: 10px; }
+.ov-comments { max-height: 36vh; overflow: auto; }
+.ov-collections { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.wa-react > button { position: relative; }
+.wa-react small { position: absolute; top: -5px; right: -3px; padding: 2px 4px; background: var(--ink); color: var(--surface); border-radius: 9px; font-size: 10px; }

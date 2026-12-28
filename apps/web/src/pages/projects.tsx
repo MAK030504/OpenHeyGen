@@ -1,13 +1,16 @@
 import type { Aspect, Project } from '@openheygen/contracts';
-import { Button, EmptyState, IconButton, Notice, Popover } from '@openheygen/ui-theme';
+import { Button, EmptyState, IconButton, Notice } from '@openheygen/ui-theme';
 import { Clapperboard, Copy, FileDown, FileUp, Folder as FolderIcon, FolderInput, FolderPlus, Languages, LibraryBig, ListFilter, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useProjects } from '../services.tsx';
-import { StubButton, useStub } from '../stubs/ui.tsx';
+import { Collect } from './videos/collections.tsx';
+import { CodeAccess } from './projects/code.tsx';
+import { Share, SharedCopy } from './videos/share.tsx';
 import { CardMenu } from './common/card-menu.tsx';
 import { inItem, useKeepFocus } from './common/focus.ts';
 import { download, fileName, plural } from './common/format.ts';
+import { Pop } from './common/pop.tsx';
 import { ProjectCard } from './common/project-card.tsx';
 import { draftProject, duplicateProject, isReady, openNew, patchProjects } from './common/projects.ts';
 import { ASPECTS, Loading, Page, RenameForm, SearchBox, Select } from './common/ui.tsx';
@@ -36,7 +39,9 @@ function useReady(projects: Project[] | undefined): Map<string, boolean> {
 export default function Projects() { const { id } = useRoute(); return <Library key={id ?? ''} folderId={id} />; }
 
 function Library({ folderId }: { folderId: string | null }) {
-  const { store, toast } = useApp(); const projects = useProjects(); const folders = folderStore.use(); const stub = useStub();
+  const { store, toast } = useApp(); const projects = useProjects(); const folders = folderStore.use(); const [sharing, share] = useState<Project>(); const [collecting, collect] = useState(false);
+  const route = useRoute().query;
+  const incoming = route.get('copy'); const invite = route.get('invite') === '1';
   const path = folderPath(folders, folderId); const here = path.at(-1) ?? null; const up = path.at(-2)?.id ?? null;
   const [query, setQuery] = useState(''); const [sort, setSort] = useState<Sort>('created'); const [filters, setFilters] = useState<Shown[]>([]);
   const [renaming, setRenaming] = useState<string | null>(null); const [naming, setNaming] = useState<string | null>(null);
@@ -90,16 +95,20 @@ function Library({ folderId }: { folderId: string | null }) {
   const actions = (p: Project) => [
     { label: 'Rename', icon: Pencil, onSelect: () => setRenaming(p.id) }, { label: 'Move', icon: FolderInput, onSelect: () => setMoving([p.id]) },
     { label: 'Duplicate', icon: Copy, disabled: task.busy, onSelect: () => void task.run(() => store.projects.put(duplicateProject(p))) },
-    { label: 'Translate', icon: Languages, onSelect: () => go(`translate?project=${encodeURIComponent(p.id)}`) }, { label: 'Share', icon: Share2, onSelect: () => stub('share-project') },
+    { label: 'Translate', icon: Languages, onSelect: () => go(`translate?project=${encodeURIComponent(p.id)}`) }, { label: 'Share', icon: Share2, onSelect: () => share(p) },
     { label: 'Export', icon: FileDown, disabled: task.busy, onSelect: () => void save(p) }, { label: 'Move to trash', icon: Trash2, danger: true, disabled: task.busy, onSelect: () => void trash([p.id]) },
   ];
 
-  return <Page title={here?.name ?? 'Projects'} className="pg-lib pr" back={folderId ? { href: up ? `#/projects/${encodeURIComponent(up)}` : '#/projects', label: up ? 'Back to the folder above' : 'Back to all projects' } : undefined}
+  return <Page title={here?.name ?? 'Projects'} className="pg-lib pg-wide pr" back={folderId ? { href: up ? `#/projects/${encodeURIComponent(up)}` : '#/projects', label: up ? 'Back to the folder above' : 'Back to all projects' } : undefined}
     beside={<><SearchBox label="Search projects and folders" value={query} onChange={setQuery} />
-      <Popover label={filters.length ? `Filters, ${filters.length} on` : 'Filters'} className="btn pr-filter" trigger={<><ListFilter size={16} aria-hidden="true" />Filters{filters.length ? <b>{filters.length}</b> : null}</>}>{() => <>
+      <Pop label={filters.length ? `Filters, ${filters.length} on` : 'Filters'} className="btn pr-filter" trigger={<><ListFilter size={16} aria-hidden="true" />Filters{filters.length ? <b>{filters.length}</b> : null}</>}>{() => <>
         <fieldset><legend>Status</legend>{filter('ready', 'Ready to export')}{filter('draft', 'Draft')}</fieldset><fieldset><legend>Video shape</legend>{ASPECTS.map((a) => filter(a.value, a.name))}</fieldset>
-        <Button block variant="quiet" disabled={!filters.length} onClick={() => setFilters([])}>Clear filters</Button></>}</Popover>
+        <Button block variant="quiet" disabled={!filters.length} onClick={() => setFilters([])}>Clear filters</Button></>}</Pop>
       <Select label="Sort by" value={sort} onChange={(v) => setSort(v as Sort)}><option value="created">Newest</option><option value="edited">Last edited</option><option value="title">Name</option></Select></>}>
+    {route.get('code') === '1' && <CodeAccess />}
+    {incoming && <SharedCopy key={incoming.slice(0, 64)} payload={incoming} />}
+    {(sharing || invite) && <Share project={sharing} close={() => { share(undefined); if (invite) go('projects'); }} />}
+    {collecting && <Collect projects={chosen} close={() => collect(false)} />}
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {unconfirmed.length ? <Notice tone="warn">The imported file has {plural(unconfirmed.length, 'avatar')} ({unconfirmed.join(', ')}). Confirm that you may use {unconfirmed.length === 1 ? 'this photo' : 'these photos'} before animating. <a href="#/avatars">Go to avatars</a></Notice> : null}
     {path.length ? <nav aria-label="Folder path"><ol className="pr-path"><li {...out.target}><a href="#/projects">Projects</a></li>{path.map((f) => <li key={f.id}>{f === here ? <span aria-current="page">{f.name}</span> : <a href={`#/projects/${encodeURIComponent(f.id)}`}>{f.name}</a>}</li>)}</ol></nav> : null}
@@ -107,7 +116,7 @@ function Library({ folderId }: { folderId: string | null }) {
       <IconButton label="New folder" onClick={() => setNaming('new')}><FolderPlus size={18} /></IconButton>
       <a className={`icon-btn ${bin.over ? 'pr-over' : ''}`} href="#/trash" aria-label="Open the trash" title="Trash. Drop projects here to delete them" {...bin.target}><Trash2 size={18} aria-hidden="true" /></a></div>
       <FolderRow folders={rows} naming={naming} onName={setNaming} onSave={(id, name) => void nameFolder(id, name)} onMove={setMoving} onDelete={(f) => void dropFolder(f)} onDrop={drop} /></section>
-    <section className="pr-part" aria-label="Videos"><div className="pr-head"><h2>Videos</h2><Button disabled={task.busy} onClick={create}><Plus size={16} aria-hidden="true" />New video</Button>
+    <section className="pr-part" aria-label="Videos"><div className="pr-head"><h2>Videos</h2><Button disabled={task.busy} onClick={create}><Plus size={16} aria-hidden="true" />New Video</Button>
       <label className={`btn pg-file ${task.busy ? 'pg-off' : ''}`}><FileUp size={16} aria-hidden="true" />Import<input type="file" className="sr-only" accept=".json,application/json" disabled={task.busy} onChange={(e) => { load(e.target.files?.[0]); e.target.value = ''; }} /></label>{task.busy ? <Loading label="Working" /> : null}</div>
       {!projects || !shown ? <Loading /> : !shown.length ? words || filters.length ? <EmptyState icon={<Clapperboard />} title="No projects match">Try a different name or fewer filters.</EmptyState>
         : here ? <EmptyState icon={<FolderIcon />} title="This folder is empty">Drag projects onto a folder, or use Move in their menu.</EmptyState>
@@ -117,7 +126,7 @@ function Library({ folderId }: { folderId: string | null }) {
           title={renaming === p.id ? <RenameForm label="Project name" value={p.title} onSave={(t) => void rename(p, t)} onCancel={() => setRenaming(null)} /> : undefined} />)}</ul>}</section>
     {chosen.length ? <div className="pr-bulk" role="region" aria-label="Selected projects"><b role="status">{chosen.length} selected</b>
       <Button aria-label="Move the selected projects" onClick={() => setMoving(chosen)}><FolderInput size={16} aria-hidden="true" /><span>Move</span></Button>
-      <StubButton stub="collections" className="btn" aria-label="Add to a collection"><LibraryBig size={16} aria-hidden="true" /><span>Collect</span></StubButton>
+      <Button onClick={() => collect(true)} className="btn" aria-label="Add to a collection"><LibraryBig size={16} aria-hidden="true" /><span>Collect</span></Button>
       <Button variant="danger" aria-label="Move the selected projects to the trash" onClick={() => void trash(chosen)}><Trash2 size={16} aria-hidden="true" /><span>Trash</span></Button>
       <IconButton label="Clear the selection" onClick={() => { const id = chosen[0]!; setPicked([]); keep(() => inItem(id)); }}><X size={17} /></IconButton></div> : null}
     <MoveDialog open={moving !== null} title={Array.isArray(moving) ? `Move ${names(moving)}` : `Move the folder "${moving?.name ?? ''}"`} folders={folders} moving={Array.isArray(moving) ? undefined : moving?.id}

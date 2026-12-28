@@ -1,0 +1,73 @@
+import type { Aspect, Project, TextElement } from '@openheygen/contracts';
+
+export interface Reference { aspect: Aspect; color: string; seconds: number; moving: boolean }
+export interface Style { intro?: string; captions?: string; clip?: Reference }
+export function frameStyle(width: number, height: number, duration: number, frames: Uint8ClampedArray[]): Reference {
+  if (!frames.length || !width || !height || !Number.isFinite(duration) || duration <= 0) throw Error('No readable frames in this clip.');
+  const rgb = [0,0,0]; let samples = 0, change = 0, comparisons = 0;
+  for (const [i, frame] of frames.entries()) {
+    const previous = frames[i-1];
+    for (let n=0; n < frame.length; n+=4) {
+      samples++;
+      for (let c=0;c<3;c++) {
+        rgb[c] = rgb[c]! + frame[n+c]!;
+        if (previous) { change += Math.abs(frame[n+c]! - previous[n+c]!); comparisons++; }
+      }
+    }
+  }
+  const color = '#' + rgb.map(c => Math.round(c/samples).toString(16).padStart(2,'0')).join('');
+  return { color, aspect:width/height > 1.2 ? '16:9' : width/height < 0.83 ? '9:16' : '1:1',
+    seconds:Math.max(1, Math.min(120,Math.round(duration))), moving:change/Math.max(1,comparisons) > 24 };
+}
+export async function inspectClip(file: File, signal: AbortSignal) {
+  if (!file.size || file.size > 250_000_000) throw Error('Choose a video up to 250 MB.');
+  const { Input, BlobSource, ALL_FORMATS, CanvasSink } = await import('mediabunny');
+  const input = new Input({source:new BlobSource(file), formats:ALL_FORMATS});
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !await track.canDecode()) throw Error('Choose a video that your browser can decode.');
+    const [w,h,d,start] = await Promise.all([track.getDisplayWidth(),track.getDisplayHeight(),track.computeDuration(),track.getFirstTimestamp()]);
+    const sink = new CanvasSink(track,{width:64,height:36,fit:'fill'});
+    const frames: Uint8ClampedArray[] = [];
+    for (let i=0;i<6;i++) {
+      signal.throwIfAborted();
+      const frame = await sink.getCanvas(start + (i + 0.25) / 6 * Math.min(12,d));
+      const ctx = frame?.canvas.getContext('2d');
+      if (ctx) frames.push(ctx.getImageData(0,0,64,36).data);
+    }
+    return frameStyle(w,h,d,frames);
+  } finally { input.dispose(); }
+}
+const captions: Record<string, [string, number]> = {
+  'Highlighted words':['coral',0.78], 'Bottom line':['plain',0.89], Marker:['marker',0.78],
+  'Large and centered':['poster',0.5], 'Two colors':['fern',0.78], 'Paper':['paper',0.84]
+};
+export function applyStyle(project: Project, style: Style, film: boolean) {
+  const {clip, intro} = style;
+  const chosen = style.captions && captions[style.captions];
+  if (chosen) project.captions = {enabled:true,styleId:chosen[0],y:chosen[1]};
+  for (const s of project.scenes) {
+    if (clip && s.background.kind !== 'image') {
+      s.background = {kind:'color',color:clip.color};
+      Object.assign(s.layout,{mode:'circle',scale:0.88,x:0.5,y:0.44});
+    }
+    if (film || clip?.moving) Object.assign(s.layout,{zoom:true, enter:'fade', transitionMs:600});
+  }
+  const first = project.scenes[0];
+  if (!first || !intro) return;
+  const base = project.title.slice(0,72);
+  const title: TextElement = {type:'text',id:crypto.randomUUID(),name:intro,text:base,
+    color:'#ffffff',background:'#172031', x:0.07,y:0.08,w:0.86,h:0.18,size:42,weight:800,
+    align:'center',from:0,to:0.55,enter:'rise',exit:'fade',transitionMs:380};
+  switch (intro) {
+    case 'Quiet frame': Object.assign(title,{weight:400,size:32,enter:'fade'}); break;
+    case 'Paper label': Object.assign(title,{color:'#202020',background:'#fff3c4',align:'left'}); break;
+    case 'Big stack': Object.assign(title,{text:base.toUpperCase(),size:58,h:0.32,enter:'grow'}); break;
+    case 'Deep water': Object.assign(title,{background:'#082d4b',color:'#8fe9ff',enter:'slide'}); break;
+    case 'Soft light': Object.assign(title,{background:'#f9ede3',color:'#351e17',enter:'fade'}); break;
+    case 'One question': title.text = base.replace(/[.!?]+$/,'') + '?'; break;
+    case 'Workshop door': Object.assign(title,{align:'left',background:'#b54010',enter:'slide'}); break;
+    case 'Slow reveal': Object.assign(title,{enter:'fade',transitionMs:1100,to:0.8}); break;
+  }
+  first.elements.push(title);
+}

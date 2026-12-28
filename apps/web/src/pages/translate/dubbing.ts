@@ -1,0 +1,58 @@
+import type { VoiceChoice, VoiceRequest } from '@openheygen/contracts';
+import type { Cue } from '../../modules/clipping/segments.ts';
+
+export interface DubCue extends Cue {
+  voice?: VoiceChoice;
+  recording?: File;
+}
+
+/** Structure changes leave other rows and their recordings alone. */
+export function divide(rows: DubCue[], index: number): DubCue[] {
+  const cue = rows[index];
+  if (!cue || cue.recording || cue.end - cue.start < 0.2 || rows.length >= 1000) return rows;
+  const words = cue.text.trim().split(/\s+/u);
+  if (words.length < 2) return rows;
+  const offset = Math.ceil(words.length / 2);
+  const middle = Math.round((cue.start + cue.end) * 500) / 1000;
+  return [
+    ...rows.slice(0, index),
+    { ...cue, end: middle, text: words.slice(0, offset).join(' ') },
+    { ...cue, start: middle, text: words.slice(offset).join(' ') },
+    ...rows.slice(index + 1),
+  ];
+}
+
+export function combine(rows: DubCue[], index: number): DubCue[] {
+  const cue = rows[index], next = rows[index + 1];
+  if (!cue || !next || cue.recording || next.recording || cue.end > next.start) return rows;
+  return [
+    ...rows.slice(0, index),
+    { ...cue, end: next.end, text: (cue.text + ' ' + next.text).trim() },
+    ...rows.slice(index + 2),
+  ];
+}
+
+export function dubPlan(rows: DubCue[], fallback: VoiceChoice | null, sourceId: string | undefined, say: (s: string) => string) {
+  return rows.map((cue, index): { clip: File } | { request: VoiceRequest } => {
+    if (cue.recording) return { clip: cue.recording };
+    const voice = cue.voice ?? fallback;
+    if (!voice || sourceId !== voice.providerId) throw Error('Select a voice from your active source for cue ' + (index + 1) + '.');
+    return { request: { voiceId: voice.voiceId, speed: voice.speed, text: say(cue.text) } };
+  });
+}
+
+export async function mixDub(seconds: number, cues: Cue[], clips: Blob[], signal: AbortSignal) {
+  const context = new OfflineAudioContext(1, Math.ceil(seconds * 48000), 48000);
+  for (const [i, cue] of cues.entries()) {
+    signal.throwIfAborted();
+    const audio = await context.decodeAudioData(await clips[i]!.arrayBuffer())
+      .catch(() => { throw Error('Cannot read the audio for cue ' + (i + 1) + '. Try a WAV recording.'); });
+    const node = context.createBufferSource();
+    node.buffer = audio;
+    node.playbackRate.value = Math.max(1, audio.duration / (cue.end - cue.start));
+    node.connect(context.destination);
+    node.start(cue.start);
+    node.stop(cue.end);
+  }
+  return context.startRendering();
+}

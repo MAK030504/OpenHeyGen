@@ -2,7 +2,7 @@
 import type { Project } from '@openheygen/contracts';
 import { buildTimeline, createPreview, type PreviewHandle, type StudioStore } from '@openheygen/studio-core';
 
-export interface PlayerSnapshot { /** Seconds from the start of the selected scene. */ time: number; playing: boolean; loading: boolean; /** What you hear in the studio, 0 to 1. The export is not changed. */ volume: number }
+export interface PlayerSnapshot { /** Seconds from the start of the selected scene. */ time: number; playing: boolean; loading: boolean; /** What you hear in the studio, 0 to 1. The export is not changed. */ volume: number; rate: number }
 
 /** The preview has no volume of its own, so the voices and music it is given are made quieter. */
 const atVolume = (p: Project, v: number): Project => (v === 1 ? p : {
@@ -12,7 +12,7 @@ const atVolume = (p: Project, v: number): Project => (v === 1 ? p : {
 
 export class Player {
   canvas: HTMLCanvasElement | null = null;
-  private snap: PlayerSnapshot = { time: 0, playing: false, loading: false, volume: 1 };
+  private snap: PlayerSnapshot = { time: 0, playing: false, loading: false, volume: 1, rate: 1 };
   private listeners = new Set<() => void>();
   private project: Project; private sceneId: string;
   private handle: PreviewHandle | null = null;
@@ -41,6 +41,11 @@ export class Player {
   pause(): void { this.turn++; this.handle?.pause(); this.set({ playing: false, loading: false }); }
   seek(time: number): void { this.set({ time }); void this.handle?.seek(this.start + time).catch(this.onError); }
   /** A preview that is playing starts again at the same moment, once the slider rests. */
+  setRate(rate: number): void {
+    const active = this.snap.playing || this.snap.loading;
+    this.drop(); this.set({ rate });
+    if (active) void this.play();
+  }
   setVolume(volume: number): void {
     this.set({ volume }); clearTimeout(this.reload);
     this.reload = setTimeout(() => { const active = this.snap.playing || this.snap.loading; this.drop(); if (active) void this.play(); }, 200);
@@ -62,7 +67,7 @@ export class Player {
           const moved = id !== this.sceneId; this.sceneId = id;
           this.set({ time: Math.max(0, sec - sceneStarts[index]!), playing, ...(playing ? { loading: false } : {}) });
           if (moved) this.onScene(id);
-        });
+        }, this.snap.rate);
         if (turn !== this.turn) { handle.destroy(); return; }
         this.handle = handle;
       }

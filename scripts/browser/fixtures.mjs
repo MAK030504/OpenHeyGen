@@ -23,7 +23,7 @@ export const script = (page) => page.getByRole('textbox', { name: 'Describe your
 export async function createVideo(page, text) {
   await script(page).fill(text);
   await expect(script(page)).toHaveValue(text);
-  await button(page, 'Create video').click();
+  await button(page, 'Open in Studio').click();
   await expect(page).toHaveURL(/#\/studio\/[^/?]+$/);
   await expect(page.locator('.ed-text').first()).toBeAttached();
 }

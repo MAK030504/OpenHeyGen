@@ -23,9 +23,11 @@ const SCENES: Record<ArtKind, { back: ReactNode; wash: string; dark?: true; draw
   sound: { back: <Photo of="maker" style={from('0%', '0%', 1.28)} />, wash: 'linear-gradient(90deg, rgb(25 20 16 / .82) 14%, rgb(25 20 16 / .4) 50%, rgb(25 20 16 / .05))', draw: <>{[14, 26, 40, 22, 34, 48, 28, 16].map((h, i) => <rect key={i} x={236 + i * 9} y={148 - h / 2} width="5" height={h} rx="2.500" {...w(0.92)} />)}</> },
   tiles: { back: <><i style={{ position: 'absolute', inset: 0, background: 'linear-gradient(91deg, #14142d, #335561)' }} />{WALL.map((of, i) => cell(of, 53 + (i % 3) * 15.6, 6 + Math.floor(i / 3) * 31, 14.2, 28, i))}</>, wash: 'linear-gradient(90deg, rgb(20 20 45 / .6) 40%, transparent 75%)' },
 };
+const FADE = 'radial-gradient(circle at 0 0, rgb(0 0 0 / .45), transparent 60%), linear-gradient(90deg, rgb(0 0 0 / .55), transparent 70%)';
 /** 'dark' when the words on a picture have to be dark. */
 export const inkOf = (kind: ArtKind) => (SCENES[kind].dark ? 'dark' : undefined);
-export function Art({ kind }: { kind: ArtKind }) {
+/** fade: the same dark one on every picture, for white words. */
+export function Art({ kind, fade }: { kind: ArtKind; fade?: boolean }) {
   const { back, wash, draw } = SCENES[kind];
-  return <span className="hm-pic" aria-hidden="true">{back}<i style={{ position: 'absolute', inset: 0, background: wash }} />{draw ? <svg viewBox="0 0 320 190" preserveAspectRatio="xMaxYMid slice">{draw}</svg> : null}</span>;
+  return <span className="hm-pic" aria-hidden="true">{back}<i style={{ position: 'absolute', inset: 0, background: fade ? FADE : wash }} />{draw ? <svg viewBox="0 0 320 190" preserveAspectRatio="xMaxYMid slice">{draw}</svg> : null}</span>;
 }
