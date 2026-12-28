@@ -54,7 +54,14 @@ export class Jobs {
     return (plugin.gpu ? this.gpu : this.cpu).run(async () => {
       onStart?.();
       const timer = setTimeout(() => controller.abort(new RunnerError(504, 'timeout', `This took longer than the ${seconds} second limit, so it was stopped. Try a shorter scene, or raise limits.timeoutSec in the plugin.`)), seconds * 1000);
-      try { await mkdir(dir, { mode: 0o700 }); return await work({ dir, signal: controller.signal }); } finally { clearTimeout(timer); }
+      try {
+        await mkdir(dir, { mode: 0o700 });
+        controller.signal.throwIfAborted();
+        const result = await work({ dir, signal: controller.signal });
+        // A late result from a provider must not turn a timed-out job into success.
+        controller.signal.throwIfAborted();
+        return result;
+      } finally { clearTimeout(timer); }
     }, controller.signal);
   }
   #track(promise) { this.#running.add(promise); promise.finally(() => this.#running.delete(promise)); return promise; }
