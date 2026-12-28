@@ -71,6 +71,18 @@ test('what a stub offers instead leads to a page', () => {
   for (const id of Object.keys(stubs) as StubId[]) { const { instead } = getStub(id); if (instead) expect(pages, id).toContain(/^#\/([\w-]+)/.exec(instead.href)?.[1]); }
 });
 
+test.each([['an empty glossary', '[]', 4], ['a glossary with a term', JSON.stringify([{ id: 't', text: 'Vee', keep: false, say: [], translate: [], createdAt: 1 }]), 5]])('the tour goes through %s, and back', async (_, saved, count) => {
+  localStorage.setItem('ov.glossary', saved); dispatchEvent(new StorageEvent('storage', { key: 'ov.glossary' })); await start(); await visit('glossary/terms');
+  const tour = () => document.querySelector('.gt-tour[open]'); const press = (name: string) => act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === name)!.click());
+  await press('Take a tour'); const seen = new Set<string>();
+  for (let i = 1; i <= count; i++) {
+    expect(tour()!.textContent).toContain(`Step ${i} of ${count}`); expect(document.querySelector<HTMLElement>('.gt-tour-ring')!.hidden, `step ${i} points at something`).toBe(false); seen.add(tour()!.querySelector('h2')!.textContent!);
+    if (i === 2) { await press('Back'); expect(tour()!.textContent).toContain('Step 1'); expect(document.activeElement?.textContent).toBe('Next'); await press('Next'); }
+    await press(i === count ? 'Done' : 'Next');
+  }
+  expect(seen.size).toBe(count); expect(tour()).toBeNull();
+});
+
 test('a project moved to the trash from the studio can be restored at its own address', async () => {
   const project = createProject('16:9', 'Tour'); await store.projects.put(project); await start(); await visit(`studio/${project.id}`);
   const press = async (name: string) => { const b = await until(`button ${name}`, () => [...document.querySelectorAll('button')].find((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim() === name)); await act(async () => b.click()); };

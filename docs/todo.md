@@ -221,14 +221,6 @@ Plays the term in a sentence with a voice you choose.
 - Can run in the browser
 - Start in [apps/web/src/pages/glossary/detail.tsx](../apps/web/src/pages/glossary/detail.tsx), id `glossary-hear`
 
-### Glossary tour
-
-Shows a new person around the glossary in a few short steps.
-
-- Needs: A small component that points at one control after another.
-- Can run in the browser
-- Start in [apps/web/src/pages/glossary.tsx](../apps/web/src/pages/glossary.tsx), id `glossary-tour`
-
 ### Translate a video file
 
 Listens to a video you upload, translates what is said and speaks it in another language.
