@@ -57,9 +57,10 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
   const routes = {
     'GET /v1/health': (req, res) => json(res, 200, { ok: true, version }),
     'GET /v1/capabilities': (req, res) => {
+      const activeVoicePlugins = voicePlugins.filter((p) => p.voices.length > 0);
       const notice = (list) => list.filter((p) => p.license.commercialUse !== true).map((p) => `${p.name}: ${p.license.notice ?? 'commercial use is not confirmed.'}`).join(' ') || undefined;
       json(res, 200, {
-        voice: { available: voices.size > 0, maxChars: voices.size ? Math.min(...voicePlugins.map((p) => p.limits.maxChars)) : 0, notice: notice(voicePlugins) },
+        voice: { available: activeVoicePlugins.length > 0, maxChars: activeVoicePlugins.length ? Math.min(...activeVoicePlugins.map((p) => p.limits.maxChars)) : 0, notice: notice(activeVoicePlugins) },
         talkingPhoto: { available: photoPlugin !== null, minSeconds: photoPlugin?.limits.minSeconds ?? 0, maxSeconds: photoPlugin?.limits.maxSeconds ?? 0, notice: notice(photoPlugin ? [photoPlugin] : []) },
       });
     },
