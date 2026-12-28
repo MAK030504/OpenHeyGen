@@ -43,6 +43,31 @@ function writeError(error: DOMException | null): Error {
     : new Error('Your browser could not save this. Reload the page and try again.', { cause: error });
 }
 
+type AssetRow = Omit<Asset, 'blob'> & { blob: Blob | { type: string; data: ArrayBuffer } };
+
+function readAsset({ blob, ...asset }: AssetRow): Asset {
+  if (blob instanceof Blob) return { ...asset, blob };
+  if (!(blob?.data instanceof ArrayBuffer)) throw new Error('The saved media is unreadable.');
+  return { ...asset, blob: new Blob([blob.data], { type: blob.type }) };
+}
+
+// Temporary WebKit profiles can store bytes but abort transactions containing a Blob.
+// Keep native blobs elsewhere to avoid copying large recordings into memory.
+function mediaWriter(save: (row: AssetRow) => Promise<void>): Collection<Asset>['put'] {
+  let useBuffers = false;
+  return async (asset) => {
+    if (!useBuffers) {
+      try { return await save(asset); } catch (error) {
+        const cause = error instanceof Error ? error.cause : null;
+        if (!(cause instanceof DOMException && cause.name === 'UnknownError' && cause.message.includes('Blob/File'))) throw error;
+      }
+    }
+    const data = await asset.blob.arrayBuffer();
+    await save({ ...asset, blob: { type: asset.blob.type, data } });
+    useBuffers = true;
+  };
+}
+
 /** Lists are newest first. `migrations` is a parameter so upgrades can be tested. */
 export async function openStore(name = 'ov-studio', migrations: DbMigration[] = DB_MIGRATIONS): Promise<StudioStore> {
   let db = await openDb(name, migrations);
@@ -57,16 +82,17 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
   };
   const listeners = new Set<(collection: string) => void>();
 
+  const write = async (store: CollectionName, action: (s: IDBObjectStore) => void) => {
+    const tx = (await connection()).transaction(store, 'readwrite');
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(writeError(tx.error));
+      action(tx.objectStore(store));
+    });
+    for (const listener of [...listeners]) listener(store);
+  };
+
   function collection<T extends { id: string; createdAt: number; updatedAt?: number }>(store: CollectionName, read: (raw: T) => T = (v) => v): Collection<T> {
-    const write = async (action: (s: IDBObjectStore) => void) => {
-      const tx = (await connection()).transaction(store, 'readwrite');
-      await new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(writeError(tx.error));
-        action(tx.objectStore(store));
-      });
-      for (const listener of [...listeners]) listener(store);
-    };
     const reader = async () => (await connection()).transaction(store).objectStore(store);
     return {
       async list() {
@@ -80,12 +106,13 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
         const row = await request((await reader()).get(id) as IDBRequest<T | undefined>);
         return row && read(row);
       },
-      put: (value) => write((s) => s.put(value)),
-      remove: (id) => write((s) => s.delete(id)),
+      put: (value) => write(store, (s) => s.put(value)),
+      remove: (id) => write(store, (s) => s.delete(id)),
     };
   }
 
-  const assets = collection<Asset>('assets');
+  const assets = collection<Asset>('assets', readAsset);
+  assets.put = mediaWriter((row) => write('assets', (s) => s.put(row)));
   return {
     projects: collection<Project>('projects', migrateProject), avatars: collection<Avatar>('avatars'), assets,
     brandKits: collection<BrandKit>('brandKits'), exports: collection<ExportedVideo>('exports'), jobs: collection<PendingJob>('jobs'),

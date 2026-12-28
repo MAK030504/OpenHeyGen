@@ -1,10 +1,12 @@
 import 'fake-indexeddb/auto';
 import type { Project } from '@openheygen/contracts';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import type { StudioCore } from '../src/api.ts';
 import * as core from '../src/index.ts';
 import { openStore, type DbMigration } from '../src/store.ts';
 import { createProject, createScene, migrateProject } from '../src/project.ts';
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 test('index exports the whole StudioCore contract', () => { const typed: StudioCore = core; expect(typed.CAPTION_STYLES.length).toBeGreaterThanOrEqual(6); });
 
@@ -23,6 +25,69 @@ test('blobs survive reopening', async () => {
   const a = await (await openStore('blobs')).addAsset({ kind: 'audio', name: 'a.wav', blob: new Blob(['abc'], { type: 'audio/wav' }) });
   const back = await (await openStore('blobs')).assets.get(a.id);
   expect(back?.name).toBe('a.wav'); expect(back?.blob.type).toBe('audio/wav'); expect(await back?.blob.text()).toBe('abc');
+});
+
+// WebKit accepts the put request, then aborts its transaction when preparing the file.
+const put = IDBObjectStore.prototype.put;
+function abortPut(error: DOMException) {
+  return function (this: IDBObjectStore, value: unknown) {
+    const req = put.call(this, value);
+    this.transaction.abort();
+    Object.defineProperty(this.transaction, 'error', { value: error });
+    return req;
+  };
+}
+const blobError = new DOMException('Error preparing Blob/File data to be stored in object store', 'UnknownError');
+
+test('a rejected file survives reopening and a consent update alongside native blobs', async () => {
+  const store = await openStore('mixed-media');
+  const writes = vi.spyOn(IDBObjectStore.prototype, 'put');
+  const photo = await store.addAsset({ kind: 'image', name: 'photo', blob: new Blob(['photo'], { type: 'image/png' }) });
+  const notify = vi.fn(); store.subscribe(notify);
+  writes.mockImplementationOnce(abortPut(blobError));
+  const bytes = new Uint8Array([0, 255, 129, 17]);
+  const voice = await store.addAsset({ kind: 'audio', name: 'voice', blob: new File([bytes], 'voice.wav', { type: 'audio/wav' }) });
+  const consent = { basis: 'self' as const, attestedAt: 10 };
+  await store.assets.put({ ...voice, consent, ownerId: 'project' });
+  expect(writes.mock.calls.map(([row]) => row.blob instanceof Blob)).toEqual([true, true, false, false]);
+  expect(notify.mock.calls).toEqual([['assets'], ['assets']]);
+
+  const reopened = await openStore('mixed-media');
+  const saved = await reopened.assets.get(voice.id);
+  expect(saved).toMatchObject({ consent, ownerId: 'project', name: 'voice' });
+  expect(saved?.blob).toBeInstanceOf(Blob);
+  expect(saved?.blob.type).toBe('audio/wav');
+  expect(new Uint8Array(await saved!.blob.arrayBuffer())).toEqual(bytes);
+  const all = await reopened.assets.list();
+  expect(await all.find((a) => a.id === photo.id)!.blob.text()).toBe('photo');
+  expect(new Uint8Array(await all.find((a) => a.id === voice.id)!.blob.arrayBuffer())).toEqual(bytes);
+});
+
+test('one damaged media row does not hide the rest of the library', async () => {
+  const store = await openStore('damaged-asset');
+  const asset = await store.addAsset({ kind: 'image', name: 'photo', blob: new Blob(['photo']) });
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function (this: IDBObjectStore) {
+    return put.call(this, { ...asset, id: 'broken', blob: null });
+  });
+  await store.assets.put(asset);
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  expect((await store.assets.list()).map((item) => item.id)).toEqual([asset.id]);
+  expect(warning).toHaveBeenCalledOnce();
+});
+
+test.each([
+  { failure: 'quota', errors: [new DOMException('full', 'QuotaExceededError')], message: /out of storage/ },
+  { failure: 'disk', errors: [new DOMException('disk error', 'UnknownError')], message: /could not save/ },
+  { failure: 'quota on retry', errors: [blobError, new DOMException('full', 'QuotaExceededError')], message: /out of storage/ },
+])('a failed asset write reports $failure without notifying or retrying unrelated errors', async ({ errors, message }) => {
+  const store = await openStore(crypto.randomUUID());
+  const notify = vi.fn(); store.subscribe(notify);
+  const writes = vi.spyOn(IDBObjectStore.prototype, 'put');
+  for (const error of errors) writes.mockImplementationOnce(abortPut(error));
+  await expect(store.addAsset({ kind: 'video', name: 'clip', blob: new Blob(['clip']) })).rejects.toThrow(message);
+  expect(writes).toHaveBeenCalledTimes(errors.length);
+  expect(await store.assets.list()).toEqual([]);
+  expect(notify).not.toHaveBeenCalled();
 });
 
 test('a database upgrade keeps data, and the older tab reconnects or fails clearly', async () => {
