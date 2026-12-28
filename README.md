@@ -26,6 +26,8 @@ The screenshots show the [preview branch](#quick-start). The deployed version ca
 
 [![OpenHeyGen homepage with the script composer and example gallery](docs/screens/preview/landing-1440.jpg)](docs/local-screen-check.md)
 
+**Search the screens.** Open [the offline guide](docs/screens/guide.html) from your checkout to compare desktop and phone views. On the packaged site, open `screen-guide/` to jump straight into a screen.
+
 | [Sample project in AI Studio](docs/screens/preview/platform-ai-studio-1440.jpg) | [Storyboard exchange](docs/screens/preview/platform-mcp-1440.jpg) |
 | --- | --- |
 | ![Sample project with script and scene thumbnails](docs/screens/preview/platform-ai-studio-1440.jpg) | ![Studio for agents with the client picker](docs/screens/preview/platform-mcp-1440.jpg) |

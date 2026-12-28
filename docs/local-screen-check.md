@@ -4,6 +4,12 @@
 
 Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
 
+## Search the screenshots
+
+Open [guide.html](screens/guide.html) from a local checkout. Search by route and use the arrow keys to switch screens. **Copy route** gives you the fragment to append to a studio URL. The guide reads its images from this folder and works offline.
+
+The Pages workflow also includes the guide under `screen-guide/`, with a button to open each route. To prepare a site manually, build the production app first and then run `node docs/build-screen-guide.mjs --site` from the repository root. After changing the screenshot table, run `node docs/build-screen-guide.mjs` to refresh the route list.
+
 ## Workflow checks and limits
 
 511 checks passed across 447 web, MCP and core tests, 30 avatar runner tests, 19 image runtime tests and 15 Playwright tests in Chrome. Chrome exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
