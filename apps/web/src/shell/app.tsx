@@ -42,6 +42,8 @@ function Layout({ page, id }: { page: string; id: string | null }) {
   const [importing, setImporting] = useState(false);
   const main = useRef<HTMLElement>(null);
   const previous = useRef(page);
+  // The drawer and the temporary side panel belong to different layouts.
+  useEffect(() => { setDrawer(false); setPeek(false); }, [narrow, tight]);
   useEffect(() => {
     if (previous.current === page) return;
     previous.current = page; setCreating(null);
