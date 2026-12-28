@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { Root } from './root.tsx';
 import { AppProvider } from './services.tsx';
 
-document.title = BRAND.name;
+document.title = `${BRAND.name}: ${BRAND.tagline}`;
 const root = createRoot(document.getElementById('root')!);
 openStore().then(
   (store) => root.render(<StrictMode><AppProvider store={store}><Root /></AppProvider></StrictMode>),
