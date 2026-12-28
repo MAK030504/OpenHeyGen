@@ -15,6 +15,13 @@ npx playwright install --only-shell chromium
 npm run test:browser
 ```
 
+For media, storage or timing changes, run the same suite in Chromium, Firefox and WebKit. The browsers run one at a time so they do not compete for the video encoder.
+
+```sh
+npx playwright install --with-deps chromium firefox webkit
+npm run test:browser:all
+```
+
 Each test opens a fresh browser profile. The tests serve `apps/web/dist` on loopback and block requests to other sites. Run `npm run build` again after editing the app.
 
 ## Boundary rules
