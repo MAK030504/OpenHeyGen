@@ -47,6 +47,8 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
   const photoPlugin = plugins.find((p) => p.stage === 'talking-photo' && (!talkingPhoto || p.id === talkingPhoto)) ?? null;
   const voices = voiceTable(voicePlugins);
   let port = 0;
+  let uploads = 0;
+  const MAX_UPLOADS = 2;
 
   const json = (res, status, body) => { const b = Buffer.from(JSON.stringify(body)); res.writeHead(status, { 'content-type': 'application/json', 'content-length': b.length }); res.end(b); };
   async function sendFile(res, { path, mime }) {
@@ -86,26 +88,30 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
       if (jobs.isFull(photoPlugin)) throw bad('Too many jobs are waiting. Try again when some have finished.', 429, 'busy');
       const type = req.headers['content-type'] ?? '';
       if (!/^multipart\/form-data\b/i.test(type)) throw bad('Send a form with a photo and an audio file.', 415);
-      let form; const raw = await readBody(req, LIMITS.upload);
-      try { form = await new Response(raw, { headers: { 'content-type': type } }).formData(); } catch { throw bad('The upload could not be read. Try again.'); }
-      const read = async (name, kind) => {
-        const f = form.get(name);
-        if (!(f instanceof Blob) || !f.size) throw bad(`The ${name} is missing.`);
-        const bytes = Buffer.from(await f.arrayBuffer()); const known = identify(bytes, kind);
-        if (!known) throw bad(kind === 'image' ? 'The photo must be a PNG, JPEG or WebP file.' : 'The audio must be a WAV, MP3, M4A, AAC, FLAC, Ogg or WebM file.', 415);
-        return { bytes, name: `${name}.${known.ext}` };
-      };
-      const photo = await read('photo', 'image'); const audio = await read('audio', 'audio');
-      if (photo.bytes.length > LIMITS.photo) throw bad(`The photo is too large. The limit is ${LIMITS.photo / MB} MB.`, 413, 'too-large');
-      const resolution = form.get('resolution') ?? '720p'; const prompt = form.get('prompt') ?? '';
-      if (!['480p', '720p'].includes(resolution)) throw bad('Resolution must be 480p or 720p.');
-      if (typeof prompt !== 'string' || prompt.length > LIMITS.prompt) throw bad(`The motion prompt can have up to ${LIMITS.prompt} characters.`);
-      const id = jobs.start(photoPlugin, async ({ dir, signal }) => {
-        const paths = { photo: join(dir, photo.name), audio: join(dir, audio.name) };
-        await writeFile(paths.photo, photo.bytes, { mode: 0o600 }); await writeFile(paths.audio, audio.bytes, { mode: 0o600 });
-        return runPlugin(photoPlugin, { ...paths, resolution, prompt: clean(prompt) }, { dir, signal });
-      });
-      json(res, 202, { id });
+      if (uploads >= MAX_UPLOADS) throw bad('Too many uploads are running at once. Try again in a moment.', 429, 'busy');
+      uploads++;
+      try {
+        let form; const raw = await readBody(req, LIMITS.upload);
+        try { form = await new Response(raw, { headers: { 'content-type': type } }).formData(); } catch { throw bad('The upload could not be read. Try again.'); }
+        const read = async (name, kind) => {
+          const f = form.get(name);
+          if (!(f instanceof Blob) || !f.size) throw bad(`The ${name} is missing.`);
+          const bytes = Buffer.from(await f.arrayBuffer()); const known = identify(bytes, kind);
+          if (!known) throw bad(kind === 'image' ? 'The photo must be a PNG, JPEG or WebP file.' : 'The audio must be a WAV, MP3, M4A, AAC, FLAC, Ogg or WebM file.', 415);
+          return { bytes, name: `${name}.${known.ext}` };
+        };
+        const photo = await read('photo', 'image'); const audio = await read('audio', 'audio');
+        if (photo.bytes.length > LIMITS.photo) throw bad(`The photo is too large. The limit is ${LIMITS.photo / MB} MB.`, 413, 'too-large');
+        const resolution = form.get('resolution') ?? '720p'; const prompt = form.get('prompt') ?? '';
+        if (!['480p', '720p'].includes(resolution)) throw bad('Resolution must be 480p or 720p.');
+        if (typeof prompt !== 'string' || prompt.length > LIMITS.prompt) throw bad(`The motion prompt can have up to ${LIMITS.prompt} characters.`);
+        const id = jobs.start(photoPlugin, async ({ dir, signal }) => {
+          const paths = { photo: join(dir, photo.name), audio: join(dir, audio.name) };
+          await writeFile(paths.photo, photo.bytes, { mode: 0o600 }); await writeFile(paths.audio, audio.bytes, { mode: 0o600 });
+          return runPlugin(photoPlugin, { ...paths, resolution, prompt: clean(prompt) }, { dir, signal });
+        });
+        json(res, 202, { id });
+      } finally { uploads--; }
     },
   };
 
