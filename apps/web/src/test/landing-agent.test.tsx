@@ -58,12 +58,51 @@ test('the bare address is the public page, always light, and the app takes over 
   await act(async () => { location.hash = '#/'; }); await one('.site'); expect(document.documentElement.dataset.theme).toBe('light'); expect(errors.mock.calls).toEqual([]);
 });
 
-test('the header and footer use the mark and wordmark from the README brand kit', async () => {
+async function expectArtwork(selector: string, asset: string) {
+  const image = await one<HTMLImageElement>(selector);
+  expect(readFileSync(`apps/web/public/${image.getAttribute('src')}`, 'utf8')).toBe(readFileSync(`docs/brand/${asset}`, 'utf8'));
+}
+
+test('the public header and footer use the same README wordmark', async () => {
   await open('#/');
-  for (const [section, asset] of [['header', 'mark.svg'], ['footer', 'logo-on-light.svg']]) {
-    const image = await one<HTMLImageElement>(`${section} .site-brand img`);
-    expect(readFileSync(`apps/web/public/${image.getAttribute('src')}`, 'utf8')).toBe(readFileSync(`docs/brand/${asset}`, 'utf8'));
+  await expectArtwork('header .site-brand img', 'logo-on-light.svg');
+  await expectArtwork('footer .site-brand img', 'logo-on-light.svg');
+});
+
+test('the workspace and editor share the README mark and the Ask Vee disclosure', async () => {
+  async function checkBadge() {
+    const ask = await one('button[data-stub="ask-assistant"]');
+    expect(ask.getAttribute('aria-label')).toBe('Ask Vee');
+    expect(ask.getAttribute('aria-haspopup')).toBe('dialog');
+    await expectArtwork('button[data-stub="ask-assistant"] img', 'mark.svg');
+    await press('Ask Vee');
+    expect((await one('.stub h3')).textContent).toBe('Ask Vee');
+    const close = await one<HTMLButtonElement>('.stub-foot button');
+    await act(async () => close.click());
   }
+  const project = createProject(); await store.projects.put(project);
+  await open('#/home');
+  await expectArtwork('.sh-tile[data-section="home"] img', 'mark.svg');
+  await checkBadge();
+  await act(async () => { location.hash = `#/studio/${project.id}`; });
+  await expectArtwork('.ed-back img', 'mark.svg');
+  await checkBadge();
+});
+
+test('lifting a finger before the menu click does not start the hover dismissal timer', async () => {
+  await open('#/');
+  const toggle = await one<HTMLButtonElement>('.site-toggle');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await act(async () => {
+      toggle.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'touch' }));
+      toggle.click();
+    });
+    await act(async () => { vi.advanceTimersByTime(500); });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    await press('Platform');
+    expect(document.querySelector('.site-menu')).not.toBeNull();
+  } finally { vi.useRealTimers(); }
 });
 
 test('every link of the public page leads to a page or a file that exists, and it says who it is not', async () => {

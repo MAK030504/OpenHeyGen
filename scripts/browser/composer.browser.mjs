@@ -70,17 +70,32 @@ test('a starter portrait needs confirmation and carries through to each scene', 
   await expect(page.locator('.ed-scene .ed-face img')).toHaveCount(2);
 });
 
-test('the mobile home shortcut becomes visible when reached by keyboard', async ({ page }) => {
+test('mobile navigation keeps Home and Ask Vee reachable by keyboard across layout changes', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('./#/projects');
+  const home = page.getByRole('link', { name: 'OpenHeyGen, home' });
+  await expect(home).toBeInViewport({ ratio: 1 });
   await button(page, 'Open menu').focus();
   await page.keyboard.press('Tab');
-  const home = page.getByRole('link', { name: 'OpenHeyGen, home' });
   await expect(home).toBeFocused();
   await expect(home).toBeInViewport({ ratio: 1 });
   await expect.poll(async () => (await home.boundingBox()).height).toBeGreaterThanOrEqual(24);
   await home.press('Enter');
   await expect(page).toHaveURL(/#\/home$/);
+
+  await button(page, 'Open menu').press('Enter');
+  const ask = button(page, 'Ask Vee');
+  await expect(ask).toBeInViewport({ ratio: 1 });
+  await ask.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Not built yet' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(ask).toBeFocused();
+
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await expect(page.getByRole('navigation', { name: 'Workspace tools' })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(home).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Menu', exact: true })).toHaveCount(0);
 });
 
 test('the storyboard preserves a draft across reload and undoes a split at the caret', async ({ page }) => {

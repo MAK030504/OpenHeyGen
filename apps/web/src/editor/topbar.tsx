@@ -9,7 +9,8 @@ import { ASPECTS } from '../pages/common/ui.tsx';
 import { messageOf } from '../pages/common/use-task.ts';
 import { go } from '../router.ts';
 import { useApp, useCollection } from '../services.tsx';
-import { StubButton, useStub } from '../stubs/ui.tsx';
+import { AskPill } from '../shell/top-actions.tsx';
+import { useStub } from '../stubs/ui.tsx';
 import { useEditor } from './context.tsx';
 import { KitDots } from './controls.tsx';
 import type { Generator } from './generator.tsx';
@@ -68,12 +69,11 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     <IconButton className="ed-round" label="Undo" disabled={!snap.canUndo} onClick={() => state.undo()}><Undo2 size={16} /></IconButton>
     <IconButton className="ed-round" label="Redo" disabled={!snap.canRedo} onClick={() => state.redo()}><Redo2 size={16} /></IconButton>
     <IconButton className={`ed-save ${bad ? 'bad' : ''}`} label={text === 'Saved' ? 'Saved in this browser. Save now' : text + '. Save now'} aria-busy={text === 'Saving'} onClick={() => void state.saveNow()}><SaveIcon size={16} /></IconButton><span className="sr-only" role="status">{text}</span>
-    {snap.save === 'failed' && !snap.conflict ? <Button className="ed-again" onClick={() => void state.flush()}>Save again</Button> : null}
     {kit ? <button type="button" className="ed-brand" aria-label={`Brand system: ${kit.name}`} title={kit.name} onClick={() => openTool('brand')}><KitDots kit={kit} /><span>Brand system</span></button> : null}
     <div className="ed-top-end">
       <Popover label="Help" className="ed-round" width={300} trigger={<CircleHelp size={16} />}>{() => <div className="ed-form"><h3>Keyboard</h3><dl className="ed-keys">{KEYS.map(([keys, what]) => <div key={keys}><dt>{keys}</dt><dd>{what}</dd></div>)}</dl></div>}</Popover>
       <Button variant="primary" className={`ed-generate ${ready ? '' : 'pale'}`} title={ready ? undefined : 'Something is still missing. Press to see what.'} onClick={onGenerate}>{generator.label ? null : <Check size={16} />}{generator.label ?? 'Generate'}</Button>
-      <StubButton stub="ask-assistant" className="ed-ask" aria-label="Ask Vee"><i><BrandMark /></i><span>Ask Vee</span></StubButton>
+      <AskPill />
     </div>
 
     <ShareDialog open={sharing} onClose={() => setSharing(false)} />

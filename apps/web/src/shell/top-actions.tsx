@@ -14,7 +14,9 @@ export function useSourceRows() {
   });
 }
 export function AskPill() {
-  return <StubButton stub="ask-assistant" className="sh-pill sh-ask"><i><BrandMark /></i><span>Ask Vee</span></StubButton>;
+  return <StubButton stub="ask-assistant" className="sh-pill sh-ask" aria-label="Ask Vee" aria-haspopup="dialog">
+    <BrandMark size={24} /><span>Ask Vee</span>
+  </StubButton>;
 }
 export function SourcesPill({ current }: { current: boolean }) {
   const rows = useSourceRows(); const summary = rows.map((r) => `${r.label}: ${r.text}`).join('. ');
