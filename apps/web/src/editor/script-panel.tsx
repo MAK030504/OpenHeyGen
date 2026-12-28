@@ -32,24 +32,33 @@ function GrowingText(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 /** Where the cursor last was in each script, for the pause button above them. */
 type Cursors = RefObject<Map<string, number>>;
 const scriptId = (sceneId: string) => `ed-script-${sceneId}`;
-const putCursor = (sceneId: string, at: number) => requestAnimationFrame(() => { const el = document.getElementById(scriptId(sceneId)) as HTMLTextAreaElement | null; el?.focus(); el?.setSelectionRange(at, at); });
 /** A scene that is deleted takes the focus with it, so the scene that is selected next gets it. */
 const toOptions = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('.ed-scene.on .ed-more')?.focus());
 
 export function ScriptPanel({ addNarration }: { addNarration: boolean }) {
   const [choosing, setChoosing] = useState(addNarration);
   const { state, project, scene } = useEditor(); const { toast } = useApp(); const cursors: Cursors = useRef(new Map()); const audio = useSceneAudio(scene);
+  const [cursor, setCursor] = useState<{ sceneId: string; at: number }>();
+  // Restore the caret as the textarea mounts. A later animation frame can overwrite a new selection.
+  useLayoutEffect(() => {
+    if (!cursor) return;
+    const el = document.getElementById(scriptId(cursor.sceneId));
+    if (el instanceof HTMLTextAreaElement) { el.focus(); el.setSelectionRange(cursor.at, cursor.at); }
+  }, [cursor]);
+  const edit = (sceneId: string, at: number) => {
+    state.select(sceneId); cursors.current.set(sceneId, at); setCursor({ sceneId, at });
+  };
   const mute = scene.audioAssetId ? 'Pauses are for generated voices. This scene uses a recording.' : scene.script.trim() ? null : 'Write a script first, then add pauses to it.';
   const pause = () => {
     const next = insertPause(scene.script, cursors.current.get(scene.id) ?? scene.script.length);
     if (next.script === scene.script) toast('There is already a pause here. Put the cursor after another word.'); else state.updateScene(scene.id, { script: next.script }, { caret: next.cursor });
-    state.select(scene.id); cursors.current.set(scene.id, next.cursor); putCursor(scene.id, next.cursor);
+    edit(scene.id, next.cursor);
   };
   return <section className="ed-script" aria-label="Script">
     <div className="ed-script-head"><h2>Script</h2>
       <button type="button" className="ed-mini" aria-label="Add a pause" aria-disabled={mute !== null} title={mute ?? 'Puts "…" after the word at the cursor. Most voices pause there. How long depends on the voice.'} onClick={() => (mute ? toast(mute) : pause())}><CirclePause size={16} /></button><i aria-hidden="true" /><NotesButton /></div>
-    <ol>{project.scenes.map((s, i) => <SceneBlock key={s.id} scene={s} index={i} cursors={cursors} />)}</ol>
-    <div className="ed-script-foot"><button type="button" className="ed-addscene" onClick={() => { addSceneAfter(state, project.scenes.at(-1)!.id); putCursor(state.getSnapshot().sceneId, 0); }}><Plus size={16} aria-hidden="true" />Add scene</button>
+    <ol>{project.scenes.map((s, i) => <SceneBlock key={s.id} scene={s} index={i} cursors={cursors} onEdit={edit} />)}</ol>
+    <div className="ed-script-foot"><button type="button" className="ed-addscene" onClick={() => { addSceneAfter(state, project.scenes.at(-1)!.id); setCursor({ sceneId: state.getSnapshot().sceneId, at: 0 }); }}><Plus size={16} aria-hidden="true" />Add scene</button>
       <button type="button" className="ed-mic" aria-label="Record your voice" title="Record your voice for the selected scene" onClick={audio.record}><Mic size={17} /></button></div>
     <Modal title="Add narration" open={choosing} onClose={() => setChoosing(false)}>
       <p>Choose a recording for this scene. You can add a different recording to each scene.</p>
@@ -62,7 +71,7 @@ export function ScriptPanel({ addNarration }: { addNarration: boolean }) {
   </section>;
 }
 
-function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cursors: Cursors }) {
+function SceneBlock({ scene, index, cursors, onEdit }: { scene: Scene; index: number; cursors: Cursors; onEdit: (id: string, at: number) => void }) {
   const { state, scene: current, element, project, live, avatars, openTool, problems, fix } = useEditor(); const stub = useStub();
   const avatar = avatars.find((a) => a.id === scene.avatarId); const photo = useAssetUrl(avatar?.photoAssetId); const n = index + 1;
   const row = useRef<HTMLLIElement>(null); const here = current.id === scene.id;
@@ -72,7 +81,6 @@ function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cu
   const select = () => { if (current.id !== scene.id) state.select(scene.id); };
   const issues = (problems.get(scene.id) ?? []).filter((p) => p.code !== 'no-script');
   const timed = current.id === scene.id && element && words.length ? element : null; const label = `Script for scene ${n}`; const empty = !scene.script && !scene.audioAssetId;
-  const edit = (at: number) => { state.select(scene.id); cursors.current.set(scene.id, at); putCursor(scene.id, at); };
   const warnings = issues.map((p) => <button key={p.code} type="button" className="ed-issue" title={p.message} onClick={() => fix(p, scene.id)}><TriangleAlert size={12} />{PROBLEM_LABEL[p.code]}. <u>Fix</u></button>);
   return <li ref={row} className={`ed-scene ${here ? 'on' : ''}`} aria-label={`Scene ${n}`} onPointerDown={select} onFocus={select}>
     <div className="ed-who">
@@ -89,7 +97,7 @@ function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cu
       </>; }}</Popover>
     </div>
     <div className="ed-scene-body">
-      {timed ? <TimedScript scene={scene} element={timed} words={words} label={label} onEdit={edit} />
+      {timed ? <TimedScript scene={scene} element={timed} words={words} label={label} onEdit={(at) => onEdit(scene.id, at)} />
         : <div className="ed-write"><GrowingText id={scriptId(scene.id)} className="ed-text" aria-label={label} dir="auto" placeholder={scene.audioAssetId ? 'Type what the recording says, for captions' : 'Type what the avatar should say'} value={scene.script}
           onSelect={(e) => { cursors.current.set(scene.id, e.currentTarget.selectionEnd); }} onChange={(e) => { cursors.current.set(scene.id, e.target.selectionEnd); state.updateScene(scene.id, { script: e.target.value }, { key: `script:${scene.id}`, caret: e.target.selectionEnd }); }} /><PencilLine size={16} aria-hidden="true" /></div>}
       {empty ? null : warnings}
