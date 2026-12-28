@@ -7,7 +7,8 @@ export default defineConfig({
   testMatch: '**/*.browser.mjs',
   use: { baseURL, reducedMotion: 'reduce', serviceWorkers: 'block', screenshot: 'only-on-failure' },
   webServer: {
-    command: 'vite preview apps/web --host 127.0.0.1 --port 4191 --strictPort --base /OpenHeyGen/',
+    // Serve the built files on a dedicated port without closing a developer's preview.
+    command: 'vite preview apps/web --host 127.0.0.1 --port 4191 --strictPort --base /OpenHeyGen/ --bypass-lock',
     url: baseURL,
   },
 });
