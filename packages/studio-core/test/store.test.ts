@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import type { Project } from '@openheygen/contracts';
+import type { BrandKit, Project } from '@openheygen/contracts';
 import { expect, test, vi } from 'vitest';
 import type { StudioCore } from '../src/api.ts';
 import * as core from '../src/index.ts';
@@ -44,6 +44,16 @@ test('permission for a recording from the first release moves to the recording',
   const next = await openStore('consent');
   expect((await next.assets.get(asked.id))).toMatchObject({ name: 'a', consent: { basis: 'self', attestedAt: 5 } }); expect(await (await next.assets.get(asked.id))!.blob.text()).toBe('abc');
   expect((await next.assets.get(unasked.id))!.consent).toBeUndefined(); expect(await next.projects.list()).toHaveLength(1);
+});
+
+test('the one logo of an older brand system becomes its main logo', async () => {
+  const stores: DbMigration = (db) => { for (const n of ['projects', 'avatars', 'assets', 'brandKits', 'exports']) db.createObjectStore(n, { keyPath: 'id' }); };
+  const old = await openStore('logos', [stores, (db) => { db.createObjectStore('jobs', { keyPath: 'id' }); }, () => undefined]);
+  const kit = { name: 'Pine', colors: ['#17734a'], createdAt: 1 };
+  await old.brandKits.put({ ...kit, id: 'with', logoAssetId: 'a' } as unknown as BrandKit); await old.brandKits.put({ ...kit, id: 'without', logoAssetId: null } as unknown as BrandKit);
+  const next = await openStore('logos');
+  expect(await next.brandKits.get('with')).toEqual({ ...kit, id: 'with', logos: [{ kind: 'standard', assetId: 'a' }] });
+  expect(await next.brandKits.get('without')).toEqual({ ...kit, id: 'without', logos: [] });
 });
 
 test('one unreadable project does not hide the others', async () => {

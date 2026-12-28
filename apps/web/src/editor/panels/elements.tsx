@@ -1,5 +1,6 @@
 import { FRAME_SIZE, type SceneElement, type ShapeElement, type TextElement } from '@openheygen/contracts';
 import { Circle, Minus, Square, type LucideIcon } from 'lucide-react';
+import { LOGOS } from '../../pages/brand/kits.ts';
 import { useCollection } from '../../services.tsx';
 import { Section } from '../controls.tsx';
 import { LayerTiming } from '../layer-timing.tsx';
@@ -9,7 +10,8 @@ type Preset = Omit<TextElement, 'id' | 'type' | 'from' | 'to' | 'color'>;
 const base = { from: 0, to: 1 } as const; const id = () => crypto.randomUUID();
 
 export default function ElementsPanel() {
-  const { state, scene, project, brandColors, element } = useEditor(); const kit = useCollection('brandKits')?.find((k) => k.id === project.brandKitId); const logo = useCollection('assets')?.find((a) => a.id === kit?.logoAssetId);
+  const { state, scene, project, brandColors, element } = useEditor(); const kit = useCollection('brandKits')?.find((k) => k.id === project.brandKitId); const assets = useCollection('assets');
+  const logos = kit?.logos.flatMap(({ kind, assetId }) => { const asset = assets?.find((a) => a.id === assetId); return asset ? [{ kind, asset }] : []; }) ?? [];
   const { width, height } = FRAME_SIZE[project.aspect]; const unit = Math.min(width, height) / 720; const px = (v: number) => Math.round(v * unit);
   const accent = brandColors[0] ?? '#00c4ff';
   const add = (...elements: SceneElement[]) => state.addElements(scene.id, elements);
@@ -39,6 +41,6 @@ export default function ElementsPanel() {
     <Section title="Text"><div className="ed-grid3 ed-texts">{presets.map((p) => <button key={p.label} type="button" className={p.className} onClick={() => add(p.make())}>{p.label}</button>)}</div><p className="small muted">Double-click text on the canvas to edit it.</p></Section>
     <Section title="Shapes"><div className="ed-grid3">{shapes.map(([label, Icon, make]) => <button key={label} type="button" className="ed-shape" aria-label={label} title={label} onClick={() => add(make())}><Icon size={44} strokeWidth={1.2} aria-hidden="true" /></button>)}</div></Section>
     <Section title="Name cards"><div className="ed-grid2">{cards.map(([label, back, stripe, ink]) => <button key={label} type="button" className="ed-shape ed-card-tile" aria-label={`${label}: Full name, Role`} title={label} onClick={() => nameCard(back, stripe, ink)}><span style={{ background: back, color: ink, borderLeft: stripe ? `3px solid ${stripe}` : undefined }}><b>Full name</b> Role</span></button>)}</div></Section>
-    {kit ? <Section title="Logo">{logo ? <button type="button" className="ed-tilebtn" onClick={() => add({ ...base, id: id(), type: 'image', name: 'Logo', assetId: logo.id, ...pictureBox(project, logo, 0.14), x: 0.82, y: 0.05 })}>Add the {kit.name} logo</button> : <p className="small muted">{kit.name} has no logo. <a href="#/brand">Add one in Brand kit</a>.</p>}</Section> : null}
+    {kit ? <Section title={logos.length > 1 ? 'Logos' : 'Logo'}>{logos.length ? logos.map(({ kind, asset }) => <button key={kind} type="button" className="ed-tilebtn" onClick={() => add({ ...base, id: id(), type: 'image', name: 'Logo', assetId: asset.id, ...pictureBox(project, asset, 0.14), x: 0.82, y: 0.05 })}>Add the {kit.name} {logos.length > 1 ? LOGOS[kind].name.toLowerCase() : 'logo'}</button>) : <p className="small muted">{kit.name} has no logo. <a href="#/brand">Add one in Brand kit</a>.</p>}</Section> : null}
   </>;
 }

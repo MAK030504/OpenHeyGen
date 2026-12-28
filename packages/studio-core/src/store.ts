@@ -24,6 +24,11 @@ const DB_MIGRATIONS: DbMigration[] = [
       found.onsuccess = () => { if (found.result && !hasConsent(found.result)) assets.put({ ...found.result, consent: audioConsent }); };
     } };
   },
+  // A brand system had room for one logo. That one becomes the standard logo, and so the main one.
+  (_db, tx) => {
+    const store = tx.objectStore('brandKits'); const kits = store.getAll() as IDBRequest<Array<BrandKit & { logoAssetId?: string | null }>>;
+    kits.onsuccess = () => { for (const { logoAssetId, ...kit } of kits.result) store.put({ ...kit, logos: logoAssetId ? [{ kind: 'standard', assetId: logoAssetId }] : [] }); };
+  },
 ];
 
 const request = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });

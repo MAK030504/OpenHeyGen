@@ -96,7 +96,7 @@ test('with a script source the agent writes scenes from the brief, style and len
   useWriter(); fake.scenes = [' First scene. ', '', 'Second scene.'];
   const photo = await store.addAsset({ kind: 'image', name: 'p', blob: new Blob(['photo'], { type: 'image/png' }) });
   await store.avatars.put({ id: 'a', name: 'Ada', photoAssetId: photo.id, consent: { basis: 'self', attestedAt: 1 }, createdAt: 1 }); await store.avatars.put({ id: 'b', name: 'Unconfirmed', photoAssetId: photo.id, consent: { basis: 'permission', attestedAt: 0 }, createdAt: 1 });
-  await store.brandKits.put({ id: 'k', name: 'Pine', colors: ['#17734a'], logoAssetId: null, createdAt: 1 });
+  await store.brandKits.put({ id: 'k', name: 'Pine', colors: ['#17734a'], logos: [], createdAt: 1 });
   await open('#/agent'); await press('Avatar: Choose later'); await one('.ag-list'); expect(document.body.textContent).not.toContain('Unconfirmed'); await press('Ada');
   await press('Brand system: None'); await press('Pine'); await press('Video settings'); await press('Training'); await press('30 seconds'); await press('Square'); await press('Video settings');
   await type(await one('.ag-card textarea'), 'Teach people to make tea.'); expect(document.querySelector('.ag-note')!.textContent).toContain('Uses Writer. Your brief.'); await press('Make the storyboard'); await one('.ag-plan');

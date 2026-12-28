@@ -32,7 +32,7 @@ async function start(): Promise<void> {
 async function fill(): Promise<string[]> {
   const photo = await store.addAsset({ kind: 'image', name: 'p', blob: new Blob(['photo'], { type: 'image/png' }) }); const video = await store.addAsset({ kind: 'video', name: 'v', blob: new Blob(['video'], { type: 'video/mp4' }) });
   await store.avatars.put({ id: 'a', name: 'Ada', photoAssetId: photo.id, consent: { basis: 'self', attestedAt: 1 }, createdAt: 1 });
-  await store.brandKits.put({ id: 'k', name: 'Pine', colors: ['#17734a'], logoAssetId: null, createdAt: 1 });
+  await store.brandKits.put({ id: 'k', name: 'Pine', colors: ['#17734a'], logos: [], createdAt: 1 });
   const project = createProject('16:9', 'Tour'); await store.projects.put(project); await store.projects.put({ ...createProject('1:1', 'Old'), trashedAt: 1 });
   await store.exports.put({ id: 'e', title: 'Tour', projectId: project.id, assetId: video.id, mimeType: 'video/mp4', durationSec: 4, createdAt: 1 });
   localStorage.setItem('ov.folders', JSON.stringify([{ id: 'f', name: 'Spring', parentId: null, createdAt: 1 }]));

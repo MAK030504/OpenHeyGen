@@ -96,5 +96,9 @@ export interface Avatar {
   /** Local catalogue origin only. Never used as evidence of consent or imported from project files. */
   starterId?: string;
 }
-export interface BrandKit { id: string; name: string; colors: string[]; logoAssetId: string | null; createdAt: number }
+/** light = a pale logo for dark backgrounds, dark = the other way round, small = still clear at a small size. */
+export const LOGO_KINDS = ['standard', 'light', 'dark', 'small'] as const;
+export type LogoKind = (typeof LOGO_KINDS)[number];
+export interface BrandLogo { kind: LogoKind; assetId: string }
+export interface BrandKit { id: string; name: string; colors: string[]; /** At most one of each kind. The first one is the main logo. */ logos: BrandLogo[]; createdAt: number }
 export interface ExportedVideo { id: string; projectId: string; title: string; assetId: string; mimeType: string; durationSec: number; createdAt: number }

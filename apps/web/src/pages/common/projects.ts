@@ -38,7 +38,7 @@ export function projectAssetIds(p: Project): string[] {
 export async function removeUnusedAssets(store: StudioStore, candidates: string[], projectId?: string): Promise<void> {
   const [projects, avatars, kits, videos] = await Promise.all([store.projects.list(), store.avatars.list(), store.brandKits.list(), store.exports.list()]);
   const made = projectId ? (await store.assets.list()).filter((a) => a.ownerId === projectId).map((a) => a.id) : [];
-  const used = new Set([...projects.flatMap(projectAssetIds), ...avatars.map((a) => a.photoAssetId), ...kits.map((k) => k.logoAssetId), ...videos.map((v) => v.assetId)]);
+  const used = new Set([...projects.flatMap(projectAssetIds), ...avatars.map((a) => a.photoAssetId), ...kits.flatMap((k) => k.logos.map((l) => l.assetId)), ...videos.map((v) => v.assetId)]);
   for (const id of new Set([...candidates, ...made])) if (!used.has(id)) await store.assets.remove(id);
 }
 /** Changes where projects are kept, or their name. Reads each one again first, so newer edits from the studio are not lost. */

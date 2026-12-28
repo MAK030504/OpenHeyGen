@@ -10,7 +10,7 @@ Features that people expect from a commercial avatar studio, and where OpenHeyGe
 | Undo, autosave, two-tab protection | works | |
 | Captions in the video and as an SRT file | works | Timing is exact with ElevenLabs and estimated otherwise |
 | Background music | works | |
-| Templates and brand systems | works | Colours and a logo. Fonts and motion are not built |
+| Templates and brand systems | works | Colours and up to four logos. Fonts and motion are not built |
 | Folders and trash | works | |
 | Glossary of names and product words | in progress | You can write, import and export terms. Voices and translations do not use them yet |
 | Batch mode | in progress | Saves every script and avatar as projects. You still generate each one yourself |

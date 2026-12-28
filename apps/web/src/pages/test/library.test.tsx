@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The library pages with real storage. Only the browser gaps and the translation source are stand-ins. */
 import 'fake-indexeddb/auto';
-import type { ProviderAdapter } from '@openheygen/contracts';
+import type { BrandLogo, LogoKind, ProviderAdapter } from '@openheygen/contracts';
 import { openStore, type StudioStore } from '@openheygen/studio-core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AppProvider } from '../../services.tsx';
 import { App } from '../../shell/app.tsx';
 import { setUpBrowser } from '../../test/browser.ts';
-import { draftProject } from '../common/projects.ts';
+import { draftProject, removeUnusedAssets } from '../common/projects.ts';
 
 vi.mock('@openheygen/providers', async (load) => {
   const real = await load<typeof import('@openheygen/providers')>();
@@ -70,18 +70,43 @@ test('several languages become several copies, and one that fails does not cost 
 
 test('a brand style becomes a system of its own', async () => {
   await open('brand/new'); await press('Start from Pine desk');
-  const kit = await until('the system', async () => (await store.brandKits.list())[0]); expect(kit).toMatchObject({ name: 'Pine desk', logoAssetId: null }); await until('its page', () => location.hash === `#/brand/${kit.id}`);
+  const kit = await until('the system', async () => (await store.brandKits.list())[0]); expect(kit).toMatchObject({ name: 'Pine desk', logos: [] }); await until('its page', () => location.hash === `#/brand/${kit.id}`);
   await press('Remove panel'); await until('one colour less', async () => (await store.brandKits.get(kit.id))!.colors.length === kit.colors.length - 1);
   await press('Undo'); await until('all colours', async () => (await store.brandKits.get(kit.id))!.colors.length === kit.colors.length);
 });
 
 test('undoing a removed colour keeps what was changed after it', async () => {
-  await store.brandKits.put({ id: 'kit', name: 'Before', colors: ['#111111', '#222222', '#333333'], logoAssetId: null, createdAt: 1 });
+  await store.brandKits.put({ id: 'kit', name: 'Before', colors: ['#111111', '#222222', '#333333'], logos: [], createdAt: 1 });
   const kit = async () => (await store.brandKits.get('kit'))!;
   await open('brand/kit'); await press('Remove main text'); await named('button', 'Undo'); expect((await kit()).colors).toHaveLength(2);
   await press('Before, rename'); await type(await until('the name', () => document.querySelector<HTMLInputElement>('.by-head input')), 'After'); await press('Save name');
   await until('the new name', async () => (await kit()).name === 'After'); await focused('After, rename');
   await press('Undo'); await until('all colours', async () => (await kit()).colors.length === 3); expect(await kit()).toMatchObject({ name: 'After', colors: ['#111111', '#222222', '#333333'] });
+});
+
+/** One picture per kind of logo, in a system called Pine. */
+async function logos(...kinds: LogoKind[]) {
+  const list: BrandLogo[] = []; for (const kind of kinds) list.push({ kind, assetId: (await store.addAsset({ kind: 'image', name: kind, blob: new Blob([kind], { type: 'image/png' }) })).id });
+  await store.brandKits.put({ id: 'kit', name: 'Pine', colors: ['#17734a'], logos: list, createdAt: 1 }); return list;
+}
+
+test('another logo can be the main one, and a removed main logo comes back as the main one', async () => {
+  const [standard, light] = await logos('standard', 'light'); const now = async () => (await store.brandKits.get('kit'))!.logos.map((l) => l.kind).join();
+  await open('brand/kit'); await click(await named('[role=tab]', 'Logos')); await press('Make light logo the main logo'); await until('light first', async () => await now() === 'light,standard');
+  await press('Remove light logo'); await until('one logo', async () => await now() === 'standard'); expect(await store.assets.get(light!.assetId)).toBeDefined();
+  await press('Undo'); await until('light first again', async () => await now() === 'light,standard'); expect(await store.assets.get(standard!.assetId)).toBeDefined();
+});
+
+test('deleting a system deletes every logo that nothing else uses', async () => {
+  const [standard, dark] = await logos('standard', 'dark'); await store.brandKits.put({ id: 'other', name: 'Other', colors: ['#111111'], logos: [dark!], createdAt: 1 });
+  await store.brandKits.remove('kit'); await removeUnusedAssets(store, [standard!.assetId, dark!.assetId]);
+  expect(await store.assets.get(standard!.assetId)).toBeUndefined(); expect(await store.assets.get(dark!.assetId)).toBeDefined();
+});
+
+test('the studio offers every logo of the system', async () => {
+  const [, small] = await logos('standard', 'small'); const { id } = await add('One', { brandKitId: 'kit' }); await open(`studio/${id}`);
+  await press('Elements'); await named('button', 'Add the Pine standard logo'); await press('Add the Pine small logo');
+  await until('the small logo in the scene', async () => (await store.projects.get(id))!.scenes[0]!.elements.some((e) => e.type === 'image' && e.assetId === small!.assetId));
 });
 
 test('the focus stays in the list when a project goes away', async () => {

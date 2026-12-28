@@ -173,14 +173,6 @@ Keeps pictures and clips with a brand system, so they are at hand in the studio.
 - Can run in the browser
 - Start in [packages/contracts/src/project.ts](../packages/contracts/src/project.ts), id `brand-assets`
 
-### More than one logo
-
-Keeps a light, a dark and a small version of the logo, and lets you pick the main one.
-
-- Needs: A list of logos in the BrandKit type instead of the one logo it has today.
-- Can run in the browser
-- Start in [packages/contracts/src/project.ts](../packages/contracts/src/project.ts), id `brand-logos`
-
 ### Brand motion
 
 Saves openings, endings and moving titles that belong to a brand.
