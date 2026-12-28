@@ -86,7 +86,7 @@ export type AssetKind = 'image' | 'audio' | 'video';
 export interface Asset { id: string; kind: AssetKind; name: string; blob: Blob; durationSec?: number; width?: number; height?: number; createdAt: number;
   /** Whose voice a recording is. A recording cannot be used without it. */
   consent?: Consent;
-  /** The project a generated file was made for, so it can be deleted with it. */
+  /** The project a recording or generated file was made for, so it can be deleted with it. */
   ownerId?: string;
 }
 /** Nobody's face or recorded voice can be used without one of these. */

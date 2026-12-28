@@ -7,7 +7,7 @@ Everything is in the browser, in a database called IndexedDB. Each web address h
 | Data | Where | Notes |
 |---|---|---|
 | Projects, templates in use, brand kits | IndexedDB | Saved as you type |
-| Photos, recordings, music, generated voices and scenes, exports | IndexedDB | A generated file remembers its project |
+| Photos, recordings, music, generated voices and scenes, exports | IndexedDB | A recording or generated file remembers its project |
 | Consent answers | With the photo or recording they are about | Never included in a project file |
 | Paid work not collected yet | IndexedDB | A job number and the source. No script, photo or key |
 | Keys and tokens | This tab, or this device if you ask | Readable by other pages on the same address |
@@ -20,7 +20,7 @@ The browser can delete all of this, for example when space runs low or when you 
 | You delete | Removed here | Not removed |
 |---|---|---|
 | A project, from the page or the studio | Nothing yet. It moves to the trash and can be restored. The trash is never emptied by itself | |
-| A project in the trash, for ever | Its voices and scenes, including earlier versions | Files that another project uses. Finished exports |
+| A project in the trash, for ever | Its recordings, voices and scenes, including earlier versions | Files that another project uses. Finished exports |
 | An avatar | The photo, if nothing else uses it | Scenes already made with it |
 | Everything, in AI sources | Keys, projects, files, consent answers, job records, folders, glossary, liked voices, settings | |
 
