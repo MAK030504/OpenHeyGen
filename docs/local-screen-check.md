@@ -8,6 +8,10 @@ Chrome loaded the production build from a project subdirectory on a loopback ser
 
 511 checks passed across 447 web, MCP and core tests, 30 avatar runner tests, 19 image runtime tests and 15 Playwright tests in Chrome. Chrome exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
 
+### Hardware recommendation
+
+The production build connected to the shared image runner at `127.0.0.1:8789` in Chrome. One status check on an Apple Silicon Mac with 24 GB of unified memory returned SDXL Base, a 1024 px target and batch size 1. The test confirmed that the pairing token stayed out of local storage and session storage. It made no install or generation request. The [phone example](screens/model-picker.png) uses a sample status response with illustrative free disk space.
+
 ## Repeat the screen check
 
 Build the production files in `apps/web/dist` as described in the [README](../README.md). The [screen checker](check-screens.mjs) reads the table below, serves the build beneath a local project path and saves new captures in a temporary directory. It leaves the reviewed images unchanged. Use Node.js 22, Chrome and playwright-core. If playwright-core is missing, install it in a separate tools directory and set NODE_PATH to that directory’s node_modules. Run either command from this repository’s root.
