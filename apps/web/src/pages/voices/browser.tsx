@@ -12,7 +12,7 @@ import { DataNote, SetupNotice, useVoices, voiceChoice } from '../common/sources
 import { Loading, SearchBox } from '../common/ui.tsx';
 import { messageOf } from '../common/use-task.ts';
 import { usePreview } from './preview.ts';
-import { loadLiked, saveLiked, speech, unique } from './tags.ts';
+import { loadLiked, saveLiked, speech, TAGS, tag, unique, type Tag } from './tags.ts';
 import './voices.css';
 
 const PAGE = 60; const RECENT = 3; const SAMPLE = 'Hello. This is how I sound when I read your script.';
@@ -22,19 +22,21 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   const { store, toast } = useApp(); const stub = useStub(); const projects = useProjects();
   const { source, voices, loading, error, reload } = useVoices(); const preview = usePreview();
   const [tab, setTab] = useState<Tab>('library'); const [query, setQuery] = useState(''); const [language, setLanguage] = useState(''); const [accent, setAccent] = useState('');
-  const [genders, setGenders] = useState<string[]>([]); const [freeOnly, setFreeOnly] = useState(false); const [limit, setLimit] = useState(PAGE); const [liked, setLiked] = useState(loadLiked);
-  useEffect(() => setLimit(PAGE), [tab, query, language, accent, genders, freeOnly]);
+  const [genders, setGenders] = useState<string[]>([]); const [picked, setPicked] = useState<Record<Tag, string[]>>({ age: [], style: [], use: [] }); const [freeOnly, setFreeOnly] = useState(false); const [limit, setLimit] = useState(PAGE); const [liked, setLiked] = useState(loadLiked);
+  useEffect(() => setLimit(PAGE), [tab, query, language, accent, genders, picked, freeOnly]);
   const id = source?.adapter.manifest.id ?? ''; const stage = source?.adapter.voice; const text = query.trim().toLowerCase();
   const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }) ?? { usd: null, note: 'not known' };
   const free = (v: Voice) => Boolean(v.previewUrl) || cost(v).usd === 0;
   const all = voices ?? []; const key = (v: Voice) => `${id}:${v.id}`;
-  const matches = (v: Voice) => { const s = speech(v); return (!language || s.language === language) && (!accent || s.accent === accent) && (!genders.length || genders.includes(v.gender ?? '')) && (!freeOnly || free(v)) && (!text || [v.name, v.description, v.language, v.gender].some((x) => x?.toLowerCase().includes(text))); };
+  // A choice that the list no longer offers must not go on hiding voices.
+  const tags = TAGS.map(([kind, title]) => { const options = unique(all.map((v) => tag(v, kind))); return { kind, title, options, on: picked[kind].filter((x) => options.includes(x)) }; });
+  const matches = (v: Voice) => { const s = speech(v); return (!language || s.language === language) && (!accent || s.accent === accent) && (!genders.length || genders.includes(v.gender ?? '')) && tags.every(({ kind, on }) => !on.length || on.includes(tag(v, kind) ?? '')) && (!freeOnly || free(v)) && (!text || [v.name, v.description, v.language, v.gender, ...TAGS.map(([kind]) => tag(v, kind))].some((x) => x?.toLowerCase().includes(text))); };
   const shown = all.filter((v) => matches(v) && (tab !== 'mine' || liked.includes(key(v))));
   const recent = useMemo(() => {
     const used = [...projects ?? []].sort((a, b) => b.updatedAt - a.updatedAt).flatMap((p) => p.scenes.flatMap((s) => (s.voice?.providerId === id ? [s.voice.voiceId] : [])));
     return [...new Set(used)].flatMap((v) => voices?.find((x) => x.id === v) ?? []).slice(0, RECENT);
   }, [projects, voices, id]);
-  const paid = all.find((v) => !v.previewUrl); const filters = genders.length + (freeOnly ? 1 : 0);
+  const paid = all.find((v) => !v.previewUrl); const filters = genders.length + tags.reduce((n, t) => n + t.on.length, 0) + (freeOnly ? 1 : 0);
   const play = (v: Voice) => void preview.toggle(v.id, async (ctx) => {
     if (v.previewUrl) return v.previewUrl;
     if (!source || !stage) throw new Error('Choose a voice source first.');
@@ -42,7 +44,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   });
   const use = (v: Voice) => void openNew(store, draftProject({ voice: voiceChoice(id, v) })).catch((e: unknown) => toast(messageOf(e)));
   const like = (v: Voice) => { const next = liked.includes(key(v)) ? liked.filter((k) => k !== key(v)) : [...liked, key(v)]; setLiked(next); saveLiked(next); };
-  const row = (v: Voice, where: string) => { const s = speech(v); const on = marked?.providerId === id && marked.voiceId === v.id; const playing = preview.playing === v.id; const busy = preview.loading === v.id; const kept = liked.includes(key(v)); const details = [v.description, s.language, v.gender].filter(Boolean).join(', ') || 'No details given';
+  const row = (v: Voice, where: string) => { const s = speech(v); const on = marked?.providerId === id && marked.voiceId === v.id; const playing = preview.playing === v.id; const busy = preview.loading === v.id; const kept = liked.includes(key(v)); const details = [v.description, s.language, v.gender, ...TAGS.map(([kind]) => tag(v, kind)?.toLowerCase())].filter(Boolean).join(', ') || 'No details given';
     const name = <><span className="vo-name"><b>{v.name}</b>{s.accent ? <em>{s.accent}</em> : null}</span><small title={details}>{details}</small></>;
     return <li key={`${where}:${v.id}`} className={on ? 'vo-on' : undefined}>
       <button type="button" className="vo-play" aria-label={playing ? `Stop ${v.name}` : free(v) ? `Play ${v.name}` : `Create and play a sample of ${v.name}`} aria-busy={busy} onClick={() => play(v)}>{playing ? <Pause size={14} fill="currentColor" aria-hidden="true" /> : busy ? <i className="pg-spin" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}</button>
@@ -79,7 +81,8 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
           <Popover align="end" label={`Filters, ${filters} on`} className="ppl-pill" width={300} trigger={<><b className="vo-count">{filters}</b>Filters<SlidersHorizontal size={14} aria-hidden="true" /></>}>{() => <div className="vo-filter"><h3>Filters</h3>
             {unique(all.map((v) => v.gender)).length ? <fieldset><legend>Voice type</legend>{unique(all.map((v) => v.gender)).map((g) => <label key={g}><input type="checkbox" checked={genders.includes(g)} onChange={(e) => setGenders(e.target.checked ? [...genders, g] : genders.filter((x) => x !== g))} />{g[0]!.toUpperCase() + g.slice(1)}</label>)}</fieldset> : null}
             <fieldset><legend>Samples</legend><label><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} />Free sample only</label></fieldset>
-            <StubButton stub="voice-tags" className="btn btn-block">Age, style and use</StubButton></div>}</Popover></div>
+            {tags.map(({ kind, title, options, on }) => options.length ? <fieldset key={kind}><legend>{title}</legend>{options.map((o) => <label key={o}><input type="checkbox" checked={on.includes(o)} onChange={(e) => setPicked({ ...picked, [kind]: e.target.checked ? [...on, o] : on.filter((x) => x !== o) })} />{o}</label>)}</fieldset> : null)}
+            {tags.some((t) => t.options.length) ? null : <p>This source does not say the age, style or use.</p>}</div>}</Popover></div>
         {shown.length ? <ul className="vo-list">{shown.slice(0, limit).map((v) => row(v, 'all'))}</ul>
           : tab === 'mine' && !all.some((v) => liked.includes(key(v))) ? <EmptyState icon={<Heart />} title="No voices kept yet">Press the heart beside a voice in the library to keep it here.</EmptyState> : <EmptyState icon={<AudioLines />} title="No voices match">Change the search or filters.</EmptyState>}
         {shown.length > limit ? <Button className="vo-all" onClick={() => setLimit((l) => l + PAGE)}>Show more</Button> : null}</>}

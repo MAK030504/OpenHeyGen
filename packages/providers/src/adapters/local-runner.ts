@@ -38,7 +38,7 @@ const voice: VoiceStage = {
     if (!Array.isArray(list)) throw c.fail('unknown', 'The local runner sent a voice list this app could not read. Update the runner.');
     return (list as unknown[]).flatMap((v): Voice[] => {
       const id = textAt(v, 'id');
-      return id ? [{ id, name: textAt(v, 'name') ?? id, language: textAt(v, 'language'), gender: textAt(v, 'gender'), description: textAt(v, 'description'), previewUrl: textAt(v, 'previewUrl') }] : [];
+      return id ? [{ id, name: textAt(v, 'name') ?? id, language: textAt(v, 'language'), gender: textAt(v, 'gender'), description: textAt(v, 'description'), previewUrl: textAt(v, 'previewUrl'), age: textAt(v, 'age'), style: textAt(v, 'style'), use: textAt(v, 'use') }] : [];
     });
   },
   async speak({ text, voiceId, speed }, ctx) {

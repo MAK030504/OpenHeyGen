@@ -327,14 +327,6 @@ Looks at the avatar you picked and puts the voices that suit it at the top of th
 - Can run in the browser
 - Start in [apps/web/src/pages/voices/browser.tsx](../apps/web/src/pages/voices/browser.tsx), id `voice-match`
 
-### Filter by age, style and use
-
-Narrows the list to voices that sound young or old, or that suit news, stories or adverts.
-
-- Needs: These details in the voice type of the provider contract, filled in by the sources that know them.
-- Can run in the browser
-- Start in [packages/contracts/src/provider.ts](../packages/contracts/src/provider.ts), id `voice-tags`
-
 ### Speak it yourself in another voice
 
 Takes your recording with its timing and feeling, and says the same words in the voice you chose.

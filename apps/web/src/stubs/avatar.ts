@@ -36,11 +36,6 @@ export const avatar = {
     needs: 'A short description of each avatar, and a way to compare it with the details of a voice. Nothing about the face may be guessed without the user asking for it.',
     runs: 'page', start: 'apps/web/src/pages/voices/browser.tsx',
   },
-  'voice-tags': {
-    title: 'Filter by age, style and use', will: 'Narrows the list to voices that sound young or old, or that suit news, stories or adverts.',
-    needs: 'These details in the voice type of the provider contract, filled in by the sources that know them.',
-    runs: 'page', start: 'packages/contracts/src/provider.ts',
-  },
   'speech-to-speech': {
     title: 'Speak it yourself in another voice', will: 'Takes your recording with its timing and feeling, and says the same words in the voice you chose.',
     needs: 'A speech to speech call in the voice stage of the provider contract, and a model or service that offers it.',
