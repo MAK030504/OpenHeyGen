@@ -29,6 +29,14 @@ interface Draft extends Choices {
   mode: AgentMode; messages: ChatMessage[];
 }
 const initial: Draft = { text: '', title: '', rows: [], avatarId: '', kitId: '', voice: null, aspect: '16:9', seconds: 60, style: 'explainer', split: 'auto', mode: 'storyboard', messages: [] };
+function migrateDraft(saved: unknown): unknown {
+  // Storyboards saved before chat had neither field. Validate the rest as usual.
+  if (saved && typeof saved === 'object' && !('mode' in saved) && !('messages' in saved)) {
+    return { ...saved, mode: 'storyboard', messages: [] };
+  }
+  return saved;
+}
+
 function validDraft(d: Draft): boolean {
   const v = d.voice;
   return STYLES.some((s) => s.id === d.style) && LENGTHS.some((s) => s === d.seconds)
@@ -51,7 +59,7 @@ export default function VideoAgent() {
   const { draft, patch, clear } = useTabDraft('agent', initial, validDraft, given ? {
     text: given.text, seconds: given.seconds ?? 60, aspect: given.aspect ?? '16:9',
     avatarId: given.avatarId ?? '', kitId: given.brandKitId ?? '', voice: given.voice ?? null,
-  } : undefined);
+  } : undefined, migrateDraft);
   const { text, title, voice, avatarId, kitId, rows: plan } = draft;
   const [history, setHistory] = useState<Array<Pick<Draft, 'rows' | 'title'>>>([]);
   // What gets the focus once the list has changed, so that the keyboard does not lose its place.

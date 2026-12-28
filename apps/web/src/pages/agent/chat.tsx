@@ -2,6 +2,7 @@
 import { Button, IconButton } from '@openheygen/ui-theme';
 import { HelpCircle, Send, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { StubButton } from '../../stubs/ui.tsx';
 import { plural } from '../common/format.ts';
 import { SetupNotice } from '../common/sources.tsx';
 import { MAX_MESSAGE_CHARS, type ChatMessage } from './chat.ts';
@@ -145,6 +146,9 @@ export function AgentChat({
             <Button type="button" variant="quiet" disabled={busy} onClick={onAskUnclear}>
               <HelpCircle size={15} aria-hidden="true" />Check what is unclear
             </Button>
+            <StubButton stub="agent-scene-images" className="btn btn-quiet" disabled={busy}>
+              Scene pictures (planned)
+            </StubButton>
           </div>
           <Button type="submit" variant="primary" disabled={!writes || !input.trim() || busy}>
             <Send size={15} aria-hidden="true" />{hasPlan ? 'Refine scenes' : 'Draft scenes'}
@@ -152,7 +156,7 @@ export function AgentChat({
         </div>
         {writes ? (
           <p className="small muted">
-            Sends your brief, current scenes, and recent chat messages to your script source. Scene image generation is not part of chat yet.
+            Your script source receives your brief, current scenes and recent messages. It may charge you. No price is available in advance.
           </p>
         ) : null}
       </form>

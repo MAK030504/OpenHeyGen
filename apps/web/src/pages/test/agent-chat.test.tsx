@@ -7,6 +7,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AppProvider } from '../../services.tsx';
+import { StubProvider } from '../../stubs/ui.tsx';
 import { setUpBrowser } from '../../test/browser.ts';
 import VideoAgent from '../agent.tsx';
 
@@ -54,7 +55,7 @@ afterEach(async () => { await act(async () => root.unmount()); });
 async function openAgent(): Promise<void> {
   location.hash = '#/agent';
   root = createRoot(document.getElementById('root')!);
-  await act(async () => root.render(<AppProvider store={store}><VideoAgent /></AppProvider>));
+  await act(async () => root.render(<AppProvider store={store}><StubProvider><VideoAgent /></StubProvider></AppProvider>));
   await until('agent heading', () => document.querySelector('h1'));
 }
 
@@ -80,6 +81,31 @@ const type = (e: HTMLInputElement | HTMLTextAreaElement, text: string) => act(as
   e.dispatchEvent(new Event('input', { bubbles: true }));
 });
 
+const storyboardDraft = {
+  text: 'Introduce the workshop.', title: 'Welcome', aspect: '9:16', seconds: 30, style: 'training', split: 'sentence',
+  rows: [{ id: 'first', text: 'Meet the team.' }, { id: 'second', text: 'Bring a notebook.' }],
+  avatarId: 'presenter', kitId: 'brand', voice: null,
+};
+
+test('restores a draft saved before chat without losing the brief, edited scenes or settings', async () => {
+  sessionStorage.setItem('ov.draft.agent', JSON.stringify(storyboardDraft));
+  await openAgent();
+
+  expect(document.querySelector<HTMLTextAreaElement>('#agent-idea')?.value).toBe(storyboardDraft.text);
+  expect([...document.querySelectorAll<HTMLTextAreaElement>('.ag-plan textarea')].map((row) => row.value))
+    .toEqual(storyboardDraft.rows.map((row) => row.text));
+  expect(JSON.parse(sessionStorage.getItem('ov.draft.agent') ?? 'null'))
+    .toEqual({ ...storyboardDraft, mode: 'storyboard', messages: [] });
+  expect(scriptCalls).toHaveLength(0);
+});
+
+test('does not treat an incomplete chat draft as a pre-chat storyboard', async () => {
+  sessionStorage.setItem('ov.draft.agent', JSON.stringify({ ...storyboardDraft, mode: 'chat' }));
+  await openAgent();
+
+  expect(sessionStorage.getItem('ov.draft.agent')).toBeNull();
+});
+
 test('chat mode shows an honest setup notice without a script source and never nests forms', async () => {
   await openAgent();
   await click(await namedButton('Way of working: storyboard'));
@@ -97,6 +123,22 @@ test('chat mode shows an honest setup notice without a script source and never n
   expect(document.querySelector('.ag-chat-msg')?.textContent).toContain('Before drafting');
   expect(scriptCalls).toHaveLength(0);
 }, 15_000);
+
+test('opening the scene picture stub explains the cost check without submitting a chat message', async () => {
+  localStorage.setItem('ov.settings', JSON.stringify({ sources: { script: 'mock-writer' } }));
+  sessionStorage.setItem('ov.keys.mock-writer', '{"apiKey":"k"}');
+  await openAgent();
+  await click(await namedButton('Way of working: storyboard'));
+  await click(await namedButton('Chat'));
+  const input = document.querySelector<HTMLTextAreaElement>('#agent-chat-input')!;
+  await type(input, 'Keep the opening scene.');
+  await click(await namedButton('Scene pictures'));
+
+  const dialog = document.querySelector('dialog[open][aria-label="Not built yet"]');
+  expect(dialog?.textContent).toContain('before each paid request');
+  expect(input.value).toBe('Keep the opening scene.');
+  expect(scriptCalls).toHaveLength(0);
+});
 
 test('multi-turn chat refines scenes, keeps tab draft, supports undo, and preserves input on errors', async () => {
   localStorage.setItem('ov.settings', JSON.stringify({ sources: { script: 'mock-writer' } }));

@@ -345,6 +345,14 @@ Takes your recording with its timing and feeling, and says the same words in the
 
 ## Apps
 
+### Create a picture for each scene
+
+Lets you review the cost of making pictures for your storyboard before you start.
+
+- Needs: Use the image stage for each scene. Show the estimated cost or say when it is unknown, and ask for confirmation before each paid request.
+- Can run in the browser
+- Start in [apps/web/src/pages/agent/chat.tsx](../apps/web/src/pages/agent/chat.tsx), id `agent-scene-images`
+
 ### Give the agent a file
 
 Lets the agent read a document, a picture or a link before it plans the video.
