@@ -44,6 +44,11 @@ export function sceneWords(scene: Scene): Word[] {
   return scene.take?.words.length && !scene.audioAssetId ? scene.take.words : estimateWords(scene.script, sceneDuration(scene));
 }
 
+const SENTENCE_END = /[.!?…。！？؟۔।]["'”’»)」』）]*$/u;
+/** Titles that come before a name, and letters with dots such as "U.S." or "e.g.". Their dot rarely ends a sentence. */
+const ABBREVIATION = /^["'“‘«(「『（]*(?:(?:Mr|Mrs|Ms|Dr|Prof|St|Mt|Gen|Col|Capt|Lt|Sgt|Sen|Rev|Hon|vs)\.|(?:\p{L}\.)+)$/u;
+const endsSentence = (word: string) => SENTENCE_END.test(word) && !ABBREVIATION.test(word);
+
 export interface Cue { words: Word[]; start: number; end: number }
 export function buildCues(words: readonly Word[], maxChars = 42, maxSeconds = 5): Cue[] {
   const cues: Cue[] = [];
@@ -52,7 +57,7 @@ export function buildCues(words: readonly Word[], maxChars = 42, maxSeconds = 5)
   for (const w of words) {
     const last = current.at(-1);
     if (last && (joinWords([...current, w].map((x) => x.text)).length > maxChars || w.end - current[0]!.start > maxSeconds
-      || w.start - last.end > 0.7 || /[.!?…。！？؟۔।]["'”’»)」』）]*$/u.test(last.text))) flush();
+      || w.start - last.end > 0.7 || endsSentence(last.text))) flush();
     current.push(w);
   }
   flush();
