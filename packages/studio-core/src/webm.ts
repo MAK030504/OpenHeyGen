@@ -32,12 +32,14 @@ export async function addWebmDuration(blob: Blob, seconds: number): Promise<Blob
   const kept: Uint8Array[] = [];
   for (let at = info.dataAt; at < info.dataAt + info.size;) {
     const e = readElement(b, at);
-    if (!e) return blob;
+    if (!e || e.unknown) return blob;
     const end = e.dataAt + e.size;
+    if (end > info.dataAt + info.size) return blob;
     if (e.id === TIMESTAMP_SCALE) scale = b.slice(e.dataAt, end).reduce((n, v) => n * 256 + v, 0);
     if (e.id !== DURATION) kept.push(b.slice(at, end));
     at = end;
   }
+  if (!Number.isFinite(scale) || scale <= 0) return blob;
   const size = kept.reduce((n, k) => n + k.length, 0) + 11;
   const field = new DataView(new ArrayBuffer(11 + 8));
   field.setUint32(0, INFO); field.setUint32(4, 0x10000000 + size); // a 4-byte size field
