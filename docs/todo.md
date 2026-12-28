@@ -417,14 +417,6 @@ Works through every script and avatar in the batch, one after the other, and kee
 - Can run in the browser
 - Start in [apps/web/src/pages/batch.tsx](../apps/web/src/pages/batch.tsx), id `batch-run`
 
-### Hear and choose a voice for each avatar
-
-Gives every avatar in the batch its own voice, with a short sample.
-
-- Needs: The voice list from the Voices page as a small picker, and a voice next to each avatar in the batch.
-- Can run in the browser
-- Start in [apps/web/src/pages/batch.tsx](../apps/web/src/pages/batch.tsx), id `batch-voice`
-
 ### Video podcast
 
 Turns a topic or a script into a talk between two avatars, cut between them as they speak.

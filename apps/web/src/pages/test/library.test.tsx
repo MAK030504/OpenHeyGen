@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The library pages with real storage. Only the browser gaps and the translation source are stand-ins. */
+/** The library pages with real storage. Only the browser gaps and the translation and voice sources are stand-ins. */
 import 'fake-indexeddb/auto';
 import type { ProviderAdapter } from '@openheygen/contracts';
 import { openStore, type StudioStore } from '@openheygen/studio-core';
@@ -11,6 +11,9 @@ import { App } from '../../shell/app.tsx';
 import { setUpBrowser } from '../../test/browser.ts';
 import { draftProject } from '../common/projects.ts';
 
+const spoken = vi.hoisted(() => [] as string[]);
+/** Finishes the sample of the slow voice, which waits until a test calls this. */
+const slow = vi.hoisted(() => ({ release: () => {} }));
 vi.mock('@openheygen/providers', async (load) => {
   const real = await load<typeof import('@openheygen/providers')>();
   const cloud: ProviderAdapter = {
@@ -18,7 +21,15 @@ vi.mock('@openheygen/providers', async (load) => {
     check: async () => ({ ok: true, message: 'Works.' }),
     translate: { translate: async ({ texts, targetLanguage }) => { if (targetLanguage === 'Thai') throw new Error('Thai is not possible.'); return { texts: texts.map((t) => `${targetLanguage}: ${t}`) }; } },
   };
-  const providers = [...real.providers, cloud]; return { ...real, providers, getProvider: (id: string) => providers.find((p) => p.manifest.id === id) };
+  const talk: ProviderAdapter = {
+    manifest: { ...cloud.manifest, id: 'talk', name: 'Talk', stages: ['voice'], dataSent: 'The sample text.' }, check: cloud.check,
+    voice: {
+      maxChars: 5000, estimate: () => ({ usd: 0.01, note: 'per sample' }),
+      listVoices: async () => [{ id: 'nova', name: 'Nova', previewUrl: 'https://example.test/nova.mp3' }, { id: 'sol', name: 'Sol' }, { id: 'mute', name: 'Mute' }, { id: 'slow', name: 'Slow' }],
+      speak: async ({ voiceId }) => { spoken.push(voiceId); if (voiceId === 'slow') await new Promise<void>((done) => { slow.release = done; }); if (voiceId === 'mute') throw new Error('Mute cannot speak.'); return { audio: new Blob(['sec=1;']) }; },
+    },
+  };
+  const providers = [...real.providers, cloud, talk]; return { ...real, providers, getProvider: (id: string) => providers.find((p) => p.manifest.id === id) };
 });
 
 let store: StudioStore; let root: Root; let n = 0;
@@ -98,6 +109,70 @@ test('no window on the avatar page puts a form inside a form', async () => {
 test('batch mode names a script it cannot save, and saves nothing', async () => {
   await open('batch'); await press('Add a script'); await type(await until('the text', () => document.querySelector<HTMLTextAreaElement>('.bt-body textarea')), 'Hello.');
   await press('Save as projects'); await until('the reason', () => document.body.textContent!.includes('Script 2 has no avatar.')); expect(await store.projects.list()).toHaveLength(0);
+});
+
+/** Batch mode with a voice source and two avatars that may be used. */
+async function openBatch(): Promise<void> {
+  spoken.length = 0; localStorage.setItem('ov.settings', JSON.stringify({ sources: { voice: 'talk' } })); sessionStorage.setItem('ov.keys.talk', '{"apiKey":"k"}');
+  for (const [id, name] of [['a', 'Ada'], ['b', 'Bea']] as const) await store.avatars.put({ id, name, photoAssetId: 'none', consent: { basis: 'self', attestedAt: 1 }, createdAt: 1 });
+  await open('batch');
+}
+const write = async (text: string) => type(await until('the text', () => document.querySelector<HTMLTextAreaElement>('.bt-body textarea')), text);
+const addAvatar = async (name: string) => { await press('Add avatar'); await click(await named('.bt-pick button', name)); };
+/** A button of an avatar's row, by how its label starts, because the label may go on to name the voice. */
+const rowButton = (start: string) => until(start, () => [...document.querySelectorAll<HTMLButtonElement>('.bt-body li button')].find((b) => b.getAttribute('aria-label')?.startsWith(start)));
+async function chooseVoice(avatar: string, voice: string): Promise<void> {
+  await click(await rowButton(`Choose a voice for ${avatar}`));
+  await click(await until(`the voice ${voice}`, () => [...document.querySelectorAll<HTMLElement>('dialog[open] button[aria-pressed]')].find((b) => b.querySelector('b')?.textContent === voice)));
+  await press('Next'); await until('the list to close', () => !document.querySelector('dialog[open]'));
+}
+
+test('batch mode saves the voice chosen for each avatar, and none where none was chosen', async () => {
+  await openBatch(); await write('Hello.\n\nGoodbye.'); await addAvatar('Ada'); await addAvatar('Bea');
+  await press('Add a script'); await write('Again.'); await addAvatar('Ada');
+  await chooseVoice('Ada', 'Sol');
+  const choose = await rowButton('Choose a voice for Ada'); expect(choose.closest('li')!.textContent).toContain('Sol'); expect(choose.getAttribute('aria-label')).toContain('Sol');
+  expect((await rowButton('Choose a voice for Ada')).closest('li')!.textContent).not.toContain('Nova');
+  await press('Save as projects');
+  const saved = await until('three projects', async () => { const all = await store.projects.list(); return all.length === 3 && all; });
+  const voices = Object.fromEntries(saved.map((p) => [p.title, p.scenes.map((s) => s.voice)]));
+  const sol = { providerId: 'talk', voiceId: 'sol', name: 'Sol', speed: 1, volume: 1 };
+  expect(voices).toEqual({ 'Batch: script 1, Ada': [sol, sol], 'Batch: script 1, Bea': [null, null], 'Batch: script 2, Ada': [sol] });
+});
+
+test('batch mode plays a sample of the chosen voice, and creates each sample only once', async () => {
+  const sources: string[] = []; vi.spyOn(HTMLMediaElement.prototype, 'src', 'set').mockImplementation((url) => { sources.push(url); });
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+  await openBatch(); await addAvatar('Ada');
+  const hear = await rowButton('Hear the voice of Ada'); expect(hear.disabled).toBe(true); expect(document.querySelector('.bt')!.innerHTML).toContain('Choose a voice first');
+  /** Plays, and waits for the sound to start. */
+  const listen = async () => { const before = play.mock.calls.length; await click(hear); await until('the sound', () => play.mock.calls.length > before); };
+  await chooseVoice('Ada', 'Sol'); expect(document.querySelector('.bt')!.parentElement!.textContent).toContain('The sample text.'); expect(spoken).toEqual([]);
+  await listen(); await click(hear); await listen(); expect(spoken).toEqual(['sol']); expect(play).toHaveBeenCalledTimes(2);
+  await click(hear);
+  // A voice with a ready-made preview needs no new sample, and the old voice's sample is not played for it.
+  await chooseVoice('Ada', 'Nova'); await listen(); expect(sources.at(-1)).toBe('https://example.test/nova.mp3'); expect(spoken).toEqual(['sol']);
+  await click(hear); await chooseVoice('Ada', 'Mute'); await click(hear); await until('the reason', () => document.body.textContent!.includes('Mute cannot speak.'));
+});
+
+test('batch mode does not let a late sample cut off the one that plays', async () => {
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+  await openBatch(); await addAvatar('Ada'); await addAvatar('Bea'); await chooseVoice('Ada', 'Sol'); await chooseVoice('Bea', 'Slow');
+  // Ada's sample is played once, so that it is kept.
+  await click(await rowButton('Hear the voice of Ada')); await click(await rowButton('Stop the voice of Ada'));
+  await click(await rowButton('Hear the voice of Bea')); await until('the slow sample to be asked for', () => spoken.includes('slow'));
+  await click(await rowButton('Hear the voice of Ada')); await rowButton('Stop the voice of Ada');
+  const plays = play.mock.calls.length;
+  // A late sample needs a moment to do harm.
+  await act(async () => { slow.release(); await new Promise((r) => { setTimeout(r, 50); }); });
+  expect(play).toHaveBeenCalledTimes(plays);
+  const labels = [...document.querySelectorAll('.bt-body li button')].map((b) => b.getAttribute('aria-label'));
+  expect(labels).toContain('Stop the voice of Ada'); expect(labels).toContain('Hear the voice of Bea');
+  // An old error goes away when a kept sample plays.
+  await click(await rowButton('Stop the voice of Ada')); await chooseVoice('Bea', 'Mute');
+  await click(await rowButton('Hear the voice of Bea')); await until('the reason', () => document.body.textContent!.includes('Mute cannot speak.'));
+  await click(await rowButton('Hear the voice of Ada')); await rowButton('Stop the voice of Ada');
+  expect(document.body.textContent).not.toContain('Mute cannot speak.');
 });
 
 test('a slider is called by its label and says its value the way it is shown', async () => {

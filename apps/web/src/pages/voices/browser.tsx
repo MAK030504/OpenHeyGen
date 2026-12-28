@@ -11,11 +11,11 @@ import { draftProject, openNew } from '../common/projects.ts';
 import { DataNote, SetupNotice, useVoices, voiceChoice } from '../common/sources.tsx';
 import { Loading, SearchBox } from '../common/ui.tsx';
 import { messageOf } from '../common/use-task.ts';
-import { usePreview } from './preview.ts';
+import { SAMPLE, usePreview } from './preview.ts';
 import { loadLiked, saveLiked, speech, unique } from './tags.ts';
 import './voices.css';
 
-const PAGE = 60; const RECENT = 3; const SAMPLE = 'Hello. This is how I sound when I read your script.';
+const PAGE = 60; const RECENT = 3;
 type Tab = 'avatar' | 'mine' | 'library';
 /** Voices of the chosen source. With onMark a row can be selected, without it a row starts a new video. */
 export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; onMark?: (v: VoiceChoice) => void }) {

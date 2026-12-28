@@ -2,15 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useTask } from '../common/use-task.ts';
 
 type Sound = string | Blob;
+export const SAMPLE = 'Hello. This is how I sound when I read your script.';
 /** Plays one sample at a time. Samples that had to be created are kept until the page is left, so they are paid for once. */
 export function usePreview() {
   const [playing, setPlaying] = useState<string | null>(null); const [loading, setLoading] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null); const made = useRef(new Map<string, string>());
   const { run, cancel, error, fail } = useTask();
   useEffect(() => { const urls = made.current; return () => { audio.current?.pause(); urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); }; }, []);
+  /** Stops everything: a sample that is playing, being made, or still being fetched by the player. */
+  const stop = () => { audio.current?.pause(); setPlaying(null); cancel(); setLoading(null); };
   const toggle = async (id: string, load: (ctx: Parameters<Parameters<typeof run>[0]>[0]) => Promise<Sound>) => {
-    audio.current?.pause(); setPlaying(null);
-    if (playing === id || loading === id) { cancel(); setLoading(null); return; }
+    audio.current?.pause(); setPlaying(null); cancel();
+    if (playing === id || loading === id) { setLoading(null); return; }
     setLoading(id);
     const sound = made.current.get(id) ?? await run(load);
     setLoading((l) => (l === id ? null : l));
@@ -21,5 +24,5 @@ export function usePreview() {
     el.onended = () => setPlaying(null);
     try { await el.play(); setPlaying(id); } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) fail('This sample could not be played. Check your sound settings, then try again.'); }
   };
-  return { playing, loading, error, toggle };
+  return { playing, loading, error, toggle, stop };
 }
