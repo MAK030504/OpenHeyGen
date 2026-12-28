@@ -34,7 +34,8 @@ export function useSceneAudio(scene: Scene): { upload(): void; record(): void; d
   const { store, toast } = useApp(); const { state } = useEditor(); const [recording, setRecording] = useState(false); const [ready, setReady] = useState<{ name: string; blob: Blob } | null>(null); const input = useRef<HTMLInputElement>(null);
   const attach = async (consent: Consent) => {
     if (!ready) return;
-    const asset = await store.addAsset({ kind: 'audio', ...ready }); await store.assets.put({ ...asset, consent });
+    // No list shows a recording once its scene lets go of it, so it has to go with the project.
+    const asset = await store.addAsset({ kind: 'audio', ...ready }); await store.assets.put({ ...asset, consent, ownerId: state.getSnapshot().project.id });
     state.updateScene(scene.id, { audioAssetId: asset.id }); setReady(null);
   };
   return { upload: () => input.current?.click(), record: () => setRecording(true), dialogs: <>

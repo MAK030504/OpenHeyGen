@@ -33,11 +33,11 @@ export function projectAssetIds(p: Project): string[] {
 }
 /**
  * Projects share assets after a copy, so an asset goes only when nothing points at it.
- * With a project id, earlier versions of its voices and scenes go too, even though no scene names them any more.
+ * With a project id, earlier versions of its recordings, voices and scenes go too, even though no scene names them any more.
  */
 export async function removeUnusedAssets(store: StudioStore, candidates: string[], projectId?: string): Promise<void> {
   const [projects, avatars, kits, videos] = await Promise.all([store.projects.list(), store.avatars.list(), store.brandKits.list(), store.exports.list()]);
-  const made = projectId ? (await store.assets.list()).filter((a) => a.ownerId === projectId).map((a) => a.id) : [];
+  const made = projectId ? await store.ownedAssetIds(projectId) : [];
   const used = new Set([...projects.flatMap(projectAssetIds), ...avatars.map((a) => a.photoAssetId), ...kits.map((k) => k.logoAssetId), ...videos.map((v) => v.assetId)]);
   for (const id of new Set([...candidates, ...made])) if (!used.has(id)) await store.assets.remove(id);
 }

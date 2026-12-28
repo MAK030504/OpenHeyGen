@@ -24,6 +24,8 @@ const DB_MIGRATIONS: DbMigration[] = [
       found.onsuccess = () => { if (found.result && !hasConsent(found.result)) assets.put({ ...found.result, consent: audioConsent }); };
     } };
   },
+  // Finds the files of a project without reading the files themselves.
+  (_db, tx) => { tx.objectStore('assets').createIndex('ownerId', 'ownerId'); },
 ];
 
 const request = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
@@ -93,6 +95,10 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
       const asset: Asset = { id: crypto.randomUUID(), kind, name: assetName, blob, ...await probeMedia(kind, blob), createdAt: Date.now() };
       await assets.put(asset);
       return asset;
+    },
+    async ownedAssetIds(projectId) {
+      const index = (await connection()).transaction('assets').objectStore('assets').index('ownerId');
+      return await request(index.getAllKeys(projectId)) as string[];
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };

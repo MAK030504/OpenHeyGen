@@ -194,11 +194,15 @@ export async function importProject(store: StudioStore, text: string): Promise<{
       avatarIds.set(a.id, crypto.randomUUID());
     }
     const needed = new Set([...projectAssetIds(file.project), ...file.avatars.filter((a) => avatarIds.get(a.id) !== a.id).map((a) => a.photoAssetId)]);
+    // Recordings, voices and scenes go when the project does. Music and pictures stay in the library for other projects.
+    const id = crypto.randomUUID(); const library = new Set([file.project.music?.assetId, ...file.avatars.map((a) => a.photoAssetId)]);
+    const made = new Set(file.project.scenes.flatMap((s) => [s.audioAssetId, ...(s.take?.segments.flatMap((t) => [t.audioAssetId, t.videoAssetId]) ?? [])]).filter((x) => x && !library.has(x)));
     for (const a of file.assets) {
       const blob = blobs.get(a.id);
       if (!blob || !needed.has(a.id)) continue;
       const saved = await store.addAsset({ kind: a.kind, name: a.name, blob });
       added.push(saved.id); assetIds.set(a.id, saved.id);
+      if (made.has(a.id)) await store.assets.put({ ...saved, ownerId: id });
     }
     const asset = (old: string) => assetIds.get(old) ?? old;
     for (const a of file.avatars) {
@@ -212,7 +216,7 @@ export async function importProject(store: StudioStore, text: string): Promise<{
       elements: s.elements.map((e) => (e.type === 'image' ? { ...e, assetId: asset(e.assetId) } : e)),
       take: s.take && { ...s.take, segments: s.take.segments.map((t) => ({ ...t, audioAssetId: asset(t.audioAssetId), videoAssetId: t.videoAssetId && asset(t.videoAssetId) })) },
     })));
-    const project: Project = { ...file.project, id: crypto.randomUUID(), scenes, music: file.project.music && { ...file.project.music, assetId: asset(file.project.music.assetId) }, updatedAt: Date.now() };
+    const project: Project = { ...file.project, id, scenes, music: file.project.music && { ...file.project.music, assetId: asset(file.project.music.assetId) }, updatedAt: Date.now() };
     for (const a of people) await store.avatars.put(a);
     await store.projects.put(project);
     return { project, unconfirmed: people };
