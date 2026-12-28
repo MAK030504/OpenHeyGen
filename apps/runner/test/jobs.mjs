@@ -155,3 +155,25 @@ test('closing removes every temporary file', async (t) => {
   await until(async () => (await s.status(id)).status === 'running'); await sleep(50);
   await s.runner.close(); assert.equal(mine(), before - 1);
 });
+
+test('caps concurrent talking-photo uploads', async (t) => {
+  const root = await tempDir(t);
+  const s = await start(t, { plugins: [await plugin(root, { id: 'photo', stage: 'talking-photo' }, slow(join(root, 'log'), 10))] });
+  const { request } = await import('node:http');
+  const { TOKEN } = await import('../support/harness.mjs');
+  const open = () => new Promise((done) => {
+    const req = request(`http://127.0.0.1:${s.port}/v1/talking-photo`, {
+      method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'multipart/form-data; boundary=x', 'transfer-encoding': 'chunked' },
+    });
+    req.on('error', () => {});
+    req.write('--x\r\n');
+    done(req);
+  });
+  const [a, b] = [await open(), await open()];
+  await sleep(30);
+  const third = await s.animate();
+  assert.equal(third.status, 429);
+  assert.equal(third.json.error.code, 'busy');
+  a.destroy(); b.destroy();
+  await until(async () => (await s.animate()).status === 202);
+});
