@@ -401,14 +401,6 @@ Makes one scene for each slide, with the slide as the picture and the speaker no
 - Can run in the browser
 - Start in [apps/web/src/pages/slides.tsx](../apps/web/src/pages/slides.tsx), id `slides-file`
 
-### Write new slides from an idea
-
-Drafts a short set of slides from a description or a document, then turns them into scenes.
-
-- Needs: A slide plan made with the script stage, and slide layouts built from the text and shape elements.
-- Can run in the browser
-- Start in [apps/web/src/pages/slides.tsx](../apps/web/src/pages/slides.tsx), id `slides-write`
-
 ### Generate many videos in one go
 
 Works through every script and avatar in the batch, one after the other, and keeps the finished videos.
