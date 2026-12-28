@@ -75,7 +75,8 @@ export interface VoiceStage {
   speed?: { min: number; max: number };
   listVoices(ctx: RunContext): Promise<Voice[]>;
   speak(req: VoiceRequest, ctx: RunContext): Promise<VoiceResult>;
-  estimate(req: VoiceRequest): Estimate;
+  /** credentials are the source's saved settings, such as a chosen model that changes the price. Absent when not known. */
+  estimate(req: VoiceRequest, credentials?: Readonly<Record<string, string>>): Estimate;
 }
 export interface TalkingPhotoStage {
   minSeconds: number;

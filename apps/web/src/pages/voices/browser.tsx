@@ -25,7 +25,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   const [genders, setGenders] = useState<string[]>([]); const [freeOnly, setFreeOnly] = useState(false); const [limit, setLimit] = useState(PAGE); const [liked, setLiked] = useState(loadLiked);
   useEffect(() => setLimit(PAGE), [tab, query, language, accent, genders, freeOnly]);
   const id = source?.adapter.manifest.id ?? ''; const stage = source?.adapter.voice; const text = query.trim().toLowerCase();
-  const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }) ?? { usd: null, note: 'not known' };
+  const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }, source?.credentials) ?? { usd: null, note: 'not known' };
   const free = (v: Voice) => Boolean(v.previewUrl) || cost(v).usd === 0;
   const all = voices ?? []; const key = (v: Voice) => `${id}:${v.id}`;
   const matches = (v: Voice) => { const s = speech(v); return (!language || s.language === language) && (!accent || s.accent === accent) && (!genders.length || genders.includes(v.gender ?? '')) && (!freeOnly || free(v)) && (!text || [v.name, v.description, v.language, v.gender].some((x) => x?.toLowerCase().includes(text))); };

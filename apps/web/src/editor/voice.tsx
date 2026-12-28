@@ -31,7 +31,7 @@ export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { s
   const text = sampleText(scene.script); const key = sampleKey(voice, text); const stage = source?.adapter.voice;
   const playing = usePlaying(key); const { run, busy, error, cancel } = useTask();
   if (!stage || !source) return null;
-  const { name, location } = source.adapter.manifest; const cost = stage.estimate({ text, voiceId: voice.voiceId, speed: voice.speed });
+  const { name, location } = source.adapter.manifest; const cost = stage.estimate({ text, voiceId: voice.voiceId, speed: voice.speed }, source.credentials);
   const play = (blob: Blob) => playSound(key, blob, voice.volume).catch((e: unknown) => toast(messageOf(e)));
   const make = async (close?: () => void) => {
     const made = await run((ctx) => stage.speak({ text, voiceId: voice.voiceId, speed: voice.speed }, { credentials: source.credentials, ...ctx }));
