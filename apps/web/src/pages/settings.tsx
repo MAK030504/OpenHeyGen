@@ -19,7 +19,7 @@ export default function Settings() {
   const firstUse = new Map<string, Stage>();
   for (const s of STAGES) { const id = settings.sources[s]; if (id && !firstUse.has(id)) firstUse.set(id, s); }
   const animator = providers.find((p) => p.manifest.id === settings.sources['talking-photo'])?.talkingPhoto;
-  return <Page title="AI sources" intro="Choose what does each job. Nothing is chosen for you, and nothing switches on its own.">
+  return <Page title="AI Sources" intro="Choose what does each job. Nothing is chosen for you, and nothing switches on its own.">
     <Notice>There is no server behind this page. Requests go straight from your browser to the source you choose, using your own key or your own computer.</Notice>
     {STAGES.map((s) => <StageSection key={s} stage={s} keysShownIn={firstUse.get(settings.sources[s] ?? '') ?? s} />)}
     <StageCard slim id="resolution" icon={MonitorUp} title="Animation resolution" about="Higher looks sharper, takes longer and usually costs more. Scenes you already animated stay as they are until you generate them again.">

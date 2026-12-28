@@ -68,7 +68,7 @@ function micError(e: unknown): string {
   if (name === 'NotReadableError') return 'Another app is using the microphone. Close it, then try again.';
   return messageOf(e);
 }
-function Recorder({ script, onUse }: { script: string; onUse: (blob: Blob) => Promise<void> }) {
+export function Recorder({ script, onUse, local = false }: { local?:boolean; script: string; onUse: (blob: Blob) => Promise<void> }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' }); const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [now, setNow] = useState(0);
   const recorder = useRef<MediaRecorder | null>(null); const open = useRef(true); const playing = usePlaying('recorder');
   const release = () => { recorder.current?.stream.getTracks().forEach((t) => t.stop()); recorder.current = null; };
@@ -81,7 +81,9 @@ function Recorder({ script, onUse }: { script: string; onUse: (blob: Blob) => Pr
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('This browser cannot record audio. Upload a file instead.');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!open.current) { stream.getTracks().forEach((t) => t.stop()); return; }
-      const r = recorder.current = new MediaRecorder(stream); const parts: Blob[] = [];
+      let r:MediaRecorder;
+      try { r = recorder.current = new MediaRecorder(stream); }
+      catch(e){ stream.getTracks().forEach(t=>t.stop()); throw e; } const parts: Blob[] = [];
       r.ondataavailable = (e) => parts.push(e.data);
       r.onstop = async () => {
         release(); if (!open.current) return;
@@ -93,7 +95,7 @@ function Recorder({ script, onUse }: { script: string; onUse: (blob: Blob) => Pr
     } catch (e) { release(); setError(micError(e)); } finally { setBusy(false); }
   };
   return <>
-    {script.trim() ? <blockquote className="ed-read">{script}</blockquote> : <p className="muted">Tip: write your script first, so you can read it here while you record.</p>}
+    {script.trim() ? <blockquote className="ed-read">{script}</blockquote> : local ? null : <p className="muted">Tip: write your script first, so you can read it here while you record.</p>}
     {error ? <Notice tone="danger">{error}</Notice> : null}
     <p className="ed-clock" role="timer">{clock(phase.kind === 'recording' ? (now - phase.since) / 1000 : phase.kind === 'done' ? phase.seconds : 0)}</p>
     <div className="ed-row">
@@ -104,6 +106,6 @@ function Recorder({ script, onUse }: { script: string; onUse: (blob: Blob) => Pr
         <Button variant="primary" disabled={busy} onClick={() => { setBusy(true); onUse(phase.blob).catch((e: unknown) => { setError(messageOf(e)); setBusy(false); }); }}>Use recording</Button>
       </> : null}
     </div>
-    <p className="small muted">The recording stays in this browser until you generate. It is then sent to the AI source that animates the photo, if you chose one.</p>
+    {local ? <p className="small muted">The recording stays in this browser. Keep it under ten minutes.</p> : <p className="small muted">The recording stays in this browser until you generate. It is then sent to the AI source that animates the photo, if you chose one.</p>}
   </>;
 }

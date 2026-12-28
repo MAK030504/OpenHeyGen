@@ -1,20 +1,45 @@
+import { layerForScript, layerTiming } from '@openheygen/studio-core';
 /** The floating bar above the canvas, for whatever is selected. */
-import type { AvatarLayout, SceneElement, TextElement } from '@openheygen/contracts';
-import { layerForScript } from '@openheygen/studio-core';
-import { MenuItem, Popover } from '@openheygen/ui-theme';
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Clock, Copy, CopyPlus, Ellipsis, EyeOff, Image, ImageUp, Palette, Repeat2, Route, Sparkles, Trash2, UserRoundX } from 'lucide-react';
+import type { LayerEffects, Animation, AvatarLayout, SceneElement, TextElement } from '@openheygen/contracts';
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowRightLeft, ArrowUp, CircleUserRound, Clock, Copy, CopyPlus, Ellipsis, EyeOff, ImageMinus, LogOut, PencilSparkles, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
-import { StubButton } from '../stubs/ui.tsx';
-import { useApp } from '../services.tsx';
-import { ColorField } from './controls.tsx';
+import { Zigzag } from '../shell/icons.tsx';
+import { AvatarLook } from '../pages/avatars/looks.tsx';
+import { useApp, useAssetUrl } from '../services.tsx';
+import { ColorField, Dial } from './controls.tsx';
 import { useEditor } from './context.tsx';
+import { MenuItem, Popover } from './menu.tsx';
 
-const ALIGN = { left: { next: 'center', name: 'left', icon: AlignLeft }, center: { next: 'right', name: 'centre', icon: AlignCenter }, right: { next: 'left', name: 'right', icon: AlignRight } } as const;
+const ALIGN = { left: { next: 'center', name: 'left', icon: AlignLeft }, center: { next: 'right', name: 'center', icon: AlignCenter }, right: { next: 'left', name: 'right', icon: AlignRight } } as const;
 export const LAYOUTS: Record<AvatarLayout['mode'], { name: string; start: Pick<AvatarLayout, 'x' | 'y' | 'scale'> }> = {
-  full: { name: 'Full', start: { x: 0.5, y: 0.5, scale: 1 } }, circle: { name: 'Circle', start: { x: 0.8, y: 0.7, scale: 1 } }, closeup: { name: 'Closeup', start: { x: 0.5, y: 0.5, scale: 1 } },
+  full: { name: 'Original', start: { x: 0.5, y: 0.5, scale: 1 } }, circle: { name: 'Circle', start: { x: 0.8, y: 0.7, scale: 1 } }, closeup: { name: 'Close-up', start: { x: 0.5, y: 0.5, scale: 1 } },
 };
 
-const Motion = () => <StubButton stub="studio-motion" className="ed-act" aria-label="Animate this layer"><Route size={15} aria-hidden="true" /></StubButton>;
+const MOTIONS: Animation[] = ['none','fade','rise','slide','grow'];
+function Motion() {
+  const { state, scene, element, player, timeline, sceneIndex, live } = useEditor();
+  const effects = element ?? scene.layout;
+  const change = (patch: LayerEffects) => {
+    if (patch.enter || patch.exit) {
+      const length = (timeline.sceneStarts[sceneIndex + 1] ?? timeline.duration) - (timeline.sceneStarts[sceneIndex] ?? 0);
+      const range = element && layerTiming(live.scenes[sceneIndex]!,element);
+      player.seek(length * ((range?.from ?? 0) + (range?.to ?? 1)) / 2);
+    }
+    if (element) state.updateElement(scene.id, element.id, patch);
+    else state.updateScene(scene.id, { layout: { ...scene.layout, ...patch } });
+  };
+  return <Popover label="Animate this layer" width={290} className="ed-act" trigger={<Zigzag size={14} aria-hidden="true" />}>{(close) =>
+    <div className="ed-form"><h3>Animation</h3>
+      {(['enter','exit'] as const).map((side) => <label key={side} className="field"><span>{side === 'enter' ? 'Entrance' : 'Exit'}</span>
+        <select className="input" value={effects[side] ?? 'none'} onChange={(e) => change({ [side]: e.target.value })}>
+          {MOTIONS.map((m) => <option key={m} value={m}>{m[0]!.toUpperCase() + m.slice(1)}</option>)}
+        </select></label>)}
+      <Dial label="Duration" min={100} max={2000} step={100} unit="ms" value={effects.transitionMs ?? 400} onChange={(transitionMs) => change({ transitionMs })} />
+      <Dial label="Opacity" max={100} unit="%" value={100 * (effects.opacity ?? 1)} onChange={(opacity) => change({ opacity: opacity / 100 })} />
+      <label className="ed-switchrow">Pan &amp; Zoom<input type="checkbox" checked={!!effects.zoom} onChange={(e) => change({ zoom: e.target.checked })} /></label>
+      <button type="button" className="btn btn-primary" onClick={() => { close(); player.pause(); player.seek(0); player.toggle(); }}>Preview from scene start</button>
+    </div>}</Popover>;
+}
 const sameLayer = (a: SceneElement, b: SceneElement) => JSON.stringify({ ...a, id: '' }) === JSON.stringify({ ...b, id: '' });
 
 export function ElementToolbar({ element: e }: { element: SceneElement }) {
@@ -35,10 +60,11 @@ export function ElementToolbar({ element: e }: { element: SceneElement }) {
     }) }));
     toast(`Added to ${additions.size === 1 ? '1 more scene' : `${additions.size} more scenes`}. Use undo to go back.`);
   };
-  const all = project.scenes.length > 1 ? <button type="button" className="ed-act" onClick={toAll}><CopyPlus size={14} />Apply to all</button> : null;
+  const single = project.scenes.length < 2;
+  const all = <button type="button" className="ed-act" aria-disabled={single} onClick={() => (single ? toast('This video has only one scene.') : toAll())}><CopyPlus size={14} />Apply to all</button>;
   return <div className="ed-toolbar" role="toolbar" aria-label={`${e.name} options`}>
-    {e.type === 'image' ? <><button type="button" className="ed-act" onClick={() => openTool('media')}><Repeat2 size={14} />Replace</button>{all}<button type="button" className="ed-act" onClick={() => asBackground(e.assetId)}><ImageUp size={14} />Set as background</button><StubButton stub="studio-ai-edit" className="ed-act"><Sparkles size={14} aria-hidden="true" />AI edit</StubButton></>
-      : <ColorField compact label={e.type === 'text' ? 'Text colour' : 'Shape colour'} value={e.color} onChange={(color) => set({ color }, 'color')} />}
+    {e.type === 'image' ? <><button type="button" className="ed-act" onClick={() => openTool('media')}><ArrowRightLeft size={14} />Replace</button>{all}{!e.clipAssetId && <><button type="button" className="ed-act" onClick={() => asBackground(e.assetId)}><LogOut size={14} />Set as BG</button><button type="button" onClick={() => openTool('ai','edit')} className="ed-act"><PencilSparkles size={14} aria-hidden="true" />AI Edit</button><button type="button" className="ed-act" onClick={() => openTool('ai','remove')}>Remove background</button></>}</>
+      : <ColorField compact label={e.type === 'text' ? 'Text color' : 'Shape color'} value={e.color} onChange={(color) => set({ color }, 'color')} />}
     {e.type === 'text' ? <TextTools element={e} set={set} /> : null}{e.type === 'image' ? null : all}<Motion />
     <Popover menu label={`More for ${e.name}`} className="ed-act" trigger={<Ellipsis size={16} />} width={200}>{(close) => { const then = (job: () => void) => () => { close(); job(); }; return <>
       <MenuItem icon={<Clock size={15} />} onClick={then(setTiming)}>Set when it shows</MenuItem>
@@ -55,19 +81,17 @@ function TextTools({ element: e, set }: { element: TextElement; set: (patch: Par
   const [draft, setDraft] = useState<string | null>(null); const align = ALIGN[e.align]; const Icon = align.icon;
   const size = (value: string) => { const n = Math.round(Number(value)); if (n >= 10) set({ size: Math.min(300, n) }, 'size'); };
   return <>
-    <label className="ed-act"><span className="sr-only">Text weight</span><select id="text-weight" value={e.weight} onChange={(ev) => set({ weight: Number(ev.target.value) as TextElement['weight'] }, 'weight')}><option value={400}>Regular</option><option value={600}>Bold</option><option value={800}>Heavy</option></select></label>
-    <label className="ed-act"><span className="sr-only">Text size</span><input id="text-size" type="number" data-doc min={10} max={300} value={draft ?? e.size} onChange={(ev) => { setDraft(ev.target.value); size(ev.target.value); }} onBlur={() => setDraft(null)} /></label>
+    <label className="ed-act"><span className="sr-only">Text weight</span><select value={e.weight} onChange={(ev) => set({ weight: Number(ev.target.value) as TextElement['weight'] }, 'weight')}><option value={400}>Regular</option><option value={600}>Bold</option><option value={800}>Heavy</option></select></label>
+    <label className="ed-act"><span className="sr-only">Text size</span><input type="number" data-doc min={10} max={300} value={draft ?? e.size} onChange={(ev) => { setDraft(ev.target.value); size(ev.target.value); }} onBlur={() => setDraft(null)} /></label>
     <button type="button" className="ed-act" aria-label={`Text is aligned ${align.name}. Change it`} title={`Aligned ${align.name}`} onClick={() => set({ align: align.next }, 'align')}><Icon size={15} /></button>
   </>;
 }
 
 export function AvatarToolbar() {
-  const { state, scene, openTool } = useEditor(); const { layout } = scene;
+  const { state, scene, avatars, openTool } = useEditor(); const [look,setLook]=useState(false); const avatar=avatars.find(a=>a.id===scene.avatarId); const photo = useAssetUrl(avatars.find((a) => a.id === scene.avatarId)?.photoAssetId);
   return <div className="ed-toolbar" role="toolbar" aria-label="Avatar options">
-    <button type="button" className="ed-act" onClick={() => openTool('avatar', 'replace')}><Repeat2 size={14} />Replace</button>
-    <label className="ed-act"><Image size={14} aria-hidden="true" /><span className="sr-only">Avatar layout</span><select id="avatar-layout" value={layout.mode} onChange={(e) => { const mode = e.target.value as AvatarLayout['mode']; state.updateScene(scene.id, { layout: { ...layout, mode, ...LAYOUTS[mode].start } }); }}>
-      {Object.entries(LAYOUTS).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}</select></label>
-    <button type="button" className="ed-act" onClick={() => { openTool('avatar'); setTimeout(() => document.getElementById('ed-background')?.scrollIntoView({ block: 'start' }), 60); }}><Palette size={14} />Background</button>
-    <StubButton stub="studio-remove-background" className="ed-act"><UserRoundX size={14} aria-hidden="true" />Remove background</StubButton><Motion />
+    <button type="button" className="ed-act" onClick={() => openTool('avatar', 'replace')}><CircleUserRound size={14} aria-hidden="true" />Change avatar</button>
+    <button type="button" onClick={()=>avatar?setLook(true):openTool('avatar','replace')} className="ed-act">{photo ? <img src={photo} alt="" /> : <i><UserRound size={12} aria-hidden="true" /></i>}Change look</button>{look&&avatar&&<AvatarLook avatar={avatar} close={()=>setLook(false)} onSaved={a=>state.updateScene(scene.id,{avatarId:a.id})}/>}
+    <button type="button" onClick={() => openTool('ai','remove')} className="ed-act"><ImageMinus size={14} aria-hidden="true" />Remove background</button><Motion />
   </div>;
 }

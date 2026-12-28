@@ -1,0 +1,77 @@
+# Static build screen check
+
+29 December 2026 · 54 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
+
+Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
+
+## Workflow checks and limits
+
+511 checks passed across 447 web, MCP and core tests, 30 avatar runner tests, 19 image runtime tests and 15 Playwright tests in Chrome. Chrome exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
+
+## Repeat the screen check
+
+Build the production files in `apps/web/dist` as described in the [README](../README.md). The [screen checker](check-screens.mjs) reads the table below, serves the build beneath a local project path and saves new captures in a temporary directory. It leaves the reviewed images unchanged. Use Node.js 22, Chrome and playwright-core. If playwright-core is missing, install it in a separate tools directory and set NODE_PATH to that directory’s node_modules. Run either command from this repository’s root.
+
+```sh
+node docs/check-screens.mjs
+node docs/check-screens.mjs '#/avatars?new=camera'
+```
+
+## Desktop and phone captures
+
+| Route | Desktop | Mobile | Check |
+|---|---|---|---|
+| `#` | [1440](screens/preview/landing-1440.jpg) | [390](screens/preview/landing-390.jpg) | Rendered |
+| `#/home` | [1440](screens/preview/home-1440.jpg) | [390](screens/preview/home-390.jpg) | Rendered |
+| `#/avatar` | [1440](screens/preview/avatar-1440.jpg) | [390](screens/preview/avatar-390.jpg) | Rendered |
+| `#/avatars` | [1440](screens/preview/avatars-1440.jpg) | [390](screens/preview/avatars-390.jpg) | Rendered |
+| `#/voices` | [1440](screens/preview/voices-1440.jpg) | [390](screens/preview/voices-390.jpg) | Rendered |
+| `#/brand` | [1440](screens/preview/brand-1440.jpg) | [390](screens/preview/brand-390.jpg) | Rendered |
+| `#/templates` | [1440](screens/preview/templates-1440.jpg) | [390](screens/preview/templates-390.jpg) | Rendered |
+| `#/glossary` | [1440](screens/preview/glossary-1440.jpg) | [390](screens/preview/glossary-390.jpg) | Rendered |
+| `#/apps` | [1440](screens/preview/apps-1440.jpg) | [390](screens/preview/apps-390.jpg) | Rendered |
+| `#/integrations` | [1440](screens/preview/integrations-1440.jpg) | [390](screens/preview/integrations-390.jpg) | Rendered |
+| `#/settings` | [1440](screens/preview/settings-1440.jpg) | [390](screens/preview/settings-390.jpg) | Rendered |
+| `#/translate` | [1440](screens/preview/translate-1440.jpg) | [390](screens/preview/translate-390.jpg) | Rendered |
+| `#/projects` | [1440](screens/preview/projects-1440.jpg) | [390](screens/preview/projects-390.jpg) | Rendered |
+| `#/videos` | [1440](screens/preview/videos-1440.jpg) | [390](screens/preview/videos-390.jpg) | Rendered |
+| `#/trash` | [1440](screens/preview/trash-1440.jpg) | [390](screens/preview/trash-390.jpg) | Rendered |
+| `#/watch` | [1440](screens/preview/watch-1440.jpg) | [390](screens/preview/watch-390.jpg) | Rendered |
+| `#/agent` | [1440](screens/preview/agent-1440.jpg) | [390](screens/preview/agent-390.jpg) | Rendered |
+| `#/creative` | [1440](screens/preview/creative-1440.jpg) | [390](screens/preview/creative-390.jpg) | Rendered |
+| `#/podcast` | [1440](screens/preview/podcast-1440.jpg) | [390](screens/preview/podcast-390.jpg) | Rendered |
+| `#/slides` | [1440](screens/preview/slides-1440.jpg) | [390](screens/preview/slides-390.jpg) | Rendered |
+| `#/cinematic` | [1440](screens/preview/cinematic-1440.jpg) | [390](screens/preview/cinematic-390.jpg) | Rendered |
+| `#/card` | [1440](screens/preview/card-1440.jpg) | [390](screens/preview/card-390.jpg) | Rendered |
+| `#/remix` | [1440](screens/preview/remix-1440.jpg) | [390](screens/preview/remix-390.jpg) | Rendered |
+| `#/upscale` | [1440](screens/preview/upscale-1440.jpg) | [390](screens/preview/upscale-390.jpg) | Rendered |
+| `#/interactive` | [1440](screens/preview/interactive-1440.jpg) | [390](screens/preview/interactive-390.jpg) | Rendered |
+| `#/clipping` | [1440](screens/preview/clipping-1440.jpg) | [390](screens/preview/clipping-390.jpg) | Rendered |
+| `#/batch` | [1440](screens/preview/batch-1440.jpg) | [390](screens/preview/batch-390.jpg) | Rendered |
+| `#/avatars?tab=public` | [1440](screens/preview/avatars-tab-public-1440.jpg) | [390](screens/preview/avatars-tab-public-390.jpg) | Rendered |
+| `#/avatars?tab=mine` | [1440](screens/preview/avatars-tab-mine-1440.jpg) | [390](screens/preview/avatars-tab-mine-390.jpg) | Rendered |
+| `#/avatars?tab=how` | [1440](screens/preview/avatars-tab-how-1440.jpg) | [390](screens/preview/avatars-tab-how-390.jpg) | Rendered |
+| `#/avatars?new=camera` | [1440](screens/preview/avatars-new-camera-1440.jpg) | [390](screens/preview/avatars-new-camera-390.jpg) | Rendered |
+| `#/creative/voice` | [1440](screens/preview/creative-voice-1440.jpg) | [390](screens/preview/creative-voice-390.jpg) | Rendered |
+| `#/creative/image` | [1440](screens/preview/creative-image-1440.jpg) | [390](screens/preview/creative-image-390.jpg) | Rendered |
+| `#/creative/music` | [1440](screens/preview/creative-music-1440.jpg) | [390](screens/preview/creative-music-390.jpg) | Rendered |
+| `#/creative/video` | [1440](screens/preview/creative-video-1440.jpg) | [390](screens/preview/creative-video-390.jpg) | Rendered |
+| `#/integrations?tool=Spreadsheets` | [1440](screens/preview/integrations-tool-Spreadsheets-1440.jpg) | [390](screens/preview/integrations-tool-Spreadsheets-390.jpg) | Rendered |
+| `#/integrations?tool=Webhooks` | [1440](screens/preview/integrations-tool-Webhooks-1440.jpg) | [390](screens/preview/integrations-tool-Webhooks-390.jpg) | Rendered |
+| `#/integrations?tool=Automation%20Tools` | [1440](screens/preview/integrations-tool-Automation-20Tools-1440.jpg) | [390](screens/preview/integrations-tool-Automation-20Tools-390.jpg) | Rendered |
+| `#/platform/ai-studio` | [1440](screens/preview/platform-ai-studio-1440.jpg) | [390](screens/preview/platform-ai-studio-390.jpg) | Rendered |
+| `#/platform/video-agent` | [1440](screens/preview/platform-video-agent-1440.jpg) | [390](screens/preview/platform-video-agent-390.jpg) | Rendered |
+| `#/platform/video-translate` | [1440](screens/preview/platform-video-translate-1440.jpg) | [390](screens/preview/platform-video-translate-390.jpg) | Rendered |
+| `#/platform/avatars` | [1440](screens/preview/platform-avatars-1440.jpg) | [390](screens/preview/platform-avatars-390.jpg) | Rendered |
+| `#/platform/templates` | [1440](screens/preview/platform-templates-1440.jpg) | [390](screens/preview/platform-templates-390.jpg) | Rendered |
+| `#/platform/pricing` | [1440](screens/preview/platform-pricing-1440.jpg) | [390](screens/preview/platform-pricing-390.jpg) | Rendered |
+| `#/platform/integrations` | [1440](screens/preview/platform-integrations-1440.jpg) | [390](screens/preview/platform-integrations-390.jpg) | Rendered |
+| `#/platform/enterprise` | [1440](screens/preview/platform-enterprise-1440.jpg) | [390](screens/preview/platform-enterprise-390.jpg) | Rendered |
+| `#/tool` | [1440](screens/preview/tool-1440.jpg) | [390](screens/preview/tool-390.jpg) | Rendered |
+| `#/tool/audio-to-video-converter` | [1440](screens/preview/tool-audio-to-video-converter-1440.jpg) | [390](screens/preview/tool-audio-to-video-converter-390.jpg) | Rendered |
+| `#/tool/image-to-video` | [1440](screens/preview/tool-image-to-video-1440.jpg) | [390](screens/preview/tool-image-to-video-390.jpg) | Rendered |
+| `#/tool/ai-captions` | [1440](screens/preview/tool-ai-captions-1440.jpg) | [390](screens/preview/tool-ai-captions-390.jpg) | Rendered |
+| `#/tool/text-to-video` | [1440](screens/preview/tool-text-to-video-1440.jpg) | [390](screens/preview/tool-text-to-video-390.jpg) | Rendered |
+| `#/platform/identity-vault` | [1440](screens/preview/platform-identity-vault-1440.jpg) | [390](screens/preview/platform-identity-vault-390.jpg) | Rendered |
+| `#/platform/mcp` | [1440](screens/preview/platform-mcp-1440.jpg) | [390](screens/preview/platform-mcp-390.jpg) | Rendered |
+| `#/platform/research` | [1440](screens/preview/platform-research-1440.jpg) | [390](screens/preview/platform-research-390.jpg) | Rendered |

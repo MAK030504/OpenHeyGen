@@ -1,0 +1,28 @@
+# Creative Studio
+
+Open **Apps → Creative Studio**. The browser stores imported media and completed files in the current origin. A downloaded copy survives removal of browser storage. [Desktop and mobile screens](local-screen-check.md) show the public home, studio and app routes.
+
+| Tab | Source and controls | Limits |
+|---|---|---|
+| [Video](screens/preview/creative-video-1440.jpg) | Choose [Wan A14B text to video](https://fal.ai/models/fal-ai/wan/v2.2-a14b/text-to-video/api) or [Wan 5B first frame](https://fal.ai/models/fal-ai/wan/v2.2-5b/image-to-video/api). Upload a picture, choose an authorized avatar or reuse a saved image. Set aspect ratio, resolution and approximate duration. | Charges apply. A reference requires permission. Clips are silent. The choices request 49, 81, 129 or 161 frames at 16 fps. Outputs are fetched into Media if the provider permits browser downloads. Otherwise save the provider file directly. |
+| [Image](screens/preview/creative-image-1440.jpg) | Pick a source under **AI Sources → Image creation**. ComfyUI runs your installed checkpoint. fal, Replicate and ImagineArt accept your own keys. Send saved images to a Studio scene. | Local generation needs weights and a running engine. Check the model license before installation. |
+| [Voice](screens/preview/creative-voice-1440.jpg) | Import a script or use the configured writing stage. Listen to up to three voices from the selected source at different speeds. Select a delivery speed, adjust volume, normalize peak levels and save defaults. Download the WAV or find it in Media. | Previews can be billable. Measured and brisk delivery change pace. Video-adaptive duration reads the length locally and resamples the speech, which also changes pitch. |
+| [Music](screens/preview/creative-music-1440.jpg) | Follow three steps or use the Pro controls. Choose instruments, energy, length and optional tempo. Supply your own original lyrics for vocals. Confirm before sending the track description to your local [ACE-Step API](https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md). | Requires a separately installed ACE-Step instance and suitable weights. Stopping the wait leaves the local job running. Results are stored as MP3. The local API contract was tested with fixtures. |
+
+## Pairing
+
+From the repository root install the helper with `npm ci --prefix runtime` and run `node runtime/server.mjs`. A running OpenFal helper can serve the same paths. Set `FAL_KEY` in its terminal for hosted jobs. For optional local tracks start the ACE-Step API at 127.0.0.1 on port 8001. If it requires a secret, set `ACESTEP_API_KEY` in the runner terminal as well. Never put provider keys in the pairing field.
+
+Paste the helper’s temporary token in AI Sources or when the media tool prompts you. Restarting invalidates the token. The browser client sends media only after confirmation. If a job is interrupted, check provider history before retrying. Cancellation may arrive after billing starts.
+
+## Separate voice runner
+
+The optional [voice and talking-photo runner](../apps/runner/README.md) serves the built app on port 7717. It uses its own access token. On macOS it can list and render installed system voices. For talking photos, install an appropriate plugin or configure a separate source. A local check rendered a short WAV with a system voice and imported a two-page PDF into Studio from the production build. ONNX and PDF module workers load from the same origin.
+
+## Modules and tests
+
+The [tab container](../apps/web/src/pages/creative.tsx) composes independent [cards](../apps/web/src/pages/creative). The [paired browser client](../apps/web/src/lib/media.ts) calls the runner's [media adapter](../runtime/adapters/media.mjs) and [local score adapter](../runtime/adapters/score.mjs). [Runner contracts](runner-modules.md) list versions, methods and update steps. The project uses the [fal JS SDK](https://github.com/fal-ai/fal-js) for queue operations.
+
+Run `npm run check` and `npm test --prefix runtime`. Tests cover pairing, rejected charges, frame settings, queue cancellation and local score response handling with simulated providers. The browser checks did not purchase generations or install third-party weights.
+
+See [Studio and voice tools](studio-tools.md), [browser workflows](browser-workflows.md) and [other implemented modules](implemented-modules.md) for the editor, presentations, branding, transcription, review, sharing and batch limits.

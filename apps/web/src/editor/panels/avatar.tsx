@@ -1,14 +1,16 @@
 import type { Avatar, AvatarLayout, Scene } from '@openheygen/contracts';
 import { hasConsent, usesMotion } from '@openheygen/studio-core';
-import { Button, Notice, Segmented, Slider, Tabs } from '@openheygen/ui-theme';
-import { ChevronRight, UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { Button, Notice, Slider, Tabs } from '@openheygen/ui-theme';
+import { ChevronDown, ChevronRight, CircleArrowUp, CirclePause, Play, Settings2, UserRound, Wand } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { EditAppearance } from '../../pages/avatars/edit-appearance.tsx';
+import { ChooseAvatar } from '../../pages/batch/choose.tsx';
 import { cleanPicture, PICTURE_TYPES } from '../../pages/common/photo.ts';
 import { SearchBox } from '../../pages/common/ui.tsx';
 import { useApp, useAssetUrl } from '../../services.tsx';
 import { RecordingPill } from '../audio.tsx';
-import { ColorField, FileButton, percent, Section } from '../controls.tsx';
-import { useEditor, usePanelHead } from '../context.tsx';
+import { ColorField, Dial, FileButton, Fold, percent } from '../controls.tsx';
+import { useEditor, usePanelHead, usePlayer } from '../context.tsx';
 import { LAYOUTS } from '../toolbar.tsx';
 import { VoicePicker, VoiceSample, VoiceSliders } from '../voice.tsx';
 
@@ -21,12 +23,21 @@ function AvatarList() {
   const { state, scene, avatars, openTool } = useEditor(); const [query, setQuery] = useState(''); const [shelf, setShelf] = useState<Shelf>('ready');
   const blocked = avatars.filter((a) => !hasConsent(a)); const tab = blocked.length ? shelf : 'ready'; const q = query.trim().toLowerCase();
   const shown = (tab === 'blocked' ? blocked : avatars.filter(hasConsent)).filter((a) => a.name.toLowerCase().includes(q));
-  if (!avatars.length) return <><p className="small muted">You have no avatars yet. An avatar is a photo of someone who agreed to be animated.</p><a className="btn btn-block btn-primary" href="#/avatars?new=1">Add an avatar</a></>;
+  const [browse, setBrowse] = useState(false);
+  const library = <><Button onClick={() => setBrowse(true)}>Browse public avatars</Button>
+    {browse && <ChooseAvatar open avatars={avatars.filter(hasConsent)} used={[]} initialPublic
+      onClose={() => setBrowse(false)} onPick={avatarId => {
+        const voice = avatars.find(a => a.id === avatarId)?.voice;
+        state.updateScene(scene.id, { avatarId, ...(voice ? { voice } : {}) });
+        setBrowse(false); openTool('avatar');
+      }} />}</>;
+  if (!avatars.length) return <><p className="small muted">You have no avatars yet. An avatar is a photo of someone who agreed to be animated.</p>{library}<a className="btn btn-block btn-primary" href="#/avatars?new=1">Add an avatar</a></>;
   return <>
     {blocked.length ? <Tabs value={tab} onChange={setShelf} options={[{ value: 'ready', label: 'Ready to use' }, { value: 'blocked', label: 'Need permission' }]} /> : null}
+    {library}
     <SearchBox label="Search avatars" value={query} onChange={setQuery} />
     {tab === 'blocked' ? <p className="small muted">Confirm that you may use these photos before you animate them. <a href="#/avatars">Go to avatars</a></p> : null}
-    {shown.length ? <div className="ed-grid2">{shown.map((a) => <Face key={a.id} avatar={a} chosen={a.id === scene.avatarId} onPick={(avatarId) => { state.updateScene(scene.id, { avatarId }); openTool('avatar'); }} />)}</div>
+    {shown.length ? <div className="ed-grid2">{shown.map((a) => <Face key={a.id} avatar={a} chosen={a.id === scene.avatarId} onPick={(avatarId) => { state.updateScene(scene.id, { avatarId, ...(a.voice ? { voice:a.voice } : {}) }); openTool('avatar'); }} />)}</div>
       : <p className="small muted">{q ? 'No avatars match. Try another name.' : 'No avatar is ready yet. Confirm that you may use a photo first.'}</p>}
     <a className="btn btn-block" href="#/avatars?new=1">Add an avatar</a>
   </>;
@@ -34,54 +45,64 @@ function AvatarList() {
 
 export default function AvatarPanel() {
   const { scene, sceneIndex, avatars, page } = useEditor(); const avatar = avatars.find((a) => a.id === scene.avatarId); const listing = page === 'replace';
-  usePanelHead(listing ? 'Choose an avatar' : `Avatar and voice (scene ${sceneIndex + 1})`);
+  usePanelHead(listing ? 'Change Avatar' : 'Avatar & Voice', listing ? undefined : `(Scene ${sceneIndex + 1})`);
   return listing ? <AvatarList /> : <Presenter avatar={avatar} />;
 }
 
+/** Head and shoulders for the background tiles. */
+const Bust = () => <svg viewBox="0 0 54 54" aria-hidden="true"><path d="M27 11c6 0 9.5 4 9.5 10.5 0 5-1.5 9-4 11.5v4c0 2 16 4.5 17 17H4.5c1-12.5 17-15 17-17v-4c-2.5-2.5-4-6.5-4-11.5C17.5 15 21 11 27 11Z" fill="currentColor" /></svg>;
+type Drawer = 'motion' | 'picture' | 'colour' | 'voice' | null;
+/** Half the short side of a full HD frame, so that the rounding can be told in pixels. */
+const ROUND = 540;
+
 function Presenter({ avatar }: { avatar: Avatar | undefined }) {
-  const { store } = useApp(); const { state, scene, project, face, voiceFor, openTool } = useEditor(); const { voice, layout, background: bg } = scene;
-  const photo = useAssetUrl(avatar?.photoAssetId); const [choosing, setChoosing] = useState(false);
+  const { store } = useApp(); const { state, scene, project, face, player, voiceFor, openTool } = useEditor(); const { voice, layout, background: bg } = scene;
+  const [editing, edit] = useState(false);
+  const photo = useAssetUrl(avatar?.photoAssetId); const [open, setOpen] = useState<Drawer>(null); const playing = usePlayer(player, (s) => s.playing || s.loading);
   const set = (patch: Partial<Scene>, key?: string) => state.updateScene(scene.id, patch, key ? { key: `${key}:${scene.id}` } : {});
   const setAll = (patch: Partial<Scene>) => state.update((p) => ({ ...p, scenes: p.scenes.map((s) => ({ ...s, ...patch })) }));
   const setLayout = (patch: Partial<AvatarLayout>, key?: string) => set({ layout: { ...layout, ...patch } }, key);
-  const many = project.scenes.length > 1; const manifest = face?.adapter.manifest;
+  const many = project.scenes.length > 1; const manifest = face?.adapter.manifest; const toggle = (d: Drawer) => setOpen(open === d ? null : d); const sample = voice && voiceFor(scene)?.adapter.voice;
   const position = (label: string, axis: 'x' | 'y') => <Slider label={label} min={0} max={1} step={0.01} value={layout[axis]} format={percent} onChange={(v) => setLayout({ [axis]: v }, `layout-${axis}`)} />;
   return <>
-    <button type="button" className="ed-chosen" onClick={() => openTool('avatar', 'replace')}><i>{photo ? <img src={photo} alt="" /> : <UserRound size={20} />}</i><span><b>{avatar?.name ?? 'No avatar yet'}</b>{avatar ? 'Replace avatar' : 'Choose an avatar'}</span><ChevronRight size={16} aria-hidden="true" /></button>
-    {many && scene.avatarId ? <Button block onClick={() => setAll({ avatarId: scene.avatarId })}>Use this avatar in all scenes</Button> : null}
+    <Part title="Avatar"><button type="button" className="ed-chosen" onClick={() => openTool('avatar', 'replace')}><i>{photo ? <img src={photo} alt="" /> : <UserRound size={20} />}</i><span><b>{avatar?.name ?? 'No avatar yet'}</b>{avatar ? 'Change avatar' : 'Choose an avatar'}</span><ChevronRight size={16} aria-hidden="true" /></button></Part>
 
-    <Section title="Voice">
+    {avatar && hasConsent(avatar) && <Button onClick={() => edit(true)}>Edit appearance</Button>}
+    {avatar && editing && <EditAppearance key={avatar.id} avatar={avatar} close={() => edit(false)} onSaved={a => set({ avatarId: a.id })} />}
+    <Part title="Voice">
       {scene.audioAssetId ? <><RecordingPill scene={scene} /><p className="small muted">This scene uses a recording. Remove it to use a generated voice.</p></> : <>
-        {voice ? <div className="ed-row"><VoiceSample scene={scene} voice={voice} source={voiceFor(scene)} className="icon-btn outlined" /><b className="ed-grow ed-clip">{voice.name}</b></div> : null}
-        <Button block aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>{choosing ? 'Close the voice list' : voice ? 'Change voice' : 'Choose a voice'}</Button>
-        {choosing ? <VoicePicker value={voice} onPick={(v) => { set({ voice: v }); setChoosing(false); }} /> : null}
-        {voice ? <>
-          <VoiceSliders scene={scene} voice={voice} />
-          {many ? <Button block onClick={() => setAll({ voice })}>Use this voice in all scenes</Button> : null}
-        </> : null}
-      </>}
-    </Section>
+        <div className="ed-voicecard">{sample ? <VoiceSample scene={scene} voice={voice} source={voiceFor(scene)} className="ed-hear" /> : <i className="ed-hear"><Play size={16} aria-hidden="true" /></i>}
+          <button type="button" aria-expanded={open === 'voice'} title={voice ? 'Change voice' : undefined} onClick={() => toggle('voice')}>{voice ? voice.name : 'Choose a voice'}</button></div>
+        {open === 'voice' ? <VoicePicker value={voice} onPick={(v) => { set({ voice: v }); setOpen(null); }} /> : null}</>}
+    </Part>
 
-    <Section title="Animation">
-      {manifest ? <p className="small">{manifest.name}. <span className="muted">{manifest.tagline}</span></p> : <Notice tone="hint">No AI source is set up to animate the photo.</Notice>}
-      <a className="small link-out" href="#/settings?stage=talking-photo">Change the animation source</a>
-      {face && !usesMotion(face) ? <p className="small muted">{manifest?.location === 'browser' ? 'Movement directions need a source that animates the photo.' : 'This source decides the movement by itself, so there is nothing to describe here.'}</p>
-        : <label className="field"><span>Movement</span><textarea className="input" data-doc maxLength={500} placeholder="For example: calm, small nods, friendly smile" value={scene.motionPrompt} onChange={(e) => set({ motionPrompt: e.target.value }, 'motion')} /><span className="small muted">Optional. Changing it means this scene must be generated again.</span></label>}
-    </Section>
+    <Part title="Motion Engine">
+      <div className="ed-engine"><a href="#/settings?stage=talking-photo" title="Change the animation source"><i aria-hidden="true">{(manifest?.name ?? '?').slice(0, 1)}</i><span>{manifest?.name ?? 'Choose a source'}</span><ChevronDown size={16} aria-hidden="true" /></a>
+        <button type="button" aria-label="Movement settings" title="Movement settings" aria-expanded={open === 'motion'} onClick={() => toggle('motion')}><Settings2 size={18} style={{ scale: '-1 1' }} /></button></div>
+      {open === 'motion' ? <div className="ed-drawer">{manifest ? <p className="small muted">{manifest.tagline}</p> : <Notice tone="hint">No AI source is set up to animate the photo.</Notice>}
+        {face && !usesMotion(face) ? <p className="small muted">{manifest?.location === 'browser' ? 'Movement directions need a source that animates the photo.' : 'This source decides the movement by itself, so there is nothing to describe here.'}</p>
+          : <label className="field"><span>Movement</span><textarea className="input" data-doc maxLength={500} placeholder="For example: calm, small nods, friendly smile" value={scene.motionPrompt} onChange={(e) => set({ motionPrompt: e.target.value }, 'motion')} /><span className="small muted">Optional. Changing it means this scene must be generated again.</span></label>}</div> : null}
+    </Part>
 
-    <Section title="Layout">
-      <Segmented label="Layout" value={layout.mode} onChange={(mode) => setLayout({ mode, ...LAYOUTS[mode].start })} options={(['full', 'circle', 'closeup'] as const).map((value) => ({ value, label: LAYOUTS[value].name }))} />
-      <Slider label="Size" min={0.2} max={2.5} step={0.01} value={layout.scale} format={percent} onChange={(scale) => setLayout({ scale }, 'scale')} />
-      {position('Left to right', 'x')}{position('Top to bottom', 'y')}
-      {layout.mode === 'circle' ? null : <Slider label="Corner radius" min={0} max={1} step={0.01} value={layout.radius} format={percent} onChange={(radius) => setLayout({ radius }, 'radius')} />}
-      {many ? <Button block onClick={() => setAll({ layout })}>Use this layout in all scenes</Button> : null}
-    </Section>
+    <Part title="Avatar Background">
+      <div className="ed-backs"><button type="button" className="own" aria-expanded={open === 'picture'} aria-pressed={bg.kind === 'image'} onClick={() => toggle('picture')}><i><Wand size={16} aria-hidden="true" /></i>Customize</button>
+        <button type="button" onClick={() => {state.select(scene.id);openTool('ai','remove')}}><i><Bust /></i>Remove</button>
+        <button type="button" className="colour" aria-expanded={open === 'colour'} aria-pressed={bg.kind === 'color'} onClick={() => toggle('colour')}><i><Bust /></i>Color</button></div>
+      {open === 'colour' ? <div className="ed-drawer"><ColorField label="Color" value={bg.kind === 'color' ? bg.color : ''} onChange={(color) => set({ background: { kind: 'color', color } }, 'background')} /></div> : null}
+      {open === 'picture' ? <div className="ed-drawer"><FileButton accept={PICTURE_TYPES.join(',')} onFiles={async ([file]) => { const asset = await store.addAsset({ kind: 'image', name: file!.name, blob: await cleanPicture(file!) }); state.updateScene(scene.id, { background: { kind: 'image', assetId: asset.id } }); }}>{bg.kind === 'image' ? 'Replace the picture' : 'Use a picture'}</FileButton>
+        <p className="small muted">The background shows around the avatar, so make the avatar smaller or use a circle to see it.</p></div> : null}
+    </Part>
 
-    <Section id="ed-background" title="Background">
-      <ColorField label="Colour" value={bg.kind === 'color' ? bg.color : ''} onChange={(color) => set({ background: { kind: 'color', color } }, 'background')} />
-      <FileButton accept={PICTURE_TYPES.join(',')} onFiles={async ([file]) => { const asset = await store.addAsset({ kind: 'image', name: file!.name, blob: await cleanPicture(file!) }); state.updateScene(scene.id, { background: { kind: 'image', assetId: asset.id } }); }}>{bg.kind === 'image' ? 'Replace the picture' : 'Use a picture'}</FileButton>
-      <p className="small muted">The background shows around the avatar, so make the avatar smaller or use a circle to see it.</p>
-      {many ? <Button block onClick={() => setAll({ background: bg })}>Use this background in all scenes</Button> : null}
-    </Section>
+    <Part title="Layout"><div className="ed-pair" role="group" aria-label="Layout">{(['full', 'circle'] as const).map((mode) => <button key={mode} type="button" aria-pressed={layout.mode === mode} onClick={() => setLayout({ mode, ...LAYOUTS[mode].start })}>{LAYOUTS[mode].name}</button>)}</div></Part>
+    <hr className="ed-hr" />
+    <Dial label="Radius" unit="px" max={ROUND} value={(layout.mode === 'circle' ? 1 : layout.radius) * ROUND} onChange={(v) => setLayout({ ...(layout.mode === 'circle' ? { mode: 'full' as const } : {}), radius: v / ROUND }, 'radius')} />
+    <Dial label="Zoom" unit="%" min={20} from={100} max={250} value={layout.scale * 100} onChange={(v) => setLayout({ scale: v / 100 }, 'scale')} />
+    <div className="ed-foldouts">
+      {voice && !scene.audioAssetId ? <Fold title="Voice Settings"><VoiceSliders scene={scene} voice={voice} /></Fold> : null}
+      {many ? <Fold title="Use in All Scenes">{scene.avatarId ? <Button block onClick={() => setAll({ avatarId: scene.avatarId })}>This avatar</Button> : null}{voice && !scene.audioAssetId ? <Button block onClick={() => setAll({ voice })}>This voice</Button> : null}
+        <Button block onClick={() => setAll({ layout })}>This layout</Button><Button block onClick={() => setAll({ background: bg })}>This background</Button></Fold> : null}
+      <Fold title="Position"><label className="ed-switch"><span>Close-up of the face</span><input type="checkbox" role="switch" checked={layout.mode === 'closeup'} onChange={(e) => { const mode = e.target.checked ? 'closeup' : 'full'; setLayout({ mode, ...LAYOUTS[mode].start }); }} /></label>{position('Left to right', 'x')}{position('Top to bottom', 'y')}</Fold></div>
+    <div className="ed-free"><button type="button" onClick={() => player.toggle()}>{playing ? <CirclePause size={16} aria-hidden="true" /> : <CircleArrowUp size={16} aria-hidden="true" />}{playing ? 'Stop Preview' : 'Free Preview'}</button></div>
   </>;
 }
+const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="ed-part" aria-label={title}><h3>{title}</h3>{children}</section>;

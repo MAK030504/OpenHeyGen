@@ -8,15 +8,6 @@ npm run check
 
 It checks types and module boundaries, tests the packages, the app and the local runner, then builds the app. GitHub runs the same command.
 
-For interface changes, run the browser tests against that build. Install Chromium once with Playwright.
-
-```sh
-npx playwright install --only-shell chromium
-npm run test:browser
-```
-
-Each test opens a fresh browser profile. The tests serve `apps/web/dist` on loopback and block requests to other sites. Run `npm run build` again after editing the app.
-
 ## Boundary rules
 
 - `contracts` imports nothing. `providers` and `studio-core` import only `contracts`. `ui-theme` imports none of our packages. `apps/web` may use all four. `npm run check:boundaries` checks this.
@@ -40,10 +31,10 @@ To leave something unfinished yourself, add an entry to the matching file in `ap
 
 ## Fill an app slot
 
-Some apps have a finished page with an empty space for the tool itself.
+Some apps have a finished screen, but the button that would do the work only says what is missing. Your module takes the place of that screen and may reuse its parts.
 
 1. Create `apps/web/src/modules/<page>/index.tsx` with a default export that takes no props. Its inside is yours to design.
-2. Set `Module` for that page in `apps/web/src/modules/registry.ts`, and remove its stub.
+2. Set `Module` for that page in `apps/web/src/modules/registry.ts`, and remove its entry from `apps/web/src/stubs/apps.ts`.
 
 ## Add an AI provider
 

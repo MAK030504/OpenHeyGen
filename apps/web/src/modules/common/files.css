@@ -1,0 +1,10 @@
+
+.mg-result,.mg-status{margin:24px auto;max-width:820px;background:var(--surface);border:1px solid var(--line);padding:18px;border-radius:20px}
+.mg-result img,.mg-result video,.md .mg-preview{display:block;width:100%;object-fit:contain;max-height:420px;border-radius:12px;margin:12px auto;background:#111}
+.mg-list{display:grid;gap:8px;max-height:55vh;overflow:auto}
+.mg-list button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:40px;}
+.md .mg-field{display:grid;gap:6px;font-weight:500;margin:12px 0}
+.md .mg-field input{min-width:0}
+.md .mg-preview{max-height:220px}
+.md .mg-hint{color:var(--ink-3);font-size:13px;line-height:1.5;margin:12px auto;max-width:720px;}
+.md .md-rim:enabled{opacity:1}

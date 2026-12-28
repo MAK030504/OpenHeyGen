@@ -1,6 +1,6 @@
 /** Pictures for drawFrame, and small painted frames for thumbnails. */
 import { FRAME_SIZE, type Avatar, type Project, type Scene } from '@openheygen/contracts';
-import { assetKey, avatarKey, drawFrame, isTakeCurrent, loadFrameFonts, type FrameImages, type StudioStore } from '@openheygen/studio-core';
+import { assetKey, avatarKey, drawFrame, isTakeCurrent, loadBrand, loadFrameFonts, sceneDuration, type FrameImages, type StudioStore } from '@openheygen/studio-core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 async function decode(store: StudioStore, assetId: string): Promise<HTMLImageElement | null> {
@@ -29,7 +29,7 @@ export function useFrameImages(store: StudioStore, project: Project, avatars: Av
     }
   }, [store, byKey]);
   const text = useMemo(() => [...new Set(project.scenes.flatMap((s) => [s.script, ...s.elements.map((e) => (e.type === 'text' ? e.text : ''))]).join(''))].join(''), [project.scenes]);
-  useEffect(() => { let live = true; void loadFrameFonts(text).then(() => { if (live) setVersion((v) => v + 1); }); return () => { live = false; }; }, [text]);
+  useEffect(() => { let live = true; void Promise.all([loadFrameFonts(text),loadBrand(store,project.brandKitId).catch(()=>undefined)]).then(() => { if (live) setVersion((v) => v + 1); }); return () => { live = false; }; }, [text,store,project.brandKitId]);
   return useMemo(() => ({ get: (key) => cache.current.get(byKey.get(key) ?? '') ?? undefined }), [byKey, version]);
 }
 
@@ -51,7 +51,7 @@ export function Thumb({ project, index, images, width = 160 }: { project: Projec
   const { width: w, height: h } = FRAME_SIZE[project.aspect]; const scene = project.scenes[index];
   useEffect(() => {
     // Wait for a pause in typing or dragging: every thumbnail is a full repaint.
-    const t = setTimeout(() => { const ctx = ref.current?.getContext('2d'); if (ctx) drawFrame(ctx, project, index, 0.01, images); }, 80);
+    const t = setTimeout(() => { const ctx = ref.current?.getContext('2d'); if (ctx) drawFrame(ctx, project, index, scene ? sceneDuration(scene) / 2 : 0, images); }, 80);
     return () => clearTimeout(t);
   }, [scene, project.captions, project.aspect, index, images]);
   return <canvas ref={ref} className="ed-thumb" width={width} height={Math.round((width * h) / w)} aria-hidden="true" />;

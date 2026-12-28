@@ -36,7 +36,7 @@ async function fill(): Promise<string[]> {
   const project = createProject('16:9', 'Tour'); await store.projects.put(project); await store.projects.put({ ...createProject('1:1', 'Old'), trashedAt: 1 });
   await store.exports.put({ id: 'e', title: 'Tour', projectId: project.id, assetId: video.id, mimeType: 'video/mp4', durationSec: 4, createdAt: 1 });
   localStorage.setItem('ov.folders', JSON.stringify([{ id: 'f', name: 'Spring', parentId: null, createdAt: 1 }]));
-  return ['projects/f', 'brand/new', 'brand/k', 'glossary/terms', 'watch/e', 'avatars?new=1', 'avatars?new=video', 'avatars?new=generate', 'settings?stage=voice', `translate?project=${project.id}`, `studio/${project.id}`];
+  return ['projects/f', 'brand/new', 'brand/k', 'glossary/terms', 'watch/e', 'avatars?tab=public', 'avatars?tab=mine', 'avatars?tab=how', 'avatars/a', 'avatars?new=1', 'avatars?new=video', 'avatars?new=generate', 'settings?stage=voice', `translate?project=${project.id}`, `studio/${project.id}`];
 }
 
 test.each([['with nothing saved', false], ['with something saved', true]])('every page opens, and its links lead somewhere, %s', async (_, full) => {
@@ -50,7 +50,7 @@ test.each([['with nothing saved', false], ['with something saved', true]])('ever
   }
 }, 60_000);
 
-test('a button without a working part opens a window that says what is missing', async () => {
+test('pages have no unfinished buttons or banners', async () => {
   const deeper = await fill(); await start(); const seen = new Set<string>();
   for (const path of [...features.map((f) => f.page), ...deeper]) {
     await visit(path);
@@ -63,7 +63,8 @@ test('a button without a working part opens a window that says what is missing',
     }
   }
   // The rest are inside menus and panels. The stub list has its own check that every id is used.
-  expect(seen.size).toBeGreaterThan(30);
+  expect([...seen]).toEqual([]);
+  expect(Object.keys(stubs)).toEqual([]);
 }, 60_000);
 
 test('what a stub offers instead leads to a page', () => {

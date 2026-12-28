@@ -29,6 +29,12 @@ export function rangeCue(count: number, [first, last]: WordRange): LayerCue {
   return { start: first === 0 ? null : first, end: last === count - 1 ? null : last };
 }
 
+/** The first word means the start of the scene and the last word its end, so nothing blinks out early. */
+export function rangeTimes(words: readonly TimedWord[], [first, last]: WordRange): { from: number; to: number } {
+  const from = first <= 0 ? 0 : Math.min(0.999, words[first]!.start);
+  return { from, to: last >= words.length - 1 ? 1 : Math.max(from + 0.001, words[last]!.end) };
+}
+
 export const PAUSE = '…';
 const JOINED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 /** Puts a pause after the word the cursor is in. No source takes a real pause mark, but voices usually stop at an ellipsis. */

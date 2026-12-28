@@ -23,7 +23,7 @@ export default function TemplatesPanel() {
   };
   return <><SearchBox label="Search templates" value={query} onChange={setQuery} />
     <h3 className="ed-group">{shape} ({shown.reduce((n, t) => n + t.scenes.length, 0)})</h3>
-    {shown.length ? <div className="ed-grid2">{shown.map((t) => <Layouts key={t.id} template={t} />)}</div> : <p className="small muted">{fitting.length ? 'No templates match. Try another word.' : `No templates for ${project.aspect} video yet.`}</p>}
+    {shown.length ? <div className="ed-grid2 ed-layouts">{shown.map((t) => <Layouts key={t.id} template={t} />)}</div> : <p className="small muted">{fitting.length ? 'No templates match. Try another word.' : `No templates for ${project.aspect} video yet.`}</p>}
     <p className="small muted">A template changes the background, avatar position, text and shapes of the selected scene. Your script, avatar and voice stay.</p>
     {shown.length ? <><h3 className="ed-group">Add all scenes</h3><div className="ed-stack">{shown.map((t) => <Button key={t.id} block onClick={() => insert(t)}><Plus size={15} aria-hidden="true" />{t.name} ({plural(t.scenes.length, 'scene')})</Button>)}
       <p className="small muted">They go after the selected scene, with their example script and your avatar and voice.</p></div></> : null}</>;

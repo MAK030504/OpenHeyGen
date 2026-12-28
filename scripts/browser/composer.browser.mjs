@@ -26,7 +26,9 @@ test('a pointer click pins each open navigation menu until dismissed', async ({ 
     await trigger.hover();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await trigger.click();
-    await script(page).hover();
+    // The expanded menu covers the prompt. Leave the header via the outer page margin.
+    await page.mouse.move(1, 480);
+    await expect.poll(() => page.locator('.hg-nav-wrap').evaluate(el=>el.matches(':hover'))).toBe(false);
     await expect(page.getByRole('region', { name: name + ' menu' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
@@ -87,14 +89,17 @@ test('the storyboard preserves a draft across reload and undoes a split at the c
   await page.goto('./');
   await script(page).fill('North side. South side.\n\nFollow the river.');
   await button(page, 'Plan my video').click();
-  await button(page, 'Make the storyboard').click();
+  await button(page, 'Generate video').click();
   const scene = (number) => page.getByLabel('Script of scene ' + number);
   await expect(scene(2)).toHaveValue('Follow the river.');
   await page.reload();
-  await scene(1).press('Home');
-  await scene(1).press('Control+ArrowRight');
+  await scene(1).focus();
+  // Word-navigation shortcuts differ on macOS and Linux. Split after the first sentence.
+  await scene(1).evaluate((area) => area.setSelectionRange(11, 11));
   await button(page, 'Actions for scene 1').click();
   await page.getByRole('menuitem', { name: 'Split at cursor' }).click();
+  await expect(scene(1)).toHaveValue('North side.');
+  await expect(scene(2)).toHaveValue('South side.');
   await expect(scene(3)).toHaveValue('Follow the river.');
   await button(page, 'Undo scene change').click();
   await expect(scene(1)).toHaveValue('North side. South side.');

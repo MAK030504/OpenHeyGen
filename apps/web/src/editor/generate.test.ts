@@ -13,13 +13,6 @@ const scene = (script: string) => ({ ...createScene(), script, avatarId: 'a', vo
 const input = (scenes: ReturnType<typeof scene>[], over = {}) => ({ project: { ...createProject(), scenes }, avatars, resolution: '720p' as const, face, voiceFor: () => voice, ...over });
 
 describe('planScenes', () => {
-  it('keeps current scenes, prices changed ones and blocks broken ones', async () => {
-    const done = scene('Done.'); done.take = take(await sceneInputHash(done, '720p', 'f'));
-    const changed = { ...scene('New words.'), take: done.take }; const empty = scene(' ');
-    const plans = await planScenes(input([done, changed, empty]));
-    expect(plans.map((p) => p.state)).toEqual(['ready', 'needed', 'blocked']);
-    expect(plans[1]!.estimate!.usd).toBeCloseTo(0.02); expect(plans[2]!.problems.map((p) => p.code)).toEqual(['no-script']);
-  });
   it('keeps the existing take when a word cue moves and generates only changed speech', async () => {
     const first = scene('Walk to the river.');
     const second = scene('Cross the red bridge.');
@@ -50,6 +43,13 @@ describe('planScenes', () => {
     expect(await render()).toEqual([1]);
     expect(first.take).toBe(original);
     expect(await render()).toEqual([]);
+  });
+  it('keeps current scenes, prices changed ones and blocks broken ones', async () => {
+    const done = scene('Done.'); done.take = take(await sceneInputHash(done, '720p', 'f'));
+    const changed = { ...scene('New words.'), take: done.take }; const empty = scene(' ');
+    const plans = await planScenes(input([done, changed, empty]));
+    expect(plans.map((p) => p.state)).toEqual(['ready', 'needed', 'blocked']);
+    expect(plans[1]!.estimate!.usd).toBeCloseTo(0.02); expect(plans[2]!.problems.map((p) => p.code)).toEqual(['no-script']);
   });
   it('prices making a finished scene again only when an AI source did the work', async () => {
     const done = scene('Done.'); done.take = take(await sceneInputHash(done, '720p', 'f'));

@@ -1,33 +1,34 @@
 /** The canvas. Pixels come from drawFrame. Selection is a transparent layer on top. */
 import { FRAME_SIZE, type SceneElement, type TextElement } from '@openheygen/contracts';
 import { avatarBox, drawFrame, FRAME_FONT_FAMILY, layerTiming, visibleLayers } from '@openheygen/studio-core';
-import { MenuItem, Popover } from '@openheygen/ui-theme';
-import { Maximize2, Minus, Plus } from 'lucide-react';
+import { Minimize2, Minus, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useEditor, usePlayer } from './context.tsx';
 import { clamp, fit, HANDLES, move, resize, type Box, type Handle } from './geometry.ts';
 import { percent } from './controls.tsx';
+import { MenuItem, Popover } from './menu.tsx';
 import { AVATAR } from './state.ts';
 import { AvatarToolbar, ElementToolbar } from './toolbar.tsx';
 
 const MIN_ZOOM = 0.25; const MAX_ZOOM = 2; const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2];
-const SNAP_PX = 7; const DRAG_PX = 3;
+const FIT_STEP = 0.05; const SNAP_PX = 7; const DRAG_PX = 3;
 interface Item { id: string; name: string; box: Box; element: SceneElement | null }
 
-/** Pictures and the avatar keep their shape, so they get corners only. On a thin box, eight handles would hide the text. */
+/** On a thin box eight handles would hide what is in it. Pictures and the avatar keep their shape with each of them. */
 function handlesFor({ element, box }: Item, height: number): Handle[] {
-  if (!element || element.type === 'image') return HANDLES.filter((h) => h.length === 2);
-  return box.h * height < 40 ? ['w', 'e', 'se'] : HANDLES;
+  if (box.h * height >= 40) return HANDLES;
+  return !element || element.type === 'image' ? HANDLES.filter((h) => h.length === 2) : ['w', 'e', 'se'];
 }
 
 export function Stage() {
   const ed = useEditor(); const { state, player, live, scene, sceneIndex, images, project, timeline } = ed;
-  const frame = FRAME_SIZE[project.aspect];
+  // Sizes and zoom are told for a full HD video, whatever the canvas behind them measures.
+  const frame = FRAME_SIZE[project.aspect]; const unit = 1080 / Math.min(frame.width, frame.height); const full = { width: frame.width * unit, height: frame.height * unit };
   const area = useRef<HTMLDivElement>(null); const canvas = useRef<HTMLCanvasElement>(null);
   const [fitted, setFitted] = useState({ width: 0, height: 0 }); const [zoom, setZoom] = useState<number | null>(null); const centre = useRef({ x: 0.5, y: 0.5 });
-  const size = zoom === null ? fitted : { width: Math.round(frame.width * zoom), height: Math.round(frame.height * zoom) }; const shown = size.width / frame.width;
+  const size = zoom === null ? fitted : { width: Math.round(full.width * zoom), height: Math.round(full.height * zoom) }; const shown = size.width / full.width;
   const [editing, setEditing] = useState<string | null>(null);
-  const [guides, setGuides] = useState({ x: false, y: false });
+  const [tall, setTall] = useState(0); const [guides, setGuides] = useState({ x: false, y: false });
   const playing = usePlayer(player, (s) => s.playing || s.loading);
   // While playing, the preview paints and the time here stays put, so this does not render on every frame.
   const time = usePlayer(player, (s) => (s.playing ? -1 : s.time));
@@ -35,7 +36,9 @@ export function Stage() {
   useLayoutEffect(() => {
     const el = area.current; if (!el) return;
     // The outer size, so scroll bars that come and go do not change it.
-    const measure = () => { const s = getComputedStyle(el); const px = (v: string) => parseFloat(v) || 0; setFitted(fit(frame.width / frame.height, el.offsetWidth - px(s.paddingLeft) - px(s.paddingRight), el.offsetHeight - px(s.paddingTop) - px(s.paddingBottom))); };
+    const measure = () => { const s = getComputedStyle(el); const px = (v: string) => parseFloat(v) || 0; const room = fit(frame.width / frame.height, el.offsetWidth - px(s.paddingLeft) - px(s.paddingRight), el.offsetHeight - px(s.paddingTop) - px(s.paddingBottom));
+      // In steps of 5%, so that the number in the corner is a round one. A small window uses all the room it has.
+      const zoomed = Math.floor(room.width / full.width / FIT_STEP + 0.001) * FIT_STEP; setFitted(zoomed < MIN_ZOOM ? room : { width: Math.round(full.width * zoomed), height: Math.round(full.height * zoomed) }); setTall(el.offsetHeight); };
     measure(); const watch = new ResizeObserver(measure); watch.observe(el); return () => watch.disconnect();
   }, [frame.width, frame.height]);
   // Zooming keeps the same point in the middle.
@@ -113,17 +116,14 @@ export function Stage() {
   };
   const selected = items.find((i) => i.id === ed.snap.elementId);
 
-  const dimensions = selected?.element && editing !== selected.id
-    ? Math.round(selected.box.w * frame.width) + ' x ' + Math.round(selected.box.h * frame.height)
-    : null;
   return <div className="ed-stage" onPointerDown={() => state.select(scene.id)}>
-    <div className="ed-toolbar-row" onPointerDown={(e) => e.stopPropagation()}>{playing ? null : ed.element ? <ElementToolbar key={ed.element.id} element={ed.element} /> : selected && !selected.element ? <AvatarToolbar /> : null}</div>
+    <div className="ed-toolbar-row" style={{ top: Math.max(4, (tall - size.height) / 2 - 48) }} onPointerDown={(e) => e.stopPropagation()}>{playing ? null : ed.element ? <ElementToolbar key={ed.element.id} element={ed.element} /> : selected && !selected.element ? <AvatarToolbar /> : null}</div>
     <div ref={area} className="ed-area" onScroll={(e) => { const el = e.currentTarget; centre.current = { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight }; }}>
       <div className="ed-frame" style={{ width: size.width, height: size.height }}>
         <canvas ref={canvas} width={frame.width} height={frame.height} role="img" aria-label={`Scene ${sceneIndex + 1}`} />
         {playing ? null : <div className="ed-overlay">
           {items.map((item) => <div key={item.id} role="button" tabIndex={0} aria-pressed={item === selected} aria-describedby="ed-canvas-help"
-            aria-label={(item.element?.type === 'text' ? `Text: ${item.element.text || 'empty'}` : item.name) + (item === selected && dimensions ? ', ' + dimensions : '')} className={`ed-box ${item === selected ? 'on' : ''}`}
+            aria-label={item.element?.type === 'text' ? `Text: ${item.element.text || 'empty'}` : item.name} className={`ed-box ${item === selected ? 'on' : ''}`}
             style={{ left: `${item.box.x * 100}%`, top: `${item.box.y * 100}%`, width: `${item.box.w * 100}%`, height: `${item.box.h * 100}%` }}
             onPointerDown={(e) => drag(e, item)} onFocus={(e) => { if (e.target === e.currentTarget) state.select(scene.id, item.id); }} onKeyDown={(e) => keys(e, item)}
             onDoubleClick={() => { if (item.element?.type === 'text') setEditing(item.id); else if (!item.element) ed.openTool('avatar'); }}>
@@ -134,13 +134,13 @@ export function Stage() {
         </div>}
       </div>
     </div>
-    {!playing && dimensions ? <span className="ed-size" aria-hidden="true">{dimensions}</span> : null}
+            {!playing && selected?.element && editing !== selected.id ? <span className="ed-size" aria-hidden="true">{Math.round(selected.box.w * full.width)} x {Math.round(selected.box.h * full.height)}</span> : null}
     <div className="ed-zoom" role="group" aria-label="Zoom" onPointerDown={(e) => e.stopPropagation()}>
-      <button type="button" aria-label="Zoom out" title="Zoom out" disabled={shown <= MIN_ZOOM + 0.001} onClick={() => step(-1)}><Minus size={14} /></button>
+      <button type="button" aria-label="Zoom out" title="Zoom out" disabled={shown <= MIN_ZOOM + 0.001} onClick={() => step(-1)}><Minus size={16} /></button>
       <Popover menu label={`Zoom, ${percent(shown)}`} className="ed-zoom-now" width={130} trigger={percent(shown)}>{(close) => <>
         <MenuItem checked={zoom === null} onClick={() => { setZoom(null); close(); }}>Fit</MenuItem>{ZOOMS.map((z) => <MenuItem key={z} checked={zoom === z} onClick={() => { setZoom(z); close(); }}>{percent(z)}</MenuItem>)}</>}</Popover>
-      <button type="button" aria-label="Zoom in" title="Zoom in" disabled={shown >= MAX_ZOOM - 0.001} onClick={() => step(1)}><Plus size={14} /></button>
-      <button type="button" aria-label="Fit the canvas" title="Fit the canvas" disabled={zoom === null} onClick={() => setZoom(null)}><Maximize2 size={12} /></button>
+      <button type="button" aria-label="Zoom in" title="Zoom in" disabled={shown >= MAX_ZOOM - 0.001} onClick={() => step(1)}><Plus size={16} /></button>
+      <button type="button" aria-label="Fit the canvas" title="Fit the canvas" disabled={zoom === null} onClick={() => setZoom(null)}><Minimize2 size={14} /></button>
     </div>
     <p id="ed-canvas-help" className="sr-only">Arrow keys move it, with Shift for bigger steps and Alt to resize. Enter edits, Delete removes.</p>
   </div>;

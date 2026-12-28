@@ -1,11 +1,14 @@
 import '@openheygen/ui-theme/theme.css';
-import { openStore } from '@openheygen/studio-core';
+import { pronunciations } from './pages/glossary/apply.ts';
+import { termStore } from './pages/glossary/terms.ts';
+import { openStore, setPronouncer } from '@openheygen/studio-core';
 import { BRAND } from '@openheygen/ui-theme';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Root } from './root.tsx';
 import { AppProvider } from './services.tsx';
 
+setPronouncer((text,language)=>pronunciations(termStore.get(),language)(text));
 document.title = BRAND.name;
 const root = createRoot(document.getElementById('root')!);
 openStore().then(

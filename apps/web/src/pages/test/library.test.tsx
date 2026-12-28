@@ -11,18 +11,19 @@ import { App } from '../../shell/app.tsx';
 import { setUpBrowser } from '../../test/browser.ts';
 import { draftProject } from '../common/projects.ts';
 
+const requests=vi.hoisted(()=>[] as string[]);
 vi.mock('@openheygen/providers', async (load) => {
   const real = await load<typeof import('@openheygen/providers')>();
   const cloud: ProviderAdapter = {
     manifest: { id: 'cloud', name: 'Cloud', tagline: 'Test source.', location: 'remote', stages: ['translate'], worksInBrowser: true, dataSent: 'Everything.', credentials: [{ key: 'apiKey', label: 'API key', secret: true, required: true }] },
     check: async () => ({ ok: true, message: 'Works.' }),
-    translate: { translate: async ({ texts, targetLanguage }) => { if (targetLanguage === 'Thai') throw new Error('Thai is not possible.'); return { texts: texts.map((t) => `${targetLanguage}: ${t}`) }; } },
+    translate: { translate: async ({ texts, targetLanguage }) => { requests.push(targetLanguage); if (targetLanguage === 'Thai' && requests.filter(l=>l==='Thai').length===1) throw new Error('Thai is not possible.'); return { texts: texts.map((t) => `${targetLanguage}: ${t}`) }; } },
   };
   const providers = [...real.providers, cloud]; return { ...real, providers, getProvider: (id: string) => providers.find((p) => p.manifest.id === id) };
 });
 
 let store: StudioStore; let root: Root; let n = 0;
-beforeEach(async () => { setUpBrowser(); localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '<div id="root"></div>'; store = await openStore(`library-pages-${n++}`); });
+beforeEach(async () => { requests.length=0; setUpBrowser(); localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '<div id="root"></div>'; store = await openStore(`library-pages-${n++}`); });
 afterEach(async () => { await act(async () => root.unmount()); });
 async function open(path: string): Promise<void> { location.hash = `#/${path}`; root = createRoot(document.getElementById('root')!); await act(async () => root.render(<AppProvider store={store}><App /></AppProvider>)); }
 async function until<T>(what: string, find: () => T | null | undefined | false | Promise<T | null | undefined | false>): Promise<T> {
@@ -62,6 +63,8 @@ test('several languages become several copies, and one that fails does not cost 
   const original = await add('Tour'); await open(`translate?project=${original.id}`);
   const pick = async (label: string) => click(await until(`language ${label}`, () => [...document.querySelectorAll('.tr-langs label')].find((l) => l.textContent === label)?.querySelector('input')));
   await press('Translate to: Choose languages'); await pick('Dutch'); await pick('Spanish'); await pick('Thai');
+  const accept=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  await press('Translate 1 scene');expect(accept).toHaveBeenCalledWith(expect.stringContaining('Cloud'));expect(document.querySelector('.tr-review')).toBeNull();
   await press('Translate 1 scene'); await until('the reason', () => document.body.textContent!.includes('Thai is not possible.'));
   await press('Create 2 translated copies');
   const copies = await until('two copies', async () => { const all = (await store.projects.list()).filter((p) => p.id !== original.id); return all.length === 2 && all; });
@@ -71,7 +74,7 @@ test('several languages become several copies, and one that fails does not cost 
 test('a brand style becomes a system of its own', async () => {
   await open('brand/new'); await press('Start from Pine desk');
   const kit = await until('the system', async () => (await store.brandKits.list())[0]); expect(kit).toMatchObject({ name: 'Pine desk', logoAssetId: null }); await until('its page', () => location.hash === `#/brand/${kit.id}`);
-  await press('Remove panel'); await until('one colour less', async () => (await store.brandKits.get(kit.id))!.colors.length === kit.colors.length - 1);
+  await press('Remove panel background'); await until('one colour less', async () => (await store.brandKits.get(kit.id))!.colors.length === kit.colors.length - 1);
   await press('Undo'); await until('all colours', async () => (await store.brandKits.get(kit.id))!.colors.length === kit.colors.length);
 });
 
@@ -91,7 +94,7 @@ test('the focus stays in the list when a project goes away', async () => {
 });
 
 test('no window on the avatar page puts a form inside a form', async () => {
-  await open('avatar'); await click(await until('the plus tile', () => document.querySelector<HTMLElement>('.av-add')));
+  await open('avatar'); await click(await until('the plus tile', () => document.querySelector<HTMLElement>('.av-add'))); await press('Avatar'); await press('Create avatar');
   await until('the questions for a new avatar', () => document.querySelector('dialog[open] form')); expect(document.querySelector('form form')).toBeNull();
 });
 
@@ -103,4 +106,106 @@ test('batch mode names a script it cannot save, and saves nothing', async () => 
 test('a slider is called by its label and says its value the way it is shown', async () => {
   const { id } = await add('One'); await open(`studio/${id}`); await press('Preview volume, 100%');
   const slider = await until('the slider', () => document.querySelector('input[type=range][aria-label="Preview volume"]')); expect(slider.getAttribute('aria-valuetext')).toBe('100%');
+});
+
+test('review controls save a timed comment and reactions for one export', async () => {
+  const asset = await store.addAsset({ kind:'video', name:'Movie', blob:new Blob(['movie'], { type:'video/mp4' }) });
+  await store.exports.put({ id:'v', assetId:asset.id, projectId:'', title:'Movie', createdAt:1, durationSec:5, mimeType:'video/mp4' });
+  await open('watch/v'); await press('Like');
+  const player = await until('video', () => document.querySelector('video'));
+  player.currentTime = 3; await press('Comment');
+  const field = await until('comment box', () => document.querySelector('dialog[open] textarea') as HTMLTextAreaElement);
+  await type(field, 'Cut here'); await click(document.querySelector('dialog[open] button[type=submit]')!);
+  expect(JSON.parse(localStorage.getItem('ov.review.v')!)).toMatchObject({reactions:['👍'], comments:[{at:3, text:'Cut here'}]});
+  await press('Remove comment'); expect(JSON.parse(localStorage.getItem('ov.review.v')!).comments).toHaveLength(0);
+});
+
+test('code access is opt-in and a saved API reference is revoked when disabled', async () => {
+  const project = await add('Tour');
+  await open('projects?code=1');
+  const browser = window as Window & { openHeyGen?: { projects(): Promise<unknown[]> } };
+  expect(browser.openHeyGen).toBeUndefined();
+  await press('Enable browser API');
+  const handle = browser.openHeyGen!;
+  expect(await handle.projects()).toEqual([{id:project.id, title:'Tour'}]);
+  await press('Disable browser API');
+  expect(browser.openHeyGen).toBeUndefined();
+  await expect(handle.projects()).rejects.toThrow();
+});
+
+const chooseTargets = async (...targets:string[]) => {
+  await press('Translate to: Choose languages');
+  for(const language of targets) {
+    await click(await until(language, () => [...document.querySelectorAll('.tr-langs label')].find(l=>l.textContent===language)?.querySelector('input')));
+  }
+};
+const translationField = (index=0) => until('translation field',()=>document.querySelector<HTMLTextAreaElement>('#translation-line-'+index));
+
+test('retry translates only the failed language and keeps reviewer edits after a settings visit',async()=>{
+  localStorage.setItem('ov.settings', JSON.stringify({sources:{translate:'cloud'}}));
+  sessionStorage.setItem('ov.keys.cloud','{"apiKey":"k"}');
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(true);
+  const p=await add('Welcome');
+  await open('translate?project='+p.id);
+  await chooseTargets('Dutch','Thai');
+  await press('Translate 1 scene');
+  await until('provider failure',()=>document.body.textContent?.includes('Thai is not possible.'));
+  await type(await translationField(),'Welkom');
+  await act(async()=>{location.hash='#/settings'});
+  await until('left translation',()=>!document.querySelector('.tr-review'));
+  await act(async()=>{location.hash='#/translate?project='+p.id});
+  expect((await translationField()).value).toBe('Welkom');
+  await press('Translate 1 scene');
+  await named('button','Create 2 translated copies');
+  expect(requests).toEqual(['Dutch','Thai','Thai']);
+  expect(confirm.mock.calls.at(-1)?.[0]).not.toContain('Dutch');
+  expect((await translationField()).value).toBe('Welkom');
+  confirm.mockRestore();
+});
+
+test('partial storage failure removes saved languages before retry',async()=>{
+  const p=await add('Course');
+  await open('translate?project='+p.id);
+  await chooseTargets('Dutch','Spanish');
+  await press('Start');
+  await type(await translationField(),'Hallo');
+  await press('Spanish');
+  await type(await translationField(),'Hola');
+  const put=store.projects.put.bind(store.projects);
+  vi.spyOn(store.projects,'put').mockImplementationOnce(put).mockRejectedValueOnce(new Error('Storage full'));
+  await press('Create 2 translated copies');
+  await until('save failure',()=>document.body.textContent?.includes('Storage full'));
+  expect((await translationField()).value).toBe('Hola');
+  await press('Create translated copy');
+  await until('saved copy',()=>location.hash.startsWith('#/studio/'));
+  expect((await store.projects.list()).map(p=>p.title).sort()).toEqual(['Course','Course (Dutch)','Course (Spanish)']);
+});
+
+test('manual translations enforce all fields and copy reviewed layer text without altering the project',async()=>{
+  const p=await add('Slides');
+  p.scenes[0]!.elements.push({ id:'title',name:'Title',type:'text',text:'Welcome',color:'#000',size:40,weight:600,align:'left',x:0,y:0,w:.5,h:.1,from:0,to:1 });
+  await store.projects.put(p);
+  await open('translate?project='+p.id);
+  await click((await named('label','Include on-screen text')).querySelector('input')!);
+  await chooseTargets('Spanish');
+  await press('Start');
+  await type(await translationField(),'Hola');
+  expect((await named('button','Create translated copy')).hasAttribute('disabled')).toBe(true);
+  await type(await translationField(1),'Bienvenido');
+  await press('Create translated copy');
+  const copy=await until('the translated project',async()=>(await store.projects.list()).find(x=>x.id!==p.id));
+  expect(copy.scenes[0]).toMatchObject({script:'Hola',elements:[{text:'Bienvenido'}]});
+  expect((await store.projects.get(p.id))!.scenes[0]!.elements[0]).toMatchObject({text:'Welcome'});
+});
+
+test('saving checks the project revision even when another editor changed it without notifying this page',async()=>{
+  const p=await add('Course');
+  await open('translate?project='+p.id);
+  await chooseTargets('Spanish');
+  await press('Start');
+  await type(await translationField(),'Hola');
+  vi.spyOn(store.projects,'get').mockResolvedValueOnce({...p,updatedAt:p.updatedAt+1});
+  await press('Create translated copy');
+  await until('revision warning',()=>document.body.textContent?.includes('The original project changed'));
+  expect(await store.projects.list()).toHaveLength(1);
 });

@@ -53,12 +53,7 @@ function Workspace({ state }: { state: EditorState }) {
   const app = useApp(); const { store, toast } = app;
   const snap = useSyncExternalStore(state.subscribe, state.getSnapshot); const { project } = snap;
   const avatarList = useCollection('avatars'); const avatars = useMemo(() => avatarList ?? [], [avatarList]); const assets = useCollection('assets'); const kits = useCollection('brandKits');
-  const { query } = useRoute();
-  const [start] = useState(() => query.get('start'));
-  useEffect(() => {
-    if (start === 'audio' || start === 'captions') history.replaceState(history.state, '', '#/studio/' + project.id);
-  }, [start, project.id]);
-  const [{ tool, page }, setPanel] = useState<{ tool: ToolId | null; page: string | null }>({ tool: start === 'captions' ? 'captions' : null, page: null }); const [head, setHead] = useState<ReactNode>(null); const [view, setView] = useState<View>(start === 'captions' ? 'tools' : 'script'); const [generating, setGenerating] = useState(false);
+  const [{ tool, page }, setPanel] = useState<{ tool: ToolId | null; page: string | null }>({ tool: null, page: null }); const [head, setHead] = useState<ReactNode>(null); const [view, setView] = useState<View>('script'); const [generating, setGenerating] = useState(false);
   const live = useLiveProject(project); const images = useFrameImages(store, live, avatars);
   const timeline = useMemo(() => buildTimeline(live), [live]);
   const player = useRef<Player>(null);
@@ -66,7 +61,7 @@ function Workspace({ state }: { state: EditorState }) {
   const p = player.current;
   useEffect(() => { p.sync(live, snap.sceneId); }, [p, live, snap.sceneId]);
   useEffect(() => () => p.destroy(), [p]);
-  useEffect(() => { document.title = `${project.title || 'Untitled video'} - ${BRAND.name}`; }, [project.title]);
+  useEffect(() => { document.title = `${project.title || 'Untitled Video'} - ${BRAND.name}`; }, [project.title]);
 
   const sceneIndex = Math.max(0, project.scenes.findIndex((s) => s.id === snap.sceneId)); const scene = project.scenes[sceneIndex]!;
   const face = app.bound('talking-photo'); const voiceFor = (s: Scene) => voiceSourceFor(app, s);
@@ -126,11 +121,11 @@ function Workspace({ state }: { state: EditorState }) {
     {snap.conflict ? <ConflictBar /> : null}
     <nav className="ed-views" aria-label="Studio sections">{([['script', 'Script'], ['canvas', 'Canvas'], ['tools', 'Tools']] as const).map(([v, label]) =>
       <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); if (v === 'tools' && !tool) setPanel({ tool: 'avatar', page: null }); }}>{label}</button>)}</nav>
-    <main aria-labelledby="ed-project-title" className={`ed-body ${tool ? 'with-panel' : ''}`}>
-      <ScriptPanel addNarration={start === 'audio'} />
-      <div className="ed-centre"><Stage /><Strip /></div>
+    <div className={`ed-body ${tool ? 'with-panel' : ''}`}>
+      <ScriptPanel />
+      <main className="ed-centre"><Stage /><Strip /></main>
       <Tools head={head} />
-    </main>
+    </div>
     <GenerateModal open={generating} onClose={() => setGenerating(false)} generator={generator} />
   </div></EditorContext>;
 }
@@ -143,11 +138,11 @@ function Tools({ head }: { head: ReactNode }) {
   return <aside className="ed-tools" aria-label="Tools">
     {active ? <section ref={panel} tabIndex={-1} className="ed-panel" aria-label={active.label}>
       <div className="ed-panel-head">{page ? <button type="button" className="ed-mini" aria-label={`Back to ${active.label}`} title="Back" onClick={() => openTool(tool)}><ArrowLeft size={15} /></button> : null}
-        <h2>{head ?? active.label}</h2><button type="button" className="ed-mini" aria-label={`Close ${active.label}`} title="Close" onClick={close}><X size={16} /></button></div>
+        <h2>{head ?? active.label}</h2><button type="button" className="ed-mini" aria-label={`Close ${active.label}`} title="Close" onClick={close}><X size={20} strokeWidth={1.5} /></button></div>
       <div className="ed-panel-body"><Suspense fallback={<Loading />}><active.Panel key={active.id} /></Suspense></div>
     </section> : null}
     <div className="ed-rail" role="toolbar" aria-label="Tools">{tools.map(({ id, label, icon: Icon, ...t }) =>
-      <button key={id} id={`ed-tool-${id}`} type="button" className={`ed-rail-btn ${'pinned' in t ? 'pinned' : ''}`} aria-pressed={id === tool} onClick={() => openTool(id === tool ? null : id)}><i><Icon size={20} strokeWidth={1.8} aria-hidden="true" /></i><span>{label}</span></button>)}</div>
+      <button key={id} id={`ed-tool-${id}`} type="button" className={`ed-rail-btn ${'pinned' in t ? 'pinned' : ''}`} aria-pressed={id === tool} onClick={() => openTool(id === tool ? null : id)}><i><Icon size={'pinned' in t ? 14 : 16} fill={'full' in t ? 'currentColor' : 'none'} aria-hidden="true" /></i><span>{label}</span></button>)}</div>
   </aside>;
 }
 

@@ -1,13 +1,13 @@
 /** The left card: one block per scene, and a button for the next one. */
 import type { Scene } from '@openheygen/contracts';
 import { createScene } from '@openheygen/studio-core';
-import { Button, MenuItem, Modal, Popover } from '@openheygen/ui-theme';
-import { ArrowDown, ArrowUp, ChevronRight, CirclePause, CloudUpload, Copy, Mic, PencilLine, Plus, Sparkles, SlidersHorizontal, Trash2, TriangleAlert, Upload, UserRound } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type TextareaHTMLAttributes } from 'react';
+import { ArrowDown, ArrowUp, ChevronRight, Copy, Mic, PencilLine, Plus, RectangleHorizontal, Sparkles, SlidersHorizontal, Trash2, TriangleAlert, Upload, UserRound } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, type RefObject, type TextareaHTMLAttributes } from 'react';
 import { useApp, useAssetUrl } from '../services.tsx';
-import { useStub } from '../stubs/ui.tsx';
+import { CloudFull } from '../shell/icons.tsx';
 import { RecordingPill, useSceneAudio } from './audio.tsx';
 import { PROBLEM_LABEL, useEditor } from './context.tsx';
+import { MenuItem, Popover } from './menu.tsx';
 import { NotesButton } from './notes.tsx';
 import { addSceneAfter } from './strip.tsx';
 import { TimedScript, useTimedWords } from './timing.tsx';
@@ -36,34 +36,26 @@ const putCursor = (sceneId: string, at: number) => requestAnimationFrame(() => {
 /** A scene that is deleted takes the focus with it, so the scene that is selected next gets it. */
 const toOptions = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('.ed-scene.on .ed-more')?.focus());
 
-export function ScriptPanel({ addNarration }: { addNarration: boolean }) {
-  const [choosing, setChoosing] = useState(addNarration);
+export function ScriptPanel() {
   const { state, project, scene } = useEditor(); const { toast } = useApp(); const cursors: Cursors = useRef(new Map()); const audio = useSceneAudio(scene);
   const mute = scene.audioAssetId ? 'Pauses are for generated voices. This scene uses a recording.' : scene.script.trim() ? null : 'Write a script first, then add pauses to it.';
   const pause = () => {
     const next = insertPause(scene.script, cursors.current.get(scene.id) ?? scene.script.length);
-    if (next.script === scene.script) toast('There is already a pause here. Put the cursor after another word.'); else state.updateScene(scene.id, { script: next.script }, { caret: next.cursor });
+    if (next.script === scene.script) toast('There is already a pause here. Put the cursor after another word.'); else state.updateScene(scene.id, { script: next.script }, { caret:next.cursor });
     state.select(scene.id); cursors.current.set(scene.id, next.cursor); putCursor(scene.id, next.cursor);
   };
   return <section className="ed-script" aria-label="Script">
     <div className="ed-script-head"><h2>Script</h2>
-      <button type="button" className="ed-mini" aria-label="Add a pause" aria-disabled={mute !== null} title={mute ?? 'Puts "…" after the word at the cursor. Most voices pause there. How long depends on the voice.'} onClick={() => (mute ? toast(mute) : pause())}><CirclePause size={16} /></button><i aria-hidden="true" /><NotesButton /></div>
+      <button type="button" className="ed-mini" aria-label="Add a pause" aria-disabled={mute !== null} title={mute ?? 'Puts "…" after the word at the cursor. Most voices pause there. How long depends on the voice.'} onClick={() => (mute ? toast(mute) : pause())}><RectangleHorizontal size={16} /></button><i aria-hidden="true" /><NotesButton /></div>
     <ol>{project.scenes.map((s, i) => <SceneBlock key={s.id} scene={s} index={i} cursors={cursors} />)}</ol>
-    <div className="ed-script-foot"><button type="button" className="ed-addscene" onClick={() => { addSceneAfter(state, project.scenes.at(-1)!.id); putCursor(state.getSnapshot().sceneId, 0); }}><Plus size={16} aria-hidden="true" />Add scene</button>
-      <button type="button" className="ed-mic" aria-label="Record your voice" title="Record your voice for the selected scene" onClick={audio.record}><Mic size={17} /></button></div>
-    <Modal title="Add narration" open={choosing} onClose={() => setChoosing(false)}>
-      <p>Choose a recording for this scene. You can add a different recording to each scene.</p>
-      <div className="pg-row">
-        <Button onClick={() => { setChoosing(false); audio.upload(); }}><Upload size={16} />Upload audio</Button>
-        <Button variant="primary" onClick={() => { setChoosing(false); audio.record(); }}><Mic size={16} />Record your voice</Button>
-      </div>
-    </Modal>
+    <div className="ed-script-foot"><button type="button" className="ed-addscene" onClick={() => { addSceneAfter(state, project.scenes.at(-1)!.id); putCursor(state.getSnapshot().sceneId, 0); }}><Plus size={20} strokeWidth={1.8} aria-hidden="true" />Add scene</button>
+      <button type="button" className="ed-mic" aria-label="Record your voice" title="Record your voice for the selected scene" onClick={audio.record}><Mic size={22} strokeWidth={1.7} /></button></div>
     {audio.dialogs}
   </section>;
 }
 
 function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cursors: Cursors }) {
-  const { state, scene: current, element, project, live, avatars, openTool, problems, fix } = useEditor(); const stub = useStub();
+  const { state, scene: current, element, project, live, avatars, openTool, problems, fix } = useEditor();
   const avatar = avatars.find((a) => a.id === scene.avatarId); const photo = useAssetUrl(avatar?.photoAssetId); const n = index + 1;
   const row = useRef<HTMLLIElement>(null); const here = current.id === scene.id;
   // Choosing a scene in the strip or while playing brings its words into view.
@@ -77,10 +69,10 @@ function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cu
   return <li ref={row} className={`ed-scene ${here ? 'on' : ''}`} aria-label={`Scene ${n}`} onPointerDown={select} onFocus={select}>
     <div className="ed-who">
       <button type="button" className="ed-face" aria-label={avatar ? `Avatar of scene ${n}: ${avatar.name}. Change it` : `Choose an avatar for scene ${n}`} title={avatar ? avatar.name : 'Choose an avatar'} onClick={() => { state.select(scene.id); openTool('avatar', avatar ? null : 'replace'); }}><i>{photo ? <img src={photo} alt="" /> : <UserRound size={12} />}</i></button>
-      <Popover menu label={`Scene ${n} options`} className="ed-more" width={210} trigger={<ChevronRight size={14} />}>{(close) => { const then = (job: () => void) => () => { close(); job(); }; return <>
+      <Popover menu label={`Scene ${n} options`} className="ed-more" width={210} trigger={<ChevronRight size={15} />}>{(close) => { const then = (job: () => void) => () => { close(); job(); }; return <>
         <MenuItem icon={<Upload size={15} />} onClick={then(audio.upload)}>Upload audio</MenuItem>
         <MenuItem icon={<Mic size={15} />} onClick={then(audio.record)}>Record your voice</MenuItem>
-        <MenuItem icon={<SlidersHorizontal size={15} />} data-stub="studio-voice-director" onClick={then(() => stub('studio-voice-director'))}>Voice director</MenuItem>
+        <MenuItem icon={<SlidersHorizontal size={15} />} onClick={then(() => {state.select(scene.id); openTool('ai','voice');})}>Voice director</MenuItem>
         <MenuItem icon={<Plus size={15} />} onClick={then(() => addSceneAfter(state, scene.id))}>Add a scene below</MenuItem>
         <MenuItem icon={<Copy size={15} />} onClick={then(() => state.addScene(createScene(scene), scene.id))}>Duplicate</MenuItem>
         <MenuItem icon={<ArrowUp size={15} />} disabled={index === 0} onClick={then(() => state.moveScene(scene.id, -1))}>Move up</MenuItem>
@@ -90,10 +82,10 @@ function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cu
     </div>
     <div className="ed-scene-body">
       {timed ? <TimedScript scene={scene} element={timed} words={words} label={label} onEdit={edit} />
-        : <div className="ed-write"><GrowingText id={scriptId(scene.id)} className="ed-text" aria-label={label} dir="auto" placeholder={scene.audioAssetId ? 'Type what the recording says, for captions' : 'Type what the avatar should say'} value={scene.script}
-          onSelect={(e) => { cursors.current.set(scene.id, e.currentTarget.selectionEnd); }} onChange={(e) => { cursors.current.set(scene.id, e.target.selectionEnd); state.updateScene(scene.id, { script: e.target.value }, { key: `script:${scene.id}`, caret: e.target.selectionEnd }); }} /><PencilLine size={16} aria-hidden="true" /></div>}
+        : <div className="ed-write"><GrowingText id={scriptId(scene.id)} className="ed-text" aria-label={label} dir="auto" placeholder={scene.audioAssetId ? 'Type what the recording says, for captions' : 'Type what the avatar says, or upload a recording'} value={scene.script}
+          onSelect={(e) => { cursors.current.set(scene.id, e.currentTarget.selectionEnd); }} onChange={(e) => { cursors.current.set(scene.id, e.target.selectionEnd); state.updateScene(scene.id, { script: e.target.value }, { key: `script:${scene.id}`, caret:e.target.selectionEnd }); }} /><PencilLine size={17} aria-hidden="true" /></div>}
       {empty ? null : warnings}
-      {empty ? <><div className="ed-start"><button type="button" onClick={audio.upload}><CloudUpload size={14} aria-hidden="true" />Upload audio</button><button type="button" onClick={() => { state.select(scene.id); openTool('ai', 'script'); }}><Sparkles size={14} aria-hidden="true" />Script writer</button></div>{warnings}</>
+      {empty ? <><div className="ed-start"><button type="button" onClick={audio.upload}><CloudFull size={15} />Upload audio</button><button type="button" onClick={() => { state.select(scene.id); openTool('ai', 'script'); }}><Sparkles size={14} fill="currentColor" aria-hidden="true" />Script Writer</button></div>{warnings}</>
         : <div className="ed-scene-foot">{scene.audioAssetId ? <RecordingPill scene={scene} /> : <VoicePill scene={scene} />}<VoiceSettingsButton scene={scene} /></div>}
     </div>
     {audio.dialogs}

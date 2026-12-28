@@ -1,8 +1,9 @@
 /** Paints one frame. The canvas, thumbnails, preview and export all use drawFrame, so they always match. */
-import { FRAME_SIZE, type Aspect, type AvatarLayout, type CaptionSettings, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
+import { FRAME_SIZE, type Aspect, type AvatarLayout, type LayerEffects, type CaptionSettings, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
+import { visibleLayers, layerTiming } from './layer-timing.ts';
+import {brandFont} from './brand-fonts.ts';
 import type { FrameImages } from './api.ts';
-import { buildCues, captionStyle, cueAt, sceneWords, type Cue } from './captions.ts';
-import { visibleLayers } from './layer-timing.ts';
+import { buildCues, captionStyle, cueAt, sceneDuration, sceneWords, type Cue } from './captions.ts';
 import { graphemes, isRtl, needsSpace, tokenize } from './text.ts';
 
 /**
@@ -15,7 +16,9 @@ export const assetKey = (assetId: string): string => `asset:${assetId}`;
 export const avatarKey = (sceneIndex: number): string => `avatar:${sceneIndex}`;
 
 /** The page loads this font. The rest are for letters it does not have. */
-export const FRAME_FONT_FAMILY = "'Figtree Variable', system-ui, 'Noto Sans', sans-serif";
+/** What people call it. */
+export const FRAME_FONT_NAME = 'Albert Sans';
+export const FRAME_FONT_FAMILY = "'OHG Text', system-ui, 'Noto Sans', sans-serif";
 /** A canvas does not wait for web fonts, so call this first. Pass the text to be drawn to get the right alphabets. */
 export async function loadFrameFonts(text = ''): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return;
@@ -61,6 +64,8 @@ export function avatarBox(layout: AvatarLayout, frame: Size): Rect & { radius: n
 export const avatarCrop = (layout: AvatarLayout, media: Size, box: Size): Rect =>
   coverCrop(media, box, layout.mode === 'closeup' ? CLOSEUP_ZOOM : 1, FACE_Y);
 
+export { isVisible } from './layer-timing.ts';
+
 type Measure = (text: string) => number;
 /** Breaks text into lines. `broken` means a single word was too wide and had to be cut. */
 export function wrapText(text: string, maxWidth: number, measure: Measure): { lines: string[]; broken: boolean } {
@@ -103,8 +108,8 @@ export function fitText(text: string, box: Size, size: number, measureAt: (size:
 // Painting
 
 type Ctx = CanvasRenderingContext2D;
-const font = (weight: number, size: number) => `${weight} ${size}px ${FRAME_FONT_FAMILY}`;
-const measurer = (ctx: Ctx, weight: number) => (size: number): Measure => { ctx.font = font(weight, size); return (t) => ctx.measureText(t).width; };
+const font = (weight: number, size: number,family=FRAME_FONT_FAMILY) => `${weight} ${size}px ${family}`;
+const measurer = (ctx: Ctx, weight: number,family=FRAME_FONT_FAMILY) => (size: number): Measure => { ctx.font = font(weight, size,family); return (t) => ctx.measureText(t).width; };
 
 export function mediaSize(source: CanvasImageSource): Size {
   const s = source as { videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number; displayWidth?: number; displayHeight?: number; width?: unknown; height?: unknown };
@@ -128,6 +133,28 @@ function roundRect(ctx: Ctx, r: Rect, radius: number): void {
 }
 
 /** timeSec counts from the start of this scene. The frame fills the whole canvas, whatever its size. */
+export function layerFrame(effect: LayerEffects, time: number, length: number) {
+  const duration = Math.max(0.001, Math.min(length / 2, (effect.transitionMs ?? 400) / 1000));
+  const entering = time < duration;
+  const style = entering ? effect.enter : effect.exit;
+  const remaining = !style || style === 'none' ? 0 : (1 - clamp((entering ? time : length - time) / duration, 0, 1)) ** 2;
+  const pan = effect.zoom ? clamp(time / Math.max(0.001, length), 0, 1) : 0;
+  return {
+    alpha: (effect.opacity ?? 1) * (1 - remaining),
+    x: (style === 'slide' ? (entering ? -1 : 1) * remaining * 0.12 : 0) - pan * 0.015,
+    y: style === 'rise' ? (entering ? 1 : -1) * remaining * 0.1 : 0,
+    scale: 1 + pan * 0.12 - (style === 'grow' ? remaining * 0.35 : 0),
+  };
+}
+function applyEffects(ctx: Ctx, e: LayerEffects, frame: Size, x: number, y: number, time: number, length: number) {
+  const v = layerFrame(e, time, length);
+  ctx.globalAlpha = v.alpha;
+  if (v.scale !== 1 || v.x || v.y) {
+    ctx.translate(x + frame.width * v.x, y + frame.height * v.y);
+    ctx.scale(v.scale, v.scale);
+    ctx.translate(-x, -y);
+  }
+}
 export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, sceneIndex: number, timeSec: number, images: FrameImages): void {
   const frame = FRAME_SIZE[project.aspect];
   const scene = project.scenes[sceneIndex];
@@ -141,12 +168,19 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, scene
     if (avatar) {
       const box = avatarBox(scene.layout, frame);
       ctx.save();
+      applyEffects(ctx, scene.layout, frame, box.x + box.width / 2, box.y + box.height / 2, timeSec, sceneDuration(scene));
       if (box.radius > 0) { roundRect(ctx, box, box.radius); ctx.clip(); }
       drawCrop(ctx, avatar.source, avatarCrop(scene.layout, avatar.size, box), box);
       ctx.restore();
     }
-    for (const e of visibleLayers(scene, timeSec)) { ctx.save(); drawElement(ctx, e, frame, images); ctx.restore(); }
-    if (project.captions.enabled) drawCaption(ctx, scene, project.aspect, project.captions, timeSec);
+    const length = sceneDuration(scene);
+    for (const e of visibleLayers(scene, timeSec)) {
+      const {from, to} = e.cue ? layerTiming(scene,e) : e;
+      ctx.save();
+      applyEffects(ctx, e, frame, (e.x + e.w / 2) * frame.width, (e.y + e.h / 2) * frame.height, timeSec - length * from, length * (to - from));
+      drawElement(ctx, e, frame, images, project.brandKitId); ctx.restore();
+    }
+    if (project.captions.enabled) drawCaption(ctx, scene, project.aspect, project.captions, timeSec,brandFont(project.brandKitId,'Label',FRAME_FONT_FAMILY));
     if (project.aiLabel !== false) drawAiLabel(ctx, frame);
   }
   ctx.restore();
@@ -170,12 +204,12 @@ function drawBackground(ctx: Ctx, { background: bg }: Scene, frame: Size, images
   if (image) drawCrop(ctx, image.source, coverCrop(image.size, frame), { x: 0, y: 0, ...frame });
 }
 
-function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages): void {
+function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages,kit:string|null): void {
   const box = { x: e.x * frame.width, y: e.y * frame.height, width: e.w * frame.width, height: e.h * frame.height };
   if (box.width <= 0 || box.height <= 0) return;
-  if (e.type === 'text') { drawText(ctx, e, box); return; }
+  if (e.type === 'text') { drawText(ctx, e, box, brandFont(kit,e.weight===800||e.size>=54?'Title':e.size<=26?'Label':'Body',FRAME_FONT_FAMILY)); return; }
   if (e.type === 'image') {
-    const image = ready(images, assetKey(e.assetId));
+    const image = (e.clipAssetId && ready(images, 'clip:' + e.id)) || ready(images, assetKey(e.assetId));
     if (image) { const to = containRect(image.size, box); ctx.drawImage(image.source, to.x, to.y, to.width, to.height); }
     return;
   }
@@ -189,13 +223,13 @@ function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages
 }
 
 /** size is in pixels of the full-size frame. Text starts at the top of its box, or sits in the middle when it has a background. */
-function drawText(ctx: Ctx, e: TextElement, box: Rect): void {
+function drawText(ctx: Ctx, e: TextElement, box: Rect,family:string): void {
   const pad = e.background ? Math.min(e.size * 0.35, box.width / 6, box.height / 6) : 0;
   if (e.background) { ctx.fillStyle = e.background; roundRect(ctx, box, Math.min(12, e.size * 0.3)); ctx.fill(); }
   if (!e.text.trim()) return;
   const inner = { width: box.width - pad * 2, height: box.height - pad * 2 };
-  const { size, lines } = fitText(e.text, inner, e.size, measurer(ctx, e.weight));
-  ctx.font = font(e.weight, size); ctx.fillStyle = e.color; ctx.textBaseline = 'middle'; ctx.textAlign = e.align;
+  const { size, lines } = fitText(e.text, inner, e.size, measurer(ctx, e.weight,family));
+  ctx.font = font(e.weight, size,family); ctx.fillStyle = e.color; ctx.textBaseline = 'middle'; ctx.textAlign = e.align;
   ctx.direction = isRtl(e.text) ? 'rtl' : 'ltr';
   const x = box.x + pad + (e.align === 'left' ? 0 : e.align === 'center' ? inner.width / 2 : inner.width);
   const lineHeight = size * LINE_HEIGHT;
@@ -217,21 +251,21 @@ function cuesFor(scene: Scene, maxChars: number): Cue[] {
 const CAPTION_CHARS: Record<Aspect, number> = { '16:9': 56, '9:16': 30, '1:1': 40 };
 
 /** captions.y is the middle of the caption as a fraction of the height. The caption always stays inside the frame. */
-function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number): void {
+function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number,family:string): void {
   const cue = cueAt(cuesFor(scene, CAPTION_CHARS[aspect]), time);
   if (!cue) return;
   const frame = FRAME_SIZE[aspect]; const style = captionStyle(settings.styleId);
   const words = cue.words.map((w) => (style.uppercase ? w.text.toLocaleUpperCase() : w.text));
   const maxWidth = frame.width * 0.84;
   let size = Math.min(frame.width, frame.height) * 0.06;
-  let lines = captionLines(words, maxWidth, measurer(ctx, style.weight)(size));
-  while ((lines.length > 2 || lines.some((l) => l.width > maxWidth)) && size > 14) { size *= 0.93; lines = captionLines(words, maxWidth, measurer(ctx, style.weight)(size)); }
+  let lines = captionLines(words, maxWidth, measurer(ctx, style.weight,family)(size));
+  while ((lines.length > 2 || lines.some((l) => l.width > maxWidth)) && size > 14) { size *= 0.93; lines = captionLines(words, maxWidth, measurer(ctx, style.weight,family)(size)); }
 
   const lineHeight = size * 1.28; const pad = size * 0.42;
   const height = lines.length * lineHeight; const width = Math.max(...lines.map((l) => l.width));
   const top = clamp(settings.y * frame.height - height / 2, pad + 8, frame.height - height - pad - 8);
   ctx.save();
-  ctx.font = font(style.weight, size); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+  ctx.font = font(style.weight, size,family); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
   if (style.background) {
     ctx.fillStyle = style.background;
     roundRect(ctx, { x: (frame.width - width) / 2 - pad * 1.4, y: top - pad * 0.6, width: width + pad * 2.8, height: height + pad * 1.2 }, size * 0.35);

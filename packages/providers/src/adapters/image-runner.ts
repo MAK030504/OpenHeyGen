@@ -1,0 +1,102 @@
+import type { ImageRunnerStatus, ProviderAdapter, RunContext } from '@openheygen/contracts';
+import { checked, createClient, secretFrom, setting, textAt } from '../http.ts';
+
+const BASE = 'http://127.0.0.1:8789';
+const SIZES = { '16:9': [1024, 576], '9:16': [576, 1024], '1:1': [768, 768] };
+const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
+function validStatus(value: unknown): value is ImageRunnerStatus {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as Partial<ImageRunnerStatus>; const r = s.recommendation;
+  return typeof s.gpu === 'string' && Number.isFinite(s.memoryGB) && Number.isFinite(s.vramGB)
+    && (s.diskGB === null || Number.isFinite(s.diskGB)) && typeof s.comfy === 'boolean'
+    && strings(s.models) && strings(s.providers) && typeof s.reason === 'string'
+    && typeof s.installing === 'boolean' && Number.isFinite(s.progress) && (s.error === undefined || typeof s.error === 'string')
+    && (r === null || (!!r && typeof r.id === 'string' && typeof r.name === 'string' && Number.isFinite(r.gb)
+      && typeof r.license === 'string' && typeof r.url === 'string' && r.url.startsWith('https://') && typeof r.installed === 'boolean'));
+}
+
+function adapter(provider: string, title: string, keyVariable?: string, keyUrl?: string): ProviderAdapter {
+  const id = 'image-runner-' + provider; const name = title + (keyVariable ? ' via image runner' : '');
+  function connect(ctx: RunContext, timeoutMs = 15_000) {
+    const secret = secretFrom(ctx, 'token', id, 'image runner', 'pairing token');
+    return createClient({
+      id, name: 'Image runner', base: BASE, ctx, secret, timeoutMs,
+      headers: { Authorization: 'Bearer ' + secret },
+      detail: (body) => textAt(body, 'error'),
+      unreachable: 'Could not reach the image runner. Start node runtime/server.mjs and allow local network access in your browser.',
+    });
+  }
+  return {
+    manifest: {
+      id, name, location: keyVariable ? 'remote' : 'local', stages: ['image'], worksInBrowser: true, keyUrl,
+      tagline: keyVariable ? 'Uses ' + keyVariable + ' on your computer.' : 'Use an installed checkpoint or find one that fits your computer.',
+      credentials: [
+        { key: 'token', label: 'Pairing token', secret: true, required: true, help: 'Shown when you start the image runner.' },
+        { key: 'model', label: 'Checkpoint', secret: false, required: !keyVariable, help: 'Select an installed checkpoint.' },
+        { key: 'enabled', label: 'Configured sources', secret: false, required: true, help: 'Check the image runner connection first.' },
+      ],
+      dataSent: keyVariable ? 'The image runner sends your prompt to ' + title + ' using the API key in its environment. This provider returns its default image size. The background is fitted to your video.' : 'Your description goes to your local ComfyUI installation.',
+    },
+    check: (ctx) => checked(async () => { await connect(ctx).get('/status'); return 'Image runner connected.'; }),
+    imageRunner: {
+      provider, keyVariable,
+      async status(ctx) {
+        const c = connect(ctx); const result = await c.get('/status');
+        if (!validStatus(result)) throw c.fail('unknown', 'The image runner returned an invalid status. Check its version.');
+        return { ...result, error: result.error ? c.clean(result.error) : undefined };
+      },
+      async install(modelId, acceptLicense, ctx) {
+        const c = connect(ctx);
+        if (keyVariable || !modelId || !acceptLicense) throw c.fail('invalid-input', 'Review and accept the checkpoint license before downloading.');
+        await c.post('/install', { id: modelId, acceptLicense });
+      },
+    },
+    image: {
+      estimate: () => keyVariable ? { usd: null, note: 'Check the price in your provider account before generating.' } : { usd: 0, note: 'Runs on your own hardware.' },
+      ...(!keyVariable && { edit: async (request: { prompt: string; aspect: keyof typeof SIZES; image: string; strength: number }, ctx: RunContext) => {
+        const { prompt, aspect, image, strength } = request;
+        const [width, height] = SIZES[aspect];
+        const c = connect(ctx, 20 * 60_000);
+        const model = setting(ctx, 'model');
+        if (!model || !prompt.trim()) throw c.fail('invalid-input', 'Choose an installed checkpoint and describe the edit.');
+        const result = await c.post('/generate', { provider, model, prompt, image, strength, width, height });
+        const data = c.need(result, 'image');
+        if (!/^data:image\/(png|jpeg|webp);base64,/.test(data)) throw c.fail('unknown', 'The runner returned an unsupported picture.');
+        const bytes = Uint8Array.from(atob(data.split(',')[1]!), s => s.charCodeAt(0));
+        return { image: new Blob([bytes], { type: data.slice(5,data.indexOf(';')) }) };
+      } }),
+      async create({ prompt, aspect }, ctx) {
+        const c = connect(ctx, 20 * 60_000); const model = setting(ctx, 'model');
+        if (!prompt.trim() || prompt.length > 2000) throw c.fail('invalid-input', 'Describe the image in 1 to 2,000 characters.');
+        if (!keyVariable && !model) throw c.fail('invalid-input', 'Select a local checkpoint in AI Sources.');
+        const [width, height] = SIZES[aspect];
+        ctx.onProgress?.({ phase: 'running', note: 'Creating the image with ' + title + '…' });
+        let result: unknown;
+        try {
+          result = await c.post('/generate', { provider, prompt: prompt.trim(), width, height, ...(!keyVariable && { model }) });
+        } catch (error) {
+          if (ctx.signal.aborted && keyVariable) throw c.fail('cancelled', 'You stopped waiting. The provider may still finish and charge your account.');
+          throw error;
+        }
+        const failure = textAt(result, 'error');
+        if (failure) throw c.fail('unknown', c.clean(failure));
+        const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(c.need(result, 'image'));
+        if (match) {
+          try {
+            const bytes = Uint8Array.from(atob(match[2]!), (s) => s.charCodeAt(0));
+            return { image: new Blob([bytes], { type: match[1] }) };
+          } catch { /* invalid encoded image */ }
+        }
+        throw c.fail('unknown', 'The runner did not return a supported image.');
+      },
+    },
+  };
+}
+
+export const imageRunners = [
+  adapter('comfyui', 'ComfyUI'),
+  adapter('fal', 'fal', 'FAL_KEY', 'https://fal.ai/dashboard/keys'),
+  adapter('replicate', 'Replicate', 'REPLICATE_API_TOKEN', 'https://replicate.com/account/api-tokens'),
+  adapter('imagineart', 'ImagineArt', 'IMAGINEART_API_KEY', 'https://platform.imagine.art'),
+];

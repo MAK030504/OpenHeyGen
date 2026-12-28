@@ -1,3 +1,4 @@
+import { setPairing } from './lib/media.ts';
 /** The only place the page wires modules together: storage, settings, keys, providers and navigation. */
 import { type Asset, type Project, type ProviderAdapter, type Stage } from '@openheygen/contracts';
 import { getProvider, providers } from '@openheygen/providers';
@@ -22,7 +23,7 @@ export function useApp(): AppServices { const v = useContext(Ctx); if (!v) throw
 
 export function AppProvider({ store, children }: { store: StudioStore; children: ReactNode }) {
   const [settings, setSettings] = useState(loadSettings);
-  const [keys, setKeys] = useState<Record<string, Record<string, string>>>(() => Object.fromEntries(providers.map((p) => [p.manifest.id, loadCredentials(p.manifest.id)])));
+  const [keys, setKeys] = useState<Record<string, Record<string, string>>>(() => Object.fromEntries(providers.map((p) => [p.manifest.id, p.imageRunner ? {} : loadCredentials(p.manifest.id)])));
   const [toasts, setToasts] = useState<Array<{ id: number; message: string }>>([]);
   const toast = useCallback((message: string) => {
     const id = Date.now() + Math.random();
@@ -38,7 +39,20 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
     return {
       store, providers, settings, toast, credentialsFor, isReady,
       updateSettings: (patch) => setSettings((s) => { const next = { ...s, ...patch }; saveSettings(next); return next; }),
-      setCredentials: (id, values, remember) => { saveCredentials(id, values, remember); setKeys((k) => ({ ...k, [id]: values })); },
+      setCredentials: (id, values, remember) => {
+        if (getProvider(id)?.imageRunner) {
+          setPairing(values.token ?? '');
+          // One loopback token. Never persist it, even in sessionStorage.
+          const paired = providers.filter((p) => p.imageRunner).map((p) => {
+            const enabled = values.enabled?.split(',').includes(p.imageRunner!.provider);
+            return [p.manifest.id, { ...values, enabled: enabled ? 'yes' : '' }];
+          });
+          setKeys((k) => ({ ...k, ...Object.fromEntries(paired) }));
+          return;
+        }
+        saveCredentials(id, values, remember);
+        setKeys((k) => ({ ...k, [id]: values }));
+      },
       bound: (stage) => {
         const p = getProvider(settings.sources[stage] ?? '');
         return p && p.manifest.stages.includes(stage) && isReady(p) ? { adapter: p, credentials: credentialsFor(p.manifest.id) } : null;
@@ -66,7 +80,7 @@ export function useCollection<K extends 'projects' | 'avatars' | 'assets' | 'bra
 /** Projects that are not in the trash. Use this on every page except the trash itself. */
 export function useProjects(): Project[] | undefined {
   const all = useCollection('projects');
-  return useMemo(() => all?.filter((p) => !p.trashedAt), [all]);
+  return useMemo(() => all?.filter((p) => !p.trashedAt && !p.template), [all]);
 }
 
 /** Object URL for a stored asset, released automatically. */

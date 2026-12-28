@@ -1,8 +1,7 @@
 import type { Project, SceneElement } from '@openheygen/contracts';
 import { describe, expect, test } from 'vitest';
 import { splitAudio, encodeWav, padAudio, type DecodedAudio } from '../src/audio.ts';
-import { assetKey, avatarBox, avatarCrop, avatarKey, captionLines, containRect, coverCrop, drawFrame, fitText, LINE_HEIGHT, wrapText } from '../src/compose.ts';
-import { isVisible, rebaseCues, scriptTrack } from '../src/layer-timing.ts';
+import { assetKey, avatarBox, avatarCrop, avatarKey, captionLines, containRect, coverCrop, drawFrame, fitText, layerFrame, isVisible, LINE_HEIGHT, wrapText } from '../src/compose.ts';
 import { createProject, createScene } from '../src/project.ts';
 import { pickRecordingType } from '../src/render.ts';
 import { buildTimeline, clipIndexAt, speechRanges } from '../src/timeline.ts';
@@ -113,17 +112,11 @@ test('adds a duration to an open WebM recording', async () => {
   const other = new Blob(['not webm']); expect(await addWebmDuration(other, 1)).toBe(other);
 });
 
-test('photo cues paint on the same spoken word before and after a script insertion', () => {
-  const s = createScene();
-  s.script = 'The bird flew home.';
-  s.elements.push({ id: 'bird', name: 'bird', type: 'image', assetId: 'pic', x: 0.2, y: 0.2, w: 0.3, h: 0.4, from: 0, to: 1, cue: { start: 1, end: 1 } });
-  const picture = { name: 'bird', width: 128, height: 128 } as unknown as CanvasImageSource;
-  for (const scene of [s, rebaseCues(s, { ...s, script: 'The sun rose. Winter ended. ' + s.script })]) {
-    const project = { ...createProject(), scenes: [scene] };
-    for (const word of scriptTrack(scene).words) {
-      const { ctx, log } = recorder();
-      drawFrame(ctx, project, 0, (word.start + word.end) / 2, { get: (key) => key === assetKey('pic') ? picture : undefined });
-      expect(log.includes('image:bird')).toBe(word.text === 'bird');
-    }
-  }
+test('layer effects respect entrance, exit, opacity, short scenes and slow zoom', () => {
+  const fx = { enter: 'rise', exit: 'slide', opacity: 0.7, zoom: true, transitionMs: 600 } as const;
+  expect(layerFrame({}, 0, 3)).toEqual({ alpha: 1, x: 0, y: 0, scale: 1 });
+  expect(layerFrame(fx, 0, 1)).toMatchObject({ alpha: 0, y: 0.1 });
+  expect(layerFrame(fx, 0.5, 1)).toMatchObject({ alpha: 0.7, scale: 1.06 });
+  expect(layerFrame(fx, 1, 1)).toMatchObject({ alpha: 0, x: 0.105 });
+  expect(layerFrame({ enter: 'grow' }, 0, 1).scale).toBeLessThan(1);
 });
