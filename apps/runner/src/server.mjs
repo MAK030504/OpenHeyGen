@@ -115,7 +115,8 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
     if (req.method !== 'GET') throw bad('This address does not accept that kind of request.', 405, 'method');
     if (!wantsResult) return json(res, 200, { status: job.status, error: job.error });
     if (job.status !== 'done') throw bad(job.error ?? 'The video is not ready yet.', 409, 'not-ready');
-    await sendFile(res, job.result);
+    const release = jobs.hold(job);
+    try { await sendFile(res, job.result); } finally { release(); }
   }
 
   async function handle(req, res) {
