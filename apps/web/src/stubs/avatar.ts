@@ -31,11 +31,6 @@ export const avatar = {
     needs: 'A design call in the voice stage of the provider contract, and a model or service that can make a voice from words.',
     runs: 'runner', start: 'packages/contracts/src/provider.ts', instead: { label: 'Choose a voice source', href: '#/settings?stage=voice' },
   },
-  'voice-match': {
-    title: 'Voices that fit an avatar', will: 'Looks at the avatar you picked and puts the voices that suit it at the top of the list.',
-    needs: 'A short description of each avatar, and a way to compare it with the details of a voice. Nothing about the face may be guessed without the user asking for it.',
-    runs: 'page', start: 'apps/web/src/pages/voices/browser.tsx',
-  },
   'voice-tags': {
     title: 'Filter by age, style and use', will: 'Narrows the list to voices that sound young or old, or that suit news, stories or adverts.',
     needs: 'These details in the voice type of the provider contract, filled in by the sources that know them.',

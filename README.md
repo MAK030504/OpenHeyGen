@@ -48,6 +48,7 @@ HeyGen is famous for turning scripts into polished presenter videos with AI Avat
 - **Video Agent (Script to Storyboard):** Paste a product update, lesson, ad brief, or welcome message and automatically break it into editable scenes.
 - **Full 8-Panel AI Video Studio:** Drag, resize, and snap scenes with dedicated panels for Avatar, AI Tools, Media, Elements, Music, Captions, Templates, and Layers.
 - **Word-Highlighted Captions & SRT Export:** Style animated subtitles that highlight every spoken word, or download clean `.srt` caption files.
+- **Voice matching:** In Voices, choose **Match an avatar**, pick a saved presenter and describe the sound you want, such as “warm English”. Your browser ranks voices by the words that match their descriptions, language, accent or voice type. It keeps your filters and shows the matching words. The photo stays untouched. Choose **Clear match** to return to the full list.
 - **AI Video Translation & Brand Kits:** Translate a full project into another language with proofreading, keep your brand colors and fonts saved, and export portable project backups anytime.
 - **Built-In Privacy & Consent:** Your portraits and voice clips stay under your control, image metadata is stripped automatically, and you always see what runs locally vs. what calls an API before anything is sent.
 
