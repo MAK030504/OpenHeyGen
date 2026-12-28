@@ -36,7 +36,7 @@ function Layout({ page, id }: { page: string; id: string | null }) {
   const narrow = useMedia(PHONE);
   // In between there is no room to keep the second panel open, so it opens over the page and closes again.
   const tight = useMedia('(max-width: 1099px)');
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED) === '1'); const [peek, setPeek] = useState(false); const [moving, setMoving] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSED) === '1'; } catch { return false; } }); const [peek, setPeek] = useState(false); const [moving, setMoving] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [creating, setCreating] = useState<{ at?: DOMRect } | null>(null);
   const [importing, setImporting] = useState(false);
@@ -61,7 +61,7 @@ function Layout({ page, id }: { page: string; id: string | null }) {
     const key = (e: KeyboardEvent) => { if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== 'KeyC' || typing(e.target) || document.querySelector('dialog[open]')) return; e.preventDefault(); frame.openCreate(); };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, [frame]);
-  const toggle = () => { setMoving(true); if (tight) setPeek((p) => !p); else setCollapsed((c) => { localStorage.setItem(COLLAPSED, c ? '0' : '1'); return !c; }); };
+  const toggle = () => { setMoving(true); if (tight) setPeek((p) => !p); else setCollapsed((c) => { try { localStorage.setItem(COLLAPSED, c ? '0' : '1'); } catch { /* Storage is full or turned off. */ } return !c; }); };
   const feature = features.find((f) => f.page === page); const found = sections.find((s) => s.id === feature?.section);
   // Home gets its panel once there is something to come back to.
   const settled = useProgress()?.done ?? false; const section = found?.id === 'home' && settled ? { ...found, title: 'Home' } : found;
