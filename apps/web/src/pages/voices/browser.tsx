@@ -2,7 +2,8 @@ import type { Voice, VoiceChoice } from '@openheygen/contracts';
 import { Button, EmptyState, Notice, Popover } from '@openheygen/ui-theme';
 import { AudioLines, Cable, Check, ChevronDown, Clapperboard, Copy, Heart, Mic, Pause, Play, Plus, RefreshCw, SlidersHorizontal, UserRound, WandSparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useApp, useProjects } from '../../services.tsx';
+import { hasConsent } from '@openheygen/studio-core';
+import { useApp, useCollection, useProjects } from '../../services.tsx';
 import { StubButton, useStub } from '../../stubs/ui.tsx';
 import { PillTabs } from '../avatars/sheet.tsx';
 import { CardMenu } from '../common/card-menu.tsx';
@@ -11,6 +12,8 @@ import { draftProject, openNew } from '../common/projects.ts';
 import { DataNote, SetupNotice, useVoices, voiceChoice } from '../common/sources.tsx';
 import { Loading, SearchBox } from '../common/ui.tsx';
 import { messageOf } from '../common/use-task.ts';
+import { MatchHeader } from './match-header.tsx';
+import { rankVoices, type VoiceMatch } from './match.ts';
 import { usePreview } from './preview.ts';
 import { loadLiked, saveLiked, speech, unique } from './tags.ts';
 import './voices.css';
@@ -23,13 +26,21 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   const { source, voices, loading, error, reload } = useVoices(); const preview = usePreview();
   const [tab, setTab] = useState<Tab>('library'); const [query, setQuery] = useState(''); const [language, setLanguage] = useState(''); const [accent, setAccent] = useState('');
   const [genders, setGenders] = useState<string[]>([]); const [freeOnly, setFreeOnly] = useState(false); const [limit, setLimit] = useState(PAGE); const [liked, setLiked] = useState(loadLiked);
-  useEffect(() => setLimit(PAGE), [tab, query, language, accent, genders, freeOnly]);
+  const savedAvatars = useCollection('avatars');
+  const avatars = savedAvatars?.filter(hasConsent) ?? [];
+  const [selection, setSelection] = useState<VoiceMatch | null>(null);
+  useEffect(() => {
+    if (savedAvatars && selection && !savedAvatars.some((a) => a.id === selection.avatarId && hasConsent(a))) setSelection(null);
+  }, [savedAvatars, selection]);
+  const match = tab === 'library' ? selection : null;
+  useEffect(() => setLimit(PAGE), [tab, query, language, accent, genders, freeOnly, match]);
   const id = source?.adapter.manifest.id ?? ''; const stage = source?.adapter.voice; const text = query.trim().toLowerCase();
   const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }) ?? { usd: null, note: 'not known' };
   const free = (v: Voice) => Boolean(v.previewUrl) || cost(v).usd === 0;
   const all = voices ?? []; const key = (v: Voice) => `${id}:${v.id}`;
   const matches = (v: Voice) => { const s = speech(v); return (!language || s.language === language) && (!accent || s.accent === accent) && (!genders.length || genders.includes(v.gender ?? '')) && (!freeOnly || free(v)) && (!text || [v.name, v.description, v.language, v.gender].some((x) => x?.toLowerCase().includes(text))); };
-  const shown = all.filter((v) => matches(v) && (tab !== 'mine' || liked.includes(key(v))));
+  const filtered = all.filter((v) => matches(v) && (tab !== 'mine' || liked.includes(key(v))));
+  const shown = match ? rankVoices(filtered, match.description) : filtered.map((voice) => ({ voice, terms: [] }));
   const recent = useMemo(() => {
     const used = [...projects ?? []].sort((a, b) => b.updatedAt - a.updatedAt).flatMap((p) => p.scenes.flatMap((s) => (s.voice?.providerId === id ? [s.voice.voiceId] : [])));
     return [...new Set(used)].flatMap((v) => voices?.find((x) => x.id === v) ?? []).slice(0, RECENT);
@@ -42,8 +53,9 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   });
   const use = (v: Voice) => void openNew(store, draftProject({ voice: voiceChoice(id, v) })).catch((e: unknown) => toast(messageOf(e)));
   const like = (v: Voice) => { const next = liked.includes(key(v)) ? liked.filter((k) => k !== key(v)) : [...liked, key(v)]; setLiked(next); saveLiked(next); };
-  const row = (v: Voice, where: string) => { const s = speech(v); const on = marked?.providerId === id && marked.voiceId === v.id; const playing = preview.playing === v.id; const busy = preview.loading === v.id; const kept = liked.includes(key(v)); const details = [v.description, s.language, v.gender].filter(Boolean).join(', ') || 'No details given';
-    const name = <><span className="vo-name"><b>{v.name}</b>{s.accent ? <em>{s.accent}</em> : null}</span><small title={details}>{details}</small></>;
+  const row = (v: Voice, where: string, terms: string[] = []) => { const s = speech(v); const on = marked?.providerId === id && marked.voiceId === v.id; const playing = preview.playing === v.id; const busy = preview.loading === v.id; const kept = liked.includes(key(v)); const details = [v.description, s.language, v.gender].filter(Boolean).join(', ') || 'No details given';
+    const name = <><span className="vo-name"><b>{v.name}</b>{s.accent ? <em>{s.accent}</em> : null}</span><small title={details}>{details}</small>
+      {terms.length ? <small className="vo-match-terms">Matched {terms.join(', ')}</small> : null}</>;
     return <li key={`${where}:${v.id}`} className={on ? 'vo-on' : undefined}>
       <button type="button" className="vo-play" aria-label={playing ? `Stop ${v.name}` : free(v) ? `Play ${v.name}` : `Create and play a sample of ${v.name}`} aria-busy={busy} onClick={() => play(v)}>{playing ? <Pause size={14} fill="currentColor" aria-hidden="true" /> : busy ? <i className="pg-spin" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}</button>
       {onMark ? <button type="button" className="vo-text" aria-pressed={on} onClick={() => onMark({ ...voiceChoice(id, v), ...(marked ? { speed: marked.speed, volume: marked.volume } : {}) })}>{name}</button> : <div className="vo-text">{name}</div>}
@@ -69,9 +81,9 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
     {tab === 'avatar' ? <EmptyState icon={<UserRound />} title="No voice belongs to an avatar yet" action={<StubButton stub="avatar-voice" className="btn">Give an avatar a voice</StubButton>}>For now, choose the voice for each scene in the studio.</EmptyState>
       : !source ? <EmptyState icon={<AudioLines />} title="No voices to show yet" action={<a className="btn btn-primary" href="#/settings?stage=voice">Set up a voice source</a>}>Voices come from a program on your computer or from a service where you have an account. Pick one, test the connection, then come back.</EmptyState>
       : loading ? <Loading label="Getting the voice list" /> : !voices ? <div><Button onClick={reload}><RefreshCw size={16} />Try again</Button></div> : !all.length ? <EmptyState icon={<AudioLines />} title="This source has no voices" action={<Button onClick={reload}><RefreshCw size={16} />Refresh list</Button>}>Add a voice at {source.adapter.manifest.name}, then refresh the list.</EmptyState> : <>
-        {tab === 'library' ? <section className="vo-top"><header><div><h2>{recent.length ? 'Used before' : 'Top matches'}</h2><p>{recent.length ? 'Voices from your projects, newest first.' : 'Voices you use will be listed here first.'}</p></div>
-          <StubButton stub="voice-match" className="vo-link"><UserRound size={14} aria-hidden="true" />Match an avatar</StubButton><button type="button" className="vo-link" onClick={reload}><RefreshCw size={14} aria-hidden="true" />Refresh</button></header>
-          {recent.length ? <ul className="vo-list">{recent.map((v) => row(v, 'recent'))}</ul> : null}</section> : null}
+        {tab === 'library' ? <section className="vo-top">
+          <MatchHeader avatars={avatars} match={match} hasRecent={recent.length > 0} onMatch={setSelection} reload={reload} />
+          {!match && recent.length ? <ul className="vo-list">{recent.map((v) => row(v, 'recent'))}</ul> : null}</section> : null}
         {paid && stage ? <div className="vo-note"><p>Some voices have no ready-made preview. Playing one creates a short sample. Cost per sample: {money(cost(paid)).replace(/\.$/, '')}.</p><DataNote stage="voice" /></div> : null}
         <div className="vo-filters"><span aria-live="polite">{plural(shown.length, 'voice')}</span>
           <Choices label="Language" all="All languages" value={language} options={unique(all.map((v) => speech(v).language))} onChange={(v) => { setLanguage(v); setAccent(''); }} />
@@ -80,7 +92,10 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
             {unique(all.map((v) => v.gender)).length ? <fieldset><legend>Voice type</legend>{unique(all.map((v) => v.gender)).map((g) => <label key={g}><input type="checkbox" checked={genders.includes(g)} onChange={(e) => setGenders(e.target.checked ? [...genders, g] : genders.filter((x) => x !== g))} />{g[0]!.toUpperCase() + g.slice(1)}</label>)}</fieldset> : null}
             <fieldset><legend>Samples</legend><label><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} />Free sample only</label></fieldset>
             <StubButton stub="voice-tags" className="btn btn-block">Age, style and use</StubButton></div>}</Popover></div>
-        {shown.length ? <ul className="vo-list">{shown.slice(0, limit).map((v) => row(v, 'all'))}</ul>
+        {shown.length ? <ul className={match ? 'vo-list vo-matches' : 'vo-list'}>{shown.slice(0, limit).map(({ voice, terms }) => row(voice, 'all', terms))}</ul>
+          : match ? <EmptyState icon={<AudioLines />} title="No voices match" action={<Button onClick={() => setSelection(null)}>Clear match</Button>}>
+            {filtered.length ? 'Try different words or check the voice details from this source.' : 'Change the search or filters to see more voices.'}
+          </EmptyState>
           : tab === 'mine' && !all.some((v) => liked.includes(key(v))) ? <EmptyState icon={<Heart />} title="No voices kept yet">Press the heart beside a voice in the library to keep it here.</EmptyState> : <EmptyState icon={<AudioLines />} title="No voices match">Change the search or filters.</EmptyState>}
         {shown.length > limit ? <Button className="vo-all" onClick={() => setLimit((l) => l + PAGE)}>Show more</Button> : null}</>}
   </div>;

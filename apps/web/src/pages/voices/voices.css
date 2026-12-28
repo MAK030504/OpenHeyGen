@@ -1,4 +1,18 @@
 .vo { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); } .vo > .empty { margin-top: 8px; } .vo .pg-loading { padding: 40px 16px; }
+.vo-match-form { display: grid; gap: 16px; min-width: 0; }
+.vo-match-form .field, .vo-match-form .input { min-width: 0; width: 100%; }
+.vo-match-form textarea { resize: vertical; }
+.vo-match-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.vo-top header { flex-wrap: wrap; overflow-wrap: anywhere; }
+.vo-matches li { min-height: 84px; height: auto; padding-block: 10px; }
+.vo-text .vo-match-terms { white-space: normal; overflow-wrap: anywhere; color: var(--accent-text); }
+@media (max-width: 560px) {
+  .vo-matches li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .vo-matches .vo-text { grid-column: 2 / -1; }
+  .vo-matches .vo-use, .vo-matches .vo-tick { grid-column: 2; justify-self: start; }
+  .vo-matches .vo-like { grid-column: 3; }
+  .vo-matches .vo-more { grid-column: 4; }
+}
 .vo-dialog { display: flex; flex-direction: column; height: min(890px, 100dvh - 32px); } .modal:has(> .vo-dialog) { max-height: calc(100dvh - 10px); overflow: hidden; } .vo-dialog > h2 { padding: 30px 60px 0 16px; font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: 0; }
 .modal:has(> .vo-dialog) > .modal-close { top: 4px; right: 8px; }
 .vo-scroll { flex: 1; min-height: 0; padding: 21px 24px 24px 16px; overflow-y: auto; } .vo-dialog footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--line); }

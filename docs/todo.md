@@ -319,14 +319,6 @@ Makes a new voice from a written description, such as calm, low and a little rou
 - Has to run on your own computer
 - Start in [packages/contracts/src/provider.ts](../packages/contracts/src/provider.ts), id `voice-design`
 
-### Voices that fit an avatar
-
-Looks at the avatar you picked and puts the voices that suit it at the top of the list.
-
-- Needs: A short description of each avatar, and a way to compare it with the details of a voice. Nothing about the face may be guessed without the user asking for it.
-- Can run in the browser
-- Start in [apps/web/src/pages/voices/browser.tsx](../apps/web/src/pages/voices/browser.tsx), id `voice-match`
-
 ### Filter by age, style and use
 
 Narrows the list to voices that sound young or old, or that suit news, stories or adverts.
