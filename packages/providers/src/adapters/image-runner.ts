@@ -20,8 +20,11 @@ function adapter(provider: string, title: string, keyVariable?: string, keyUrl?:
   const id = 'image-runner-' + provider; const name = title + (keyVariable ? ' via image runner' : '');
   function connect(ctx: RunContext, timeoutMs = 15_000) {
     const secret = secretFrom(ctx, 'token', id, 'image runner', 'pairing token');
+    const origin = setting(ctx, 'origin', BASE);
+    if (!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(origin) || Number(origin.split(':')[2]) > 65535)
+      throw Error('The local connection is invalid. Reopen the studio from the launcher.');
     return createClient({
-      id, name: 'Image runner', base: BASE, ctx, secret, timeoutMs,
+      id, name: 'Image runner', base: origin, ctx, secret, timeoutMs,
       headers: { Authorization: 'Bearer ' + secret },
       detail: (body) => textAt(body, 'error'),
       unreachable: 'Could not reach the image runner. Start node runtime/server.mjs and allow local network access in your browser.',

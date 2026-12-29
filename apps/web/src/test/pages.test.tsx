@@ -5,6 +5,8 @@ import { createProject, openStore, type StudioStore } from '@openheygen/studio-c
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { parseRoute } from '../router.ts';
+import { publicScreen } from '../pages/platform/routes.ts';
 import { features } from '../features.ts';
 import { AppProvider } from '../services.tsx';
 import { App } from '../shell/app.tsx';
@@ -45,7 +47,11 @@ test.each([['with nothing saved', false], ['with something saved', true]])('ever
     await visit(path);
     expect(document.body.textContent, path).not.toMatch(/This page (stopped working|does not exist)/); expect(document.title, path).not.toBe('');
     if (!path.startsWith('studio') && path !== 'watch') expect(document.querySelectorAll('main h1').length, `main headings on ${path}`).toBe(1);
-    for (const a of document.querySelectorAll('a[href^="#"]')) { const page = /^#\/([\w-]+)/.exec(a.getAttribute('href')!)?.[1]; expect([...features.map((f) => f.page), 'studio'], `${path}: ${a.outerHTML.slice(0, 200)}`).toContain(page); }
+    for (const a of document.querySelectorAll('a[href^="#"]')) {
+      const {page,id} = parseRoute(a.getAttribute('href')!);
+      if (page === 'tool' || page === 'platform') expect(publicScreen(page,id), a.outerHTML).toBeDefined();
+      else expect([...features.map((f)=>f.page), 'studio'], path + ': ' + a.outerHTML.slice(0,200)).toContain(page);
+    }
     expect(errors.mock.calls, path).toEqual([]);
   }
 }, 60_000);

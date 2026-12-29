@@ -43,6 +43,7 @@ test('pairs in memory, installs on consent, then uses the downloaded model in a 
   }
   try {
     await act(async () => root.render(<AppProvider store={store}><Settings /></AppProvider>));
+    await click(button('Advanced'));
     await click(document.querySelector<HTMLInputElement>('#stage-image input[type=radio]')!);
     await type(document.querySelector<HTMLInputElement>('#stage-image input[type=password]')!, 'secret-token');
     await click(button('Connect image runner'));

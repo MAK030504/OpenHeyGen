@@ -1,16 +1,13 @@
 /** Only the session pairing token crosses this boundary. The provider key stays with the runner. */
+import { DEFAULT_ORIGIN } from './device.ts'
+let origin = DEFAULT_ORIGIN
 let token = ''
-export function setPairing(value: string) {
+export function setPairing(value: string, host = DEFAULT_ORIGIN) {
+  origin = host
   token = value.trim()
 }
 export function askPairing() {
-  if (!token)
-    setPairing(
-      window.prompt(
-        'Paste your local studio pairing token from port 8789. It stays in memory until reload.',
-      ) ?? '',
-    )
-  if (!token) throw Error('Pair your local runner in AI Sources first.')
+  if (!token) throw Error('Open AI Sources and connect this computer first.')
   return token
 }
 
@@ -33,7 +30,7 @@ export async function runMedia(
     throw Error('Generation declined.')
   async function request(body: object, cancel = false): Promise<Reply> {
     const timeout = AbortSignal.timeout(60000)
-    const response = await fetch('http://127.0.0.1:8789/media', {
+    const response = await fetch(origin+'/media', {
       method: 'POST',
       cache: 'no-store',
       redirect: 'error',
@@ -69,7 +66,7 @@ export async function runMedia(
 export async function runScore(input: Record<string, unknown>, signal: AbortSignal) {
   const secret = askPairing()
   async function call(body: object) {
-    const response = await fetch('http://127.0.0.1:8789/score', {
+    const response = await fetch(origin+'/score', {
       method: 'POST',
       cache: 'no-store',
       redirect: 'error',

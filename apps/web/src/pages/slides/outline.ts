@@ -1,0 +1,90 @@
+import MiniSearch from 'minisearch';
+import { readDocument } from '../common/draft-text.ts';
+import { titleFrom } from '../common/script-text.ts';
+import { maximum, type Slide } from './read.ts';
+
+export type Card = Omit<Slide, 'text'> & { heading: string; body: string };
+export type Deck = { title: string; slides: Card[] };
+const blocks = (text: string) => text.trim().replace(/\r\n?/g, '\n').split(/\n\s*\n/).filter(Boolean);
+
+export function deck(slides: Card[], title?: string): Deck {
+  if (!slides.length || slides.length > maximum) throw Error('Keep the presentation between 1 and 80 slides.');
+  return { title: title?.trim() || titleFrom(slides[0]!.heading), slides };
+}
+export function importSlide({text, ...source}: Slide): Card {
+  const [first = '', ...lines] = text.trim().split(/\r?\n/);
+  return {...source, heading:first.slice(0,100), body:[first.slice(100),...lines].filter(Boolean).join('\n')};
+}
+export function studioSlide({heading, body, ...source}: Card): Slide {
+  return {...source, text: source.page ? '' : [heading.trim(), body.trim()].filter(Boolean).join('\n')};
+}
+export function manualSlides(input: string) {
+  return deck(blocks(input).map(text => importSlide({text, script:text.split('\n').slice(1).join(' ').trim() || text})));
+}
+export function writtenSlides(scenes: string[]) {
+  return deck(scenes.map(text => {
+    const [heading = '', line, ...rest] = text.trim().split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
+    if (!line) return { heading:titleFrom(heading), body:heading, script:heading };
+    return importSlide({text:heading+'\n'+line, script:rest.join('\n') || line});
+  }));
+}
+export async function readNotes(file: File) {
+  if (file.size > 1024 ** 2) throw Error('Choose notes up to 1 MB.');
+  if (!/\.(txt|md|markdown)$/i.test(file.name)) return readDocument(file);
+  const text = (await file.text()).replace(/^\uFEFF/, '').trim();
+  if (!text) throw Error('The notes file is empty.');
+  return text;
+}
+
+// Rank complete sentences against the heading and the terms repeated within this section.
+export type Extractor = (lines: string[], heading: string) => string;
+export const summarize: Extractor = (lines, heading) => {
+  if (lines.length < 2) return lines[0] ?? '';
+  const tokenize = (s:string) => s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  const counts = new Map<string,number>();
+  const index = new MiniSearch({fields:['text'],tokenize});
+  for (const [id,text] of lines.entries()) {
+    index.add({id,text});
+    for (const key of new Set(tokenize(text))) counts.set(key,(counts.get(key) ?? 0)+1);
+  }
+  const keys = [...counts].filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([key])=>key);
+  const query = [heading,...keys].join(' ');
+  const ranked = index.search(query).map(hit=>hit.id as number);
+  const picked = new Set<number>();
+  let size = 0;
+  for (const id of [...ranked, ...lines.keys()]) {
+    const line = lines[id]!;
+    if (size + line.length > 190 || picked.has(id)) continue;
+    picked.add(id);
+    size += line.length+1;
+    if (picked.size >= Math.min(2,Math.ceil(lines.length / 3))) break;
+  }
+  return picked.size ? [...picked].sort((a,b)=>a-b).map(i=>lines[i]!).join(' ') : lines[0]!;
+};
+
+/** Extract verbatim material only. A short prompt needs a configured writer. */
+export function extractNotes(text: string, extract: Extractor = summarize) {
+  if (text.length > 100000) throw Error('Split the notes into sections under 100,000 characters.');
+  const paragraphs = blocks(text.replace(/^(?=#{1,6}\s)/gm,'\n\n'));
+  const sentences = new Intl.Segmenter(undefined,{granularity:'sentence'});
+  const cards: Card[] = [];
+  let heading = '', n = 0;
+  for (const paragraph of paragraphs) {
+    const lines = paragraph.split('\n').map(line=>line.replace(/^\s*[-*+]\s+/, '').trim()).filter(Boolean);
+    const first = lines[0] ?? '';
+    if (/^#{1,6}\s/.test(first) || (lines.length > 1 && first.length < 70 && !/[.!?。！？]$/.test(first) && !/^[-*+]\s/.test(paragraph))) {
+      heading = lines.shift()!.replace(/^#{1,6}\s+/, '');
+    }
+    const parts = lines.flatMap(line => [...sentences.segment(line)].map(s=>s.segment.trim()).filter(Boolean));
+    n += parts.length;
+    for (let i=0; i<parts.length; i+=5) {
+      const group = parts.slice(i,i+5);
+      const title = heading || titleFrom(group[0]!);
+      cards.push({heading:title.slice(0,100), body:extract(group, heading), script:group.join(' ')});
+      if (cards.length > maximum) throw Error('Split the notes into at most 80 slides.');
+      heading = '';
+    }
+  }
+  if (n < 2 || text.trim().length < 30) throw Error('Add at least two sentences of notes. To start from a topic, use the script writer.');
+  return deck(cards);
+}

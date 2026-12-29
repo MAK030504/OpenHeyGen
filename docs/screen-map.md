@@ -10,7 +10,7 @@ Use this alongside the product plan. The layouts in the diagrams are proposed ar
 
 ## Public comparison on 29 December 2026
 
-Chrome compared the live public pages and a production build at 1440 × 860 and 390 × 860. Remote video streams were blocked during the layout pass. The [56 local routes and screen states](local-screen-check.md) and [creator checks](creator-workflows.md) record separate visual and interaction coverage. All 541 automated checks passed, including 22 Playwright tests in Chrome.
+Chrome compared the live public pages and a production build at 1440 × 860 and 390 × 860. Remote video streams were blocked during the layout pass. The [57 local routes and screen states](local-screen-check.md) and [creator checks](creator-workflows.md) record separate visual and interaction coverage. All 556 automated checks passed, including 29 Playwright tests in Chrome.
 
 | Public page | Local route | Observed difference and local behavior |
 | --- | --- | --- |
@@ -21,7 +21,12 @@ Chrome compared the live public pages and a production build at 1440 × 860 and 
 | [Computer](https://www.heygen.com/heygen-computer) | `#/platform/mcp` | Client tabs, prompt builder, optional downloadable stdio MCP tool, JSON transfer and Studio preview. Hosted connections and automatic rendering remain separate. |
 | [Identity Vault](https://www.heygen.com/identity-vault) | `#/platform/identity-vault` | Local portrait permissions, associated projects, withdrawal and reconfirmation. No biometric verification or cross-account protection. |
 | [Speech Cleanup](https://www.heygen.com/apps/ai-speech-cleanup) | `#/apps/ai-speech-cleanup` | Breadcrumbs, two-column intro with a waveform and a stacked phone view. The file picker opens a local cut editor. Retakes use manual ranges and video cuts can be visible. |
+| [PPT/PDF to Video](https://help.heygen.com/en/articles/13007313-ppt-pdf-to-video) | `#/slides`, `#/slides?write=1` | Source choices lead to per-slide editing and reordering. Heading, body, narration and shape layers open in Studio. PDF artwork stays fixed. |
 | [Research](https://www.heygen.com/research) | `#/platform/research` | Original engineering notes with an actual MP4 and WebM encoding check in place of a commercial publication archive. |
+
+## Model choice
+
+[AI Sources](creator-workflows.md#choose-a-model) at `#/settings` offers automatic selection and manual overrides, with task-specific browser links. The desktop launcher can identify a compatible installed image model. Technical connection settings live under **Advanced**.
 
 ## Local illustration animation
 

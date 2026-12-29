@@ -115,6 +115,12 @@ globalThis.screenGuide = [
   ],
   [
     "OpenHeyGen",
+    "#/slides?write=1",
+    "preview/slides-write-1-1440.jpg",
+    "preview/slides-write-1-390.jpg"
+  ],
+  [
+    "OpenHeyGen",
     "#/slides",
     "preview/slides-1440.jpg",
     "preview/slides-390.jpg"

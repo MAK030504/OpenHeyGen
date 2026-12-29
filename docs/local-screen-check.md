@@ -1,6 +1,6 @@
 # Static build screen check
 
-29 December 2026 · 56 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
+29 December 2026 · 57 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
 
 Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
 
@@ -12,7 +12,7 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-541 checks passed across 470 web, MCP and core tests, 30 avatar runner tests, 19 image runtime tests and 22 Playwright tests in Chrome. Chrome trimmed pauses, reviewed a timed filler cue at 390 px, decoded the resulting WAV and a separate WebM with synchronized audio, and tested Studio recording cleanup through undo, redo and reload. Chrome opened the featured examples through both Video Agent and Studio at desktop and phone widths, and tested Agent edits across a reload. Chrome decoded frames from a direct Talking Avatar export and a Studio export after reload to verify mouth movement during sound and closure in silence. Chrome also exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
+556 checks passed across 477 web, MCP and core tests, 30 avatar runner tests, 20 image runtime tests and 29 Playwright tests in Chrome. Chrome verified manual and recommended model choices against a simulated launcher, checked that download approval was required, and opened editable Studio scenes from manual slides, extracted notes, PPTX and a simulated script writer response. Chrome trimmed pauses, reviewed a timed filler cue at 390 px, decoded the resulting WAV and a separate WebM with synchronized audio, and tested Studio recording cleanup through undo, redo and reload. Chrome opened the featured examples through both Video Agent and Studio at desktop and phone widths, and tested Agent edits across a reload. Chrome decoded frames from a direct Talking Avatar export and a Studio export after reload to verify mouth movement during sound and closure in silence. Chrome also exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
 
 ### Hardware recommendation
 
@@ -50,6 +50,7 @@ node docs/check-screens.mjs '#/avatars?new=camera'
 | `#/agent` | [1440](screens/preview/agent-1440.jpg) | [390](screens/preview/agent-390.jpg) | Rendered |
 | `#/creative` | [1440](screens/preview/creative-1440.jpg) | [390](screens/preview/creative-390.jpg) | Rendered |
 | `#/podcast` | [1440](screens/preview/podcast-1440.jpg) | [390](screens/preview/podcast-390.jpg) | Rendered |
+| `#/slides?write=1` | [1440](screens/preview/slides-write-1-1440.jpg) | [390](screens/preview/slides-write-1-390.jpg) | Rendered |
 | `#/slides` | [1440](screens/preview/slides-1440.jpg) | [390](screens/preview/slides-390.jpg) | Rendered |
 | `#/cinematic` | [1440](screens/preview/cinematic-1440.jpg) | [390](screens/preview/cinematic-390.jpg) | Rendered |
 | `#/card` | [1440](screens/preview/card-1440.jpg) | [390](screens/preview/card-390.jpg) | Rendered |
