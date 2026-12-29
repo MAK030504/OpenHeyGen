@@ -1,3 +1,4 @@
+import { browserVoice } from '@openheygen/providers';
 import type { Stage } from '@openheygen/contracts';
 
 export interface Settings {
@@ -11,7 +12,9 @@ const defaults: Settings = { sources: { 'talking-photo': 'still-photo' }, resolu
 
 export function loadSettings(): Settings {
   try {
-    const { ownTheme, ...s } = JSON.parse(localStorage.getItem(SETTINGS) ?? '{}') as Partial<Settings> & { ownTheme?: boolean };
+    const saved = localStorage.getItem(SETTINGS);
+    if (!saved) return { ...defaults, sources:{...defaults.sources,voice:browserVoice.manifest.id} };
+    const { ownTheme, ...s } = JSON.parse(saved) as Partial<Settings> & { ownTheme?: boolean };
     // 'system' was the default once, so without the mark nobody chose it.
     if (s.theme === 'system' && !ownTheme) s.theme = defaults.theme;
     return { ...defaults, ...s, sources: { ...defaults.sources, ...s.sources } };

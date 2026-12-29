@@ -52,7 +52,7 @@ export function QuickSetup({stage,advanced}:{stage:Stage;advanced:(stage:Stage)=
       const browser = providers.find(p=>p.manifest.location==='browser' && p.manifest.stages.includes(stage) && app.isReady(p));
       if (browser) {
         use(browser.manifest.id);
-        setChoice(browser.manifest.name+' selected. Use an illustrated avatar for mouth movement.');
+        setChoice(browser.manifest.name+' selected. '+(stage==='voice'?browser.manifest.dataSent:'Use an illustrated avatar for mouth movement.'));
       } else setChoice('No local model is connected for this task. You can still use the browser tool below.');
     });
   };

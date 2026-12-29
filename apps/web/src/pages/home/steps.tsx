@@ -8,7 +8,7 @@ export function Steps({ busy, onCreate }: { busy: boolean; onCreate: () => void 
   if (!progress) return <div className="hm-steps hm-wait" aria-hidden="true" />;
   const steps: Step[] = [
     { title: 'Create your free Avatar', short: 'Create Avatar', hint: 'Start with one photo', icon: CircleUserRound, done: progress.avatar, href: '#/avatars?new=1', result: { label: 'Avatars', href: '#/avatars' } },
-    { title: 'Choose a Voice', short: 'Choose Voice', hint: 'Your own source', icon: AudioLines, done: progress.voice, href: '#/settings?stage=voice', result: { label: 'Voices', href: '#/voices' } },
+    { title: 'Choose a Voice', short: 'Choose Voice', hint: 'Listen to a sample', icon: AudioLines, done: progress.voice, href: '#/voices', result: { label: 'Voices', href: '#/voices' } },
     { title: 'Create your first Video', short: 'Create Video', hint: 'Starts from a script', icon: Video, done: progress.video, result: { label: 'Projects', href: '#/projects' }, locked: !progress.avatar && 'Add an avatar first, then make a video' },
   ];
   const next = steps.findIndex((s) => !s.done);

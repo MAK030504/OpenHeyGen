@@ -5,9 +5,15 @@ import { openStore, setPronouncer, setSpeakerSource } from '@openheygen/studio-c
 import { BRAND } from '@openheygen/ui-theme';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { setBrowserSpeechEngine } from '@openheygen/providers';
+import { launched } from './lib/device.ts';
 import { Root } from './root.tsx';
 import { AppProvider } from './services.tsx';
 
+setBrowserSpeechEngine(async request => {
+  const { speak } = await import('./lib/voice/client.ts');
+  return speak({ ...request, localFiles:Boolean(launched()) });
+});
 setSpeakerSource(async avatar => (await import('./pages/avatars/illustration.ts')).loadIllustration(avatar));
 setPronouncer((text,language)=>pronunciations(termStore.get(),language)(text));
 document.title = BRAND.name;

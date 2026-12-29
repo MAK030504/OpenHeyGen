@@ -26,3 +26,11 @@ The [tab container](../apps/web/src/pages/creative.tsx) composes independent [ca
 Run `npm run check` and `npm test --prefix runtime`. Tests cover pairing, rejected charges, frame settings, queue cancellation and local score response handling with simulated providers. The browser checks did not purchase generations or install third-party weights.
 
 See [Studio and voice tools](studio-tools.md), [browser workflows](browser-workflows.md) and [other implemented modules](implemented-modules.md) for the editor, presentations, branding, transcription, review, sharing and batch limits.
+
+## Local English speech
+
+New browser profiles use **Kokoro English** for voice. Existing profiles can select **AI Sources → Voice → Choose a model → Kokoro English**. In **Creative Studio → Voice**, keep Heart or pick Bella, Michael or Adam. Enter up to 2,000 English characters and choose **Generate**. Review the take, download WAV or reuse the saved Media asset. Controls support cancellation and progress. The browser handles one take at a time.
+
+The [Kokoro-82M weights](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231), one voice and the [English pronunciation list](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690) require about 91 MB. The worker verifies sizes and SHA-256 digests. A desktop launcher with local files can serve the Heart voice without a second model copy. Otherwise the browser fetches those pinned assets on demand and caches them when possible. The script stays in the worker. Other voices can require another small file. A missing cached file needs a network connection. Names, acronyms and words with multiple pronunciations may sound incorrect.
+
+The browser worker adapts the Apache-2.0 [OpenHiggsfield speech implementation](https://github.com/imagine-art/OpenHiggsfield/tree/main/browser-studio/packages/on-device/src/voice) and the MIT [massless](https://github.com/ChuckGPTX/massless) file verifier. It uses the existing [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) dependency and same-origin WebAssembly. See [bundled notices](../apps/web/public/third-party-notices.txt). The original PCM signal is mono at 24 kHz. Creative Studio converts it to 44.1 kHz for gain and timing controls.

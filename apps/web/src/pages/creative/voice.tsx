@@ -20,6 +20,7 @@ import { VoiceDialog } from '../voices/dialog.tsx'
 import { PlayVoice } from '../voices/sample.tsx'
 import { money } from '../common/format.ts'
 import { readDocument, writeDraft } from '../common/draft-text.ts'
+import { voiceChoice } from '../common/sources.tsx'
 import { useTask } from '../common/use-task.ts'
 import { CloudUp, Slant } from '../../shell/icons.tsx'
 
@@ -65,7 +66,10 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
   const app = useApp(),
     task = useTask(),
     file = useRef<HTMLInputElement>(null)
-  const [voice, setVoice] = useKept<VoiceChoice | null>('voice.picked', null),
+  const current = app.bound('voice')?.adapter
+  const initialVoice = current?.manifest.location === 'browser' ? current.voice?.defaultVoice : undefined
+  const [voice, setVoice] = useKept<VoiceChoice | null>('voice.picked',
+    initialVoice && current ? voiceChoice(current.manifest.id,initialVoice) : null),
     [choosing, choose] = useState(false)
   const [levels, change] = useKept('voice.levels', initial()),
     [blob, save] = useKept<Blob | null>('voice.result', null),
@@ -242,6 +246,8 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
           {task.busy ? 'Cancel' : 'Generate'}
         </button>
       </div>
+      {current?.manifest.location === 'browser' && <p className="small muted">{current.manifest.dataSent}</p>}
+      {task.busy && <p role="status">{task.progress?.note || 'Preparing narration…'}</p>}
       {task.error ? <p role="alert">{task.error}</p> : null}
       {url ? (
         <div className="pg-row">
