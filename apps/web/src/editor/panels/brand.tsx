@@ -3,6 +3,8 @@ import { hasConsent, isGeneratedAsset } from '@openheygen/studio-core';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
+import { useTeam } from '../../pages/team/client.ts';
+import { applyRule, brandRule, policyIssue, presenterAllowed } from '../../pages/brand/policy.ts';
 import { pinBrand } from '../../pages/brand/kits.ts';
 import { useTask } from '../../pages/common/use-task.ts';
 import { videoLayer } from '../video-layer.ts';
@@ -12,19 +14,30 @@ import { Dial, Fold, KitDots } from '../controls.tsx';
 
 export default function BrandPanel() {
   const { state, scene, element, project, avatars } = useEditor(); const kits = useCollection('brandKits'); const assets = useCollection('assets'); const latest = kits?.find((k) => k.id === project.brandKitId); const kit = project.brandSnapshot ?? latest; const [tab, setTab] = useState<'logos' | 'assets'>('logos');
+  const team = useTeam();
+  const rule = brandRule(team,project.id);
+  const issue = policyIssue(project,rule);
   usePanelHead('Brand Element');
-  const use = (brandKitId: string | null) => state.update(p => pinBrand(p,kits?.find(k=>k.id===brandKitId) ?? null));
+  const use = (brandKitId: string | null) => !rule.lock && state.update(p => pinBrand(p,kits?.find(k=>k.id===brandKitId) ?? null));
   const selected = kit ? [kit,...(kits ?? []).filter(k=>k.id!==project.brandKitId)] : kits ?? [];
-  const presenters = avatars.filter(a => kit?.avatarIds?.includes(a.id) && hasConsent(a));
-  const logos=selected.flatMap(k=>[...(k.logoAssetId?[k.logoAssetId]:[]),...k.logoAssetIds??[]].map(id=>({id,name:k.logoAssetId===id?`${k.name} logo`:assets?.find(a=>a.id===id)?.name??k.name})));
+  const presenters = avatars.filter(a => kit?.avatarIds?.includes(a.id) && hasConsent(a) && presenterAllowed(a.id,rule));
+  const logos=(rule.lock ? (kit ? [kit] : []) : selected).flatMap(k=>[...(k.logoAssetId?[k.logoAssetId]:[]),...k.logoAssetIds??[]].map(id=>({id,name:k.logoAssetId===id?`${k.name} logo`:assets?.find(a=>a.id===id)?.name??k.name})));
   const clips=assets?.filter(a=>a.kind==='video'&&kit?.assetIds?.includes(a.id))??[];
   const photos = new Set([...avatars.map((a) => a.photoAssetId), ...logos.map((l) => l.id)]);
   const shown = tab === 'logos' ? logos : (assets ?? []).filter((a) => a.kind === 'image' && !photos.has(a.id) && !isGeneratedAsset(a)).sort((a,b)=>Number(!!kit?.assetIds?.includes(b.id))-Number(!!kit?.assetIds?.includes(a.id))).map(({ id, name }) => ({ id, name }));
   const add = (assetId: string, name: string) => { const size = assets?.find((a) => a.id === assetId) ?? {}; state.addElements(scene.id, [{ id: crypto.randomUUID(), type: 'image', name: name.slice(0, 40), assetId, from: 0, to: 1, ...pictureBox(project, size, tab === 'logos' ? 0.14 : 0.36), ...(tab === 'logos' ? { x: 0.82, y: 0.05 } : {}) }]); };
   return <>
+    {team && <section className="ed-part">
+      <h3>{team.name} · Brand rules</h3>
+      {rule.lock && <p className="small muted">{rule.kit ? 'Required kit · ' + rule.kit.name : 'Only a team administrator can attach a kit.'}</p>}
+      {rule.watermark && <p>Required watermark · {rule.watermark}</p>}
+      {issue && <p role="alert">{issue}</p>}
+      {(rule.kit || rule.lock || rule.watermark || project.brandWatermark) &&
+        <button type="button" className="btn btn-block" onClick={()=>state.update(p=>applyRule(p,rule,true))}>Apply team defaults</button>}
+    </section>}
     {kit && <section className="ed-part">
       <h3>{kit.name} · v{kit.revision ?? 1}</h3>
-      {latest && (latest.revision ?? 1)!==(kit.revision ?? 1) && <button type="button" className="btn btn-block" onClick={()=>use(latest.id)}>Use version {latest.revision ?? 1}</button>}
+      {!rule.lock && latest && (latest.revision ?? 1)!==(kit.revision ?? 1) && <button type="button" className="btn btn-block" onClick={()=>use(latest.id)}>Use version {latest.revision ?? 1}</button>}
       {!!presenters.length && <h3>Brand presenters</h3>}
       {presenters.map(a=><button type="button" className="btn btn-block" key={a.id} onClick={()=>state.updateScene(scene.id,{avatarId:a.id})}>Use {a.name}</button>)}
     </section>}
@@ -37,11 +50,11 @@ export default function BrandPanel() {
       {element ? <Place key={element.id} element={element} /> : null}
       {element ? <><Fold title="Opacity"><Dial label="Layer opacity" unit="%" max={100} value={100 * (element.opacity ?? 1)} onChange={(v) => state.updateElement(scene.id, element.id, { opacity: v / 100 })} /></Fold>
         <label className="ed-foldout ed-switchrow">Pan &amp; Zoom<input type="checkbox" role="switch" checked={!!element.zoom} onChange={(e) => state.updateElement(scene.id, element.id, { zoom: e.target.checked })} /></label></> : null}
-      <Fold title="Brand System">{kits?.length ? <div className="ed-cards" role="group" aria-label="Brand system">
+      {!rule.lock && <Fold title="Brand System">{kits?.length ? <div className="ed-cards" role="group" aria-label="Brand system">
         <button type="button" className="ed-kitcard" aria-pressed={!kit} onClick={() => use(null)}><span>No brand system</span></button>
         {kits.map((k) => <button key={k.id} type="button" className="ed-kitcard" aria-pressed={k.id === project.brandKitId} onClick={() => use(k.id)}><KitDots kit={k} /><span>{k.name}</span></button>)}</div> : <p className="small muted">You have no brand systems yet. Save your colors and logo once, then use them in every video.</p>}
         {kit ? <p className="small muted">Its colors are in every color picker.</p> : null}
-        <a className="btn btn-block" href="#/brand">{kits?.length ? 'Manage brand systems' : 'Create a brand system'}</a></Fold></div>
+        <a className="btn btn-block" href="#/brand">{kits?.length ? 'Manage brand systems' : 'Create a brand system'}</a></Fold>}</div>
   </>;
 }
 function Clip({id,name}:{id:string;name:string}) {
