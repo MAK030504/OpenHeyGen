@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 const allowed = {
   'packages/contracts': [], 'packages/ui-theme': ['react', 'lucide-react', '@fontsource'],
   'packages/providers': ['@openheygen/contracts'], 'packages/studio-core': ['@openheygen/contracts','@tweenjs/tween.js','@casl/ability'],
-  'apps/web': ['@openheygen/contracts', '@openheygen/providers', '@openheygen/studio-core', '@openheygen/ui-theme', 'react', 'react-dom', 'lucide-react', 'pdfjs-dist', 'fflate', 'driver.js', 'i18next', '@dagrejs/graphlib', 'fuse.js', '@dicebear/core', '@dicebear/avataaars', 'mp4-muxer','webm-muxer','mp4box','pica','papaparse','@huggingface/transformers','onnxruntime-web', '@sapphi-red/speex-preprocess-wasm', 'minisearch','parse5','signalsmith-stretch'],
+  'apps/web': ['@openheygen/contracts', '@openheygen/providers', '@openheygen/studio-core', '@openheygen/ui-theme', 'react', 'react-dom', 'lucide-react', 'pdfjs-dist', 'fflate', 'driver.js', 'i18next', '@dagrejs/graphlib', 'fuse.js', '@dicebear/core', '@dicebear/avataaars', 'mp4-muxer','webm-muxer','mp4box','pica','papaparse','@huggingface/transformers','onnxruntime-web', '@sapphi-red/speex-preprocess-wasm', 'minisearch','parse5','signalsmith-stretch','idb-keyval','use-undo'],
   // Plain JavaScript with nothing to install. It meets the page only through its web protocol.
   'apps/runner': ['node:'],
 };
