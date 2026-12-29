@@ -1,11 +1,11 @@
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {button,expect,test} from './fixtures.mjs';
 import {open,speech} from './recorded-project.mjs';
 
 async function provision(page,mode){
-  const face=mode==='long'||mode==='runner' ? (await readFile('node_modules/@fontsource-variable/albert-sans/files/albert-sans-latin-wght-normal.woff2')).toString('base64') : '';
+  const face=mode==='long'||mode==='runner'||mode==='batch' ? (await readFile('node_modules/@fontsource-variable/albert-sans/files/albert-sans-latin-wght-normal.woff2')).toString('base64') : '';
   return page.evaluate(({mode,face})=>new Promise((resolve,reject)=>{
     const q=indexedDB.open('ov-studio');
     q.onerror=()=>reject(q.error);
@@ -46,8 +46,8 @@ async function provision(page,mode){
           s.elements.push({id:'words-layer',type:'text',text:'Field notes',font:'Title',name:'Title',size:45,
             weight:600,align:'center',x:.69,y:.33,w:.25,h:.18,from:0,to:1,color:'#f1f5fb'});
         }
-        if (mode==='long') {
-          project.scenes=Array.from({length:12},(_,i)=>({...structuredClone(s),id:'scene-'+i}));
+        if (mode==='long'||mode==='batch') {
+          project.scenes=Array.from({length:mode==='long'?12:2},(_,i)=>({...structuredClone(s),id:'scene-'+i}));
         }
         projects.put(project);
       };
@@ -252,4 +252,53 @@ for (const width of [1440,390]) test('local render runner matches Studio at '+wi
   }
   expect(Math.abs(runner.duration-browser.duration)).toBeLessThan(.4);
   if(long)await writeFile('docs/local-runs/runner.json',JSON.stringify({plan,runner,browser,tail},null,2)+'\n');
+});
+
+test('unattended local batch reports partial success and resumes two-scene jobs',async({page},testInfo)=>{
+  test.setTimeout(115000);
+  await open(page,1440);
+  await provision(page,'batch');
+  await page.reload();
+  const dialog=page.getByRole('dialog');
+  await button(page,'Generate').click();
+  await button(dialog,'Generate 2 scenes').click();
+  await expect(button(dialog,'Export video')).toBeVisible({timeout:23000});
+  const source=testInfo.outputPath('inputs'),target=testInfo.outputPath('outputs');
+  await mkdir(source);
+  await dialog.locator('summary').filter({hasText:'local runner'}).click();
+  const types=dialog.getByRole('group',{name:'Video file type'});
+  if(await types.count())await button(dialog,'WebM').click();
+  const input=await download(page,button(dialog,'Save render file'));
+  expect(JSON.parse(input.bytes).render.plan.sceneStarts.length).toBe(2);
+  await writeFile(source+'/1.render.json','broken');
+  await writeFile(source+'/2.render.json',input.bytes);
+  const command=(...args)=>run(process.execPath,['scripts/render-batch.mjs',...args],{timeout:50000});
+  const status=async()=>JSON.parse((await command('--status',target)).stdout);
+  const first=command(source,target).catch(e=>e);
+  await expect.poll(async()=>status().then(s=>s.active&&s.jobs[1].state).catch(()=>false),{timeout:10000}).toBe('running');
+  await expect(command(source,target)).rejects.toThrow('Another batch is using');
+  expect((await first).code).toBe(2);
+  const partial=await status();
+  expect(partial.active).toBe(false);
+  expect(partial.jobs.map(j=>j.state)).toEqual(['failed','done']);
+  expect(partial.saved).toBe(1);
+  const original=await readFile(target+'/'+partial.jobs[1].output);
+  await writeFile(source+'/1.render.json',input.bytes);
+  const finished=JSON.parse((await command(source,target)).stdout);
+  expect(finished.jobs[1]).toEqual(partial.jobs[1]);
+  expect(finished.jobs.map(j=>j.state)).toEqual(['done','done']);
+  expect(finished.saved).toBe(2);
+  expect(original.equals(await readFile(target+'/'+finished.jobs[1].output))).toBe(true);
+  const last=[];
+  for(const job of finished.jobs){
+    expect(job.scenes).toBe(2);
+    expect(job.progress).toBe(100);
+    const result=await inspect(page,{name:job.output,bytes:await readFile(target+'/'+job.output)},speech.duration);
+    last.push(result);
+    expect(result.frames.map(f=>f.red)).toEqual([false,true,false]);
+    expect(result.voice).toBeGreaterThan(.012);
+    expect(Math.abs(result.duration-2*speech.duration)).toBeLessThan(.45);
+  }
+  if(process.env.RECORD_RUNNER_BATCH==='yes')
+    await writeFile('docs/local-runs/runner-batch.json',JSON.stringify({partial,finished,last},null,2)+'\n');
 });

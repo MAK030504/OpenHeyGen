@@ -127,6 +127,11 @@ for(const width of [1440,390]) test('batch keeps finished work and downloads the
     expect(files[1].sha256).toEqual(partial[1].sha256);
     if(process.env.RECORD_BATCH==='yes')await writeFile('docs/local-runs/batch.json',JSON.stringify({confirmations,partial,files},null,2)+'\n');
   }
+  const info=page.locator('.bt-runner');
+  await info.locator('summary').click();
+  await expect(info).toContainText('npm run render:batch -- input-folder output-folder');
+  await info.scrollIntoViewIfNeeded();
+  if(process.env.RECORD_RUNNER_BATCH==='yes') await page.screenshot({path:'docs/screens/batch-runner-'+width+'.jpg',quality:90,animations:'disabled'});
   await button(page,'Clear queue').click();
   await expect(page.getByText('2 of 2 videos saved')).toHaveCount(0);
   await page.goto('./#/videos');

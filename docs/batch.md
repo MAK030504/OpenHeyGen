@@ -24,3 +24,15 @@ npm run test -- apps/web/src/pages/batch/queue.test.ts apps/web/src/pages/test/l
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/batch.browser.mjs --workers=1
 ```
+
+## Unattended multi-scene exports
+
+Expand the advanced option at the bottom of Batch mode for [desktop](screens/batch-runner-1440.jpg) or [phone](screens/batch-runner-390.jpg) instructions. The [local runner](../apps/runner/README.md) renders the Studio files in the terminal after scene generation. This is an added local workflow. The public batch guide covers single-scene clips.
+
+The [queue record](local-runs/runner-batch.json) shows two two-scene WebM jobs. The first pass rejected a malformed input and rendered the other project. A second simultaneous command was blocked. After the damaged file was replaced, the runner finished it and kept the previous output byte for byte. The test decodes the second scene in each result and measures its audio and timed layers.
+
+```sh
+npm run test:runner
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/video-versions.browser.mjs scripts/browser/batch.browser.mjs --workers=1 -g batch
+```

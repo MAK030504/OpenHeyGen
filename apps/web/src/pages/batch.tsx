@@ -110,6 +110,13 @@ export default function Batch() {
       save={work=>{progress('Preparing ZIP');void task.run(({signal})=>work(signal));}}/>
     </div>
     <a href="#/videos">View exported videos</a>
+    <details className="bt-runner">
+      <summary>Advanced · Render multiple projects outside this tab</summary>
+      <p>In Studio, generate the scenes for each project. Expand the local runner option and save its private render file to the same folder. Keep the original <code>.render.json</code> endings.</p>
+      <p>From an installed OpenHeyGen source folder with a production build and Chrome, run the command below. Replace the two folder names with your own paths.</p>
+      <code>npm run render:batch -- input-folder output-folder</code>
+      <p>Keep the terminal open. Check <code>results.json</code> in the output folder. Replace failed inputs using their original names, then repeat the command to resume unfinished jobs.</p>
+    </details>
     {speaker?<VoiceDialog open value={assigned(speaker)} onClose={()=>setSpeaker('')} onPick={v=>{setVoices({...voices,[speaker]:v});setSpeaker('');}}/>:null}
     <ChooseAvatar open={adding} onClose={() => setAdding(false)} avatars={usable} used={now.avatars} onPick={(id) => { change({ avatars: [...now.avatars, id] }); setAdding(false); }} />
   </AppPage>;

@@ -140,3 +140,29 @@ Keep the terminal open and the computer awake. The command starts an isolated, h
 If you see a plan mismatch, use the same Studio build, restore missing fonts on the computer and prepare a new job. A damaged job or missing permission record must be corrected in Studio. The file size limit is 350 MB. Very long projects can need substantial browser memory. Split the project into shorter parts if Chrome runs out of memory. MP4 and WebM availability depends on the local browser.
 
 See the [render comparison](../../docs/studio-check.md) for the production browser checks.
+
+## Unattended batches
+
+Use this from an installed source checkout with Chrome and a production build, as described above. In Studio, prepare each multi-scene project and save its private render file. Use one input folder and keep the `.render.json` extension on each filename. Choose a new, separate local output folder on a filesystem that supports hard links, such as APFS or NTFS.
+
+For example, to process the files under `jobs` into `exports`, use
+
+```sh
+npm run render:batch -- ./jobs ./exports
+```
+
+Chrome runs headlessly, one file at a time, without an account, a remote service or a listening port. Keep the terminal open and the computer awake. You may close the original Studio tabs. The runner uses each job's chosen MP4 or WebM format. It never replaces an existing video. It cannot create missing takes or confirm media permissions on your behalf.
+
+Read `exports/results.json` or check the current batch from a second terminal with
+
+```sh
+npm run --silent render:batch -- --status ./exports
+```
+
+The report lists the input and output names, state, progress, scene count, duration, dimensions, byte count and SHA-256 checksums. A failed entry includes a reason. Keep the report private since names and errors may describe your projects. Progress is recorded at scene export start, roughly every ten percentage points and at completion. The status command also reports whether the folder is currently locked.
+
+Press Control-C to stop. To resume, repeat the first command with the same two folders. Repair failed files under their original names. The job list is fixed on the first run and finished videos are checked against their saved checksums. For a different input list or a replacement of an already completed job, choose a new output folder. A lock from a crashed process may remain for 30 seconds.
+
+A final exit code of 0 means all jobs finished. Code 2 means at least one file failed and other jobs were allowed to finish. Code 1 indicates a problem starting or maintaining the queue. Code 130 indicates a stop request. The [browser and runner checks](../../docs/batch.md) exercise a partial run and resume.
+
+The command uses [proper-lockfile](https://github.com/moxystudio/node-proper-lockfile) 4.1.2 (MIT), with graceful-fs 4.2.11 (ISC), retry 0.12.0 (MIT) and signal-exit 3.0.7 (ISC). Their licence files accompany the installed Node packages. None of these packages ships with the browser app or is needed for the voice service.
