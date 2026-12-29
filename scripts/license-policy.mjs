@@ -1,4 +1,4 @@
-// Use both lockfiles, including platform variants absent on this machine.
+// Use all three lockfiles, including platform variants absent on this machine.
 import assert from 'node:assert/strict';
 
 const allowed = new Set([
@@ -60,6 +60,7 @@ function dependencies(packages, roots, browser = false) {
 
 export function auditPackages(packages, target, notices = '') {
   const web = target === 'browser';
+  const timeline = target === 'timeline';
   const lines = new Set(notices.split('\n'));
   const workerRoots = Object.keys(packages).filter(path => browserWorkers.has(path.split('node_modules/').at(-1)));
   const browser = web && packages['apps/web'] && dependencies(packages, ['apps/web', ...workerRoots], true);
@@ -67,18 +68,28 @@ export function auditPackages(packages, target, notices = '') {
   for (const [path, entry] of Object.entries(packages)) {
     if (!path.includes('node_modules/') || entry.link) continue;
     const name = path.split('node_modules/').at(-1);
-    const inBrowser = web && (browserWorkers.has(name) || (browser ? browser.has(path) : !entry.dev));
+    const inBrowser = timeline ? !entry.dev :
+      web && (browserWorkers.has(name) || (browser ? browser.has(path) : !entry.dev));
     const shipped = inBrowser || (server ? server.has(path) : !entry.dev);
     if (web && !shipped && unbundled(name, entry)) continue;
     const { license, version } = entry;
+    if (timeline && !shipped && /^lightningcss(?:-|$)/.test(name) &&
+        license === 'MPL-2.0' && version === '1.30.2') continue;
+    // The only MPL code distributed to browsers is the unmodified npm
+    // release used by FreeCut. Its archive contains the TypeScript source.
+    const media = timeline && path === 'node_modules/mediabunny' &&
+      license === 'MPL-2.0' && version === '1.40.1' &&
+      entry.resolved === 'https://registry.npmjs.org/mediabunny/-/mediabunny-1.40.1.tgz' &&
+      entry.integrity === 'sha512-HU/stGzAkdWaJIly6ypbUVgAUvT9kt39DIg0IaErR7/1fwtTmgUYs4i8uEPYcgcjPjbB9gtBmUXOLnXi6J2LDw==';
     const avatar = web && path === 'node_modules/@dicebear/avataaars' &&
       version === '9.4.3' && license === 'See LICENSE file';
-    assert(avatar || allowed.has(license), 'Review ' + target + ' package licence for ' + path + ' (' + license + ')');
+    assert(avatar || media || allowed.has(license), 'Review ' + target + ' package licence for ' + path + ' (' + license + ')');
     if (!shipped) continue;
     assert(!native.test(path), 'Node-only image or inference runtime in production dependencies: ' + path);
     if (!inBrowser || excludedBrowser.has(name) || name.startsWith('@types/')) continue;
     const credit = name + ' ' + version + ' (' + license + ')';
     assert(lines.has(credit), 'Missing browser licence for ' + credit);
+    if (media) assert(notices.includes(entry.resolved), 'Missing Mediabunny source archive.');
     if (avatar) {
       assert(notices.includes('Free for personal and commercial use (https://avataaars.com/)'));
       assert(notices.includes('Florian Körner') && /# Code[\s\S]{0,120}MIT License/.test(notices));
