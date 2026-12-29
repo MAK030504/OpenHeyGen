@@ -11,6 +11,7 @@ import { Loading, RenameForm } from '../common/ui.tsx';
 import { useUndo } from '../common/undo.tsx';
 import { useTask } from '../common/use-task.ts';
 import { FrameArt, FRAMES } from './art.tsx';
+import { LogoImage } from './logo-image.tsx';
 import { BrandMedia } from './media.tsx';
 import { Presenters } from './presenters.tsx';
 import { download, fileName } from '../common/format.ts';
@@ -80,7 +81,7 @@ function Loaded({ kit }: { kit: BrandKit }) {
       <Fonts kit={kit} save={save}/></section>
       <section className="by-show" aria-label="Examples"><header><h2>Example frames</h2><span>01 · 16:9</span></header><ul>{FRAMES.map((f) => <li key={f.kind}><span className="by-frame"><FrameArt kind={f.kind} colors={kit.colors} logo={logo} /></span><p>{f.name}<span>{f.note}</span></p></li>)}</ul></section></div>
       : tab === 'assets' ? <BrandMedia key="assets" kit={kit}/>
-        : tab === 'logos' ? <div className="by-pane"><h2>Primary Logo</h2><ul className="by-tiles"><li data-key="logo"><div className="by-pic">{logo ? <img src={logo} alt={`${kit.name} logo`} /> : upload('Upload')}</div><p>{logo ? 'Primary Logo' : 'PNG, JPEG or WebP. A see-through PNG works best.'}</p>
+        : tab === 'logos' ? <div className="by-pane"><h2>Primary Logo</h2><ul className="by-tiles"><li data-key="logo"><div className="by-pic">{logo ? <LogoImage src={logo} alt={`${kit.name} logo`} /> : upload('Upload')}</div><p>{logo ? 'Primary Logo' : 'PNG, JPEG or WebP. A see-through PNG works best.'}</p>
             {logo ? <div className="by-under">{upload('Replace logo', true)}<button type="button" className="by-small" disabled={task.busy} onClick={() => void dropLogo()}>Remove logo</button></div> : null}</li></ul>
           <h2>All Logos</h2><BrandMedia key="logos" kit={kit} logos/></div>
           : tab === 'avatars' ? <Presenters kit={kit} save={save}/>

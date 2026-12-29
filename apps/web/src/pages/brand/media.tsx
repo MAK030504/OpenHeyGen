@@ -5,11 +5,12 @@ import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
 import { PICTURE_TYPES, cleanPicture } from '../common/photo.ts';
 import { removeUnusedAssets } from '../common/projects.ts';
 import { changeKit } from './kits.ts';
+import { LogoImage } from './logo-image.tsx';
 import { useTask } from '../common/use-task.ts';
 
-function Thumb({ id, video }: { id: string; video: boolean }) {
+function Thumb({ id, video, logo }: { id: string; video: boolean; logo: boolean }) {
   const url = useAssetUrl(id);
-  return url ? video ? <video src={url} controls style={{ maxWidth: '100%', maxHeight: '100%' }} /> : <img src={url} alt="" /> : null;
+  return url ? video ? <video src={url} controls style={{ maxWidth: '100%', maxHeight: '100%' }} /> : logo ? <LogoImage src={url} alt="" /> : <img src={url} alt="" /> : null;
 }
 export function BrandMedia({ kit, logos = false }: { kit: BrandKit; logos?: boolean }) {
   const { store } = useApp(),
@@ -77,7 +78,7 @@ export function BrandMedia({ kit, logos = false }: { kit: BrandKit; logos?: bool
         {logos && kit.logoAssetId ? (
           <li>
             <div className="by-pic">
-              <Thumb id={kit.logoAssetId} video={false} />
+              <Thumb id={kit.logoAssetId} video={false} logo />
             </div>
             <p>Primary Logo</p>
           </li>
@@ -87,7 +88,7 @@ export function BrandMedia({ kit, logos = false }: { kit: BrandKit; logos?: bool
           return (
             <li key={id}>
               <div className="by-pic">
-                <Thumb id={id} video={asset?.kind === 'video'} />
+                <Thumb id={id} video={asset?.kind === 'video'} logo={logos} />
               </div>
               <p>{asset?.name}</p>
               <div className="by-under">
