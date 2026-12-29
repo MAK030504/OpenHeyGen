@@ -1,3 +1,4 @@
+import { TwinStudio } from './avatars/twins/screen.tsx';
 import { Permissions } from './avatars/permissions.tsx';
 import type { Avatar } from '@openheygen/contracts';
 import { checkPermission, hasConsent } from '@openheygen/studio-core';
@@ -30,6 +31,7 @@ import { useTask } from './common/use-task.ts';
 
 export default function Avatars() {
   const { store } = useApp(); const avatars = useCollection('avatars'); const wanted = useRoute().query.get('new'); const undo = useUndo();
+  if (wanted === 'twin') return <TwinStudio />;
   const start = (a: Avatar, { script, voice }: FirstVideo) => openNew(store, draftProject({ title: `Video with ${a.name}`, avatarId: a.id, voice:voice ?? a.voice, scripts: parseScript(script) }));
   return <>{!wanted && !avatars ? <Loading /> : wanted
     ? <Create key={wanted} startsVideo={wanted === 'video'} begin={wanted === 'generate' ? 'generate' : wanted === 'frame' || wanted === 'camera' ? wanted : 'first'} onSaved={(a, first) => { if (wanted === 'video' || first.script || first.voice) return start(a, first); go('avatars'); }} />
@@ -99,7 +101,8 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
       <Pop label="New avatar" className="ppl-pill" trigger={<><Plus size={16} aria-hidden="true" />New avatar</>}>{() => <div className="ppl-menu">
         <a href="#/avatars?new=1"><ImagePlus size={18} aria-hidden="true" />Upload a photo</a><a href="#/avatars?new=generate"><Sparkles size={18} aria-hidden="true" />Generate a person</a>
         <a href="#/avatars?new=camera"><Camera size={18} aria-hidden="true" />Use webcam</a>
-        <a href="#/avatars?new=frame"><Video size={18} aria-hidden="true" />Use a video frame</a></div>}</Pop></div>}
+        <a href="#/avatars?new=frame"><Video size={18} aria-hidden="true" />Use a video frame</a>
+        <a href="#/avatars?new=twin"><ScanFace size={18} aria-hidden="true" />Train a digital twin</a></div>}</Pop></div>}
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {id && !selected && <Notice tone="warn">This avatar is unavailable in this browser.</Notice>}
     {tab === 'how' ? <Guide /> : tab === 'public' ?
