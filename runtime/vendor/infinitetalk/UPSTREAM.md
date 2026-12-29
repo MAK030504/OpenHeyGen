@@ -2,6 +2,9 @@
 
 Source [MeiGen-AI/InfiniteTalk at 50aa0a94184315407a991ae804d9b58d6d311ba8](https://github.com/MeiGen-AI/InfiniteTalk/tree/50aa0a94184315407a991ae804d9b58d6d311ba8)
 under [Apache-2.0](LICENSE.txt). Includes Wan code, copyright 2024–2025 The Alibaba Wan Team Authors.
+The CLIP implementation credits [OpenAI CLIP](https://github.com/openai/CLIP/tree/d05afc436d78f1c48dc0dbf8e5980a9d471f35f6)
+and [OpenCLIP](https://github.com/mlfoundations/open_clip/tree/7d8fd0dac57c45b099a6bbf2190ff2abff9f003a).
+The [CLIP](LICENSE-clip.txt) and [OpenCLIP](LICENSE-open-clip.txt) MIT notices are included.
 
 The copied Python files are the original CLI, `src` and `wan` packages. The web demo, examples,
 media, tools, Kokoro, scene segmentation, prompt extension and its Qwen utilities are omitted.
