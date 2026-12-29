@@ -95,6 +95,12 @@ parts.push('Microsoft ONNX Runtime consolidated notices for all builds\n' + sour
 const text = `This page includes the following work by other people.
 For the FreeCut editor and Mediabunny sources, see timeline/notices.txt in the site distribution.
 
+${readFileSync('scripts/licenses/media-and-models.txt', 'utf8').trim()}
+
+${readFileSync('runtime/workflows/LICENSE-Fuobe.txt', 'utf8').trim()}
+
+${'-'.repeat(72)}
+
 ${parts.join(`\n${'-'.repeat(72)}\n\n`)}`;
 if (process.argv.includes('--check')) {
   let now = ''; try { now = readFileSync(OUT, 'utf8'); } catch { /* reported below */ }
