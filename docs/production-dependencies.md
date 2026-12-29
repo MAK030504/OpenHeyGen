@@ -1,10 +1,10 @@
-# Browser distribution checks
+# Browser dependencies and credits
 
 OpenHeyGen builds the site before publishing it. A developer needs a normal `npm ci` with the development tools. The released browser app uses static files. The desktop ZIP uses those files with its own separately installed runner dependencies.
 
 The writing, transcription and speaker detection workers import the pinned [Transformers.js](https://github.com/huggingface/transformers.js) package during the build. Its browser entry uses [ONNX Runtime Web](https://github.com/microsoft/onnxruntime). We keep the compiler inputs in development dependencies because the same npm package also installs Node image processing through Sharp. Sharp is Apache-2.0. Its optional native [libvips](https://github.com/libvips/libvips) library uses LGPL. A developer's full npm installation can still contain it. The production-only dependency tree and the published website exclude Sharp, libvips and ONNX Runtime for Node.
 
-The browser still ships Transformers code, so the [attribution list](../apps/web/public/third-party-notices.txt) includes its Apache-2.0 terms and the ONNX Runtime MIT notice. [DiceBear](https://github.com/dicebear/dicebear) marks Avataaars as having separate terms for code and artwork. Its packaged licence identifies MIT for code and permits personal and commercial use of Pablo Stanley’s artwork. Both notices are retained.
+The browser still ships Transformers code, so the [attribution list](../apps/web/public/third-party-notices.txt) includes its Apache-2.0 terms and the ONNX Runtime MIT notice. [DiceBear](https://github.com/dicebear/dicebear) marks Avataaars as having separate terms for code and artwork. Its packaged licence identifies MIT for code and describes the terms for using the artwork. Both notices are retained.
 
 The main app's MP4 and WebM writers use [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) and [webm-muxer](https://github.com/Vanilagy/webm-muxer) under MIT. The reader uses [MP4Box.js](https://github.com/gpac/mp4box.js) under BSD-3-Clause.
 
@@ -51,14 +51,7 @@ Run `npm run check:licenses` after installing dependencies to check the workspac
 2. From the same checkout with the locked dependencies installed, pass the directory containing `index.html`, `third-party-notices.txt` and `timeline/notices.txt` to `node scripts/check-distribution.mjs path/to/site`. It compares the timeline credits with the full text generated from installed packages.
 3. In a separate scratch checkout run `npm ci --omit=dev --ignore-scripts` and `npm ls --all --omit=dev`. This checks the production-only install. Keep the full toolchain in the development checkout.
 
-On 29 December 2026 an offline production-only installation in an isolated folder on Apple Silicon resolved 54 package versions, including six local workspaces. There were no Sharp, libvips or Node ONNX entries. That measurement predates the separate timeline build. User media, additional models and software installed independently of the studio need their own review.
-
-The 29 December browser builds before and after moving the compiler dependency emitted byte-identical worker files. These SHA-256 hashes identify that build only. Source changes can legitimately change both hashes.
-
-| Worker | SHA-256 |
-| --- | --- |
-| Local writing | `c8b24fcfa8c7112b41a1bf8475caadc20e9dee245100c900f0580b484fde9d27` |
-| Transcription | `ffa293250147d302ae7556efa047784446956e4318f049eb79e8de663b141a7e` |
+The distribution check covers npm inputs and emitted files. Review the licences for optional models, uploaded media and any other software separately.
 
 After a build, run `node --test scripts/distribution.test.mjs` to verify the built files and check that the scan catches missing notices, missing workers, native modules and Node-only imports.
 
@@ -67,5 +60,3 @@ After a build, run `node --test scripts/distribution.test.mjs` to verify the bui
 Seven local generations supply eight files. The five [showcase images](../apps/web/public/showcase) and three [starter portraits](../apps/web/public/presenters) shipped with this version were generated locally in OpenHeyGen on 29 December 2026. The model was [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo) from the [Tongyi-MAI team](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo), run through ComfyUI. The model carries the Apache-2.0 licence. Each request used a text prompt without an input image. Chrome exported each PNG to JPEG at quality 0.94 and retained its original dimensions. Mina uses an exact copy of the office scene. Ellis and Jo have separate square portraits. The avatar picker displays a circular crop.
 
 The [generation records](local-runs/sample-images.json) include the prompts, elapsed times and SHA-256 hashes for each source PNG and distributed JPEG. The sample scenes use these images as backgrounds, thumbnails and presentation stills. The people are fictional and the objects are illustrative. The lens, for example, has an unusual body shape. These are examples of generated artwork. They should not be used to identify a person or as product specifications.
-
-Earlier versions contained different sample media whose origins we could not confirm. Replacing the files in this build has no effect on earlier downloads, saved projects or existing exports. Each user's uploads and any additional model downloads still need their own permission and licence review.

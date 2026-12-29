@@ -1,0 +1,24 @@
+# Only send the browser build inputs to Docker.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!apps/runner/package.json
+!apps/web/package.json
+!apps/web/index.html
+!apps/web/vite.config.ts
+!apps/web/public/**
+!apps/web/src/**
+!packages/**
+!runtime/Studio-Colab.ipynb
+!runtime/LICENSE-colab.txt
+!runtime/NOTICE-colab.txt
+!scripts/check-distribution.mjs
+!scripts/licenses/onnxruntime-third-party.txt
+
+**/.env*
+**/.npmrc
+**/node_modules
+**/dist
+**/test
+**/.DS_Store

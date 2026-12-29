@@ -54,7 +54,7 @@ Each row names every file in that example, including the screen capture where av
 
 ## Interface captures
 
-The [route guide](local-screen-check.md) links both widths for every route. The remaining screenshots document interactions and saved states. These are OpenHeyGen interface captures, Apache-2.0, with the illustration, icon and font credits above. Chrome supplied virtual devices for recorder and camera tests. Green test frames, simple geometric clips and nonmusical measurement tones come from the [browser fixtures](../scripts/browser). They do not show a personal camera, a real desktop or a third-party film. The studio does not bundle recorded music.
+The [route guide](screens/README.md) links both widths for every route. The remaining screenshots document interactions and saved states. These are OpenHeyGen interface captures, Apache-2.0, with the illustration, icon and font credits above. Chrome supplied virtual devices for recorder and camera tests. Green test frames, simple geometric clips and nonmusical measurement tones come from the [browser fixtures](../scripts/browser). They do not show a personal camera, a real desktop or a third-party film. The studio does not bundle recorded music.
 
 <details>
 <summary>Route previews (114)</summary>

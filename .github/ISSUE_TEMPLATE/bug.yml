@@ -1,0 +1,52 @@
+name: Bug report
+description: Show us how to reproduce a problem in OpenHeyGen.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Remove keys, runner tokens, private links and personal media.
+        If a bug could expose data or give someone access to your computer, [report it privately](https://github.com/imagine-art/OpenHeyGen/security/advisories/new).
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Where did this happen?
+      options:
+        - Hosted web studio
+        - Downloaded studio
+        - Source checkout
+        - Self-hosted studio
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: System and version
+      description: Include your operating system, browser and the release tag or commit if known.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with the tool you opened. Include the model, file format or export settings if relevant.
+      placeholder: |
+        1. Open Studio and add two scenes.
+        2. Add captions to the second scene.
+        3. Export as WebM.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the exact error after removing any private details.
+    validations:
+      required: true
