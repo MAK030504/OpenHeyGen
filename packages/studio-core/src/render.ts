@@ -7,7 +7,8 @@ import { assetKey, avatarKey, drawFrame, loadFrameFonts, projectText } from './c
 import { cancellable, throwIfCancelled } from './errors.ts';
 import { isTakeCurrent } from './hash.ts';
 import { FrameVideo, loadImage } from './media.ts';
-import { sceneProblems } from './project.ts';
+import { loadSpeaker, poseAt, type SpeakerFrames } from './speaker.ts';
+import { hasConsent, sceneProblems } from './project.ts';
 import { buildTimeline, clipIndexAt, speechRanges, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 import { sceneDuration } from './captions.ts';
 import { addWebmDuration } from './webm.ts';
@@ -70,6 +71,7 @@ class Player {
 
   constructor(
     private readonly canvas: HTMLCanvasElement, private readonly project: Project, private readonly audio: AudioContext, private readonly output: AudioNode,
+    private readonly speakers: Map<number, SpeakerFrames>,
     private readonly images: Map<string, CanvasImageSource>, private readonly speech: Map<string, AudioBuffer>, private readonly videoBlobs: Map<string, Blob>,
     private readonly music: AudioBuffer | null, private readonly hooks: PlayerHooks,
   ) {
@@ -141,7 +143,7 @@ class Player {
     if (this.destroyed) return;
     this.turn++; this.halt(this.position); this.destroyed = true;
     for (const v of [...this.videos.values(), ...this.layers.values()]) v.destroy();
-    this.layers.clear(); this.videos.clear(); this.speech.clear(); this.videoBlobs.clear(); this.images.clear();
+    this.speakers.clear(); this.layers.clear(); this.videos.clear(); this.speech.clear(); this.videoBlobs.clear(); this.images.clear();
     if (this.audio.state !== 'closed') void this.audio.close();
   }
 
@@ -216,7 +218,14 @@ class Player {
     const clip = this.timeline.clips[index];
     if (!clip) return;
     const video = this.videos.get(index); const key = avatarKey(clip.sceneIndex);
-    const frames: FrameImages = { get: (k) => (k === key && video && !video.failed && video.el.readyState >= 2 ? video.el : this.layers.get(k)?.ready ? this.layers.get(k)!.el : this.images.get(k)) };
+    const speaker = this.speakers.get(clip.sceneIndex);
+    const offset = time - clip.start;
+    const audio = clip.segment && this.speech.get(clip.segment.audioAssetId);
+    const pose = speaker && audio && !clip.segment?.videoAssetId
+      ? speaker[poseAt(audio, offset, this.project.scenes[clip.sceneIndex]!.layout.speechMotion, clip.inScene + offset)]
+      : undefined;
+    const presenter = video && !video.failed && video.el.readyState >= 2 ? video.el : pose;
+    const frames: FrameImages = { get: (k) => (k === key && presenter ? presenter : this.layers.get(k)?.ready ? this.layers.get(k)!.el : this.images.get(k)) };
     drawFrame(this.paint, this.project, clip.sceneIndex, clip.inScene + (time - clip.start), frames);
   }
 
@@ -343,7 +352,17 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
     }
     await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId)]);
     throwIfCancelled(signal);
-    return new Player(canvas, project, audio, output(audio), images, speech, videoBlobs, music, hooks);
+    const speakers = new Map<number, SpeakerFrames>();
+    const cache = new Map<string, SpeakerFrames>();
+    for (const [i, scene] of project.scenes.entries()) {
+      if (!scene.layout.speechMotion || !scene.avatarId || !scene.take?.segments.some(s => !s.videoAssetId)) continue;
+      const avatar = await store.avatars.get(scene.avatarId);
+      if (!avatar || !hasConsent(avatar)) continue;
+      const frames = cache.get(avatar.id) ?? await loadSpeaker(avatar);
+      if (frames) { speakers.set(i, frames); cache.set(avatar.id, frames); }
+      throwIfCancelled(signal);
+    }
+    return new Player(canvas, project, audio, output(audio), speakers, images, speech, videoBlobs, music, hooks);
   } catch (error) { void audio.close(); throw error; }
 }
 

@@ -283,6 +283,12 @@ globalThis.screenGuide = [
   ],
   [
     "OpenHeyGen",
+    "#/tool/talking-avatar",
+    "preview/tool-talking-avatar-1440.jpg",
+    "preview/tool-talking-avatar-390.jpg"
+  ],
+  [
+    "OpenHeyGen",
     "#/tool/audio-to-video-converter",
     "preview/tool-audio-to-video-converter-1440.jpg",
     "preview/tool-audio-to-video-converter-390.jpg"

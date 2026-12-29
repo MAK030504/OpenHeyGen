@@ -4,13 +4,16 @@ import { beforeEach, test, expect } from 'vitest';
 import { openStore } from '@openheygen/studio-core';
 import { setUpBrowser, sound } from '../../test/browser.ts';
 import { path, dimensions, waveform, editSources, recordingFrom, type VideoOptions } from '../platform/quick-video.ts';
+import { saveIllustration, speakerFrames, illustration } from '../avatars/illustration.ts';
+import { exportProject, importProject } from '../projects/project-file.ts';
+import { saveLook } from '../avatars/appearance.ts';
 import { captionIssue } from '../platform/caption-tool.tsx';
 import { publicScreen, screenPath } from '../platform/routes.ts';
 
 beforeEach(setUpBrowser);
 
 test('public tool routes have stable, directly addressable destinations', () => {
-  for (const key of ['ai-captions', 'audio-to-video-converter', 'image-to-video', 'text-to-video']) {
+  for (const key of ['talking-avatar', 'ai-captions', 'audio-to-video-converter', 'image-to-video', 'text-to-video']) {
     expect(screenPath(key)).toBe('#/tool/' + key);
     expect(publicScreen('tool', key)).toBe(key);
   }
@@ -78,4 +81,40 @@ test('caption exports reject overlaps, missing text and out-of-range times', () 
   expect(captionIssue([first, next], 4)).toBe('');
   for (const patch of [{ start: 1 }, { end: 4.1 }, { text: ' ' }, { end: NaN }, { start: 4 }])
     expect(captionIssue([first, { ...next, ...patch }], 4)).toContain('caption 2');
+});
+
+test('animated illustration survives a project file round trip, with fresh permissions in a new profile', async () => {
+  const store = await openStore('illustration-export');
+  const voice = await recordingFrom(new File([sound(2)], 'test.wav', { type: 'audio/wav' }));
+  const frames = await speakerFrames('Sky');
+  const v: VideoOptions = {
+    motion: 'Still', title: 'Hello', aspect: '1:1', seconds: 2, waveform: false,
+    speaker: { name: 'Sky', frames, motion: 'gentle' }, consent: { basis: 'self', attestedAt: 42 },
+  };
+  await expect(editSources(store, v, new AbortController().signal)).rejects.toThrow('recording');
+  await editSources(store, { ...v, recording: voice }, new AbortController().signal);
+  const saved = (await store.projects.list())[0]!;
+  const copy = await openStore('illustration-restore');
+  const { project, unconfirmed } = await importProject(copy, await (await exportProject(store, saved)).text());
+  expect(project.scenes[0]?.layout).toMatchObject({ mode: 'circle', speechMotion: 'gentle' });
+  expect(project.scenes[0]?.avatarId).toEqual(unconfirmed[0]!.id);
+  expect(illustration(unconfirmed[0]!)).toBe('Sky');
+  expect(unconfirmed[0]?.consent.attestedAt).toBe(0);
+});
+test('withdrawn illustrations cannot be silently re-added or substituted', async () => {
+  const store = await openStore('speaker-revoke');
+  const signal = new AbortController().signal;
+  const id = await saveIllustration(store, 'Sage', signal);
+  const avatar = (await store.avatars.get(id))!;
+  await store.avatars.put({ ...avatar, consent: { ...avatar.consent, attestedAt: 0 } });
+  await expect(saveIllustration(store, 'Sage', signal)).rejects.toThrow('permission');
+  expect(await store.avatars.list()).toHaveLength(1);
+  await expect(speakerFrames('Unknown')).rejects.toThrow('illustrated');
+});
+test('edited looks retain their own image instead of regenerating the original illustration', async () => {
+  const store = await openStore('illustration-look');
+  const avatar = (await store.avatars.get(await saveIllustration(store, 'Sage', new AbortController().signal)))!;
+  const changed = await saveLook(store, avatar, 'New version', new Blob(['new']));
+  expect(illustration(changed)).toBeUndefined();
+  expect(illustration(avatar)).toBe('Sage');
 });

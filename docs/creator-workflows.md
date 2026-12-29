@@ -51,6 +51,15 @@ Audio and image exports support landscape, portrait and square at 24 frames per 
 
 Captioned video export preserves the source track when it is decodable. MP4 and WebM availability depends on browser codecs. Try WebM if MP4 is unavailable. Local transcription requires a separate model download. A plain text transcript is timed by text length, so check the cue boundaries against playback. Download your work or save the rendered clip to the media library before leaving.
 
+## Animate an illustrated presenter
+
+1. Open **Tools → Talking Avatar** at `#/tool/talking-avatar`. Choose one of 12 illustrations. Before uploading audio, move **Preview expressions** to inspect the mouth and eye poses.
+2. Choose **Upload audio** or **Record voiceover**. Review the recording and confirm permission. Select **Gentle** or **Lively**. Try a different character, add a title or customize the background. The preview follows playback and seeking.
+3. Select **Export WebM** or **Export MP4**, then **Download** or **Save to library**. A compatible WebCodecs implementation is required.
+4. To keep editing, choose **Edit in Studio**. Studio saves the presenter, voice recording, framing, title and animation setting. Keep **Still photo** in Motion Engine for browser-only animation. Select **Generate** to prepare the scene and preview it. For an existing public illustration open **Avatar → Voice animation** and choose a strength or **Off**. Changing the strength reuses the same generated narration.
+
+DiceBear draws six poses per character from Pablo Stanley’s Avataaars. The browser estimates speech energy across audio channels 24 times per second, picks a mouth position and blinks on the scene clock. This responds to any sound, so use a clean voice recording. It cannot recognize phonemes or infer the face of a real person. Uploaded portraits and edited looks remain static in this mode. If you choose another motion engine, its generated video takes priority. Studio project files retain the animation setting and illustration, with fresh permission required on a new device.
+
 ## Start with an editable presenter
 
 An empty library opens Public Avatars. Choose an illustration, or use **New avatar** to add a permitted portrait. On a personal card, the look count opens all versions. The photo starts a video. In **Edit appearance**, choose a preset or adjust brightness, contrast, saturation, warmth, shadows and highlights. Under **Framing**, zoom in to enable horizontal and vertical positioning. Compare before and after, name the look and select **Save as new**.
@@ -100,10 +109,11 @@ Return to the same dialog and select **Import Colab result**. Review the preview
 
 ## Verification on 29 December 2026
 
-All 511 automated checks passed, including 447 web, core and storyboard tests, 30 avatar runner tests, 19 image runtime tests and 15 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
+All 519 automated checks passed, including 453 web, core and storyboard tests, 30 avatar runner tests, 19 image runtime tests and 17 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
 
 | Flow | Desktop 1440 × 860 | Phone 390 × 860 |
 | --- | --- | --- |
+| Choose an illustrated presenter and inspect the recording and animation controls | [Talking Avatar](screens/preview/tool-talking-avatar-1440.jpg) | [Talking Avatar](screens/preview/tool-talking-avatar-390.jpg) |
 | Download and run the MCP server, import its JSON result, inspect the second scene and open an editable vertical project | [Storyboard](screens/creator/storyboard-1440.png) | [Storyboard](screens/creator/storyboard-390.png) |
 | Load a simulated HTTPS text response, select a public avatar, attach Markdown and an image and open the generated storyboard in Studio | [Attachments](screens/creator/oh-tools-attachments-1440.png) | [Attachments](screens/creator/oh-tools-attachments-390.png) |
 | Export the ocean example as a three-second 1280 × 720 MP4 and save to Media | [Preview](screens/creator/oh-tools-image-1440.png) | [Preview](screens/creator/oh-tools-image-390.png) |

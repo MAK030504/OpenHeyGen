@@ -203,6 +203,7 @@ const sections: Record<Screen, () => React.JSX.Element> = {
   research: Research,
   'identity-vault':IdentityVault,
   tools:Tools,
+  'talking-avatar':()=> <MediaTool audioFirst talking/>,
   'audio-to-video-converter':()=> <MediaTool audioFirst/>,
   'image-to-video':()=> <MediaTool audioFirst={false}/>,
   'text-to-video':TextTool,
@@ -244,7 +245,7 @@ export default function Product({ screen }: { screen: Screen }) {
         <details>
           <summary>When do I need an AI source?</summary>
           <p>
-            Edit projects and use your own recordings locally. To generate speech, animate a presenter or translate scripts, configure
+            Edit projects and use your own recordings locally. To generate speech, animate a real photo or translate scripts, configure
             a compatible source. External services may charge separately.
           </p>
         </details>

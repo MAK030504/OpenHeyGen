@@ -12,6 +12,7 @@ export const screens = {
   mcp: 'Studio for agents',
   research: 'Research',
   tools: 'Video tools',
+  'talking-avatar': 'Talking Avatar',
   'audio-to-video-converter': 'Audio to Video Converter',
   'image-to-video': 'Image to Video',
   'ai-captions': 'AI Caption Generator',
@@ -33,7 +34,7 @@ export function publicScreen(page: string, id: string | null): Screen | undefine
 export function screenPath(screen: string) {
   if (screen === 'tools') return '#/tool';
   return (
-    (['audio-to-video-converter', 'image-to-video', 'text-to-video', 'ai-captions'].includes(screen)
+    (['talking-avatar', 'audio-to-video-converter', 'image-to-video', 'text-to-video', 'ai-captions'].includes(screen)
       ? '#/tool/'
       : '#/platform/') + screen
   );

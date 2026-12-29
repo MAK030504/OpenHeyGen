@@ -1,13 +1,14 @@
 import '@openheygen/ui-theme/theme.css';
 import { pronunciations } from './pages/glossary/apply.ts';
 import { termStore } from './pages/glossary/terms.ts';
-import { openStore, setPronouncer } from '@openheygen/studio-core';
+import { openStore, setPronouncer, setSpeakerSource } from '@openheygen/studio-core';
 import { BRAND } from '@openheygen/ui-theme';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Root } from './root.tsx';
 import { AppProvider } from './services.tsx';
 
+setSpeakerSource(async avatar => (await import('./pages/avatars/illustration.ts')).loadIllustration(avatar));
 setPronouncer((text,language)=>pronunciations(termStore.get(),language)(text));
 document.title = BRAND.name;
 const root = createRoot(document.getElementById('root')!);

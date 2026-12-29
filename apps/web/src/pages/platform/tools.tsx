@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { people, publicPortrait, speakerFrames } from '../avatars/illustration.ts';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Aspect } from '@openheygen/contracts';
 import { ArrowRight, ImagePlus, AudioLines, FileText } from 'lucide-react';
 import { Recorder } from '../../editor/audio.tsx';
 import { Button, Notice, Modal } from '@openheygen/ui-theme';
 import { images, useFile, useRender, useUrl } from '../../modules/common/files.tsx';
-import { useApp } from '../../services.tsx';
+import { useApp, useCollection } from '../../services.tsx';
 import { ConsentFields, consentFrom, NO_CONSENT } from '../avatars/consent.tsx';
 import { useTask } from '../common/use-task.ts';
 import { parseScript, titleFrom } from '../common/script-text.ts';
@@ -41,6 +42,7 @@ const examples = [
   ],
 ] as const;
 const directory = [
+  ['Talking Avatar', 'talking-avatar', 'avatar-presenter', 'Animate an illustrated presenter with a recording.'],
   [
     'Audio to Video',
     'audio-to-video-converter',
@@ -199,6 +201,7 @@ export function TextTool() {
 
 function Preview({ options }: { options: VideoOptions }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const audio = useRef<HTMLAudioElement>(null);
   const [fraction, seek] = useState(0);
   const [bitmap, setBitmap] = useState<ImageBitmap>();
   const url = useUrl(options.recording?.file);
@@ -224,25 +227,43 @@ function Preview({ options }: { options: VideoOptions }) {
   }, [options.picture]);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
-    if (ctx && (!options.picture || bitmap)) drawFrame(ctx, options, fraction, bitmap);
-  }, [options, bitmap, fraction]);
+    if (!ctx || (options.picture && !bitmap)) return;
+    const player = audio.current;
+    let animation = 0;
+    const draw = () => {
+      const position = player ? player.currentTime / (options.recording?.buffer.duration || 1) : fraction;
+      drawFrame(ctx, options, Math.min(1, position), bitmap);
+    };
+    const update = () => {
+      cancelAnimationFrame(animation);
+      draw();
+      if (player && !player.paused && !player.ended) animation = requestAnimationFrame(update);
+    };
+    update();
+    const events = ['play', 'pause', 'seeked', 'ended', 'loadeddata'];
+    events.forEach(event => player?.addEventListener(event, update));
+    return () => {
+      cancelAnimationFrame(animation);
+      events.forEach(event => player?.removeEventListener(event, update));
+    };
+  }, [options, bitmap, fraction, url]);
   return (
     <div className="ht-preview">
       <canvas ref={ref} {...dimensions(options.aspect)} aria-label="Video preview" />
       {url ? (
         <audio
+          ref={audio}
           src={url}
           controls
-          onTimeUpdate={(e) => seek(e.currentTarget.currentTime / (e.currentTarget.duration || 1))}
         />
       ) : (
         <label>
-          Preview position
+          {options.speaker ? 'Preview expressions' : 'Preview position'}
           <input
             type="range"
             min={0}
             max={1}
-            step={0.01}
+            step={options.speaker ? .2 : .01}
             value={fraction}
             onChange={(e) => seek(Number(e.target.value))}
           />
@@ -252,7 +273,24 @@ function Preview({ options }: { options: VideoOptions }) {
   );
 }
 
-export function MediaTool({ audioFirst }: { audioFirst: boolean }) {
+export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean; talking?: boolean }) {
+  const [presenter, choose] = useState('Sage');
+  const [expression, express] = useState<'gentle' | 'lively'>('lively');
+  const [loaded, setLoaded] = useState<VideoOptions['speaker']>();
+  const [failure, fail] = useState('');
+  const portraits = useMemo(() => talking ? people.map(name => ({ name, src: publicPortrait(name, 0) })) : [], [talking]);
+  useEffect(() => {
+    if (!talking) return;
+    let active = true;
+    fail('');
+    void speakerFrames(presenter).then(frames => {
+      if (active) setLoaded({ name: presenter, frames, motion: 'lively' });
+    }, () => { if (active) fail('Could not draw this presenter. Choose another illustration.'); });
+    return () => { active = false; };
+  }, [presenter, talking]);
+  const avatars = useCollection('avatars');
+  const blocked = talking && avatars?.some(a => a.id === 'illustrated-' + presenter && !a.consent.attestedAt);
+  const speaker = talking && !blocked && loaded?.name === presenter ? { ...loaded, motion: expression } : undefined;
   const { store } = useApp(),
     task = useTask(),
     job = useRender('Last export'),
@@ -266,7 +304,7 @@ export function MediaTool({ audioFirst }: { audioFirst: boolean }) {
     [motion, move] = useState(audioFirst ? 'Still' : 'Push in'),
     [seconds, duration] = useState(5),
     [title, name] = useState(''),
-    [waveform, toggle] = useState(true);
+    [waveform, toggle] = useState(!talking);
   const options: VideoOptions = {
     aspect,
     motion,
@@ -276,9 +314,10 @@ export function MediaTool({ audioFirst }: { audioFirst: boolean }) {
     waveform,
     consent: consentFrom(consent),
     picture: file.media,
+    speaker,
   };
   const busy = job.busy || task.busy;
-  const ready = Boolean(audioFirst ? recording : file.media) && (!recording || options.consent) && !busy;
+  const ready = (!talking || (!!avatars && !!speaker)) && Boolean(audioFirst ? recording : file.media) && (!recording || options.consent) && !busy;
   const audioPicker = (
     <>
       <input
@@ -374,12 +413,13 @@ export function MediaTool({ audioFirst }: { audioFirst: boolean }) {
     <>
       <section className="hp-split ht-split">
         <div>
-          <Heading title={audioFirst ? 'Audio to Video Converter' : 'Image to Video'}>
-            {audioFirst
+          <Heading title={talking ? 'Talking Avatar' : audioFirst ? 'Audio to Video Converter' : 'Image to Video'}>
+            {talking ? 'Choose an illustrated presenter and add a voice. The mouth responds to the recording. Everything runs in your browser.'
+              : audioFirst
               ? 'Turn a voiceover or podcast recording into a video with a waveform, cover image and title.'
               : 'Create a camera move across a still image. Add a title or use a recording to set the length.'}
           </Heading>
-          {file.media || recording ? (
+          {talking || file.media || recording ? (
             <Preview options={options} />
           ) : (
             <img
@@ -388,12 +428,23 @@ export function MediaTool({ audioFirst }: { audioFirst: boolean }) {
               alt=""
             />
           )}
+          {talking && <>
+            <div className="ht-presenters" role="group" aria-label="Illustrated presenters">
+              {portraits.map(({ name, src }) => <button key={name} type="button" disabled={busy}
+                aria-pressed={name === presenter} onClick={() => choose(name)}>
+                <img alt="" src={src}/>{name}
+              </button>)}
+            </div>
+            <small>Avataaars by Pablo Stanley via DiceBear. The mouth follows sound levels, without recognizing words.</small>
+            {blocked && <Notice tone="danger">Permission for this saved presenter was withdrawn. Choose another presenter or <a href="#/platform/identity-vault">review permission in Identity Vault</a>.</Notice>}
+            {failure && <Notice tone="danger">{failure}</Notice>}
+          </>}
         </div>
         <div className="hp-box ht-card">
           <fieldset disabled={busy}>
             <h2>{audioFirst ? 'Add your voiceover' : 'Choose a start frame'}</h2>
             {audioFirst ? audioPicker : picturePicker}
-            {audioFirst ? picturePicker : audioPicker}
+            {talking ? <details><summary>Customize background</summary>{picturePicker}</details> : audioFirst ? picturePicker : audioPicker}
             <small>JPG, PNG or WebP up to 20 MB. Audio up to 50 MB and ten minutes.</small>
             <label>
               On-screen title
@@ -407,6 +458,11 @@ export function MediaTool({ audioFirst }: { audioFirst: boolean }) {
             </label>
             <div className="ht-pair">
               <AspectSelect value={aspect} onChange={shape} />
+              {talking && <label>Voice animation
+                <select value={expression} onChange={e => express(e.target.value as 'gentle' | 'lively')}>
+                  <option value="gentle">Gentle</option><option value="lively">Lively</option>
+                </select>
+              </label>}
               {file.media && (
                 <label>
                   Camera
@@ -417,7 +473,7 @@ export function MediaTool({ audioFirst }: { audioFirst: boolean }) {
                   </select>
                 </label>
               )}
-              {!recording && (
+              {!talking && !recording && (
                 <label>
                   Length
                   <select value={seconds} onChange={(e) => duration(Number(e.target.value))}>
@@ -458,8 +514,7 @@ export function MediaTool({ audioFirst }: { audioFirst: boolean }) {
               </Button>
             </div>
             <small>
-              Studio opens the original image, title and recording for editing. Waveform, timing and camera moves apply
-              to direct exports. Try WebM if MP4 encoding is unavailable.
+              {talking ? 'Edit in Studio saves the presenter and recording locally. Generate with Still photo to play the voice animation in Studio.' : 'Studio opens the original image, title and recording for editing.'} Waveform and camera moves apply to direct exports. Try WebM if MP4 encoding is unavailable.
             </small>
           </fieldset>
           {task.error && <Notice tone="danger">{task.error}</Notice>}
