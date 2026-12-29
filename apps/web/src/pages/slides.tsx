@@ -17,7 +17,7 @@ import { useTask } from './common/use-task.ts';
 import { useTabDraft } from './common/tab-draft.ts';
 import { openDeck } from './slides/project.ts';
 import { documentNotes, readDeck } from './slides/read.ts';
-import { extractNotes, uploaded, manualSlides, readNotes, selectedSlides, writtenSlides, withArtwork, type Deck } from './slides/outline.ts';
+import { extractNotes, uploaded, manualSlides, readNotes, writtenSlides, withArtwork, type Deck } from './slides/outline.ts';
 import { Review } from './slides/review.tsx';
 import './slides/slides.css';
 
@@ -27,6 +27,7 @@ interface SlideDraft { deck: Deck | null; index: number }
 export default function Slides() {
   const app = useApp(), task = useTask();
   const [lastTitle, setLastTitle] = useState('');
+  const [olderMovie, markOlder] = useState(false);
   const movie = useRender(lastTitle);
   const input = useRef<HTMLInputElement>(null);
   const writing = useRoute().query.get('write') === '1';
@@ -35,13 +36,14 @@ export default function Slides() {
   const [status,setStatus] = useState('');
   const history = useToolDraft<SlideDraft>('slides', {deck:null,index:0});
   const {deck:pending,index} = history.value;
+  useEffect(()=>{ markOlder(true); },[pending]);
   const [reviewing,show] = useState(true);
   const busy = !history.ready || history.saving || task.busy || movie.busy;
   const save = () => void history.save();
   useEffect(() => {
     if (!pending || !reviewing || busy) return;
     const keys = (event:KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+      if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]')) return;
       const key = event.key.toLowerCase();
       if (!['z','y','s'].includes(key)) return;
       event.preventDefault();
@@ -74,6 +76,15 @@ export default function Slides() {
     if (artwork) change(withArtwork(artwork, slides));
     else start(uploaded(slides, file.name));
   }); };
+  const narrate = (text:string) => task.run(async ({signal})=>{
+    if (!pending) return;
+    setStatus('Drafting narration for slide '+(editing+1)+'…');
+    const lines = await writeSceneList(app,
+      'Write one short spoken paragraph in the same language as this slide. Use only the facts below. Return the narration alone.\n\n'+text,
+      signal,{targetSeconds:pending.slides[editing]?.seconds},progress=>{ if (!signal.aborted && progress.note) setStatus(progress.note); });
+    signal.throwIfAborted();
+    if (lines.length) change({...pending,slides:pending.slides.map((slide,i)=>i===editing ? {...slide,script:lines.join('\n')} : slide)});
+  });
   const prepare = () => task.run(async ({signal})=>{
     setStatus('Preparing slides…');
     if (method==='Write myself') return start(manualSlides(draft));
@@ -88,16 +99,27 @@ export default function Slides() {
     const scenes = await writeSceneList(app,instructions,signal,{format:'slides'},p=>setStatus(p.note||'Drafting slides…'));
     if (scenes.length) start(writtenSlides(scenes));
   });
+  const keepReview = async (signal:AbortSignal) => {
+    const saved = history.saved || await history.save();
+    signal.throwIfAborted();
+    return saved || confirm('Your review could not be saved. Leave this page and lose the unsaved slide edits?');
+  };
+  const leave = (href:string) => task.run(async ({signal})=>{
+    setStatus('Saving your slide review…');
+    if (await keepReview(signal)) location.hash = href;
+  });
   const open = (downloadFile=false) => task.run(async ({signal})=>{
     if (!pending) return;
+    setStatus('Saving your slide review…');
+    if (!downloadFile && !await keepReview(signal)) return;
     setStatus('Building scenes…');
-    await openDeck(app.store,pending.title.trim(),selectedSlides(pending.slides),signal,pending.brandKitId,pending.avatarId,downloadFile);
+    await openDeck(app.store,pending,signal,downloadFile);
     if (writing && !downloadFile) form.clear();
   });
   const writer = method==='Script writer';
   const manual = method==='Write myself';
-  return <AppPage name="Narrated slides" title={pending && reviewing?'Review slides':writing?'Generate a Presentation':'Narrated slides'}>
-    <p>Turn slides or notes into a captioned video, or add a voice and presenter in Studio.</p>
+  return <AppPage className="sl-page" name="Narrated slides" title={pending && reviewing?'Review slides':writing?'Generate a Presentation':'Narrated slides'}>
+    <p className="sl-intro">Turn a PowerPoint, PDF or notes into a video with captions, a voice or a presenter.</p>
     {history.error && <Notice tone="danger">{history.error}</Notice>}
     <div className="sl-actions">
       <SavedReviews deck={pending??undefined} index={editing} onLoad={review} disabled={busy}/>
@@ -113,15 +135,20 @@ export default function Slides() {
         }}>Discard slides</Button>
       </div>
       <Review deck={pending} busy={busy} change={change} artwork={file=>upload(file,pending)}
-        picture={file=>void picture(file)} index={editing} select={index=>history.replace({deck:pending,index})}
+        picture={file=>void picture(file)} narrate={text=>void narrate(text)} leave={href=>void leave(href)}
+        index={editing} select={index=>history.replace({deck:pending,index})}
         render={(mp4,kit)=>void movie.render(async (signal,tick)=>{
-          const file = await renderSlides(pending.title,selectedSlides(pending.slides),mp4,signal,tick,kit);
+          const file = await renderSlides(pending,mp4,signal,tick,kit);
           signal.throwIfAborted();
           setLastTitle(fileName(pending.title,'').slice(0,-1));
+          markOlder(false);
           return file;
         })}
         open={download=>void open(download)} back={()=>{task.cancel();show(false);}}/>
-      <div aria-label="Last slide export">{movie.status}</div>
+      <div aria-label="Last slide export">
+        {lastTitle && olderMovie && <p role="status">The video below is an earlier export. Export again to include your latest edits.</p>}
+        {movie.status}
+      </div>
     </> :
       <>
         {pending && <div className="sl-resume">
@@ -134,9 +161,15 @@ export default function Slides() {
         </div>
         {!writing ? <>
           <input type="file" aria-label="Choose presentation" hidden accept=".pptx,.pdf" ref={input} onChange={e=>{upload(e.target.files?.[0]); e.target.value='';}}/>
-          <button type="button" className="sl-way" disabled={busy} onClick={()=>input.current?.click()}>
+          <button type="button" className="sl-way" disabled={busy} onClick={()=>input.current?.click()}
+            onDragOver={event=>event.preventDefault()} onDrop={event=>{
+              event.preventDefault();
+              if (busy) return;
+              if (event.dataTransfer.files.length!==1) task.fail('Drop one PowerPoint or PDF file at a time.');
+              else upload(event.dataTransfer.files[0]);
+            }}>
             <i><CloudUp size={42} aria-hidden="true" /></i><span><b>Upload a Presentation</b>
-              <small>Review PDF pages or editable PPTX slides and speaker notes before opening Studio. Use PDF for complex layouts. Up to 80 slides and 50 MB.</small></span>
+              <small>Choose or drop a PPTX to edit the text and speaker notes. Use PDF to keep the original layout. Up to 80 slides and 50 MB.</small></span>
           </button>
           <button type="button" className="sl-way sl-new" disabled={busy} onClick={()=>{task.cancel();go('slides?write=1');}}>
             <i><WandSparkles size={42} aria-hidden="true" /></i><span><b>Generate a Presentation</b>
