@@ -1,11 +1,10 @@
-import type { Aspect, Asset, Consent, AvatarLayout } from '@openheygen/contracts';
+import type { Aspect, Asset, Consent, AvatarLayout, ImageElement } from '@openheygen/contracts';
 import { saveIllustration } from '../avatars/illustration.ts';
 import { bindConsent, checkPermission, poseAt, type SpeakerFrames, type StudioStore } from '@openheygen/studio-core';
 import { movie } from '../../modules/common/convert.ts';
 import type { Media } from '../../modules/common/files.tsx';
 import { cleanPicture } from '../common/photo.ts';
 import { draftProject, openNew } from '../common/projects.ts';
-import { applyStyle } from '../agent/style.ts';
 
 export type Recording = { file: File; buffer: AudioBuffer; peaks: number[] };
 export type AudioSource = Pick<Asset, 'id' | 'createdAt' | 'consent'>;
@@ -66,10 +65,30 @@ export async function checkClipSources(store: StudioStore, v: VideoOptions) {
 export function path(w: number, h: number, pw: number, ph: number, move: string, t: number) {
   const zoom = move === 'Push in' ? t : move === 'Pull back' ? 1 - t : move === 'Pan right' ? 1 : 0;
   const scale = Math.max(w / pw, h / ph) * (1 + zoom * 0.16);
-  return [(w - pw * scale) * (move === 'Pan right' ? t : 0.5), (h - ph * scale) / 2, pw * scale, ph * scale] as const;
+  // Keep even a landscape photo in a tall frame within Studio's one-frame pan range.
+  const shift = move === 'Pan right' ? (.5 - t) * Math.min(2 * w, pw * scale - w) : 0;
+  return [(w - pw * scale) / 2 + shift, (h - ph * scale) / 2, pw * scale, ph * scale] as const;
 }
 export function dimensions(aspect: Aspect) {
   return { width: aspect === '16:9' ? 1280 : 720, height: aspect === '9:16' ? 1280 : 720 };
+}
+const titlePosition = (v: VideoOptions) => v.speaker ? .835 : v.recording && v.waveform ? .43 : .79;
+
+/** The quick camera uses linear moves. Translate its endpoints into editable Studio keys. */
+function cameraLayer(v: VideoOptions, picture: Media, assetId: string): ImageElement | undefined {
+  const {width, height} = dimensions(v.aspect);
+  const [, , w, h] = path(width, height, picture.width, picture.height, 'Still', 0);
+  const keyframes = [0, 1].map(at => {
+    const [left, , size] = path(width, height, picture.width, picture.height, v.motion, at);
+    return {at, dx: (left + size / 2) / width - .5, dy: 0, scale: size / w, opacity: 1, curve: 'linear' as const};
+  });
+  // Very wide panoramas can exceed the Studio project's movement or layer bounds.
+  if (w > 20 * width || h > 20 * height || keyframes.some(k => Math.abs(k.dx) > 1)) return;
+  return {
+    id: crypto.randomUUID(), type: 'image', name: picture.name.slice(0, 80), assetId,
+    x: (1 - w / width) / 2, y: (1 - h / height) / 2, w: w / width, h: h / height,
+    from: 0, to: 1, keyframes,
+  };
 }
 export function drawFrame(ctx: CanvasRenderingContext2D, v: VideoOptions, t: number, picture?: ImageBitmap) {
   const { width: w, height: h } = ctx.canvas;
@@ -113,7 +132,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, v: VideoOptions, t: num
     ctx.fillStyle = 'white';
     ctx.shadowBlur = 8;
     ctx.shadowColor = '#000b';
-    ctx.fillText(v.title.trim(), w / 2, v.speaker ? h * 0.835 : v.recording && v.waveform ? h * 0.43 : h * 0.79, w * 0.88);
+    ctx.fillText(v.title.trim(), w / 2, h * titlePosition(v), w * 0.88);
     ctx.shadowBlur = 0;
   }
   if (v.recording && v.waveform) {
@@ -170,16 +189,22 @@ export async function editSources(store: StudioStore, v: VideoOptions, signal: A
       created.push(asset.id);
       scene.background = { kind: 'image', assetId: asset.id };
     } else scene.background = { kind: 'color', color: '#0c4358' };
+    if (v.picture && !v.speaker && v.motion !== 'Still' && scene.background.kind === 'image') {
+      const layer = cameraLayer(v, v.picture, scene.background.assetId);
+      if (!layer) throw Error('This picture moves too far for Studio. Choose Still or export the clip and open the export in Studio.');
+      scene.background = { kind: 'color', color: '#0c4358' };
+      scene.elements.push(layer);
+    }
     if (v.title.trim()) {
-      applyStyle(project, { intro: 'Quiet frame' }, false);
-      const heading = scene.elements.find(element => element.type === 'text');
-      if (heading) heading.text = v.title.trim();
+      scene.elements.push({
+        type: 'text', id: crypto.randomUUID(), name: 'Title', text: v.title.trim(),
+        x: .06, y: titlePosition(v) - .08, w: .88, h: .16, from: 0, to: 1,
+        weight: 800, size: v.aspect === '1:1' ? 66 : 50, align: 'center', color: '#ffffff', background: '#172031aa',
+      });
     }
     if (v.speaker) {
       scene.avatarId = await saveIllustration(store, v.speaker.name, signal, true);
       scene.layout = { ...scene.layout, speechMotion: v.speaker.motion, mode: 'circle', scale: 1.2, y: v.title.trim() ? .4 : .5 };
-      const heading = scene.elements.find(element => element.type === 'text');
-      if (heading) { heading.y = .77; heading.h = .15; }
     }
     if (v.audioSource?.consent) {
       scene.audioAssetId = v.audioSource.id;
@@ -190,6 +215,7 @@ export async function editSources(store: StudioStore, v: VideoOptions, signal: A
       await store.assets.put({ ...asset, consent: await bindConsent(v.consent, asset.blob) });
       scene.audioAssetId = asset.id;
     }
+    await checkClipSources(store, v);
     signal.throwIfAborted();
     await openNew(store, project);
   } catch (e) {

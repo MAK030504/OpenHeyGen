@@ -143,9 +143,9 @@ function CameraPlayback({ seconds, position, seek, paused }: {
     <span>{(position * seconds).toFixed(1)} / {seconds}s</span>
   </div>;
 }
-function Preview({ options, position, seek, paused, audio }: {
+function Preview({ options, position, seek, paused, audio, revision }: {
   options: VideoOptions; position: number; seek: (fraction: number) => void; paused: boolean;
-  audio: RefObject<HTMLAudioElement | null>;
+  audio: RefObject<HTMLAudioElement | null>; revision: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [error, fail] = useState('');
@@ -199,7 +199,7 @@ function Preview({ options, position, seek, paused, audio }: {
       cancelAnimationFrame(animation);
       events.forEach(event => player?.removeEventListener(event, update));
     };
-  }, [options, bitmap, position, url, picture, audio]);
+  }, [options, bitmap, position, url, picture, audio, revision]);
   return (
     <div className="ht-preview">
       {error && <Notice tone="danger">{error}</Notice>}
@@ -207,15 +207,17 @@ function Preview({ options, position, seek, paused, audio }: {
       <canvas ref={ref} {...dimensions(options.aspect)} aria-label="Video preview" />
       {url ? (
         <audio
+          key={revision}
           ref={audio}
           src={url}
+          inert={paused}
           onLoadedMetadata={e => { if (Number.isFinite(e.currentTarget.duration)) e.currentTarget.currentTime = position * e.currentTarget.duration; }}
           onError={() => audioFail(url)}
-          onTimeUpdate={e => seek(audioPosition(e.currentTarget, position))}
+          onTimeUpdate={e => { if (audio.current === e.currentTarget) seek(audioPosition(e.currentTarget, position)); }}
           controls
         />
       ) : !options.recording && !options.speaker && picture ? (
-        <CameraPlayback seconds={options.seconds} position={position} seek={seek} paused={paused || !bitmap} />
+        <CameraPlayback key={revision} seconds={options.seconds} position={position} seek={seek} paused={paused || !bitmap} />
       ) : !options.recording ? (
         <label>
           {options.speaker ? 'Preview expressions' : 'Preview position'}
@@ -277,6 +279,13 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
     file = useVideoInput(picture => change({ picture, motionAssetId: undefined }), images);
   const audio = useRef<HTMLInputElement>(null);
   const player = useRef<HTMLAudioElement>(null);
+  const [revision, restartPlayback] = useState(0);
+  // A checkpoint can have a different playhead even when its sound file is unchanged.
+  const restore = (action: () => void) => {
+    player.current?.pause();
+    restartPlayback(n => n + 1);
+    action();
+  };
   const snapshot = () => {
     player.current?.pause();
     return { ...draft.value, position: audioPosition(player.current, position) };
@@ -285,7 +294,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
   const [library, showLibrary] = useState(false);
   const [exported, setExported] = useState<Media & { id: string; hasAudio: boolean }>();
   const [progress, report] = useState<number>();
-  useEffect(() => { if (!sound && !picture) setExported(undefined); }, [sound, picture]);
+  useEffect(() => { setExported(undefined); }, [sound, picture, aspect, seconds, title, motion, waveform, presenter, expression, consent]);
   const [decoded, setDecoded] = useState<{ blob: Blob; value: Recording }>();
   const [audioError, audioFail] = useState('');
   const recording = sound && decoded?.blob === sound.file ? decoded.value : undefined;
@@ -378,7 +387,8 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
       <div className="ht-actions">
         <Button onClick={() => showMic(true)}>Record voiceover</Button>
         <Button onClick={() => showLibrary(true)}>Saved recordings</Button>
-        {!sound && <Example audio load={(blob, name) => attach(new File([blob], name, { type: blob.type }))}/>}
+        {!sound && <Example audio load={(blob, name) => task.run(({signal}) =>
+          attach(new File([blob], name, { type: blob.type }), signal))}/>}
       </div>
       {library && <RecordingLibrary choose={attach} close={() => showLibrary(false)}/>}
       {audioError && <Notice tone="danger">{audioError}</Notice>}
@@ -461,7 +471,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
               : 'Create a camera move across a still image. Add a title or use a recording to set the length.'}
           </Heading>
           {talking || picture || recording ? (
-            <Preview options={options} position={position} paused={busy || mic || library} audio={player}
+            <Preview options={options} position={position} paused={busy || mic || library} audio={player} revision={revision}
               seek={position => draft.replace(prev => Math.abs(prev.position - position) < .000001 ? prev : { ...prev, position })} />
           ) : (
             <img
@@ -557,10 +567,12 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
               </Button>
             </div>
             <small>
-              {talking ? 'Edit in Studio saves the presenter and recording locally. Generate with Still photo to play the voice animation in Studio.' : 'Edit in Studio opens your original media and title.'} To keep camera moves and the waveform, export first and open the clip in Studio. Try WebM if MP4 is unavailable.
+              {talking ? 'Edit in Studio saves the presenter and recording locally. Generate with Still photo to play the voice animation in Studio. To keep background motion, open the exported clip in Studio.' : 'Edit in Studio keeps the original media, camera moves and title editable.'}
+              {recording && waveform && ' To keep the waveform, open the exported clip in Studio.'} Try WebM if MP4 is unavailable.
             </small>
           </fieldset>
-          <DraftBar draft={draft} locked={job.busy || task.busy} snapshot={snapshot} />
+          <DraftBar draft={{...draft, undo: () => restore(draft.undo), redo: () => restore(draft.redo)}}
+            locked={job.busy || task.busy} snapshot={snapshot} />
           {task.error && <Notice tone="danger">{task.error}</Notice>}
           {job.busy && <div className="ht-actions">
             <progress aria-label="Exporting video" max={1} value={progress}/>
