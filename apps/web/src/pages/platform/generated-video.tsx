@@ -1,5 +1,10 @@
 import { useId, useState } from 'react';
+import type { Asset } from '@openheygen/contracts';
+import { hasConsent } from '@openheygen/studio-core';
+import { useUrl } from '../../modules/common/files.tsx';
 import { useRoute } from '../../router.ts';
+import { useCollection } from '../../services.tsx';
+import { PICTURE_TYPES } from '../common/photo.ts';
 import { useTabDraft } from '../common/tab-draft.ts';
 import { LocalVideo } from '../creative/local-video.tsx';
 import { exampleMotion, examplePhoto } from '../creative/local-video-result.tsx';
@@ -36,21 +41,50 @@ const screens = {
 } as const;
 type Mode = keyof typeof screens;
 
-function ShotMaker({ mode }: { mode: Mode }) {
+function PhotoGeneration({ initial }: { initial: string }) {
+  const [choice, choose] = useState(initial);
+  const assets = useCollection('assets');
+  const avatars = useCollection('avatars');
+  const photos = assets && avatars && assets.filter(a => a.kind === 'image' &&
+    PICTURE_TYPES.includes(a.blob.type) && !avatars.some(p => p.photoAssetId === a.id && !hasConsent(p)));
+  const selected = photos?.find(p => p.id === choice);
+  return <ShotMaker mode="photo" library={{
+    photos: photos ?? [], selected, choose, missing: !!choice && !!photos && !selected,
+  }}/>;
+}
+
+function ShotMaker({ mode, library }: { mode: Mode; library?: {
+  photos: Asset[]; selected?: Asset; choose: (id: string) => void; missing: boolean;
+} }) {
   const id = useId();
   const { title, summary, ideas } = screens[mode];
-  const { draft, patch } = useTabDraft('shot-' + mode, { prompt: String(ideas[0][1]) }, d => d.prompt.length <= 2000);
+  const photo = mode === 'photo';
+  const { draft, patch } = useTabDraft('shot-' + mode, { prompt: photo ? '' : String(ideas[0][1]) }, d => d.prompt.length <= 2000);
   const [model, select] = useState(0);
   const [busy, setBusy] = useState(false);
-  const photo = mode === 'photo';
+  const selected = library?.selected;
+  const url = useUrl(selected?.blob);
   const props = { id, text: draft.prompt, onText: (prompt: string) => patch({ prompt }), requireImage: photo, onBusy: setBusy };
   return <section className="hp-split ht-split ht-generate">
     <div>
       <Heading title={title}>{summary}</Heading>
-      {photo ? <figure>
-        <img src={examplePhoto} alt="A jellyfish under water"/>
-        <figcaption>Example photo · Select “Use example photo” to try it.</figcaption>
-      </figure> : <>
+      {photo ? <>
+        {library && library.photos.length > 0 && model === 0 && <label className="ht-photo-select">Photo from Media
+          <select disabled={busy} value={selected?.id ?? ''} onChange={e => library.choose(e.target.value)}>
+            <option value="">Choose a saved photo</option>
+            {library.photos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>}
+        {library?.missing && <p role="status">This photo is unavailable. Choose another or <a href="#/platform/permissions">review its permission</a>.</p>}
+        {selected ? <figure>
+          {url && <img src={url} alt={selected.name}/>}
+          <figcaption>{model === 0 ? 'Choose “Use selected picture” to add this photo to your shot.' :
+            'Open “First frame” and choose ' + selected.name + ' from Media.'}</figcaption>
+        </figure> : <figure>
+          <img src={examplePhoto} alt="A jellyfish under water"/>
+          <figcaption>Example photo · Select “Use example photo” to try it.</figcaption>
+        </figure>}
+      </> : <>
         <h2>Try a description</h2>
         <div className="ht-actions" role="group" aria-label="Example descriptions">
           {ideas.map(([name, prompt]) => <button key={name} className="btn" disabled={busy}
@@ -71,7 +105,7 @@ function ShotMaker({ mode }: { mode: Mode }) {
         </select>
       </label>
       {model === 0
-        ? <LocalVideo {...props} active/>
+        ? <LocalVideo key={selected?.id} {...props} selectedPicture={selected?.id} active/>
         : <VideoCard {...props} model={model - 1} onModel={index => select(index + 1)}/>}
       <RecentResults kind="video"/>
     </div>
@@ -81,12 +115,13 @@ function ShotMaker({ mode }: { mode: Mode }) {
 export function GeneratedVideo({ mode }: { mode: Mode }) {
   const { query } = useRoute();
   const generated = query.get('motion') === 'generated';
+  const picture = query.get('picture') ?? '';
   if (mode !== 'photo') return <ShotMaker key={mode} mode={mode}/>;
   return <>
     <nav className="ht-photo-method" aria-label="How to animate a photo">
       <a href="#/tool/image-to-video" aria-current={!generated ? 'page' : undefined}>Camera moves · In browser</a>
-      <a href="#/tool/image-to-video?motion=generated" aria-current={generated ? 'page' : undefined}>Generate motion · Needs a model</a>
+      <a href={generated ? '#/tool/image-to-video?' + query.toString() : '#/tool/image-to-video?motion=generated'} aria-current={generated ? 'page' : undefined}>Generate motion · Needs a model</a>
     </nav>
-    {generated ? <ShotMaker mode="photo"/> : <MediaTool audioFirst={false}/>}
+    {generated ? <PhotoGeneration key={picture} initial={picture}/> : <MediaTool audioFirst={false}/>}
   </>;
 }

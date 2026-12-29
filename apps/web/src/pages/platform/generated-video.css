@@ -23,8 +23,24 @@
 .hp .ht-generate h2 { font-size: 22px; }
 .ht-generate .ht-actions { margin: 14px auto 24px; }
 .ht-generate figure { margin: 0; max-width: 410px; }
-.ht-generate figure img { width: 100%; border-radius: 16px; }
+.ht-generate figure img { width: 100%; max-height: 340px; object-fit: contain; border-radius: 16px; }
 .ht-generate figcaption { margin-top: 8px; color: #505d65; font-size: 14px; }
+.ht-generate .ht-photo-select, .ht-motion-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  text-align: left;
+  max-width: 410px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ht-motion-link {
+  max-width: none;
+  margin: 0;
+  font-weight: 400;
+}
+.ht-generate .ht-photo-select select { width: 100%; text-overflow: ellipsis; }
 .ht-generate .cr-card { gap: 10px; padding: 20px; min-width: 0; }
 .ht-generate .cr-card > * { max-width: 100%; }
 .ht-generate .cr-card > label { text-transform: none; font-size: 14px; line-height: 1.4; letter-spacing: 0; }
@@ -42,7 +58,8 @@
   .hp .ht-generate { gap: 20px; }
   .ht-generate .hp-copy p { margin: 12px 0 20px; }
   .ht-generate figure { display: flex; align-items: center; gap: 12px; }
-  .ht-generate figure img { width: 100px; }
+  .ht-generate figure img { width: 100px; max-height: 110px; }
+  .ht-generate figure, .ht-generate .ht-photo-select { margin-inline: auto; }
   .ht-generate .cr-card { padding: 14px; }
   .ht-photo-method a { flex: 1 1 0; padding: 9px 10px; font-size: 13px; }
 }

@@ -1,13 +1,15 @@
 import { people, publicPortrait, speakerFrames } from '../avatars/illustration.ts';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Aspect } from '@openheygen/contracts';
-import { ArrowRight, ImagePlus, AudioLines } from 'lucide-react';
+import { ArrowRight, ImagePlus, AudioLines, Pause, Play } from 'lucide-react';
 import { Recorder } from '../../editor/audio.tsx';
 import { Button, Notice, Modal } from '@openheygen/ui-theme';
 import { images, useUrl, type Media } from '../../modules/common/files.tsx';
 import { useApp, useCollection } from '../../services.tsx';
+import { go } from '../../router.ts';
 import { ConsentFields, consentFrom, NO_CONSENT } from '../avatars/consent.tsx';
 import { useTask } from '../common/use-task.ts';
+import { cleanPicture } from '../common/photo.ts';
 import {
   dimensions,
   drawFrame,
@@ -16,6 +18,8 @@ import {
   editSources,
   recordingFrom,
   checkAudioSource,
+  checkClipSources,
+  checkPictureSource,
   type AudioSource,
   type Recording,
   type VideoOptions,
@@ -99,6 +103,46 @@ function audioPosition(player: HTMLAudioElement | null, fallback: number) {
   return player && Number.isFinite(player.duration) && player.duration > 0
     ? Math.min(1, player.currentTime / player.duration) : fallback;
 }
+function CameraPlayback({ seconds, position, seek, paused }: {
+  seconds: number; position: number; seek: (fraction: number) => void; paused: boolean;
+}) {
+  const [playing, play] = useState(false);
+  const startPosition = useEffectEvent(() => position >= 1 ? 0 : position);
+  const advance = useEffectEvent(seek);
+  useEffect(() => {
+    if (!playing) return;
+    if (paused) { play(false); return; }
+    const length = seconds * 1000;
+    const start = performance.now() - startPosition() * length;
+    let frame = 0;
+    let last = -1;
+    function tick(now: number) {
+      const fraction = Math.min(1, Math.max(0, (now - start) / length));
+      // Match the frame cadence of the browser exporter.
+      const index = Math.floor(fraction * seconds * 24);
+      if (index !== last || fraction === 1) advance(fraction);
+      last = index;
+      if (fraction < 1) frame = requestAnimationFrame(tick);
+      else play(false);
+    }
+    frame = requestAnimationFrame(tick);
+    const hide = () => { if (document.hidden) play(false); };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [playing, paused, seconds]);
+  return <div className="ht-transport" role="group" aria-label="Playback controls">
+    <Button disabled={paused} aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={() => play(!playing)}>
+      {playing ? <Pause size={16}/> : <Play size={16}/>}
+    </Button>
+    <input type="range" aria-label="Preview position" min={0} max={1} step={.001} value={position}
+      aria-valuetext={(position * seconds).toFixed(1) + ' seconds'} disabled={paused}
+      onChange={e => { play(false); seek(Number(e.target.value)); }} />
+    <span>{(position * seconds).toFixed(1)} / {seconds}s</span>
+  </div>;
+}
 function Preview({ options, position, seek, paused, audio }: {
   options: VideoOptions; position: number; seek: (fraction: number) => void; paused: boolean;
   audio: RefObject<HTMLAudioElement | null>;
@@ -170,7 +214,9 @@ function Preview({ options, position, seek, paused, audio }: {
           onTimeUpdate={e => seek(audioPosition(e.currentTarget, position))}
           controls
         />
-      ) : (
+      ) : !options.recording && !options.speaker && picture ? (
+        <CameraPlayback seconds={options.seconds} position={position} seek={seek} paused={paused || !bitmap} />
+      ) : !options.recording ? (
         <label>
           {options.speaker ? 'Preview expressions' : 'Preview position'}
           <input
@@ -182,7 +228,7 @@ function Preview({ options, position, seek, paused, audio }: {
             onChange={(e) => seek(Number(e.target.value))}
           />
         </label>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -199,6 +245,7 @@ interface ClipDraft {
   consent: typeof NO_CONSENT;
   script: string;
   picture?: Media;
+  motionAssetId?: string;
   sound?: { file: Blob; name: string; source?: AudioSource };
 }
 
@@ -227,9 +274,13 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
   const { store } = useApp(),
     task = useTask(),
     job = useTask(),
-    file = useVideoInput(picture => change({ picture }), images);
+    file = useVideoInput(picture => change({ picture, motionAssetId: undefined }), images);
   const audio = useRef<HTMLInputElement>(null);
   const player = useRef<HTMLAudioElement>(null);
+  const snapshot = () => {
+    player.current?.pause();
+    return { ...draft.value, position: audioPosition(player.current, position) };
+  };
   const [mic, showMic] = useState(false);
   const [library, showLibrary] = useState(false);
   const [exported, setExported] = useState<Media & { id: string; hasAudio: boolean }>();
@@ -274,9 +325,9 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
   const ready = (!talking || (!!avatars && !!speaker)) && Boolean(audioFirst ? recording : picture) && (!sound || !!recording) && (!recording || options.consent) && !busy;
   const render = (mp4: boolean) => job.run(async ({signal}) => {
     report(undefined);
-    if (sound?.source) await checkAudioSource(store, sound.source);
+    await checkClipSources(store, options);
     const blob = await renderQuick(options, mp4, signal, report);
-    if (sound?.source?.consent) await checkAudioSource(store, sound.source);
+    await checkClipSources(store, options);
     signal.throwIfAborted();
     setExported({
       id: crypto.randomUUID(), blob, video: true, hasAudio: !!recording, ...dimensions(aspect),
@@ -287,6 +338,24 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
   const chooseAudio = (file?: File) => {
     if (!busy && file) void task.run(({ signal }) => attach(file, signal));
   };
+  const continueWithModel = () => task.run(async ({ signal }) => {
+    if (!picture) return;
+    const copy = snapshot();
+    let id = picture.assetId ?? copy.motionAssetId;
+    if (id && !picture.assetId && !await store.assets.get(id)) id = undefined;
+    if (id) {
+      await checkPictureSource(store, id);
+    } else {
+      const blob = await cleanPicture(picture.blob);
+      signal.throwIfAborted();
+      id = (await store.addAsset({ kind: 'image', name: picture.name, blob })).id;
+    }
+    signal.throwIfAborted();
+    if (await draft.save({ ...copy, motionAssetId: id })) {
+      signal.throwIfAborted();
+      go('tool/image-to-video?motion=generated&picture=' + encodeURIComponent(id));
+    }
+  });
   const audioPicker = (
     <>
       <input
@@ -360,7 +429,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
       <div className="ht-actions">
         <Button onClick={file.library}>Media library</Button>
         {picture ? (
-          <Button onClick={() => change({picture: undefined})}>Remove image</Button>
+          <Button onClick={() => change({picture: undefined, motionAssetId: undefined})}>Remove image</Button>
         ) : (
           <Button
             onClick={() =>
@@ -375,6 +444,10 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
           </Button>
         )}
       </div>
+      {picture && !audioFirst && <div className="ht-motion-link">
+        <Button onClick={() => void continueWithModel()}>Save draft and try generated motion</Button>
+        <small>Saves the photo in Media. A video model can animate it after you review the settings.</small>
+      </div>}
     </>
   );
   return (
@@ -487,10 +560,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
               {talking ? 'Edit in Studio saves the presenter and recording locally. Generate with Still photo to play the voice animation in Studio.' : 'Edit in Studio opens your original media and title.'} To keep camera moves and the waveform, export first and open the clip in Studio. Try WebM if MP4 is unavailable.
             </small>
           </fieldset>
-          <DraftBar draft={draft} locked={job.busy || task.busy} snapshot={() => {
-            player.current?.pause();
-            return { ...draft.value, position: audioPosition(player.current, position) };
-          }} />
+          <DraftBar draft={draft} locked={job.busy || task.busy} snapshot={snapshot} />
           {task.error && <Notice tone="danger">{task.error}</Notice>}
           {job.busy && <div className="ht-actions">
             <progress aria-label="Exporting video" max={1} value={progress}/>
