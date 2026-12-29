@@ -19,4 +19,12 @@ Build a video scene by scene. Choose **Start blank** or edit the sample script a
 3. Under **Ready to export**, choose an available format and **Export video**. Formats depend on the browser. Keep the tab visible during the real-time export.
 4. Select **Download**. If there is space, the browser also saves a copy in **Projects → Exported Videos**.
 
+## Save a cover image
+
+1. Open **Project menu → Choose cover image**. Pick a scene and drag **Time in scene** to find the pose and title you want. The arrow keys move by 0.01 seconds, or by one second with Shift.
+2. Clear **Show captions on cover** for a clean picture. This does not change the video.
+3. Choose **Download PNG**. The picture has the full frame size of the project and keeps its “AI-generated” label if that is on. Nothing is generated or uploaded.
+
+A scene without a generated video uses its still layout. If a scene changed after it was generated, generate it again first.
+
 For a player with choices, follow [Interactivity](interactivity.md). A regular video file plays straight through.

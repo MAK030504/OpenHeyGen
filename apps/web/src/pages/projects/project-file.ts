@@ -2,7 +2,7 @@
 import {
   MOTION_CURVES, PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
-import { checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
+import { checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, validCaptionTiming, type StudioStore } from '@openheygen/studio-core';
 import { decodeEdition, projectBrand, remapEdition, validateFiles } from '../brand/portable.ts';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
 
@@ -25,6 +25,7 @@ export async function toBase64(blob: Blob): Promise<string[]> {
 function withoutMissing({ folderId: _folder, trashedAt: _trashed, ...p }: Project, has: (id: string) => boolean, avatarIds: Set<string>): Project {
   return { ...p, brandKitId: null, music: p.music && has(p.music.assetId) ? p.music : null, scenes: p.scenes.map((s) => ({
     ...s, avatarId: s.avatarId && avatarIds.has(s.avatarId) ? s.avatarId : null, audioAssetId: s.audioAssetId && has(s.audioAssetId) ? s.audioAssetId : null,
+    captionTiming: s.audioAssetId && has(s.audioAssetId) ? s.captionTiming : null,
     background: s.background.kind === 'image' && !has(s.background.assetId) ? { kind: 'color', color: '#ffffff' } : s.background,
     elements: s.elements.filter((e) => e.type !== 'image' || has(e.assetId)).map(e => e.type === 'image' && e.clipAssetId && !has(e.clipAssetId) ? { ...e, clipAssetId:null, video:undefined } : e),
     take: s.take?.segments.every((t) => has(t.audioAssetId) && (!t.videoAssetId || has(t.videoAssetId))) ? s.take : null,
@@ -165,7 +166,18 @@ function readScene(v: unknown, at: string): Scene {
   const style = s.interactionStyle === undefined ? null : obj(s.interactionStyle, at);
   if (style && !/^#[0-9a-f]{6}$/i.test(str(style.accent, at, 7))) throw damaged(at);
   const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
+  const captionTiming = maybe(s.captionTiming, (value) => {
+    const timing = obj(value, `${at} caption timing`);
+    const durationSec = num(timing.durationSec, `${at} caption duration`, 0, DAY);
+    const ranges = list(timing.ranges, `${at} caption range`, 100_000, (range, label) => {
+      const r = obj(range, label);
+      return { start: num(r.start, label, 0, durationSec), end: num(r.end, label, 0, durationSec) };
+    });
+    if (!s.audioAssetId || !validCaptionTiming({ durationSec, ranges })) throw damaged(`${at} caption timing`);
+    return { durationSec, ranges };
+  });
   const scene: Scene = {
+    ...(captionTiming && { captionTiming }),
     ...(s.silentDurationSec !== undefined && { silentDurationSec: num(s.silentDurationSec, at, 0.1, 3600) }),
     ...(s.compositions!==undefined&&{compositions:list(s.compositions,at,16,(value,part)=>{
       const item=obj(value,part);
