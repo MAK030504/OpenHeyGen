@@ -1,4 +1,7 @@
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
+import type { Asset } from '@openheygen/contracts'
+import { hasConsent } from '@openheygen/studio-core'
+import { Button, Notice } from '@openheygen/ui-theme'
 import {
   Crop,
   Hourglass,
@@ -12,10 +15,11 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Drop, Item } from './drop.tsx'
-import { useApp, useAssetUrl, useCollection } from '../../services.tsx'
+import { useApp, useCollection } from '../../services.tsx'
 import { progressText, useTask } from '../common/use-task.ts'
 import { cleanPicture } from '../common/photo.ts'
 import { runMedia } from '../../lib/media.ts'
+import { exampleMotion, readExamplePhoto, saveShot, ShotResult } from './local-video-result.tsx'
 
 const shapes = { '16:9': RectangleHorizontal, '9:16': RectangleVertical, '1:1': Square }
 function Choice({
@@ -65,12 +69,16 @@ export function VideoCard({
   onText,
   model,
   onModel,
+  requireImage = false,
+  onBusy,
 }: {
   id: string
   text: string
   onText: (s: string) => void
   model: number
   onModel: (n: number) => void
+  requireImage?: boolean
+  onBusy?: (busy: boolean) => void
 }) {
   const app = useApp(),
     task = useTask(),
@@ -80,14 +88,21 @@ export function VideoCard({
     [ratio, shape] = useState('16:9')
   const [reference, ref] = useState(''),
     [rights, approve] = useState(false)
-  const [video, save] = useState<string>(),
+  const [video, save] = useState<Asset>(),
     [link, saveLink] = useState<string>()
-  const url = useAssetUrl(video)
+  const [sourceId, setSourceId] = useState<string>()
+  const runner = app.providers.find(p => p.imageRunner?.provider === 'fal')
+  const credentials = app.credentialsFor(runner?.manifest.id ?? '')
+  const ready = !!credentials.token && credentials.enabled === 'yes'
+  useEffect(() => { onBusy?.(task.busy) }, [task.busy, onBusy])
+  useEffect(() => {
+    if (!model) { ref(''); approve(false); setSourceId(undefined) }
+  }, [model])
   const images = useCollection('assets')?.filter((asset) => asset.kind === 'image') ?? []
-  const avatars = useCollection('avatars') ?? []
-  const useImage = (blob: Blob) =>
+  const avatars = useCollection('avatars')
+  const useImage = (asset?: Blob, id?: string) =>
     task.run(async ({ signal }) => {
-      const image = await cleanPicture(blob, { maxSide: 1600 })
+      const image = await cleanPicture(asset ?? await readExamplePhoto(signal), { maxSide: 1600 })
       const data = await new Promise<string>((yes, no) => {
         const r = new FileReader()
         r.onload = () => yes(String(r.result))
@@ -97,13 +112,21 @@ export function VideoCard({
       signal.throwIfAborted()
       if (data.length > 15 * 1024 * 1024) throw Error('Choose a smaller picture.')
       ref(data)
+      setSourceId(id)
+      if (!asset) onText(exampleMotion)
       approve(false)
       onModel(1)
     })
   const generate = () =>
     task.run(async ({ signal, onProgress }) => {
       const prompt = text.trim()
+      if (!ready) throw Error('Connect your fal account to the desktop studio first.')
       if (model && (!reference || !rights)) throw Error('Add your first frame and confirm rights first.')
+      if (model && sourceId && (!await app.store.assets.get(sourceId) ||
+          (await app.store.avatars.list()).some(a => a.photoAssetId === sourceId && !hasConsent(a))))
+        throw Error('The saved photo or permission changed. Choose an approved first frame.')
+      save(undefined)
+      saveLink(undefined)
       const { url } = await runMedia(
         model ? 'animate' : 'film',
         {
@@ -117,7 +140,6 @@ export function VideoCard({
         (note) => onProgress({ phase: 'running', note }),
       )
       signal.throwIfAborted()
-      save(undefined)
       saveLink(url)
       onProgress({ phase: 'downloading' })
       const response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
@@ -125,12 +147,18 @@ export function VideoCard({
       const blob = await response.blob()
       if (!blob.type.startsWith('video/'))
         throw Error('The result is not a video. Open the provider link to inspect it.')
-      const asset = await app.store.addAsset({ kind: 'video', name: prompt.slice(0, 60), blob, creative:{kind:'video',aspect:ratio==='9:16'||ratio==='1:1'?ratio:'16:9'} })
-      save(asset.id)
+      const aspect = ratio === '9:16' || ratio === '1:1' ? ratio : '16:9'
+      save(await saveShot(app.store, blob, prompt, aspect, parseInt(duration, 10), signal))
     })
   return (
     <div className="cr-card">
+      <p className="cr-about">
+        Wan 2.2 · Your fal account pays for each clip. Your description and any first frame go to fal.
+        {!ready && <> Open <strong>Start with provider</strong> on your computer and choose fal.{' '}
+          <a href="#/settings?stage=image">Connect your account</a></>}
+      </p>
       <input
+        disabled={task.busy}
         hidden
         ref={upload}
         aria-label="First frame file"
@@ -142,7 +170,7 @@ export function VideoCard({
           if (f) void useImage(f)
         }}
       />
-      <div className="cr-adds">
+      <div className="cr-adds" inert={task.busy}>
         <Drop
           label="Add first frame"
           className="cr-add"
@@ -169,34 +197,35 @@ export function VideoCard({
                   upload.current?.click()
                 }}
               />
-              {avatars.map((a) => {
+              {avatars?.map((a) => {
                 const image = images.find((asset) => asset.id === a.photoAssetId)
-                return a.consent && image ? (
+                return hasConsent(a) && image ? (
                   <Item
                     key={a.id}
                     name={a.name}
                     note="Avatar"
                     onClick={() => {
                       close()
-                      void useImage(image.blob)
+                      void useImage(image.blob, image.id)
                     }}
                   />
                 ) : null
               })}
-              {images.map((asset) => (
+              {avatars && images.filter(asset => !avatars.some(a => a.photoAssetId === asset.id)).map((asset) => (
                 <Item
                   key={asset.id}
                   name={asset.name}
                   note="Media library"
                   onClick={() => {
                     close()
-                    void useImage(asset.blob)
+                    void useImage(asset.blob, asset.id)
                   }}
                 />
               ))}
             </div>
           )}
         </Drop>
+        {requireImage && !reference && <Button onClick={() => void useImage()}>Use example photo</Button>}
         {model && reference ? (
           <>
             <img
@@ -210,7 +239,8 @@ export function VideoCard({
               onClick={() => {
                 ref('')
                 approve(false)
-                onModel(0)
+                setSourceId(undefined)
+                if (!requireImage) onModel(0)
               }}
             >
               Remove
@@ -220,12 +250,13 @@ export function VideoCard({
       </div>
       {model && reference ? (
         <label>
-          <input type="checkbox" checked={rights} onChange={(e) => approve(e.target.checked)} /> I own this
+          <input type="checkbox" disabled={task.busy} checked={rights} onChange={(e) => approve(e.target.checked)} /> I own this
           image or have permission to animate and upload it, including consent from everyone shown.
         </label>
       ) : null}
       <label htmlFor={id}>Describe your shot</label>
       <textarea
+        disabled={task.busy}
         id={id}
         maxLength={2000}
         placeholder="e.g., A paper boat drifts down a rainy street, camera low and close to the water."
@@ -233,6 +264,7 @@ export function VideoCard({
         onChange={(e) => onText(e.target.value)}
       />
       <div className="cr-foot">
+        <fieldset disabled={task.busy} style={{display:'contents'}}>
         <Choice
           name="Length"
           icon={Hourglass}
@@ -254,30 +286,26 @@ export function VideoCard({
           options={Object.keys(shapes)}
           set={shape}
         />
+        </fieldset>
         <span className="cr-choice" title="Wan 2.2 produces silent video">
           <VolumeX size={12} />
           Audio off
         </span>
         <button
           className="cr-go"
-          disabled={!task.busy && (!text.trim() || (!!model && (!reference || !rights)))}
+          disabled={!task.busy && (!ready || !text.trim() || (!!model && (!reference || !rights)))}
           onClick={task.busy ? task.cancel : () => void generate()}
         >
           {task.busy ? 'Cancel' : 'Generate'}
         </button>
       </div>
       <p className="small muted">
-        Wan 2.2 · <a href="#/settings?stage=image">Pair runner</a> · fal charges apply.{' '}
-        {task.busy ? progressText(task.progress, 'Submitting…') : ''}
+        {task.busy ? progressText(task.progress, 'Preparing…') : 'You will confirm charges before sending.'}
       </p>
       {task.error ? <p role="alert">{task.error}</p> : null}
-      {url ? (
-        <>
-          <video style={{ width: '100%', maxHeight: 410 }} src={url} controls />
-          <a href={url} download="shot.mp4">
-            Saved in Media · Download video
-          </a>
-        </>
+      {task.warning && <Notice tone="warn">{task.warning}</Notice>}
+      {video ? (
+        <ShotResult asset={video} busy={task.busy}/>
       ) : link ? (
         <a href={link} target="_blank" rel="noreferrer">
           Open provider file ↗
