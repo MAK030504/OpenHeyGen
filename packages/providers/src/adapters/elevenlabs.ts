@@ -27,18 +27,36 @@ function connect(ctx: RunContext): Client {
   });
 }
 
+/** Scripts written without spaces between words, the same set the captions use. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3000-\u303f\uff00-\uffef]/u;
+
+/** A run without spaces can hold a whole sentence, so it is cut into words. Punctuation stays with the word before it. */
+function splitRun(run: string, times: Array<{ start: number; end: number }>): WordTiming[] {
+  const cuts = UNSPACED.test(run)
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'word' }).segment(run)).filter((s) => s.isWordLike || !s.index).map((s) => s.index)
+    : [0];
+  return cuts.map((from, i) => {
+    const to = cuts[i + 1] ?? run.length;
+    return { text: run.slice(from, to), start: times[from]!.start, end: Math.max(...times.slice(from, to).map((t) => t.end)) };
+  });
+}
+
 /** Joins per-character times into words. Returns undefined if the reply does not line up. */
 export function toWords(alignment: unknown): WordTiming[] | undefined {
   const chars = at(alignment, 'characters'); const starts = at(alignment, 'character_start_times_seconds'); const ends = at(alignment, 'character_end_times_seconds');
   if (!Array.isArray(chars) || !Array.isArray(starts) || !Array.isArray(ends) || !chars.length || chars.length !== starts.length || chars.length !== ends.length) return undefined;
   const words: WordTiming[] = [];
-  let open: WordTiming | undefined;
+  let run = ''; let times: Array<{ start: number; end: number }> = [];
+  const flush = () => { if (run) words.push(...splitRun(run, times)); run = ''; times = []; };
   for (let i = 0; i < chars.length; i++) {
     const [ch, start, end] = [chars[i], starts[i], ends[i]] as unknown[];
     if (typeof ch !== 'string' || typeof start !== 'number' || typeof end !== 'number') return undefined;
-    if (!ch.trim()) { open = undefined; continue; }
-    if (open) { open.text += ch; open.end = Math.max(open.end, end); } else words.push(open = { text: ch, start, end });
+    if (!ch.trim()) { flush(); continue; }
+    run += ch;
+    // One entry for each UTF-16 unit, so a place in the text finds its time.
+    for (let j = 0; j < ch.length; j++) times.push({ start, end });
   }
+  flush();
   return words;
 }
 
