@@ -1,5 +1,5 @@
 import type { Aspect } from '@openheygen/contracts';
-import { buildSrt } from '@openheygen/studio-core';
+import { buildSrt, scriptTrack } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Copy, FileDown, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -55,11 +55,11 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
   const find = useQuickFind(leave);
   const rename = () => requestAnimationFrame(() => { const el = document.querySelector<HTMLInputElement>('#ed-title'); el?.focus(); el?.select(); });
   const duplicate = () => state.flush().then(() => openNew(store, duplicateProject(project))).catch((e: unknown) => toast(messageOf(e)));
-  const captions = () => {
-    const srt = buildSrt(live);
+  const captions = (vtt = false) => {
+    const srt = buildSrt(live,vtt);
     if (!srt) { toast('There are no words to caption yet. Write a script first.'); return; }
-    download(new Blob([srt], { type: 'application/x-subrip' }), fileName(project.title, 'srt'));
-    if (live.scenes.some((s) => !s.take)) toast('Some scenes are not generated yet, so their caption timing is estimated.');
+    download(new Blob([srt], { type: vtt ? 'text/vtt' : 'application/x-subrip' }), fileName(project.title, vtt ? 'vtt' : 'srt'));
+    if (live.scenes.some((s) => s.script && ['estimated', 'mixed'].includes(scriptTrack(s).source))) toast('Some word times are estimated. Check the captions against your video.');
   };
   const remove = async () => {
     generator.cancel(); setDeleting(false);
@@ -73,7 +73,8 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
       <MenuItem icon={<Copy size={15} />} onClick={then(() => { if (generator.busy) toast('Wait for the current work to finish, then duplicate.'); else void duplicate(); })}>Duplicate</MenuItem>
       <MenuItem icon={<Copy size={15}/>} onClick={then(()=>{void state.flush().then(()=>store.projects.put(templateCopy(project))).then(()=>toast('Saved in My Templates')).catch(e=>toast(messageOf(e)))})}>Save as template</MenuItem>
       <MenuItem icon={<Languages size={15} />} onClick={then(() => leave(`translate?project=${encodeURIComponent(project.id)}`))}>Make a translated copy</MenuItem>
-      <MenuItem icon={<Captions size={15} />} onClick={then(captions)}>Export captions (SRT)</MenuItem>
+      <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions())}>Export captions (SRT)</MenuItem>
+      <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions(true))}>Export WebVTT (.vtt)</MenuItem>
       <MenuItem icon={<FileDown size={15} />} onClick={then(() => setSharing(true))}>Share project file</MenuItem>
       <MenuItem icon={<UserRoundPlus size={15} />} onClick={then(() => leave('projects?invite=1'))}>Invite people</MenuItem>
       <MenuItem icon={<MessageSquare size={15} />} onClick={then(() => openTool('interactivity', 'comments'))}>Comments</MenuItem>

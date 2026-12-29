@@ -48,3 +48,14 @@ test('brand ending produces timed layers with distinct ids', () => {
   expect(new Set(items.map((i) => i.id)).size).toBe(4);
   expect(items.every((i) => i.enter === 'rise' && i.from > 0.5 && i.exit === 'fade')).toBe(true);
 });
+test('WebVTT preserves literal angle brackets, arrows and entities across a round trip', () => {
+  const line='Use <this> & &lt; --> safely';
+  const vtt=subtitles([{start:1.123456,end:2.49,text:line+'\n\nnow'}],true);
+  expect(vtt).toContain('00:00:01.123 --> 00:00:02.490');
+  expect(vtt).toContain('Use &lt;this&gt; &amp; &amp;lt; --&gt; safely now');
+  expect(readTimed(vtt,'voice.vtt',3)).toEqual([{start:1.123,end:2.49,text:line+' now'}]);
+});
+test('millisecond rounding keeps very short cues positive and ordered', () => {
+  const srt=subtitles([{start:0,end:.0002,text:'one'},{start:.0002,end:.0011,text:'two'}]);
+  expect(readTimed(srt,'voice.srt',1)).toEqual([{start:0,end:.001,text:'one'},{start:.001,end:.002,text:'two'}]);
+});

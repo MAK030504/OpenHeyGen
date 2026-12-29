@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
-import { FileVideo } from 'lucide-react';
+import { FileVideo, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { paintCaptions, type Cue } from '../../modules/clipping/segments.ts';
 import { useFile, useRender, type Media } from '../../modules/common/files.tsx';
 import { convert, dimensions } from '../../modules/common/convert.ts';
@@ -28,7 +28,7 @@ export function CaptionTool() {
   return (
     <>
       {f.input}
-      {f.media ? (
+      {f.media && f.url ? (
         <CaptionEditor key={f.url} media={f.media} url={f.url} close={f.reset} />
       ) : (
         <section className="hp-split ht-split">
@@ -55,7 +55,11 @@ export function CaptionTool() {
 function CaptionEditor({ media, url, close }: { media: Media; url: string; close: () => void }) {
   const [rows, set] = useState<Cue[]>([]),
     [style, select] = useState(1),
-    [now, seek] = useState(0);
+    [height, setHeight] = useState(84),
+    [now, seek] = useState(0),
+    [playing, setPlaying] = useState(false),
+    [muted, setMuted] = useState(false),
+    [native, setNative] = useState(false);
   const video = useRef<HTMLVideoElement>(null),
     overlay = useRef<HTMLCanvasElement>(null);
   const importTask = useTask(),
@@ -67,9 +71,9 @@ function CaptionEditor({ media, url, close }: { media: Media; url: string; close
     const ctx = overlay.current?.getContext('2d');
     if (ctx) {
       ctx.clearRect(0, 0, size.width, size.height);
-      paintCaptions(rows, style, 0)(ctx, now);
+      paintCaptions(rows, style, 0, height/100)(ctx, now);
     }
-  }, [rows, style, now, size.width, size.height]);
+  }, [rows, style, height, now, size.width, size.height]);
   const change = (i: number, patch: Partial<Cue>) => set(rows.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   const save = (vtt: boolean) =>
     download(
@@ -87,13 +91,34 @@ function CaptionEditor({ media, url, close }: { media: Media; url: string; close
             ref={video}
             src={url}
             playsInline
-            controls
+            controls={native}
+            muted={muted}
+            onVolumeChange={e => setMuted(e.currentTarget.muted)}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
             onTimeUpdate={(e) => seek(e.currentTarget.currentTime)}
             onSeeked={(e) => seek(e.currentTarget.currentTime)}
           />
           <canvas aria-hidden="true" ref={overlay} {...size} />
         </div>
+        {!native && (
+          <div className="ht-transport">
+            <Button aria-label={playing ? 'Pause video' : 'Play video'} onClick={() => {
+              if (playing) video.current?.pause();
+              else void video.current?.play().catch(() => setNative(true));
+            }}>
+              {playing ? <Pause size={16} /> : <Play size={16} />}
+            </Button>
+            <output>{now.toFixed(2)} s</output>
+            <input type="range" aria-label="Video position" value={now} min={0} max={media.seconds} step=".001"
+              onChange={e => { const t=e.target.valueAsNumber; seek(t); video.current!.currentTime=t; }} />
+            <Button aria-label={muted ? 'Unmute video' : 'Mute video'} onClick={() => setMuted(!muted)}>
+              {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            </Button>
+          </div>
+        )}
         <div className="ht-actions">
+          <Button onClick={() => setNative(!native)}>{native ? 'Caption controls' : 'Browser controls'}</Button>
           <Button disabled={locked} onClick={close}>
             Change video
           </Button>
@@ -130,6 +155,11 @@ function CaptionEditor({ media, url, close }: { media: Media; url: string; close
               ))}
             </select>
           </label>
+          <label>
+            Caption position · {height}% down
+            <input type="range" aria-label="Caption position" min="12" max="92" value={height}
+              onChange={e => setHeight(e.target.valueAsNumber)} />
+          </label>
           <div className="ht-cues">
             {rows.map((c, i) => (
               <article key={i} data-active={c.start <= now && now < c.end}>
@@ -141,7 +171,7 @@ function CaptionEditor({ media, url, close }: { media: Media; url: string; close
                         aria-label={k + ' ' + (i + 1)}
                         type="number"
                         min="0"
-                        step=".01"
+                        step=".001"
                         value={Number.isFinite(c[k]) ? c[k] : ''}
                         onChange={(e) => change(i, { [k]: e.target.valueAsNumber })}
                       />
@@ -152,6 +182,7 @@ function CaptionEditor({ media, url, close }: { media: Media; url: string; close
                   rows={2}
                   aria-label={'Caption ' + (i + 1)}
                   value={c.text}
+                  dir="auto"
                   maxLength={1000}
                   onChange={(e) => change(i, { text: e.target.value })}
                 />
@@ -209,7 +240,7 @@ function CaptionEditor({ media, url, close }: { media: Media; url: string; close
                 key={String(mp4)}
                 onClick={() =>
                   void job.render((signal, tick) =>
-                    convert(media, { ...size, mp4, paint: paintCaptions(rows, style, 0) }, signal, tick),
+                    convert(media, { ...size, mp4, paint: paintCaptions(rows, style, 0, height/100) }, signal, tick),
                   )
                 }
               >

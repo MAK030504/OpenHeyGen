@@ -1,3 +1,5 @@
+import { wrapText } from '@openheygen/studio-core';
+
 export interface Cue {
   start: number;
   end: number;
@@ -24,6 +26,7 @@ export function captions(text: string): Cue[] {
               end,
               text: m[3]!
                 .replace(/<[^>]+>/g, '')
+                .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
                 .replace(/\s+/g, ' ')
                 .trim(),
             },
@@ -47,32 +50,28 @@ export function highlights(cues: Cue[], notes: string, total: number, max: numbe
   }
   return picks;
 }
-export function paintCaptions(cues: Cue[], style: number, start: number) {
+export function paintCaptions(cues: Cue[], style: number, start: number, position = 0.84) {
   return (ctx: CanvasRenderingContext2D, time: number) => {
     const cue = cues.find((c) => c.start <= start + time && c.end > start + time);
     if (!cue || style < 1) return;
-    const w = ctx.canvas.width,
-      h = ctx.canvas.height,
-      sz = Math.round(Math.min(w, h) * 0.055);
+    const w = ctx.canvas.width, h = ctx.canvas.height;
     ctx.save();
-    ctx.font = `800 ${sz}px system-ui`;
+    let sz = Math.max(1,Math.round(Math.min(w, h) * 0.055));
+    let lines: string[];
+    do {
+      ctx.font = `800 ${sz}px system-ui`;
+      lines = wrapText(cue.text,w * .84,text=>ctx.measureText(text).width).lines;
+      if (lines.length * sz * 1.25 < h * .86 || sz <= 1) break;
+      sz = Math.max(1,sz * .8);
+    } while (true);
+    const baseline = Math.min(h * .92,Math.max(h*.06 + lines.length*sz*1.25, h*position));
     ctx.textAlign = 'center';
     ctx.fillStyle = ['', '#eee', '#7dffc4', '#6feaff', '#fff', '#ffd84d'][style]!;
-    const lines: string[] = [];
-    let line = '';
-    for (const word of cue.text.split(' ')) {
-      if (line && ctx.measureText(line + ' ' + word).width > w * 0.84) {
-        lines.push(line);
-        line = '';
-      }
-      line = (line + ' ' + word).trim();
-    }
-    lines.push(line);
     ctx.strokeStyle = style === 4 ? '#bb1420' : '#111';
     ctx.lineWidth = sz * 0.18;
     ctx.lineJoin = 'round';
     lines.forEach((l, i) => {
-      const y = h * 0.84 - (lines.length - i - 1) * sz * 1.25;
+      const y = baseline - (lines.length - i - 1) * sz * 1.25;
       ctx.strokeText(l, w / 2, y, w * 0.88);
       ctx.fillText(l, w / 2, y, w * 0.88);
     });

@@ -256,7 +256,21 @@ function cuesFor(scene: Scene, maxChars: number): Cue[] {
   const key = JSON.stringify([maxChars, scene.script, scene.audioAssetId, scene.voice?.speed, scene.take?.inputHash, scene.take?.createdAt, scene.take?.durationSec]);
   const hit = cueCache.get(scene);
   if (hit?.key === key) return hit.cues;
-  const cues = buildCues(sceneWords(scene), maxChars);
+  // Break very long unspaced tokens on grapheme boundaries for the picture only.
+  // File exports and the project's word anchors retain the original spelling and indexes.
+  const cues = buildCues(sceneWords(scene), maxChars).flatMap(cue => {
+    if (cue.words.length !== 1) return [cue];
+    const token = cue.words[0]!;
+    if (token.text.length <= maxChars) return [cue];
+    const chars = graphemes(token.text);
+    const parts: Cue[] = [];
+    const at = (index:number) => token.start + (token.end - token.start) * Math.min(index,chars.length) / chars.length;
+    for(let i=0;i<chars.length;i+=maxChars) {
+      const start=at(i),end=at(i+maxChars);
+      parts.push({start,end,words:[{start,end,text:chars.slice(i,i+maxChars).join('')}]});
+    }
+    return parts;
+  });
   cueCache.set(scene, { key, cues });
   return cues;
 }
@@ -265,18 +279,22 @@ const CAPTION_CHARS: Record<Aspect, number> = { '16:9': 56, '9:16': 30, '1:1': 4
 
 /** captions.y is the middle of the caption as a fraction of the height. The caption always stays inside the frame. */
 function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number,family:string): void {
-  const cue = cueAt(cuesFor(scene, CAPTION_CHARS[aspect]), time);
+  const margin = clamp(settings.margin ?? .05, .05, .2);
+  const scale = clamp(settings.scale ?? 1, .6, 1.8);
+  const capacity = Math.max(10, Math.round(CAPTION_CHARS[aspect] * (1-2*margin) / .9 / Math.max(scale,1)));
+  const cue = cueAt(cuesFor(scene, capacity), time);
   if (!cue) return;
   const frame = FRAME_SIZE[aspect]; const style = captionStyle(settings.styleId);
   const words = cue.words.map((w) => (style.uppercase ? w.text.toLocaleUpperCase() : w.text));
-  const maxWidth = frame.width * 0.84;
-  let size = Math.min(frame.width, frame.height) * 0.06;
+  let size = Math.min(frame.width, frame.height) * 0.06 * scale;
+  const maxWidth = frame.width * (1 - 2*margin) - size * 1.2;
   let lines = captionLines(words, maxWidth, measurer(ctx, style.weight,family)(size));
   while ((lines.length > 2 || lines.some((l) => l.width > maxWidth)) && size > 14) { size *= 0.93; lines = captionLines(words, maxWidth, measurer(ctx, style.weight,family)(size)); }
 
   const lineHeight = size * 1.28; const pad = size * 0.42;
-  const height = lines.length * lineHeight; const width = Math.max(...lines.map((l) => l.width));
-  const top = clamp(settings.y * frame.height - height / 2, pad + 8, frame.height - height - pad - 8);
+  const height = lines.length * lineHeight; const width = Math.min(maxWidth, Math.max(...lines.map((l) => l.width)));
+  const inset = frame.height * margin + pad;
+  const top = clamp(settings.y * frame.height - height / 2, inset, frame.height - height - inset);
   ctx.save();
   ctx.font = font(style.weight, size,family); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
   if (style.background) {
@@ -288,12 +306,12 @@ function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSe
   ctx.direction = rtl ? 'rtl' : 'ltr';
   const spoken = cue.words.findLastIndex((w) => w.start <= time);
   lines.forEach((line, row) => {
-    const left = (frame.width - line.width) / 2; const y = top + lineHeight * (row + 0.5);
+    const left = (frame.width - Math.min(line.width,maxWidth)) / 2; const y = top + lineHeight * (row + 0.5);
     for (const { index, x, width: w } of line.words) {
       const at = rtl ? left + line.width - x - w : left + x;
-      if (style.outline) { ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)'; ctx.lineWidth = size * 0.2; ctx.strokeText(words[index]!, at, y); }
+      if (style.outline) { ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)'; ctx.lineWidth = size * 0.2; ctx.strokeText(words[index]!, at, y, maxWidth); }
       ctx.fillStyle = index === spoken ? style.highlight : style.color;
-      ctx.fillText(words[index]!, at, y);
+      ctx.fillText(words[index]!, at, y, maxWidth);
     }
   });
   ctx.restore();

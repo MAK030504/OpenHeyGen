@@ -208,6 +208,36 @@
   border-color: #19c6ff;
   background: #f2fdff;
 }
+.ht-transport {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.hp .ht-transport input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.ht-transport output {
+  white-space: nowrap;
+}
+@media (min-width: 851px) {
+  .hp .ht-captions {
+    align-items: start;
+    gap: 32px;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+  .ht-captions > .ht-card {
+    grid-area: 1 / 1;
+    padding: 22px;
+  }
+  .ht-captions .hp-copy h1 {
+    font-size: 42px;
+  }
+}
 .ht-player {
   position: relative;
   margin: 0 auto 18px;

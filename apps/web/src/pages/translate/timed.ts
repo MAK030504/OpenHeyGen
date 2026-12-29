@@ -19,23 +19,7 @@ export function readTimed(text: string, name: string, duration: number) {
     throw Error('Use 1 to 1,000 nonempty cues within the video duration.');
   return rows;
 }
-export function subtitles(cues: Cue[], vtt: boolean) {
-  const time = (s: number) => {
-    const ms = Math.round(s * 1000);
-    return (
-      [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60]
-        .map((v) => String(v).padStart(2, '0'))
-        .join(':') +
-      (vtt ? '.' : ',') +
-      String(ms % 1000).padStart(3, '0')
-    );
-  };
-  return (
-    (vtt ? 'WEBVTT\n\n' : '') +
-    cues.map((c, i) => `${i + 1}\n${time(c.start)} --> ${time(c.end)}\n${c.text.trim().replace(/\s*\n\s*/g, ' ')}`).join('\n\n') +
-    '\n'
-  );
-}
+export { subtitleText as subtitles } from '@openheygen/studio-core';
 export async function dub(media: Media, cues: Cue[], rendered: AudioBuffer, signal: AbortSignal, tick: (n: number) => void, captionsOn: boolean) {
   const {
     Input,
