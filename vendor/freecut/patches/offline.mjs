@@ -54,7 +54,7 @@ const changes = {
     [795, 795, '</Button>', `</Button>
       {isVideoResult && clientRender.result?.blob && (
         <Button variant="outline" onClick={() => window.parent.postMessage({
-          type: 'timeline:video', blob: clientRender.result.blob
+          type: 'timeline:video', blob: clientRender.result.blob, duration: clientRender.result.duration, mimeType: clientRender.result.mimeType
         }, location.origin)}>Save to Studio</Button>
       )}`],
   ],
