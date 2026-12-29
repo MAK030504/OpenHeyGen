@@ -1,5 +1,5 @@
 /** Page registry. Adding a page = one file in pages/ and one line here. */
-import { Aperture, AudioLines, Blocks, Brush, CircleUserRound, Files, Film, Folder, House, IdCard, ImageUpscale, Languages, MousePointerClick, PencilRuler, Play, Podcast, Presentation, Scissors, Shuffle, SquarePlay, SwatchBook, Trash2, WandSparkles, type LucideIcon } from 'lucide-react';
+import { Aperture, AudioLines, Workflow, Blocks, Brush, CircleUserRound, Files, Film, Folder, House, IdCard, ImageUpscale, Languages, MousePointerClick, PencilRuler, Play, Podcast, Presentation, Scissors, Shuffle, SquarePlay, SwatchBook, Trash2, WandSparkles, type LucideIcon } from 'lucide-react';
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import { Home, Joined, Layout, Reader } from './shell/icons.tsx';
 
@@ -24,6 +24,7 @@ export const features: Feature[] = [
   { page: 'templates', label: 'Brand Templates', icon: Layout, section: 'brand', listed: true, Page: lazy(() => import('./pages/templates.tsx')) },
   { page: 'glossary', label: 'Brand Glossary', icon: Reader, section: 'brand', listed: true, Page: lazy(() => import('./pages/glossary.tsx')) },
   { page: 'apps', label: 'Home', icon: Home, section: 'apps', listed: true, Page: lazy(() => import('./pages/apps.tsx')) },
+  { page: 'workflows', label: 'Workflows', icon: Workflow, section: 'apps', listed: true, Page: lazy(() => import('./pages/workflows.tsx')) },
   { page: 'integrations', label: 'Integrations', icon: Joined, section: 'apps', listed: true, Page: lazy(() => import('./modules/page.tsx')) },
   { page: 'settings', label: 'AI Sources', icon: Blocks, section: 'apps', listed: false, Page: lazy(() => import('./pages/settings.tsx')) },
   { page: 'translate', label: 'Translate', icon: Languages, section: 'apps', listed: false, under: '', Page: lazy(() => import('./pages/translate.tsx')) },
