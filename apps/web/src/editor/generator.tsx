@@ -68,7 +68,7 @@ export function useGenerator(ed: Editor): Generator {
     try {
       const { blob, mimeType, durationSec } = await renderProject({ store, project, signal, ...(format ? { format } : {}), onProgress: (fraction) => { if (!signal.aborted) setExporting({ kind: 'running', fraction }); } });
       const name = fileName(project.title, mimeType.includes('mp4') ? 'mp4' : 'webm');
-      // Real-time work must not be lost because storage is full, so the download is offered either way.
+      // Offer the download even if the browser has no space for a saved copy.
       const saved = await storeVideo(store,project,{blob,mimeType,durationSec}).then(()=>true,()=>false);
       setExporting({ kind: 'done', project, video: { blob, name, durationSec, saved } });
     } catch (e) { setExporting(signal.aborted ? { kind: 'idle' } : { kind: 'failed', message: messageOf(e) }); }

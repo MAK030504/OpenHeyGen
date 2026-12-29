@@ -64,12 +64,15 @@ export class FrameVideo {
     const { el } = this;
     if (el.readyState < 2 && !this.failed && !await waitFor(el, 'loadeddata', 'error', 15_000, signal)) this.failed = true;
     if (this.failed || signal?.aborted) return false;
-    const target = Math.max(0, Math.min(sec, (Number.isFinite(el.duration) ? el.duration : sec) - 0.04));
-    if (Math.abs(el.currentTime - target) > (signal ? 0 : 0.02)) {
-      el.currentTime = target;
-      if (el.seeking && !await waitFor(el, 'seeked', 'error', 5000, signal)) return false;
-    }
-    return !this.failed;
+    const target = Math.max(0, Math.min(sec, Number.isFinite(el.duration) ? el.duration - 0.001 : sec));
+    if (Math.abs(el.currentTime - target) > (signal ? 0 : 0.001)) el.currentTime = target;
+    if (el.seeking && !await waitFor(el, 'seeked', 'error', 5000, signal)) return false;
+    return !this.failed && this.ready;
+  }
+  /** WebKit can report a decoded frame but paint nothing from a detached video element. */
+  snapshot(): VideoFrame | null {
+    if (!this.ready || this.failed || typeof VideoFrame === 'undefined') return null;
+    try { return new VideoFrame(this.el); } catch { return null; }
   }
   /** Keeps the picture with the voice. Small drift is corrected by speed, large drift by a jump. */
   follow(sec: number, rate = 1): void {

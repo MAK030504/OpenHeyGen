@@ -242,3 +242,14 @@ test('saving checks the project revision even when another editor changed it wit
   await until('revision warning',()=>document.body.textContent?.includes('The original project changed'));
   expect(await store.projects.list()).toHaveLength(1);
 });
+test('undoing a folder delete keeps the folders made and renamed since', async () => {
+  localStorage.setItem('ov.folders', JSON.stringify([{ id: 'f', name: 'Spring', parentId: null, createdAt: 1 }, { id: 'in', name: 'Drafts', parentId: 'f', createdAt: 2 }]));
+  const a = await add('One', { folderId: 'f' });
+  const folders = () => (JSON.parse(localStorage.getItem('ov.folders')!) as Array<{ name: string; parentId: string | null }>).map((f) => [f.name, f.parentId]).sort();
+  await open('projects'); await click(await named('button', 'More for Spring')); await press('Delete folder'); await named('button', 'Undo');
+  await press('New folder'); await type(await until('the name', () => document.querySelector<HTMLInputElement>('.pr-folder input')), 'Summer'); await press('Save name');
+  await until('the new folder', () => folders().length === 2);
+  await press('Undo');
+  await until('the project back in its folder', async () => (await store.projects.get(a.id))!.folderId === 'f');
+  expect(folders()).toEqual([['Drafts', 'f'], ['Spring', null], ['Summer', null]]);
+});

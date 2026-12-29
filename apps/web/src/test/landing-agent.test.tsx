@@ -59,6 +59,41 @@ test('the bare address is the public page, always light, and the app takes over 
   await act(async () => { location.hash = '#/'; }); await one('.hg-page'); expect(document.documentElement.dataset.theme).toBe('light'); expect(errors.mock.calls).toEqual([]);
 });
 
+test('the public header and footer use the same brand mark', async () => {
+  await open('#/');
+  const header = await one<HTMLImageElement>('header .hg-logo img');
+  const footer = await one<HTMLImageElement>('footer .hg-footer-bot img');
+  expect(header.getAttribute('src')).toBe('./icon.svg');
+  expect(footer.getAttribute('src')).toBe(header.getAttribute('src'));
+});
+
+test('the workspace and editor share the brand mark and the Ask Vee button', async () => {
+  async function checkAsk() {
+    const ask = await one('button[aria-label="Ask Vee"]');
+    expect(ask.querySelector('svg')).not.toBeNull();
+  }
+  const project = createProject(); await store.projects.put(project);
+  await open('#/home');
+  expect((await one('.sh-tile[data-section="home"]')).querySelector('svg')).not.toBeNull();
+  const ask = await one('button[aria-label="Ask Vee"]');
+  expect(ask.getAttribute('aria-haspopup')).toBe('dialog');
+  await checkAsk();
+  await act(async () => { location.hash = `#/studio/${project.id}`; });
+  expect((await one('.ed-back')).querySelector('svg')).not.toBeNull();
+  await checkAsk();
+});
+
+test('a touch on the menu does not open it by hover, and the click still opens it', async () => {
+  await open('#/');
+  const platform = await until('the Platform menu button', () => [...document.querySelectorAll<HTMLButtonElement>('.hg-nav-btn')].find((b) => b.textContent?.trim() === 'Platform'));
+  await act(async () => { platform.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'touch' })); });
+  expect(platform.getAttribute('aria-expanded')).toBe('false');
+  expect(document.querySelector('.hg-mega')).toBeNull();
+  await press('Platform');
+  expect(platform.getAttribute('aria-expanded')).toBe('true');
+  expect(document.querySelector('.hg-mega')).not.toBeNull();
+});
+
 test('every link of the public page leads to a page or a file that exists, and it says who it is not', async () => {
   await open('#/'); await one('.hg-page'); const links = new Set<string>(); const pages = features.map((f) => f.page);
   const collect = () => document.querySelectorAll('a[href]').forEach((a) => links.add(a.getAttribute('href')!));

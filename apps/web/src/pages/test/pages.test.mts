@@ -106,6 +106,11 @@ describe('projects', () => {
     expect(copy.scenes[0]).toMatchObject({ script: 'Bonjour.', take: null, audioAssetId: null, avatarId: 'person', voice: { voiceId: 'v' } });
     expect(s.take).not.toBeNull();
   });
+  it('keeps each scene speed and volume when the copy gets a new voice', async () => {
+    const { project } = await sample(store); const s = project.scenes[0]!; s.voice = { ...s.voice!, speed: 1.4, volume: 0.5 };
+    const voice = { providerId: 'p', voiceId: 'new', name: 'New', speed: 1, volume: 1 };
+    expect(translatedCopy(project, 'French', {}, voice).scenes[0]!.voice).toEqual({ ...voice, speed: 1.4, volume: 0.5 });
+  });
 });
 
 describe('templates', () => {
@@ -124,6 +129,18 @@ describe('scripts', () => {
   it('reads subtitles without times, numbers or tags', () => expect(parseScript('WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\n<i>Hello</i>\nthere.\n\n2\n00:00:03.000 --> 00:00:04.000\nBye.', 'a.vtt')).toEqual(['Hello there. Bye.']));
   it('leaves out Markdown headings', () => expect(parseScript('# Title\nIntro **bold**.\n\n---\n\n- Point', 'a.md')).toEqual(['Intro bold.', 'Point']));
   it('splits long text between sentences', () => expect(chunkSentences('One two three. Four five six. Seven.', 6)).toEqual(['One two three. Four five six.', 'Seven.']));
+  it('never splits a number or address between scenes', () => {
+    expect(chunkSentences('One two. Sales rose 3.5 percent.', 5)).toEqual(['One two.', 'Sales rose 3.5 percent.']);
+    expect(chunkSentences('Read it now. Go to example.com today.', 5)).toEqual(['Read it now.', 'Go to example.com today.']);
+  });
+  it('keeps every character when splitting', () => expect(chunkSentences('Wait. ...and then?! "Yes." 好。对！')).toEqual(['Wait. ...and then?! "Yes." 好。对！']));
+  it('splits full-width sentences that have no spaces', () => expect(chunkSentences('好。对！', 1)).toEqual(['好。', '对！']));
+  it('reads subtitle character codes as characters', () => {
+    expect(parseScript('WEBVTT\n\n00:01.000 --> 00:02.000\nTom &amp; Jerry&nbsp;&#39;live&#x27; &lt;now&gt; &unknown;', 'a.vtt')).toEqual(["Tom & Jerry 'live' <now> &unknown;"]);
+  });
+  it('reads the words of Markdown links, not their addresses', () => {
+    expect(parseScript('See [our guide](https://example.com/a_(b)) today. ![logo](logo.png)', 'a.md')).toEqual(['See our guide today.']);
+  });
   it('makes a title', () => { expect(titleFrom('  Hello there, everyone.\nMore')).toBe('Hello there, everyone'); expect(titleFrom('')).toBe('Untitled Video'); });
 });
 
@@ -134,5 +151,9 @@ it('needs a choice and a tick for consent', () => {
 it('keeps every letter of a title in the download name', () => {
   for (const title of ['हिन्दी', 'বাংলা', 'ภาษาที่ดี', 'می\u200cروم', 'ශ්\u200dරී', 'Cafe\u0301']) expect(fileName(title, 'srt')).toBe(`${title}.srt`);
   expect(fileName(`${'a'.repeat(79)}𠮷野`, 'mp4')).toBe(`${'a'.repeat(79)}𠮷.mp4`);
+});
+it('never says 60 minutes, 24 hours or 7 days ago', () => {
+  const ago = (seconds: number) => relativeTime(0, seconds * 1000);
+  expect([59, 60, 3590, 3600, 86_000, 86_400, 600_000, 604_800].map(ago)).toEqual(['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '23 hours ago', 'yesterday', '6 days ago', 'last week']);
 });
 it('formats names and times', () => { expect(fileName('My / video: 1', 'mp4')).toBe('My-video-1.mp4'); expect(relativeTime(0, 7_200_000)).toBe('2 hours ago'); });
