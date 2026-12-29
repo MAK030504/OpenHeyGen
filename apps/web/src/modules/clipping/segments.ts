@@ -50,23 +50,25 @@ export function highlights(cues: Cue[], notes: string, total: number, max: numbe
   }
   return picks;
 }
-export function paintCaptions(cues: Cue[], style: number, start: number, position = 0.84) {
+export const captionColors = ['#eeeeee', '#7dffc4', '#6feaff', '#ffffff', '#ffd84d'];
+export function paintCaptions(cues: Cue[], style: number, start: number, position = 0.84,
+  options?: { font: string; color: string; scale: number }) {
   return (ctx: CanvasRenderingContext2D, time: number) => {
     const cue = cues.find((c) => c.start <= start + time && c.end > start + time);
     if (!cue || style < 1) return;
     const w = ctx.canvas.width, h = ctx.canvas.height;
     ctx.save();
-    let sz = Math.max(1,Math.round(Math.min(w, h) * 0.055));
+    let sz = Math.max(1,Math.round(Math.min(w, h) * 0.055 * (options?.scale ?? 1)));
     let lines: string[];
     do {
-      ctx.font = `800 ${sz}px system-ui`;
+      ctx.font = `800 ${sz}px ${options?.font ?? 'system-ui'}`;
       lines = wrapText(cue.text,w * .84,text=>ctx.measureText(text).width).lines;
       if (lines.length * sz * 1.25 < h * .86 || sz <= 1) break;
       sz = Math.max(1,sz * .8);
     } while (true);
     const baseline = Math.min(h * .92,Math.max(h*.06 + lines.length*sz*1.25, h*position));
     ctx.textAlign = 'center';
-    ctx.fillStyle = ['', '#eee', '#7dffc4', '#6feaff', '#fff', '#ffd84d'][style]!;
+    ctx.fillStyle = options?.color ?? captionColors[style - 1]!;
     ctx.strokeStyle = style === 4 ? '#bb1420' : '#111';
     ctx.lineWidth = sz * 0.18;
     ctx.lineJoin = 'round';

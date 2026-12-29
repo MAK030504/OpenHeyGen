@@ -1,0 +1,42 @@
+.ht-transcribe,
+.ht-caption-look[open],
+.ht-transcribe details[open] {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+.ht-transcribe {
+  margin-top: 18px;
+  border-top: 1px solid #e3e8ee;
+  padding-top: 18px;
+}
+.ht-transcribe :is(small, p),
+.ht-captions [aria-label='Edit history'] small {
+  color: #485462;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ht-transcribe label,
+.ht-caption-look :is(label, .ht-pair),
+.ht-captions label input[type='range'] {
+  width: 100%;
+}
+.ht-captions .ht-caption-look input[type='color'] {
+  height: 44px;
+  padding: 4px 8px;
+}
+.ht-transcribe summary,
+.ht-caption-look summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ht-transcribe details > *,
+.ht-caption-look > * {
+  margin: 6px 0;
+}
+.ht-captions input[type='range'] { accent-color: #007795; }
+.ht-captions [aria-label='Edit history'] button { white-space: normal; }
+.ht-captions .ht-transcribe button { white-space: normal; max-width: 100%; }
