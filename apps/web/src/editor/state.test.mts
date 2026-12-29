@@ -21,6 +21,22 @@ const current = () => state.getSnapshot();
 beforeEach(async () => { ({ rows, store } = memoryStore()); state = (await openProject(store, 'p'))!; });
 
 describe('history', () => {
+  it('saves a drag as one undo step and clears timing on recording replacement', async () => {
+    const first = { durationSec: 1, ranges: [{ start: 0.1, end: 0.8 }] };
+    const second = { durationSec: 1, ranges: [{ start: 0.2, end: 0.8 }] };
+    state.updateScene('a', { audioAssetId: 'voice', script: 'Hi.', take: take('paid') });
+    state.updateScene('a', { captionTiming: first }, { key: 'drag', hold: true });
+    state.updateScene('a', { captionTiming: second }, { key: 'drag', hold: true });
+    await state.flush();
+    expect((await openProject(store, 'p'))!.getSnapshot().project.scenes[0]!.captionTiming).toEqual(second);
+    state.undo();
+    expect(current().project.scenes[0]!.captionTiming).toBeNull();
+    state.redo();
+    state.updateScene('a', { audioAssetId: 'another' });
+    expect(current().project.scenes[0]!.captionTiming).toBeNull();
+    state.undo();
+    expect(current().project.scenes[0]!).toMatchObject({ captionTiming: second, take: { inputHash: 'paid' } });
+  });
   it('merges typing into one step, and starts a new step after a pause', () => {
     vi.useFakeTimers();
     try {

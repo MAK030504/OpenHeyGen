@@ -4,7 +4,7 @@ import { FRAME_SIZE, type Aspect, type AvatarLayout, type LayerEffects, type Cap
 import { visibleLayers, layerTiming } from './layer-timing.ts';
 import {brandFont} from './brand-fonts.ts';
 import type { FrameImages } from './api.ts';
-import { buildCues, captionStyle, cueAt, sceneDuration, sceneWords, type Cue } from './captions.ts';
+import { captionStyle, cueAt, sceneDuration, sceneCues, type Cue } from './captions.ts';
 import { graphemes, isRtl, needsSpace, tokenize } from './text.ts';
 
 /**
@@ -256,14 +256,14 @@ function drawText(ctx: Ctx, e: TextElement, box: Rect,family:string): void {
 }
 
 // Captions are asked for on every frame, but only change when the scene is edited.
-const cueCache = new WeakMap<Scene, { key: string; cues: Cue[] }>();
+const cueCache = new WeakMap<Scene, { key: string; timing: Scene['captionTiming']; cues: Cue[] }>();
 function cuesFor(scene: Scene, maxChars: number): Cue[] {
   const key = JSON.stringify([maxChars, scene.script, scene.audioAssetId, scene.voice?.speed, scene.take?.inputHash, scene.take?.createdAt, scene.take?.durationSec]);
   const hit = cueCache.get(scene);
-  if (hit?.key === key) return hit.cues;
+  if (hit?.key === key && hit.timing === scene.captionTiming) return hit.cues;
   // Break very long unspaced tokens on grapheme boundaries for the picture only.
   // File exports and the project's word anchors retain the original spelling and indexes.
-  const cues = buildCues(sceneWords(scene), maxChars).flatMap(cue => {
+  const cues = sceneCues(scene, maxChars).flatMap(cue => {
     if (cue.words.length !== 1) return [cue];
     const token = cue.words[0]!;
     if (token.text.length <= maxChars) return [cue];
@@ -272,11 +272,11 @@ function cuesFor(scene: Scene, maxChars: number): Cue[] {
     const at = (index:number) => token.start + (token.end - token.start) * Math.min(index,chars.length) / chars.length;
     for(let i=0;i<chars.length;i+=maxChars) {
       const start=at(i),end=at(i+maxChars);
-      parts.push({start,end,words:[{start,end,text:chars.slice(i,i+maxChars).join('')}]});
+      parts.push({start,end,exact:cue.exact,words:[{start,end,text:chars.slice(i,i+maxChars).join('')}]});
     }
     return parts;
   });
-  cueCache.set(scene, { key, cues });
+  cueCache.set(scene, { key, timing: scene.captionTiming, cues });
   return cues;
 }
 /** Characters that fit two caption lines comfortably. */

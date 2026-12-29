@@ -65,7 +65,7 @@ export function PlayVoice({
     }
     void preview.toggle(key, async (ctx) => {
       if (rendered) return rendered;
-      const { estimate, count, make } = narration(stage, voice, text, cache, language);
+      const { estimate, count, make } = narration(stage, voice, text, cache, language, source.credentials);
       if (
         count > 0 && (estimate.usd !== 0 || source.adapter.manifest.location === 'remote') &&
         !confirm(`Send this sample to ${source.adapter.manifest.name} in ${count} ${count === 1 ? 'part' : 'parts'}? Estimated cost is ${money(estimate)}`)

@@ -30,6 +30,7 @@ export function translatedCopy(
             }
           : null,
       audioAssetId: null,
+      captionTiming: null,
       take: null,
     })),
   };

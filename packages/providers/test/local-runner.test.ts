@@ -7,7 +7,7 @@ const API = 'http://127.0.0.1:7717/v1'; const TOKEN = 'SECRET-lr';
 const caps = (over = {}) => json({ voice: { available: true, maxChars: 400 }, talkingPhoto: { available: true, minSeconds: 2, maxSeconds: 12 }, ...over });
 const routes = () => ({
   [`GET ${API}/health`]: json({ ok: true, version: '0.1.0' }), [`GET ${API}/capabilities`]: caps(),
-  [`GET ${API}/voices`]: json({ voices: [{ id: 'amy', name: 'Amy', language: 'en' }, { name: 'no id' }] }),
+  [`GET ${API}/voices`]: json({ voices: [{ id: 'amy', name: 'Amy', language: 'en', age: 'young', style: 'calm', use: 7 }, { name: 'no id' }] }),
   [`POST ${API}/voice`]: bytes('audio/wav'),
   [`POST ${API}/talking-photo`]: json({ id: 'j1' }, 202),
   [`GET ${API}/jobs/j1`]: (_: unknown, n: number) => json({ status: ['queued', 'running'][n - 1] ?? 'done' }),
@@ -28,7 +28,7 @@ it('takes its limits from the runner', async () => {
 });
 it('lists voices and speaks', async () => {
   const t = setup();
-  expect((await local.voice!.listVoices(t.ctx)).map((v) => v.id)).toEqual(['amy']);
+  expect(await local.voice!.listVoices(t.ctx)).toEqual([{ id: 'amy', name: 'Amy', language: 'en', age: 'young', style: 'calm' }]);
   expect((await local.voice!.speak({ text: 'Hi', voiceId: 'amy', speed: 1.2 }, t.ctx)).audio.type).toBe('audio/wav');
   expect(t.to(`POST ${API}/voice`)[0]!.body).toEqual({ text: 'Hi', voiceId: 'amy', speed: 1.2 });
   for (const c of t.calls) expect(c.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
