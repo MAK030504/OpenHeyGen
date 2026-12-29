@@ -1,0 +1,21 @@
+{
+  "model": "Kokoro-82M",
+  "licence": "Apache-2.0",
+  "text": "This is our English voice. You can turn these words into a short video.",
+  "voice": "af_heart",
+  "seconds": 10.968,
+  "rate": 44100,
+  "duration": 5.509977324263039,
+  "peak": 17380,
+  "sha256": "a77b67274da98942a8463691bf62f7020a2bac91c95de3177b476a06cdb97b53",
+  "started": "2026-12-29T01:40:32.738Z",
+  "route": "#/creative/voice",
+  "platform": "darwin",
+  "arch": "arm64",
+  "browser": "159.0.8154.113",
+  "loaded": [
+    "/__models/kokoro/cmudict.dict",
+    "/__models/kokoro/onnx/model_q8f16.onnx",
+    "/__models/kokoro/voices/af_heart.bin"
+  ]
+}
