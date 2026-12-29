@@ -2,7 +2,7 @@ import { people, publicPortrait, saveIllustration } from './illustration.ts';
 export { publicPortrait } from './illustration.ts';
 import { Notice } from '@openheygen/ui-theme';
 import { useMemo, useState } from 'react';
-import { useApp } from '../../services.tsx';
+import { useApp, useCollection } from '../../services.tsx';
 import { useTask } from '../common/use-task.ts';
 import '../batch/choose.css';
 import { Favorite, searchPeople, useFavorites } from './library.tsx';
@@ -12,6 +12,8 @@ export function PublicAvatars({ list, onPick, used = [] }: { list: boolean; onPi
     { store } = useApp();
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('All');
+  const avatars = useCollection('avatars');
+  const saved = new Set(avatars?.map(avatar => avatar.id));
   const portraits = useMemo(() => people.map((name) => ({ name, src: publicPortrait(name), id: 'illustrated-' + name })), []);
   const select = (person: (typeof portraits)[number]) =>
     task.run(async ({ signal }) => {
@@ -19,7 +21,8 @@ export function PublicAvatars({ list, onPick, used = [] }: { list: boolean; onPi
     });
   const favorites = useFavorites();
   const shown = searchPeople(portraits, query).filter(
-    (p) => favorites.matches(p) && (group === 'All' || (group === 'Saved') === used.includes(p.id)),
+    (p) => favorites.matches(p) && (group === 'All' || (group === 'Saved' ? saved.has(p.id) :
+      group === 'Selected' ? used.includes(p.id) : !saved.has(p.id))),
   );
   return (
     <>
@@ -41,8 +44,9 @@ export function PublicAvatars({ list, onPick, used = [] }: { list: boolean; onPi
           onChange={(e) => setGroup(e.target.value)}
         >
           <option>All</option>
-          <option>Available</option>
-          <option value="Saved">Selected</option>
+          <option value="Available">New to my library</option>
+          <option value="Saved">In my library</option>
+          {(used.length > 0 || group === 'Selected') && <option>Selected</option>}
         </select>
         {favorites.filter}
       </div>
