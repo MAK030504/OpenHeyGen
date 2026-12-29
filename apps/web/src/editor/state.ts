@@ -101,7 +101,12 @@ export class EditorState {
     this.updateScene(sceneId, (s) => ({ ...s, elements: s.elements.map((e) => (e.id === id ? { ...e, ...patch } as SceneElement : e)) }), options);
   }
   addElements(sceneId: string, elements: SceneElement[]): void {
-    this.updateScene(sceneId, (s) => ({ ...s, elements: [...s.elements, ...elements] }));
+    this.updateScene(sceneId, (s) => {
+      const clip = elements.find(e => e.type === 'image' && e.video);
+      const duration = clip?.type === 'image' && clip.video ? clip.video.outSec - clip.video.inSec : 0;
+      const auto = duration >= .1 && duration <= 3600 && !s.take && !s.voice && !s.audioAssetId && !s.silentDurationSec;
+      return { ...s, ...(auto && { silentDurationSec: duration }), elements: [...s.elements, ...elements] };
+    });
     if (this.snap.sceneId === sceneId) this.select(sceneId, elements.at(-1)?.id ?? null);
   }
   removeElement(sceneId: string, id: string): void {

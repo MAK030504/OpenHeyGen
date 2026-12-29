@@ -7,7 +7,7 @@ import { fileName } from '../pages/common/format.ts';
 import { messageOf } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
 import type { Editor } from './context.tsx';
-import { runScenes, type RowStatus, type ScenePlan } from './generate.ts';
+import { photoSource, runScenes, type RowStatus, type ScenePlan } from './generate.ts';
 import { takeInputs } from './state.ts';
 import { oldJobs, settleOldJob } from './old-jobs.ts';
 
@@ -37,7 +37,7 @@ export function useGenerator(ed: Editor): Generator {
   }, [busy]);
 
   const run = async (plans: ScenePlan[], how: { fresh?: boolean; resend?: boolean } = {}) => {
-    if (busy || job.current || !face || !plans.length || plans.some(p=>p.state==='blocked')) return;
+    if (busy || job.current || !plans.length || plans.some(p=>p.state==='blocked')) return;
     const { signal } = job.current = new AbortController(); const ownerId = state.getSnapshot().project.id;
     setActive(new Set(plans.map(p=>p.scene.id)));
     setGenerating(true);
@@ -50,11 +50,13 @@ export function useGenerator(ed: Editor): Generator {
         onTake: ({ scene }, take) => { state.setTake(scene.id, scene, take); void state.flush(); },
         generate: async ({ scene, voice }, onProgress: (p: Progress & { step: string }) => void) => {
           const current = state.getSnapshot().project.scenes.find(s=>s.id===scene.id);
-          const ignore = !usesMotion(face);
+          const source = photoSource(scene, face);
+          if (!source) throw Error('Set up a source for this presenter, then try again.');
+          const ignore = !usesMotion(source);
           if (!current || takeInputs(current,ignore)!==takeInputs(scene,ignore))
             throw Error('This scene changed before its turn. Review it and generate the new version.');
-          const old = asked.get(scene.id); if (old) throw new ProviderError(face.adapter.manifest.id, 'unconfirmed', old);
-          return generateScene({ store, scene, voice, talkingPhoto: face, resolution, signal, onProgress, ownerId, ...how });
+          const old = asked.get(scene.id); if (old) throw new ProviderError(source.adapter.manifest.id, 'unconfirmed', old);
+          return generateScene({ store, scene, voice, talkingPhoto: source, resolution, signal, onProgress, ownerId, ...how });
         },
       });
     } finally { job.current = null; setGenerating(false); }
