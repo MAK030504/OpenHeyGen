@@ -59,7 +59,11 @@ export function Sidebar({ page, id, section, settled, open, still, onToggle }: P
 /** Phones: a bar on top, and the rail with its panel in a drawer. */
 export function TopBar({ onMenu, children }: { onMenu: () => void; children: ReactNode }) {
   const t = useT();
-  return <header className="sh-top"><IconButton label={t('Open menu')} outlined aria-haspopup="dialog" onClick={onMenu}><Menu size={18} aria-hidden="true" /></IconButton><a className="sr-only" href="#/home">{BRAND.name}, {t('Home')}</a><QuickFind/>{children}</header>;
+  return <header className="sh-top">
+    <IconButton label={t('Open menu')} outlined aria-haspopup="dialog" onClick={onMenu}><Menu size={18} aria-hidden="true" /></IconButton>
+    <a className="sh-home" href="#/home" aria-label={`${BRAND.name}, ${t('Home')}`}><Mark size={28} /></a>
+    <QuickFind/>{children}
+  </header>;
 }
 /** Choosing a section shows its panel and stays open, so its other pages are one tap away. */
 export function Drawer({ open, onClose, page, id, section, settled }: Place & { section: Section | undefined; settled: boolean; open: boolean; onClose: () => void }) {

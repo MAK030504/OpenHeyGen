@@ -68,7 +68,7 @@ a { color: var(--accent-text); }
 .btn-primary:hover:not(:disabled) { background: var(--primary-hover); } .btn-primary:disabled { opacity: 1; border-color: transparent; background: color-mix(in srgb, var(--ink) 12%, var(--surface)); color: var(--ink-3); }
 .btn-danger { color: var(--danger); } .btn-quiet { background: transparent; border-color: transparent; }
 .btn-block { width: 100%; }
-.icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--ink); }
+.icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--ink); }
 .icon-btn:hover:not(:disabled) { background: var(--hover); } .icon-btn[aria-pressed='true'] { background: var(--primary); color: var(--primary-ink); } .icon-btn:disabled { opacity: .35; }
 .icon-btn.outlined { border-color: var(--line); background: var(--button); }
 .field { display: grid; gap: 6px; } .field > span:first-child { font-weight: 600; font-size: 13px; }

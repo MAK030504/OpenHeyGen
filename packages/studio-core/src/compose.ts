@@ -285,12 +285,33 @@ const CAPTION_CHARS: Record<Aspect, number> = { '16:9': 56, '9:16': 30, '1:1': 4
 /** Turkish and Azerbaijani have two letters i. Go by the script, because the language of the browser says nothing about it. */
 const capitals = (text: string, script: string): string => text.toLocaleUpperCase(/[ıİğĞ]/u.test(script) ? 'tr' : 'en');
 
+function captionCapacity(aspect: Aspect, settings: CaptionSettings): number {
+  const margin = clamp(settings.margin ?? .05, .05, .2);
+  const scale = clamp(settings.scale ?? 1, .6, 1.8);
+  return Math.max(10, Math.round(CAPTION_CHARS[aspect] * (1 - 2 * margin) / .9 / Math.max(scale, 1)));
+}
+
+function captionAt(scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number) {
+  const cue = cueAt(cuesFor(scene, captionCapacity(aspect, settings)), time);
+  return { cue, spoken: cue?.words.findLastIndex((w) => w.start <= time) };
+}
+
+/** In a fixed project with a still portrait, only the layers and caption change with time. Animated layer effects change every frame, so they keep the time in the key. */
+export function stillFrameKey(project: Project, sceneIndex: number, time: number): string {
+  const scene = project.scenes[sceneIndex]!;
+  const caption = project.captions.enabled ? captionAt(scene, project.aspect, project.captions, time) : null;
+  const style = captionStyle(project.captions.styleId);
+  const highlight = style.highlight === style.color ? null : caption?.spoken;
+  const layers = visibleLayers(scene, time);
+  const animated = [scene.layout, ...layers].some((e) => e.zoom || e.keyframes?.length || (e.enter && e.enter !== 'none') || (e.exit && e.exit !== 'none'));
+  return JSON.stringify([sceneIndex, layers.map((layer) => layer.id), caption?.cue?.start, highlight, animated ? time : null]);
+}
+
 /** captions.y is the middle of the caption as a fraction of the height. The caption always stays inside the frame. */
 function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number,family:string): void {
   const margin = clamp(settings.margin ?? .05, .05, .2);
   const scale = clamp(settings.scale ?? 1, .6, 1.8);
-  const capacity = Math.max(10, Math.round(CAPTION_CHARS[aspect] * (1-2*margin) / .9 / Math.max(scale,1)));
-  const cue = cueAt(cuesFor(scene, capacity), time);
+  const { cue, spoken } = captionAt(scene, aspect, settings, time);
   if (!cue) return;
   const frame = FRAME_SIZE[aspect]; const style = captionStyle(settings.styleId);
   const words = cue.words.map((w) => (style.uppercase ? capitals(w.text, scene.script) : w.text));
@@ -312,7 +333,6 @@ function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSe
   }
   const rtl = isRtl(words.join(' '));
   ctx.direction = rtl ? 'rtl' : 'ltr';
-  const spoken = cue.words.findLastIndex((w) => w.start <= time);
   lines.forEach((line, row) => {
     const left = (frame.width - Math.min(line.width,maxWidth)) / 2; const y = top + lineHeight * (row + 0.5);
     for (const { index, x, width: w } of line.words) {

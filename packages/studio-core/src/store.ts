@@ -25,6 +25,8 @@ const DB_MIGRATIONS: DbMigration[] = [
     } };
   },
   (db) => { db.createObjectStore('storyboards', {keyPath:'id'}); },
+  // Finds the files of a project without reading the files themselves.
+  (_db, tx) => { tx.objectStore('assets').createIndex('ownerId', 'ownerId'); },
 ];
 
 const request = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
@@ -44,6 +46,31 @@ function writeError(error: DOMException | null): Error {
     : new Error('Your browser could not save this. Reload the page and try again.', { cause: error });
 }
 
+type AssetRow = Omit<Asset, 'blob'> & { blob: Blob | { type: string; data: ArrayBuffer } };
+
+function readAsset({ blob, ...asset }: AssetRow): Asset {
+  if (blob instanceof Blob) return { ...asset, blob };
+  if (!(blob?.data instanceof ArrayBuffer)) throw new Error('The saved media is unreadable.');
+  return { ...asset, blob: new Blob([blob.data], { type: blob.type }) };
+}
+
+// Temporary WebKit profiles can store bytes but abort transactions containing a Blob.
+// Keep native blobs elsewhere to avoid copying large recordings into memory.
+function mediaWriter(save: (row: AssetRow) => Promise<void>): Collection<Asset>['put'] {
+  let useBuffers = false;
+  return async (asset) => {
+    if (!useBuffers) {
+      try { return await save(asset); } catch (error) {
+        const cause = error instanceof Error ? error.cause : null;
+        if (!(cause instanceof DOMException && cause.name === 'UnknownError' && cause.message.includes('Blob/File'))) throw error;
+      }
+    }
+    const data = await asset.blob.arrayBuffer();
+    await save({ ...asset, blob: { type: asset.blob.type, data } });
+    useBuffers = true;
+  };
+}
+
 /** Lists are newest first. `migrations` is a parameter so upgrades can be tested. */
 export async function openStore(name = 'ov-studio', migrations: DbMigration[] = DB_MIGRATIONS): Promise<StudioStore> {
   let db = await openDb(name, migrations);
@@ -57,17 +84,25 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
     return db;
   };
   const listeners = new Set<(collection: string) => void>();
+  const notify = (collection: string) => { for (const listener of [...listeners]) listener(collection); };
+  // Other tabs share the database, so they must hear about writes too.
+  const tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`${name}.changes`);
+  if (tabs) tabs.onmessage = (e: MessageEvent<string>) => notify(e.data);
+  // Node, unlike a browser, would stay running while the channel is open.
+  (tabs as { unref?(): void } | null)?.unref?.();
+  const announce = (collection: string) => { notify(collection); tabs?.postMessage(collection); };
+
+  const write = async (store: CollectionName, action: (s: IDBObjectStore) => void) => {
+    const tx = (await connection()).transaction(store, 'readwrite');
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(writeError(tx.error));
+      action(tx.objectStore(store));
+    });
+    announce(store);
+  };
 
   function collection<T extends { id: string; createdAt: number; updatedAt?: number }>(store: CollectionName, read: (raw: T) => T = (v) => v): Collection<T> {
-    const write = async (action: (s: IDBObjectStore) => void) => {
-      const tx = (await connection()).transaction(store, 'readwrite');
-      await new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(writeError(tx.error));
-        action(tx.objectStore(store));
-      });
-      for (const listener of [...listeners]) listener(store);
-    };
     const reader = async () => (await connection()).transaction(store).objectStore(store);
     return {
       async list() {
@@ -81,12 +116,13 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
         const row = await request((await reader()).get(id) as IDBRequest<T | undefined>);
         return row && read(row);
       },
-      put: (value) => write((s) => s.put(value)),
-      remove: (id) => write((s) => s.delete(id)),
+      put: (value) => write(store, (s) => s.put(value)),
+      remove: (id) => write(store, (s) => s.delete(id)),
     };
   }
 
-  const assets = collection<Asset>('assets');
+  const assets = collection<Asset>('assets', readAsset);
+  assets.put = mediaWriter((row) => write('assets', (s) => s.put(row)));
   return {
     async changeProject(id, edit) {
       // A separate get then put can overwrite another tab, even two saves in the same millisecond.
@@ -113,7 +149,7 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
           }
         };
       });
-      if (changed) for (const listener of [...listeners]) listener('projects');
+      if (changed) announce('projects');
     },
     storyboards: collection<StoredBoard>('storyboards'),
     projects: collection<Project>('projects', migrateProject), avatars: collection<Avatar>('avatars'), assets,
@@ -122,6 +158,10 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
       const asset: Asset = { id: crypto.randomUUID(), kind, name: assetName, blob, ...(creative && {creative}), ...(kind === 'audio' && sound && {sound}), ...await probeMedia(kind, blob), createdAt: Date.now() };
       await assets.put(asset);
       return asset;
+    },
+    async ownedAssetIds(projectId) {
+      const index = (await connection()).transaction('assets').objectStore('assets').index('ownerId');
+      return await request(index.getAllKeys(projectId)) as string[];
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };

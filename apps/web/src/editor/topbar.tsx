@@ -107,7 +107,6 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     <IconButton className="ed-round" label="Undo" disabled={!snap.canUndo} onClick={() => state.undo()}><Undo2 size={17} /></IconButton>
     <IconButton className="ed-round" label="Redo" disabled={!snap.canRedo} onClick={() => state.redo()}><Redo2 size={17} /></IconButton>
     <IconButton className={`ed-save ${bad ? 'bad' : ''}`} label={text === 'Saved' ? 'Saved in this browser. Save now' : text + '. Save now'} aria-busy={text === 'Saving'} onClick={() => void state.saveNow()}><SaveIcon size={16} /></IconButton><span className="sr-only" role="status">{text}</span>
-    {snap.save === 'failed' && !snap.conflict ? <Button className="ed-again" onClick={() => void state.saveNow()}>Save again</Button> : null}
     {kit ? <button type="button" className="ed-brand" aria-label={`Brand System: ${kit.name}`} title={kit.name} onClick={() => openTool('brand')}><KitDots kit={kit} /><span>Brand System</span></button> : null}
     <div className="ed-top-end">
       <Button className="ed-cut" disabled={generator.busy} onClick={openCut}><Clapperboard size={16} />Timeline</Button>

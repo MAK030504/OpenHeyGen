@@ -11,7 +11,8 @@ export default defineConfig({
   outputDir: `test-results/${port}`,
   use: { baseURL, channel: process.env.PLAYWRIGHT_CHANNEL, reducedMotion: 'reduce', serviceWorkers: 'block', screenshot: 'only-on-failure' },
   webServer: {
-    command: `vite preview apps/web --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort --base /OpenHeyGen/`,
+    // Serve the built files on a dedicated port without closing a developer's preview.
+    command: `vite preview apps/web --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort --base /OpenHeyGen/ --bypass-lock`,
     url: baseURL,
   },
 });

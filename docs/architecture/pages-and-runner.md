@@ -32,6 +32,14 @@ A hosted page may need permission to contact a service on this computer. If the 
 
 ## Exports and automation
 
-The [Studio renderer](../../packages/studio-core/src/render.ts) records the project in real time. Keep the tab visible. If your browser cannot encode one format, try the other available format. For several projects, use [unattended batches](../../apps/runner/README.md#unattended-batches).
+The available codecs determine the file format. The [Studio renderer](../../packages/studio-core/src/render.ts) checks browser capabilities before exporting 720p video.
+
+| Browser capability | Export |
+| --- | --- |
+| Native MP4 recording | MP4 in real time |
+| VP8 frames and Opus audio | WebM with a seek index. The studio draws frames on a 30 fps timeline, so a slow draw cannot skip a cue |
+| WebM recording only | WebM in real time. The studio adds the duration if the recorder leaves it out |
+
+Keep the tab visible while exporting. Preview and export use the same audio mix, captions and layer timing. If the browser can encode VP8 only as lossy WebP, the studio holds unchanged stills until the next visual change or one second, whichever comes first. Larger exports are planned. For several projects, use [unattended batches](../../apps/runner/README.md#unattended-batches).
 
 The [API guide](../api.md) describes the in-tab JavaScript interface, outgoing webhooks and local endpoints. Closing the tab ends browser automation. Check your provider’s history before resubmitting a paid request.
