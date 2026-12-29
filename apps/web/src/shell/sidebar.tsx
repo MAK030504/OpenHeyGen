@@ -32,7 +32,19 @@ export function Sidebar({ page, id, section, settled, open, still, onToggle }: P
   // The button that was pressed goes away with the panel, so the one that undoes it takes the focus.
   const side = useRef<HTMLElement>(null); const pressed = useRef(false);
   const toggle = () => { pressed.current = true; onToggle(); };
-  useEffect(() => { if (pressed.current) side.current?.querySelector<HTMLElement>(':not([inert]) > .sh-toggle')?.focus(); pressed.current = false; }, [open]);
+  useEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    const target = side.current?.querySelector<HTMLElement>(open ? '.sh-panel-head .sh-toggle' : '.sh-unfold .sh-toggle');
+    if (!target) return;
+    target.focus({ preventScroll:true });
+    // When expanding a previously hidden panel Chrome may still be applying its visibility transition.
+    if (document.activeElement === target) return;
+    const next = requestAnimationFrame(() => {
+      if (document.activeElement === document.body || side.current?.contains(document.activeElement)) target.focus({ preventScroll:true });
+    });
+    return () => cancelAnimationFrame(next);
+  }, [open]);
   const button = (label: string) => <button type="button" aria-label={`${label} the ${panel?.title} menu`} className="icon-btn sh-toggle" onClick={toggle}><Fold size={18} strokeWidth={1.6} aria-hidden="true" /></button>;
   return <aside ref={side} className={`sh-side ${panel && open ? 'sh-open' : ''}`}>
     <Rail page={page} section={section?.id} settled={settled} {...panel && { [still ? 'low' : 'unfold']: <div className={`sh-unfold ${still ? 'sh-low' : ''}`} inert={open}>{button('Show')}</div> }} />
