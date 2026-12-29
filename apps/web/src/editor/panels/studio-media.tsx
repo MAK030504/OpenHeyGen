@@ -135,7 +135,7 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
         {edit
           ? 'Local image editing uses your selected checkpoint at no provider charge. The result is fitted to the scene aspect ratio.'
           : 'A paid media provider receives the selected inputs after confirmation. Check your provider dashboard for current rates. Cancelling can still incur charges.'}{' '}
-        {video ? 'Clips play silently for the scene duration.' : ''}
+        {video ? 'Clips start muted. Select a clip to trim it or adjust audio in Media.' : ''}
       </p>
       {task.busy ? (
         <>

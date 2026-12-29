@@ -4,10 +4,14 @@ import { buildTimeline, createPreview, type PreviewHandle, type StudioStore } fr
 
 export interface PlayerSnapshot { /** Seconds from the start of the selected scene. */ time: number; playing: boolean; loading: boolean; /** What you hear in the studio, 0 to 1. The export is not changed. */ volume: number; rate: number }
 
-/** The preview has no volume of its own, so the voices and music it is given are made quieter. */
+/** Preview volume affects every track, without changing the saved mix. */
 const atVolume = (p: Project, v: number): Project => (v === 1 ? p : {
   ...p, music: p.music && { ...p.music, volume: p.music.volume * v },
-  scenes: p.scenes.map((s) => (s.voice || s.audioAssetId ? { ...s, voice: s.voice ? { ...s.voice, volume: s.voice.volume * v } : { providerId: '', voiceId: '', name: '', speed: 1, volume: v } } : s)),
+  scenes: p.scenes.map(s => ({
+    ...s,
+    voice: s.voice ? { ...s.voice, volume: s.voice.volume * v } : s.audioAssetId ? { providerId: '', voiceId: '', name: '', speed: 1, volume: v } : null,
+    elements: s.elements.map(e => e.type === 'image' && e.video ? { ...e, video: { ...e.video, volume: e.video.volume * v } } : e),
+  })),
 });
 
 export class Player {

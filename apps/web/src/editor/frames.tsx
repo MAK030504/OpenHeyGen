@@ -1,6 +1,7 @@
 /** Pictures for drawFrame, and small painted frames for thumbnails. */
 import { FRAME_SIZE, type Avatar, type Project, type Scene } from '@openheygen/contracts';
-import { assetKey, avatarKey, drawFrame, isTakeCurrent, loadBrand, loadFrameFonts, sceneDuration, type FrameImages, type StudioStore } from '@openheygen/studio-core';
+import { assetKey, avatarKey, drawFrame, FrameVideo, layerTiming, visibleLayers, videoAt, isTakeCurrent, loadBrand, loadFrameFonts, sceneDuration, type FrameImages, type StudioStore } from '@openheygen/studio-core';
+import { useApp } from '../services.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 async function decode(store: StudioStore, assetId: string): Promise<HTMLImageElement | null> {
@@ -45,14 +46,53 @@ export function useLiveProject(project: Project): Project {
   return useMemo(() => (project.scenes.some((s) => s.take && known.get(s) === false) ? { ...project, scenes: project.scenes.map((s) => (known.get(s) === false ? { ...s, take: null } : s)) } : project), [project, version]);
 }
 
+// The stored poster is always the first frame. Refresh it from the source when a cut moves.
+export function useVideoFrames(scene: Scene | undefined, at: number, posters: FrameImages, width: number): FrameImages {
+  const {store} = useApp();
+  const [still, set] = useState<{ scene: Scene; at: number; frames: Map<string, HTMLCanvasElement> }>();
+  useEffect(() => {
+    if (!scene || at < 0 || !scene.elements.some(e => e.type === 'image' && e.clipAssetId)) return;
+    let cancelled = false;
+    let current: FrameVideo | undefined;
+    const timer = setTimeout(async () => {
+      const frames = new Map<string, HTMLCanvasElement>();
+      for (const layer of visibleLayers(scene, at)) {
+        if (layer.type !== 'image' || !layer.clipAssetId) continue;
+        try {
+          const asset = await store.assets.get(layer.clipAssetId);
+          if (cancelled) return;
+          if (!asset) continue;
+          const elapsed = at - layerTiming(scene, layer).from * sceneDuration(scene);
+          const {offset} = videoAt(layer.video, elapsed);
+          const video = current = new FrameVideo(asset.blob);
+          if (!await video.seek(offset) || cancelled) continue;
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, width / Math.max(video.el.videoWidth,video.el.videoHeight));
+          canvas.width = Math.max(1, Math.round(video.el.videoWidth * scale));
+          canvas.height = Math.max(1, Math.round(video.el.videoHeight * scale));
+          canvas.getContext('2d')?.drawImage(video.el, 0, 0, canvas.width, canvas.height);
+          frames.set('clip:' + layer.id, canvas);
+        } catch { /* The poster remains available. Export reports missing or damaged assets. */ }
+        finally { current?.destroy(); current = undefined; }
+      }
+      if (!cancelled) set({scene,at,frames});
+    },80);
+    return () => {cancelled = true; clearTimeout(timer); current?.destroy(); current = undefined;};
+  },[scene,at,store,width]);
+  return useMemo(() => still && still.scene===scene && still.at===at
+    ? {get:key=>still.frames.get(key) ?? posters.get(key)} : posters, [scene,at,posters,still]);
+}
+
 /** One painted frame. Decorative: the button around it carries the name. */
 export function Thumb({ project, index, images, width = 160 }: { project: Project; index: number; images: FrameImages; width?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { width: w, height: h } = FRAME_SIZE[project.aspect]; const scene = project.scenes[index];
+  const at = scene ? sceneDuration(scene) / 2 : 0;
+  const frames = useVideoFrames(scene, at, images, width);
   useEffect(() => {
     // Wait for a pause in typing or dragging: every thumbnail is a full repaint.
-    const t = setTimeout(() => { const ctx = ref.current?.getContext('2d'); if (ctx) drawFrame(ctx, project, index, scene ? sceneDuration(scene) / 2 : 0, images); }, 80);
+    const t = setTimeout(() => { const ctx = ref.current?.getContext('2d'); if (ctx) drawFrame(ctx, project, index, at, frames); }, 80);
     return () => clearTimeout(t);
-  }, [scene, project.captions, project.aspect, index, images]);
+  }, [scene, project.captions, project.aspect, index, at, frames]);
   return <canvas ref={ref} className="ed-thumb" width={width} height={Math.round((width * h) / w)} aria-hidden="true" />;
 }
