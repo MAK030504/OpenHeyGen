@@ -1,5 +1,5 @@
 import type { Aspect, VoiceChoice } from '@openheygen/contracts';
-import { estimateSpeechSeconds, type StudioStore } from '@openheygen/studio-core';
+import { estimateSpeechSeconds, hasConsent, type StudioStore } from '@openheygen/studio-core';
 import type { Attachment } from '../common/attachments.tsx';
 import { titleFrom } from '../common/script-text.ts';
 import { panel } from '../common/storyboard.ts';
@@ -8,7 +8,7 @@ import { STYLES, type Brief, type PlanRequest } from './brief.ts';
 import { priorTakes } from './revision.ts';
 import { applyStyle, type Style } from './style.ts';
 
-export type Row = StoryRow & { attachmentId?: string };
+export type Row = StoryRow & { attachmentId?: string; visual?: string; generated?: boolean };
 export interface Storyboard {
   version: 1;
   text: string; title: string; instructions: string; avatarId: string | null; voice: VoiceChoice | null; kitId: string | null;
@@ -26,7 +26,7 @@ export function placePictures(rows: Row[], files: Attachment[]): Row[] {
   let index = 0;
   for (const file of waiting) {
     while (result[index]?.picture) index++;
-    result[index] = { ...result[index] ?? panel(), picture: file.picture, example: undefined, attachmentId: file.id };
+    result[index] = { ...(result[index] ?? panel()), picture: file.picture, generated: false, example: undefined, attachmentId: file.id };
     index++;
   }
   if (result.length > 1000) throw Error('Keep this storyboard under 1,001 scenes. Split longer scripts or remove pictures.');
@@ -61,20 +61,27 @@ export function checkedBoard(input: unknown): Storyboard {
   if (b?.version !== 1 || !text(b.text) || !text(b.title) || !text(b.instructions) || !nullable(b.avatarId) || !nullable(b.kitId)
     || ![null, '16:9', '9:16', '1:1'].includes(b.aspect)
     || ![b.chat, b.localOnly, b.film].every(v => typeof v === 'boolean')
-    || !Number.isFinite(b.choices?.seconds) || !STYLES.some(s => s.id === b.choices.style)
-    || !b.look || typeof b.look !== 'object' || (b.look.clip && (!/^#[a-f0-9]{6}$/i.test(b.look.clip.color) || !Number.isFinite(b.look.clip.seconds)))
+    || !Number.isFinite(b.choices?.seconds) || b.choices.seconds <= 0 || !STYLES.some(s => s.id === b.choices.style)
+    || !b.look || typeof b.look !== 'object' || (b.look.intro !== undefined && !text(b.look.intro))
+    || (b.look.captions !== undefined && !text(b.look.captions))
+    || (b.look.clip && (!/^#[a-f0-9]{6}$/i.test(b.look.clip.color) || !Number.isFinite(b.look.clip.seconds)
+      || !['16:9', '9:16', '1:1'].includes(b.look.clip.aspect) || typeof b.look.clip.moving !== 'boolean'))
     || (b.voice !== null && !(text(b.voice?.providerId) && text(b.voice.voiceId) && text(b.voice.name) && Number.isFinite(b.voice.speed) && Number.isFinite(b.voice.volume)))
     || !Array.isArray(b.messages) || !b.messages.every(text)
     || !Array.isArray(b.rows) || b.rows.length > 1000 || !b.rows.every(r => text(r?.id) && r.id && text(r.text)
       && (r.heading === undefined || text(r.heading)) && (r.attachmentId === undefined || text(r.attachmentId))
+      && (r.visual === undefined || text(r.visual)) && (r.generated === undefined || typeof r.generated === 'boolean')
       && (!r.picture || r.picture instanceof Blob) && (!r.example || !!showcase(r.example)))
     || new Set(b.rows.map(r => r.id)).size !== b.rows.length
     || !Array.isArray(b.files) || !b.files.every(f => text(f?.id) && text(f.name) &&
       ('picture' in f ? f.picture instanceof Blob : Array.isArray(f.scripts) && f.scripts.every(text)))) {
     throw Error('That draft cannot be opened by this version. Choose another draft.');
   }
-  // Earlier saved copies held pictures only in the attachment tray.
-  return b.placed || !b.rows.length ? b : { ...b, placed: true, rows: placePictures(b.rows, b.files) };
+  if (b.placed === true) return b;
+  // In earlier drafts the picture at each tray position was a fallback.
+  // An illustration in that scene already took precedence.
+  const used = b.files.filter(f => 'picture' in f).filter((_, i) => !b.rows[i]?.picture);
+  return { ...b, placed: true, rows: b.rows.length ? placePictures(b.rows, used) : [] };
 }
 
 export function sceneSeconds(row: Row, voice?: VoiceChoice | null) {
@@ -82,8 +89,13 @@ export function sceneSeconds(row: Row, voice?: VoiceChoice | null) {
 }
 
 export async function openBoard(store: StudioStore, board: Storyboard, signal: AbortSignal) {
-  const { rows, avatarId, voice, kitId, aspect, look, film } = checkedBoard(board);
+  const { rows, avatarId, kitId, aspect, look, film } = checkedBoard(board);
   if (!rows.length) throw Error('Draft scenes first.');
+  const avatar = avatarId ? await store.avatars.get(avatarId) : null;
+  if (avatarId && (!avatar || !hasConsent(avatar))) throw Error('Choose a presenter with current permission or clear the unavailable presenter.');
+  if (kitId && !await store.brandKits.get(kitId)) throw Error('The saved brand is missing. Choose another brand or clear it.');
+  const voice = board.voice ?? avatar?.voice ?? null;
+  signal.throwIfAborted();
   for (const [index, row] of rows.entries()) {
     if (row.text.trim()) continue;
     if (avatarId || voice) throw Error('Add words to scene ' + (index + 1) + ' to use a presenter or voice, or clear both.');
@@ -102,5 +114,10 @@ export async function openBoard(store: StudioStore, board: Storyboard, signal: A
       if (!avatarId && !voice) scene.silentDurationSec = sceneSeconds(entry);
     });
     applyStyle(project, look, film);
+    // Keep the opening title and the first scene's heading readable in turn.
+    if (look.intro && rows[0]?.heading?.trim()) {
+      const heading = project.scenes[0]?.elements.find(e => e.name === 'Scene title');
+      if (heading) { heading.from = 0.55; heading.to = 1; }
+    }
   });
 }
