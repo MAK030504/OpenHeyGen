@@ -185,7 +185,7 @@ function Workspace({ state, position }: { state: EditorState; position: Position
   return <EditorContext value={editor}><div className="ed" data-view={view} onClickCapture={(e) => { if ((generator.busy || unsaved) && (e.target as HTMLElement).closest('a[href^="#/"]')) { e.preventDefault(); toast(generator.busy ? BUSY : 'Your latest changes are not saved yet. Save them first, or leave with the arrow at the top.'); } }}>
     <TopBar generator={generator} onGenerate={() => setGenerating(true)} />
     {shared && <Suspense fallback={<Loading label="Opening team controls"/>}><TeamSync busy={generator.busy} /></Suspense>}
-    {snap.conflict ? <ConflictBar /> : null}
+    {unsaved ? <SaveNotice /> : null}
     <nav className="ed-views" aria-label="Studio sections">{([['script', 'Script'], ['canvas', 'Canvas'], ['tools', 'Tools']] as const).map(([v, label]) =>
       <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); if (v === 'tools' && !tool) setPanel({ tool: 'avatar', page: null }); }}>{label}</button>)}</nav>
     <div className={`ed-body ${tool ? 'with-panel' : ''}`}>
@@ -213,13 +213,18 @@ function Tools({ head }: { head: ReactNode }) {
   </aside>;
 }
 
-function ConflictBar() {
+function SaveNotice() {
   const { state, snap, project } = useEditor(); const { store, toast } = useApp(); const { conflict } = snap;
   const attempt = (job: () => Promise<unknown>) => void job().catch((e: unknown) => toast(messageOf(e)));
+  const message = conflict === 'deleted' ? 'This project was deleted somewhere else. Saving is paused.'
+    : conflict === 'newer' ? 'This project was changed in another tab. Saving is paused so nothing gets overwritten.'
+    : 'This browser could not save your latest changes.';
   return <div className="ed-conflict"><Notice tone="warn" icon={<TriangleAlert size={17} />}><div className="ed-row">
-    <p className="ed-grow">{conflict === 'deleted' ? 'This project was deleted somewhere else. Saving is paused.' : 'This project was changed in another tab. Saving is paused so nothing gets overwritten.'}</p>
-    {conflict === 'newer' ? <Button onClick={() => attempt(async () => { if (!await state.loadLatest()) throw new Error('The other version could not be opened. Save yours as a copy instead.'); })}>Load the other version</Button> : null}
-    <Button onClick={() => attempt(() => openNew(store, duplicateProject(project)))}>Save mine as a copy</Button>
-    <Button onClick={() => attempt(() => state.keepMine())}>{conflict === 'deleted' ? 'Keep this project' : 'Replace it with mine'}</Button>
+    <p className="ed-grow">{message}</p>
+    {conflict ? <>
+      {conflict === 'newer' ? <Button onClick={() => attempt(async () => { if (!await state.loadLatest()) throw new Error('The other version could not be opened. Save yours as a copy instead.'); })}>Load the other version</Button> : null}
+      <Button onClick={() => attempt(() => openNew(store, duplicateProject(project)))}>Save mine as a copy</Button>
+      <Button onClick={() => attempt(() => state.keepMine())}>{conflict === 'deleted' ? 'Keep this project' : 'Replace it with mine'}</Button>
+    </> : <Button onClick={() => void state.flush()}>Save again</Button>}
   </div></Notice></div>;
 }

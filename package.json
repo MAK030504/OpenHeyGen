@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "test:browser:all": "playwright test --browser=all --workers=1",
     "render": "node scripts/render-studio.mjs",
     "render:batch": "node scripts/render-batch.mjs",
     "test:runner": "npm test -w @openheygen/runner",

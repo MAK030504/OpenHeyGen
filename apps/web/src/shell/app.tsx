@@ -49,6 +49,8 @@ function Layout({ page, id }: { page: string; id: string | null }) {
   const [importing, setImporting] = useState(false);
   const main = useRef<HTMLElement>(null);
   const previous = useRef(page);
+  // The drawer belongs to the narrow layout only.
+  useEffect(() => { setDrawer(false); }, [narrow]);
   useEffect(() => {
     if (previous.current === page) return;
     previous.current = page; setCreating(null);

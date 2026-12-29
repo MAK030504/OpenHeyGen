@@ -70,5 +70,11 @@ If a control has an entry in `apps/web/src/stubs/`, replace the placeholder with
 - For a UI change, check keyboard access, narrow screens and both themes. For editor changes, try undo, save, reopen and export. Use only media you have permission to share.
 - For a new bundled dependency, review the [import rules](scripts/check-boundaries.mjs), update [notices.mjs](scripts/notices.mjs) and run `npm run notices`.
 - Run `npm run check` for types, boundaries, generated files, unit and runner tests, and the web build. For changes in `runtime/`, also run `npm test --prefix runtime` after installing its dependencies. Mention any checks you could not run.
+- For media, storage or timing changes, also run the browser tests in Chromium, Firefox and WebKit. The browsers run one at a time so they do not compete for the video encoder:
+
+  ```sh
+  npx playwright install --with-deps chromium firefox webkit
+  npm run test:browser:all
+  ```
 
 OpenHeyGen uses the [Apache 2.0 licence](LICENSE). Keep third-party licences with their code and include attribution for models, fonts and artwork.

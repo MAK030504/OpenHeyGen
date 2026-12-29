@@ -55,7 +55,7 @@ If a key works in **Test connection** but generation fails, check the account's 
 
 ## Export stopped or MP4 is unavailable
 
-Keep the studio tab visible and the computer awake. Studio records in real time and pauses while the tab is hidden. Complete any scenes that need fixing. If the browser cannot encode MP4, use WebM. If it has no storage space for a copy, select **Download** as soon as the result appears.
+Keep the studio tab visible and the computer awake. WebM can be encoded frame by frame where the browser supports it; other formats record in real time and pause while the tab is hidden. Complete any scenes that need fixing. If the browser cannot encode MP4, use WebM. If it has no storage space for a copy, select **Download** as soon as the result appears.
 
 ## What still needs verification
 
