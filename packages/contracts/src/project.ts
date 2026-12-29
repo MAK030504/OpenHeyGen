@@ -76,6 +76,7 @@ export interface SceneAction { label: string; target: string; question?: string;
 export interface SceneQuiz { question: string; answers: { label: string; correct: boolean }[]; explanation: string }
 export interface Scene {
   compositions?: {id:string;name:string;html:string}[];
+  interactionStyle?: { accent: string; font: 'system-ui' | 'serif' | 'monospace'; position: 'bottom' | 'right' | 'below' };
   interactions?: SceneAction[];
   quiz?: SceneQuiz;
   waitForClick?: boolean;
@@ -123,6 +124,7 @@ export function readNotes(raw: unknown, sceneIds: ReadonlySet<string>): SceneNot
   return notes;
 }
 export interface Project {
+  course?: { version:'1.2' | '2004'; threshold:number; hosted:boolean; address:string };
   motionPresets?: { name: string; effects: LayerEffects }[];
   template?: boolean;
   schemaVersion: typeof PROJECT_SCHEMA_VERSION;
