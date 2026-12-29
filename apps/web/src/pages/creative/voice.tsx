@@ -20,7 +20,7 @@ import { VoiceDialog } from '../voices/dialog.tsx'
 import { PlayVoice } from '../voices/sample.tsx'
 import { money } from '../common/format.ts'
 import { readDocument, writeDraft } from '../common/draft-text.ts'
-import { voiceChoice } from '../common/sources.tsx'
+import { SetupNotice, voiceChoice } from '../common/sources.tsx'
 import { progressText, useTask } from '../common/use-task.ts'
 import { CloudUp, Slant } from '../../shell/icons.tsx'
 
@@ -42,7 +42,7 @@ function initial() {
       [0, 1, 2].includes(v.delivery)
     )
       return { ...USUAL, ...v } as typeof USUAL
-  } catch {}
+  } catch { return USUAL }
   return USUAL
 }
 async function videoLength(file: File) {
@@ -240,13 +240,14 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
         </button>
         <button
           className="cr-go"
-          disabled={!text.trim() && !task.busy}
+          disabled={(!current?.voice || !text.trim()) && !task.busy}
           onClick={task.busy ? task.cancel : () => void generate()}
         >
           {task.busy ? 'Cancel' : 'Generate'}
         </button>
       </div>
-      {current?.manifest.location === 'browser' && <p className="small muted">{current.manifest.dataSent}</p>}
+      <SetupNotice stage="voice" purpose="Making narration"/>
+      {current && <p className="small muted">{current.manifest.dataSent} {current.manifest.location==='remote' && 'Your account may be charged.'}</p>}
       {task.busy && <p role="status">{task.progress?.note || 'Preparing narration…'}</p>}
       {task.error ? <p role="alert">{task.error}</p> : null}
       {task.warning && <p role="alert">{task.warning}</p>}
@@ -362,7 +363,7 @@ function VoiceSettings({ set, change }: { set: typeof USUAL; change: (x: typeof 
   const app = useApp(),
     way = set.delivery,
     setWay = (delivery: number) => change({ ...set, delivery })
-  const same = part === 'Settings' ? set.speed === 1 && set.volume === 1 : !way
+  const same = set.speed === 1 && set.volume === 1
   return (
     <div className="cr-more">
       <Switch

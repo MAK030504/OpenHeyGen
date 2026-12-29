@@ -1,10 +1,11 @@
 /** The Music tab. Auto asks one thing at a time, Pro shows a control desk. */
 import { ArrowRight, SlidersHorizontal, WandSparkles } from 'lucide-react'
-import { runScore } from '../../lib/media.ts'
-import { useAssetUrl, useCollection } from '../../services.tsx'
+import { isPaired, runScore } from '../../lib/media.ts'
+import { useAssetState, useCollection } from '../../services.tsx'
 export function SavedScores() {
   const assets = useCollection('assets')
-  const scores = assets?.filter((a) => a.kind === 'audio' && a.name.startsWith('Score · ')) ?? []
+  const scores = assets?.filter((a) => a.kind === 'audio' && (a.creative?.kind==='music' ||
+    (!a.creative && !a.consent && !a.sound && a.blob.type==='audio/mpeg' && a.name.startsWith('Score · ')))) ?? []
   return (
     <section className="cr-made">
       <h2>Generated music</h2>
@@ -17,7 +18,8 @@ export function SavedScores() {
   )
 }
 function Score({ id, name }: { id: string; name: string }) {
-  const url = useAssetUrl(id)
+  const {url, error} = useAssetState(id)
+  if (error) return <p role="alert">Could not open {name}. Reload to check your saved files.</p>
   return url ? (
     <div className="pg-row">
       <audio controls src={url} />
@@ -48,6 +50,8 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
     app = useApp()
   const [mode, setMode] = useKept<'Auto' | 'Pro'>('music.mode', 'Auto')
   const pro = mode === 'Pro'
+  const paired = isPaired()
+  const writer = app.bound('script')
   const hint = 'Soft rain on a tin roof and a slow piano'
   const [tempo, setTempo] = useKept<number | null>('music.tempo', null)
   const [energy, setEnergy] = useKept('music.energy', 0)
@@ -57,7 +61,7 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
   const [step, advance] = useKept('score.step', 1),
     [lyrics, edit] = useKept('score.lyrics', '')
   const generate = () =>
-    task.run(async ({ signal }) => {
+    task.run(async ({ signal, onProgress }) => {
       if (sung && !lyrics.trim()) throw Error('Add your own lyrics or turn vocals off.')
       if (
         !confirm(
@@ -75,9 +79,10 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
       const blob = await runScore(
         { prompt, lyrics: sung ? lyrics : '', tempo, seconds: 60 * (1 + length), original: true },
         signal,
+        note => onProgress({phase:'running',note}),
       )
       signal.throwIfAborted()
-      await app.store.addAsset({ kind: 'audio', blob, name: 'Score · ' + text.trim().slice(0, 48) })
+      await app.store.addAsset({ kind: 'audio', blob, name: 'Score · ' + text.trim().slice(0, 48), creative:{kind:'music'} })
       app.toast('Saved to Media')
     })
   const flip = (k: string) => setOn((all) => (all.includes(k) ? all.filter((x) => x !== k) : [...all, k]))
@@ -127,6 +132,7 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
       )}
       <textarea
         id={id}
+        maxLength={2000}
         aria-label="Prompt"
         placeholder={hint}
         value={text}
@@ -223,26 +229,28 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
       {pro || step === 3 ? (
         <>
           <p className="small muted">
-            ACE-Step · local API on port 8001. Stopping the wait leaves the local job running.
+            Start <a href="https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md" target="_blank" rel="noreferrer">ACE-Step</a> on your computer before generating. Stopping the wait leaves the local job running.
+            {!paired && <> <a href="#/settings?stage=image&advanced=1">Connect this computer</a> to generate music.</>}
           </p>
+          {task.busy && <p role="status">{task.progress?.note ?? 'Preparing your request…'}</p>}
           <div className="cr-tools">
-            <button
+            {sung && (writer?.adapter.script ? <button
               className="cr-tool"
               disabled={!sung || !text.trim() || task.busy}
               onClick={() =>
-                void task.run(async ({ signal }) => {
-                  const draft = await writeDraft(app, 'Write original lyrics only, no music. ' + text, signal)
+                void task.run(async ({ signal, onProgress }) => {
+                  const draft = await writeDraft(app, 'Write original lyrics only, no music. ' + text, signal, undefined, onProgress)
                   if (draft) edit(draft)
                 })
               }
             >
               <WandSparkles size={14} />
               Write lyrics
-            </button>
+            </button> : <a href="#/settings?stage=script">Set up a writer for lyrics</a>)}
             {task.error ? <p role="alert">{task.error}</p> : null}
             <button
               className="cr-go"
-              disabled={!text.trim() && !task.busy}
+              disabled={(!paired || !text.trim()) && !task.busy}
               onClick={task.busy ? task.cancel : () => void generate()}
             >
               {task.busy ? 'Stop waiting' : 'Generate'}

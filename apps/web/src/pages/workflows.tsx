@@ -2,7 +2,7 @@ import { Button, IconButton, Notice, Slider } from '@openheygen/ui-theme';
 import { ArrowDown, ArrowUp, Check, Copy, Download, Plus, Play, Square, Trash2, Workflow } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AppPage } from '../modules/frame.tsx';
-import { useApp, useAssetUrl } from '../services.tsx';
+import { useApp, useAssetState, useProjects } from '../services.tsx';
 import { removeUnusedAssets } from './common/projects.ts';
 import {
   addStep, createPlan, forgetPlan, problem, readPlan, replaceSteps, savedPlans, sources, starters, tools, writePlan,
@@ -22,13 +22,15 @@ function initialPlan() {
   return createPlan(first.name,first.kinds);
 }
 function Preview({step,result}:{step:Step; result:Result}) {
-  const url=useAssetUrl(result.assetId);
+  const {url,error}=useAssetState(result.assetId);
+  const projects=useProjects();
   const type=tools[step.kind].output;
-  if(!url) return <p>Loading the saved file. If it was deleted, run again.</p>;
+  if(error || !result.assetId) return <Notice tone="warn">{error==='unavailable'?'Could not read the saved file. Reload and try again.':'The saved file is missing. Run the workflow again to replace it.'}</Notice>;
+  if(!url) return <p>Loading the saved file…</p>;
   return <div className="wf-output">
     {type==='video'?<video controls playsInline src={url}/>:type==='audio'?<audio controls src={url}/>:<img className={step.kind==='pixel'?'wf-pixel':''} alt={result.name} src={url}/>}
     <a href={url} download={result.name}><Download size={16}/>Download {type}</a>
-    {result.projectId?<a href={'#/studio/'+result.projectId}>Edit in Studio</a>:null}
+    {result.projectId && projects?.some(p=>p.id===result.projectId)?<a href={'#/studio/'+result.projectId}>Edit in Studio</a>:null}
   </div>;
 }
 
