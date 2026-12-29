@@ -150,13 +150,21 @@ export interface Asset { id: string; kind: AssetKind; name: string; blob: Blob; 
   ownerId?: string;
 }
 /** Nobody's face or recorded voice can be used without one of these. */
-export interface Consent { basis: 'self' | 'permission' | 'synthetic'; attestedAt: number; note?: string }
+export interface Consent { basis: 'self' | 'permission' | 'synthetic'; attestedAt: number; note?: string;
+  expiresAt?: number;
+  derivatives?: boolean;
+  sharing?: boolean;
+  mediaDigest?: string;
+  proofDigest?: string;
+  derivedFrom?: string;
+}
 export interface Avatar { illustration?: string; starterId?: string; identityId?: string; voice?: VoiceChoice | null; voiceDescription?: string; id: string; name: string; photoAssetId: string; consent: Consent; createdAt: number }
 export type FontRole='Body'|'Title'|'Label';
 export interface BrandFont {id:string;name:string;file?:Blob}
 export interface BrandMotion {id:string;kind:'Opening'|'Ending'|'Lower third';title:string;subtitle:string;enter:Animation;exit:Animation;ms:number}
 export interface BrandKit { fonts?:Partial<Record<FontRole,BrandFont>>;motions?:BrandMotion[]; assetIds?: string[]; logoAssetIds?:string[]; id: string; name: string; colors: string[]; logoAssetId: string | null; createdAt: number }
 export interface ExportedVideo {
+  permissions?: { avatars: string[]; recordings: string[] };
   /** Saved with the render, so later script edits never change this version's words. */
   subtitles?: { srt: string; vtt: string; /** Keep the optional text track clear of burned-in subtitles. */ linePercent?: number };
   id: string; projectId: string; title: string; assetId: string; mimeType: string; durationSec: number; createdAt: number }

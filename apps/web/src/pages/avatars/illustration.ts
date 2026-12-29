@@ -1,3 +1,4 @@
+import { hasConsent } from '@openheygen/studio-core';
 import { createAvatar } from '@dicebear/core';
 import * as avataaars from '@dicebear/avataaars';
 import type { Avatar } from '@openheygen/contracts';
@@ -37,7 +38,7 @@ export async function saveIllustration(store: StudioStore, name: string, signal:
   if (!people.includes(name)) throw Error('Choose an illustrated presenter.');
   const standard = 'illustrated-' + name;
   const prior = await store.avatars.get(standard);
-  if (prior && !prior.consent.attestedAt) throw Error('Review permission for this saved portrait in Portrait permissions first.');
+  if (prior && !hasConsent(prior)) throw Error('Review permission for this saved portrait in Portrait permissions first.');
   if (prior?.consent.basis === 'synthetic') {
     return prior.id;
   }
