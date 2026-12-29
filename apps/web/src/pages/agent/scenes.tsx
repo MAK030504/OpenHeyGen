@@ -1,11 +1,10 @@
-import type { VoiceChoice } from '@openheygen/contracts';
 import { Button, IconButton, MenuItem, Modal, Popover } from '@openheygen/ui-theme';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { images, useFile, useUrl } from '../../modules/common/files.tsx';
 import { movePanel, splitPanel } from '../common/storyboard.ts';
 import { showcase } from '../landing/showcase.ts';
-import { sceneSeconds, type Row, type Storyboard } from './board.ts';
+import type { Row, Storyboard } from './board.ts';
 
 export function Picture({ row }: { row: Row }) {
   const url = useUrl(row.picture);
@@ -15,7 +14,7 @@ export function Picture({ row }: { row: Row }) {
 
 interface Props {
   board: Storyboard;
-  voice: VoiceChoice | null;
+  lengths: number[];
   change: (rows: Row[], focus?: string, field?: string) => void;
   fail: (message: string) => void;
   picture: (row: Row, file: Blob) => void;
@@ -23,7 +22,7 @@ interface Props {
   rewrite?: (row: Row, request: string) => void;
 }
 
-export function Scenes({ board, voice, change, fail, picture, illustrate, rewrite }: Props) {
+export function Scenes({ board, lengths, change, fail, picture, illustrate, rewrite }: Props) {
   const { rows } = board;
   const library = useFile(images);
   const picking = useRef('');
@@ -49,7 +48,7 @@ export function Scenes({ board, voice, change, fail, picture, illustrate, rewrit
     {library.input}
     <ol>{rows.map((r, i) => <li key={r.id}>
       <div>
-        <b>Scene {i + 1} <small>· {sceneSeconds(r, voice)}s</small></b>
+        <b>Scene {i + 1} <small>· {lengths[i]}s</small></b>
         <Popover menu label={`Actions for scene ${i + 1}`} className="btn btn-quiet" trigger="•••">
           {close => <>
             <MenuItem onClick={() => { close(); split(r, i); }}>Split at cursor</MenuItem>

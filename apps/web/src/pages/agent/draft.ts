@@ -35,8 +35,8 @@ export function useBoardDraft(busy: boolean, fail: (message: string) => void) {
   });
   const [start] = useState(() => {
     const given = waitingBrief();
-    if (given) return { board: fromBrief(given), missingMedia: false };
-    return tab.draft === empty ? legacyDraft() : tab.draft;
+    if (given) return { board: fromBrief(given), missingMedia: false, arrivedWithScenes: !!given.scripts };
+    return { ...(tab.draft === empty ? legacyDraft() : tab.draft), arrivedWithScenes: false };
   });
   useEffect(forgetBrief, []);
   const edits = useRevisions(start.board);
@@ -72,5 +72,5 @@ export function useBoardDraft(busy: boolean, fail: (message: string) => void) {
     });
   }, [board, warning]);
 
-  return { board, files, edits, warning, clearWarning: () => warn(false), clear: tab.clear };
+  return { board, files, edits, warning, arrivedWithScenes: start.arrivedWithScenes, clearWarning: () => warn(false), clear: tab.clear };
 }

@@ -1,10 +1,11 @@
-import type { Aspect, VoiceChoice } from '@openheygen/contracts';
+import type { Aspect, Project, VoiceChoice } from '@openheygen/contracts';
 import { estimateSpeechSeconds, hasConsent, type StudioStore } from '@openheygen/studio-core';
 import type { Attachment } from '../common/attachments.tsx';
+import { readable } from '../brand/styles.ts';
 import { titleFrom } from '../common/script-text.ts';
 import { panel } from '../common/storyboard.ts';
 import { exampleRows, openStoryboard, showcase, type StoryRow } from '../landing/showcase.ts';
-import { STYLES, type Brief, type PlanRequest } from './brief.ts';
+import { LENGTHS, STYLES, type Brief, type PlanRequest } from './brief.ts';
 import { priorTakes } from './revision.ts';
 import { applyStyle, type Style } from './style.ts';
 
@@ -13,6 +14,7 @@ export interface Storyboard {
   version: 1;
   text: string; title: string; instructions: string; avatarId: string | null; voice: VoiceChoice | null; kitId: string | null;
   aspect: Aspect | null; choices: Omit<PlanRequest, 'text'>; localOnly: boolean;
+  silentSeconds?: number;
   chat: boolean; messages: string[]; look: Style; film: boolean;
   rows: Row[]; files: Attachment[]; placed: true;
 }
@@ -45,12 +47,15 @@ export function withFiles(board: Storyboard, files: Attachment[]): Storyboard {
 export function fromBrief(brief?: Brief | null): Storyboard {
   const sample = showcase(brief?.showcase);
   const files = brief?.files ?? [];
+  const scripts = brief?.scripts;
   return {
-    version: 1, placed: true, text: brief?.text ?? '', title: sample?.label ?? '', instructions: '',
+    version: 1, placed: true, text: brief?.text ?? '', instructions: '',
+    title: sample?.label ?? (scripts ? titleFrom(scripts[0] || files[0]?.name || '') : ''),
+    silentSeconds: brief?.silentSeconds,
     avatarId: brief?.avatarId ?? null, voice: brief?.voice ?? null, kitId: brief?.brandKitId ?? null,
     aspect: brief?.aspect ?? sample?.aspect ?? null, choices: { style: 'explainer', seconds: brief?.seconds ?? 60 },
     localOnly: brief?.localOnly ?? false, chat: false, messages: [], look: { clip: brief?.reference }, film: false,
-    rows: sample ? placePictures(exampleRows(sample), files) : [], files,
+    rows: sample ? placePictures(exampleRows(sample), files) : scripts ? placePictures(scripts.map(panel), files) : [], files,
   };
 }
 
@@ -61,6 +66,7 @@ export function checkedBoard(input: unknown): Storyboard {
   if (b?.version !== 1 || !text(b.text) || !text(b.title) || !text(b.instructions) || !nullable(b.avatarId) || !nullable(b.kitId)
     || ![null, '16:9', '9:16', '1:1'].includes(b.aspect)
     || ![b.chat, b.localOnly, b.film].every(v => typeof v === 'boolean')
+    || (b.silentSeconds !== undefined && ![0, ...LENGTHS].includes(b.silentSeconds))
     || !Number.isFinite(b.choices?.seconds) || b.choices.seconds <= 0 || !STYLES.some(s => s.id === b.choices.style)
     || !b.look || typeof b.look !== 'object' || (b.look.intro !== undefined && !text(b.look.intro))
     || (b.look.captions !== undefined && !text(b.look.captions))
@@ -88,12 +94,32 @@ export function sceneSeconds(row: Row, voice?: VoiceChoice | null) {
   return Math.min(3600, Math.ceil(Math.max(2, estimateSpeechSeconds(row.text, voice?.speed))));
 }
 
-export async function openBoard(store: StudioStore, board: Storyboard, signal: AbortSignal) {
+/** Give every silent scene one second, then share the remaining time by script length.
+ * Round boundaries so the displayed times and Studio timeline agree after any edit. */
+export function sceneLengths(board: Storyboard, voice?: VoiceChoice | null) {
+  const lengths = board.rows.map(row => sceneSeconds(row, voice));
+  if (!board.silentSeconds || voice || board.avatarId) return lengths;
+  const total = lengths.reduce((sum, weight) => sum + weight, 0);
+  const spare = Math.max(0, board.silentSeconds - lengths.length) * 10;
+  let used = 0;
+  let previous = 0;
+  return lengths.map(weight => {
+    used += weight;
+    const end = Math.round(spare * used / total);
+    const length = (10 + end - previous) / 10;
+    previous = end;
+    return length;
+  });
+}
+
+export async function openBoard(store: StudioStore, board: Storyboard, signal: AbortSignal,
+  preview?: (store: StudioStore, project: Project) => Promise<void>) {
   const { rows, avatarId, kitId, aspect, look, film } = checkedBoard(board);
   if (!rows.length) throw Error('Draft scenes first.');
   const avatar = avatarId ? await store.avatars.get(avatarId) : null;
   if (avatarId && (!avatar || !hasConsent(avatar))) throw Error('Choose a presenter with current permission or clear the unavailable presenter.');
-  if (kitId && !await store.brandKits.get(kitId)) throw Error('The saved brand is missing. Choose another brand or clear it.');
+  const kit = kitId ? await store.brandKits.get(kitId) : null;
+  if (kitId && !kit) throw Error('The saved brand is missing. Choose another brand or clear it.');
   const voice = board.voice ?? avatar?.voice ?? null;
   signal.throwIfAborted();
   for (const [index, row] of rows.entries()) {
@@ -102,6 +128,7 @@ export async function openBoard(store: StudioStore, board: Storyboard, signal: A
     if (!row.picture && !row.example && !row.heading?.trim()) throw Error('Add words or a picture to scene ' + (index + 1) + ', or remove it.');
   }
   const takes = await priorTakes(store, rows, avatarId, voice, signal);
+  const lengths = sceneLengths(board, voice);
   signal.throwIfAborted();
   await openStoryboard(store, {
     title: board.title.trim() || titleFrom(rows[0]?.text || rows[0]?.heading || board.files[0]?.name || ''),
@@ -111,13 +138,25 @@ export async function openBoard(store: StudioStore, board: Storyboard, signal: A
       const entry = rows[index]!;
       scene.id = entry.id;
       scene.take = takes.get(entry.id) ?? null;
-      if (!avatarId && !voice) scene.silentDurationSec = sceneSeconds(entry);
+      if (!avatarId && !voice) scene.silentDurationSec = lengths[index]!;
+      const color = kit?.colors[0];
+      if (color) {
+        if (scene.background.kind === 'color') scene.background.color = color;
+        for (const item of scene.elements) if (item.type === 'text') {
+          item.background = color;
+          item.color = kit?.colors[1] ?? readable(color);
+        }
+      }
+      if (kit?.logoAssetId) scene.elements.push({
+        type: 'image', name: 'Brand logo', id: crypto.randomUUID(), assetId: kit.logoAssetId,
+        x: .86, y: .012, w: .12, h: .085, from: 0, to: 1,
+      });
     });
     applyStyle(project, look, film);
     // Keep the opening title and the first scene's heading readable in turn.
     if (look.intro && rows[0]?.heading?.trim()) {
       const heading = project.scenes[0]?.elements.find(e => e.name === 'Scene title');
-      if (heading) { heading.from = 0.55; heading.to = 1; }
+      if (heading) { heading.from = look.intro === 'Slow reveal' ? 0.8 : 0.55; heading.to = 1; }
     }
-  });
+  }, preview);
 }
