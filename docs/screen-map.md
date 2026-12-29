@@ -10,11 +10,11 @@ Use this alongside the product plan. The layouts in the diagrams are proposed ar
 
 ## Public comparison on 29 December 2026
 
-Chrome compared the live public pages and a production build at 1440 × 860 and 390 × 860. Remote video streams were blocked during the layout pass. The [55 local routes and screen states](local-screen-check.md) and [creator checks](creator-workflows.md) record separate visual and interaction coverage. All 519 automated checks passed, including 17 Playwright tests in Chrome.
+Chrome compared the live public pages and a production build at 1440 × 860 and 390 × 860. Remote video streams were blocked during the layout pass. The [55 local routes and screen states](local-screen-check.md) and [creator checks](creator-workflows.md) record separate visual and interaction coverage. All 530 automated checks passed, including 19 Playwright tests in Chrome.
 
 | Public page | Local route | Observed difference and local behavior |
 | --- | --- | --- |
-| [Homepage](https://www.heygen.com/) | `#/` | The heading starts around y=210 on desktop. The mobile gallery precedes the composer. The local gallery has eight project starters using five original pictures. The menus open Studio, tools, agent setup and permission controls. Local providers replace the commercial model catalog. |
+| [Homepage](https://www.heygen.com/) | `#/` | The heading starts around y=210 on desktop. The mobile gallery precedes the composer and shows neighboring slides. A soft diagonal gradient runs behind the translucent composer. Each of eight starters has three scripted scenes and editable titles, using five original pictures. Local examples use still images. The menus open Studio, tools, agent setup and permission controls. Local providers replace the commercial model catalog. |
 | [AI Studio](https://www.heygen.com/ai-studio) | `#/platform/ai-studio` | Editable sample narration, scene previews and an independent Studio copy. The mobile script stacks above the canvas. |
 | [Video Agent](https://www.heygen.com/video-agent) | `#/platform/video-agent` | Two-column desktop form and stacked mobile form. Empty input uses the visible example. Counts reflect the current browser profile. |
 | [Avatars](https://www.heygen.com/avatars) | `#/platform/avatars` | The ribbon and mobile heading follow the public hierarchy. The local catalog offers selectable illustrations and consented uploads. |

@@ -261,8 +261,14 @@ test('withdrawing permission blocks new scenes with the selected portrait while 
  expect((await saved()).scenes[0]?.avatarId).toBe('p');
 });
 test('the vertical showcase starts the agent with its own frame size',async()=>{
+ const load=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(new Blob(['example'],{type:'image/jpeg'})));
  await open('#/');await press('One quick tip');await press('Plan my video');
  expect((await one<HTMLTextAreaElement>('.ag-card textarea')).value).toContain('plastic waste');
  await press('Generate video');await press('Open in the studio');
- expect((await saved()).aspect).toBe('9:16');
+ const project=await saved();
+ expect(project.aspect).toBe('9:16');
+ expect(project.scenes).toHaveLength(3);
+ expect(project.scenes[0]?.script).toContain('plastic waste');
+ expect(project.scenes[0]?.background.kind).toBe('image');
+ expect(load.mock.calls.filter(([url])=>url==='./showcase/hero-ocean.jpg')).toHaveLength(1);
 });

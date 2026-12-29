@@ -3,7 +3,7 @@ import type { Aspect, VoiceChoice } from '@openheygen/contracts';
 import { estimateSpeechSeconds, hasConsent } from '@openheygen/studio-core';
 import { Button, IconButton, Notice, MenuItem, Popover } from '@openheygen/ui-theme';
 import { ArrowDown, ArrowRight, ArrowUp, Expand, Plus, Shrink, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppPage } from '../modules/frame.tsx';
 import { useApp, useCollection } from '../services.tsx';
 import { Glow } from '../shell/glow.tsx';
@@ -16,15 +16,15 @@ import { Rows } from './agent/rows.tsx';
 import { applyStyle, type Style } from './agent/style.ts';
 import { cleanPicture } from './common/photo.ts';
 import { money, plural } from './common/format.ts';
-import { useAttachments,openWithFiles } from './common/attachments.tsx';
+import { useAttachments } from './common/attachments.tsx';
+import { exampleRows, openStoryboard, showcase, type StoryRow as Row } from './landing/showcase.ts';
 import { readLink } from './agent/reference.ts';
 import { titleFrom } from './common/script-text.ts';
 import { DataNote } from './common/sources.tsx';
 import { progressText, useTask } from './common/use-task.ts';
 import './agent/agent.css';
 
-const emptyBoard={text:'',title:'',aspect:'',localOnly:false,avatar:'',seconds:60,scenes:[] as {id:string;text:string}[],missingMedia:false};
-interface Row { id: string; text: string; picture?: Blob }
+const emptyBoard={text:'',title:'',aspect:'',localOnly:false,avatar:'',seconds:60,scenes:[] as Omit<Row,'picture'>[],missingMedia:false};
 function Preview({picture}:{picture:Blob}) {
   const [src,set] = useState<string>();
   useEffect(() => { const url=URL.createObjectURL(picture);set(url);return ()=>URL.revokeObjectURL(url); },[picture]);
@@ -36,9 +36,16 @@ export default function VideoAgent() {
   const app = useApp(); const { store } = app; const task = useTask();
   const avatars = useCollection('avatars')?.filter(hasConsent) ?? []; const kits = useCollection('brandKits') ?? [];
   const [given] = useState(waitingBrief); useEffect(forgetBrief, []);
+  const [incoming] = useState(() => {
+    const sample = showcase(given?.showcase);
+    return sample ? {title:sample.label, scenes:exampleRows(sample)} : {};
+  });
   const {draft,patch:saveBoard,clear:clearBoard}=useTabDraft('agent-plan',emptyBoard,d=>
-    ['','16:9','9:16','1:1'].includes(d.aspect)&&d.text.length<=20000&&d.scenes.length<=1000&&d.scenes.every(r=>r&&typeof r.id==='string'&&typeof r.text==='string'),
-    given?{text:given.text,aspect:given.aspect??'',localOnly:given.localOnly??false,avatar:given.avatarId??'',seconds:given.seconds??60}:undefined);
+    ['','16:9','9:16','1:1'].includes(d.aspect)&&d.text.length<=20000&&d.scenes.length<=1000&&d.scenes.every(r=>r&&typeof r.id==='string'&&typeof r.text==='string'&&
+      (r.heading===undefined||(typeof r.heading==='string'&&r.heading.length<=100))&&
+      (r.example===undefined||!!showcase(r.example))&&!('picture' in r)),
+    given?{...incoming,text:given.text,aspect:given.aspect??'',localOnly:given.localOnly??false,avatar:given.avatarId??'',seconds:given.seconds??60}:undefined);
+  const [sample] = useState(() => showcase(given?.showcase ?? draft.scenes.find(r => r.example)?.example));
   const [localOnly, setLocalOnly] = useState(draft.localOnly);
   const configured = app.bound('script'); const source = localOnly ? null : configured;
   const writes = Boolean(source?.adapter.script);
@@ -69,9 +76,9 @@ export default function VideoAgent() {
 
   const files=useAttachments(task.busy,()=>setPlan(null),'Documents join the brief. Images stay in this browser.', given?.files);
   const [restoreWarning]=useState(!given&&draft.missingMedia);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     saveBoard({text,title,aspect:aspect??'',avatar:avatarId??'',seconds:choices.seconds,localOnly,
-      scenes:plan?.map(({id,text})=>({id,text}))??[],missingMedia:files.attached||!!plan?.some(r=>r.picture)});
+      scenes:plan?.map(({id,text,heading,example})=>({id,text,heading,example}))??[],missingMedia:files.attached||!!plan?.some(r=>r.picture)});
   },[text,title,aspect,avatarId,choices.seconds,localOnly,plan,files.attached]);
   const link=()=>{const address=prompt('HTTPS address of a public TXT or Markdown document you can use. Your browser will request this file directly.');if(address)void task.run(async({signal})=>files.add([await readLink(address,signal)]))};
   const brief=[text,...files.files.flatMap(f=>'scripts'in f?f.scripts:[])].join('\n\n').trim();
@@ -102,6 +109,12 @@ export default function VideoAgent() {
       ].join('\n') : history[0] ?? brief;
     }
     if (request.length>20000) throw Error('Shorten your brief or start a new chat. The limit is 20,000 characters.');
+    if (sample && !writes && !files.attached && request===sample.prompt) {
+      setTitle(sample.label);
+      change(exampleRows(sample), 'ag-plan');
+      if (chat) { messages([...history,input,'The example storyboard is ready to edit.']); setText(''); }
+      return;
+    }
     if (!writerPermission()) return;
     const scenes = await planScenes({ text:request, ...choices }, source, ctx);
     if (!ctx.signal.aborted) {
@@ -132,18 +145,17 @@ export default function VideoAgent() {
         (look.clip ? 'Palette near '+look.clip.color+'. ' : '') + r.text;
       const result = await image.create({prompt,aspect:aspect ?? '16:9'},{credentials:provider.credentials,signal});
       const picture = await cleanPicture(result.image); signal.throwIfAborted();
-      setPlan(current=>current?.map(item=>item.id===r.id?{...item,picture}:item) ?? null);
+      setPlan(current=>current?.map(item=>item.id===r.id?{...item,picture,example:undefined}:item) ?? null);
     }
   });
   const open = () => task.run(async ({signal}) => {
     const rows = (plan ?? []).filter(r=>r.text.trim());
     const scripts = rows.map(r=>r.text.trim());
-    const pictures = files.files.filter(f=>'picture' in f);
-    const backgrounds = rows.flatMap((r,sceneIndex) => r.picture ?
-      [{id:r.id,name:'Scene ' + (sceneIndex+1),picture:r.picture,sceneIndex}] :
-      pictures[sceneIndex] ? [{...pictures[sceneIndex]!,sceneIndex}] : []);
     if (!scripts.length) throw new Error('Write something in at least one scene first.');
-    await openWithFiles(store, { title: title.trim() || titleFrom(scripts[0]!), aspect: aspect ?? '16:9', avatarId: avatar?.id ?? null, voice:voice??avatar?.voice, scripts, brandKitId: kit?.id ?? null },[...backgrounds,...pictures.slice(rows.length).map((p,i)=>({...p,sceneIndex:rows.length+i}))],signal,project=>applyStyle(project,look,film));
+    await openStoryboard(store, {
+      title: title.trim() || titleFrom(scripts[0]!), aspect: aspect ?? '16:9',
+      avatarId: avatar?.id ?? null, voice:voice??avatar?.voice, brandKitId: kit?.id ?? null,
+    }, rows, files.files, signal, project=>applyStyle(project,look,film));
     clearBoard();
   });
   const move = (i: number, by: -1 | 1) => { const rows = [...plan!]; rows.splice(i + by, 0, ...rows.splice(i, 1)); change(rows, plan![i]!.id); };
@@ -171,6 +183,7 @@ export default function VideoAgent() {
     {task.busy ? <div className="ag-busy"><span role="status">{progressText(task.progress, 'Working on it')}</span><Button variant="quiet" onClick={task.cancel}>Cancel</Button></div> : null}
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}{task.warning ? <Notice tone="warn">{task.warning}</Notice> : null}
     <div className="ag-note">{configured && <label className="pg-choice"><input type="checkbox" disabled={task.busy} checked={localOnly} onChange={e=>setLocalOnly(e.target.checked)}/>Keep my exact words and divide them into scenes locally</label>}{writes ? <><DataNote stage="script" /><p className="small muted">The cost is not known before it runs, because script sources do not report a price.</p></>
+      : sample && brief===sample.prompt && !files.attached ? <p className="small muted">Your example includes editable narration, titles and pictures. Review the storyboard below or replace the brief with your own script.</p>
       : <p className="small muted">Without a script source your own words become the scenes, and nothing is sent. <a href="#/settings?stage=script">Choose a script source</a></p>}
       {plan ? <p className="small muted">Making it again replaces the storyboard below, including your changes.</p> : null}</div>
     {restoreWarning&&<Notice tone="warn">Only the text was restored. Reattach your files and review the storyboard before opening Studio.</Notice>}
@@ -183,10 +196,12 @@ export default function VideoAgent() {
         </Popover>
         <IconButton label={`Move scene ${i + 1} up`} disabled={!i} onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden="true" /></IconButton><IconButton label={`Move scene ${i + 1} down`} disabled={i === plan.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden="true" /></IconButton>
         <IconButton label={`Remove scene ${i + 1}`} disabled={plan.length === 1} onClick={() => change(plan.filter((x) => x !== r), (plan[i + 1] ?? plan[i - 1])!.id)}><Trash2 size={16} aria-hidden="true" /></IconButton></div>
-        {r.picture && <><Preview picture={r.picture}/><Button disabled={task.busy} onClick={()=>setPlan(plan.map(v=>v===r?{...v,picture:undefined}:v))}>Remove picture</Button></>}
-        <Button disabled={task.busy || !r.text.trim()} onClick={()=>void illustrate([r])}>{r.picture?'Replace picture':'Illustrate scene'}</Button>
+        {(r.picture || r.example) && <>{r.picture ? <Preview picture={r.picture}/> : <img width={130} src={showcase(r.example)?.image} alt="Example background"/>}
+          <Button disabled={task.busy} onClick={()=>setPlan(plan.map(v=>v===r?{...v,picture:undefined,example:undefined}:v))}>Remove picture</Button></>}
+        {r.heading!==undefined && <label className="field"><span>Scene title</span><input className="input" maxLength={100} value={r.heading} onChange={e=>setPlan(plan.map(v=>v===r?{...v,heading:e.target.value}:v))}/></label>}
+        <Button disabled={task.busy || !r.text.trim()} onClick={()=>void illustrate([r])}>{r.picture||r.example?'Replace picture':'Illustrate scene'}</Button>
         <textarea id={r.id} className="input" rows={3} maxLength={20_000} aria-label={`Script of scene ${i + 1}`} value={r.text} onChange={(e) => setPlan(plan.map((x) => (x === r ? { ...r, text: e.target.value } : x)))} /></li>)}</ol>
-      <footer><Button disabled={task.busy || !plan.some(r=>r.text.trim()&&!r.picture)} onClick={()=>void illustrate(plan.filter(r=>r.text.trim()&&!r.picture))}>Illustrate missing scenes</Button>
+      <footer><Button disabled={task.busy || !plan.some(r=>r.text.trim()&&!r.picture&&!r.example)} onClick={()=>void illustrate(plan.filter(r=>r.text.trim()&&!r.picture&&!r.example))}>Illustrate missing scenes</Button>
       <Button onClick={() => { const added = row(); change([...plan, added], added.id); }}><Plus size={16} aria-hidden="true" />Add a scene</Button><Button variant="primary" disabled={task.busy} onClick={() => void open()}>Open in the studio<ArrowRight size={16} aria-hidden="true" /></Button></footer>
     </section> : null}</div>
     <Rows onIdea={(idea) => { setText(idea); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); field.current?.focus({ preventScroll: true }); }} />

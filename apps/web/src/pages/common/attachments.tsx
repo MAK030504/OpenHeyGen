@@ -32,21 +32,21 @@ export async function openWithFiles(store: StudioStore, draft: Draft & { brandKi
   const title = draft.title ?? titleFrom(scripts[0] || pictures[0]?.name.replace(/\.[^.]+$/, '') || '');
   const project = draftProject({ ...draft, title, scripts });
   project.brandKitId = draft.brandKitId ?? null;
-  const saved: string[] = [];
+  const saved = new Map<Blob, string>();
   try {
     for (const [i, picture] of pictures.entries()) {
       signal.throwIfAborted();
-      const asset = await store.addAsset({ kind: 'image', name: picture.name, blob: picture.picture });
-      saved.push(asset.id);
+      const assetId = saved.get(picture.picture) ?? (await store.addAsset({ kind: 'image', name: picture.name, blob: picture.picture })).id;
+      saved.set(picture.picture, assetId);
       const scene = project.scenes[picture.sceneIndex ?? i]!;
-      scene.background = { kind: 'image', assetId: asset.id };
+      scene.background = { kind: 'image', assetId };
       scene.layout = { mode: 'circle', x: 0.8, y: 0.62, scale: 0.75, radius: 0 };
     }
     signal.throwIfAborted();
     style?.(project);
     await openNew(store, project);
   } catch (error) {
-    await Promise.allSettled(saved.map((id) => store.assets.remove(id)));
+    await Promise.allSettled([...saved.values()].map((id) => store.assets.remove(id)));
     throw error;
   }
 }

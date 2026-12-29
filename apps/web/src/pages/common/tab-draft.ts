@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 /** Only restore the fields in this version of a page. Callers validate enums and nested values. */
 export function readDraft<T extends object>(value: unknown, initial: T, valid?: (draft: T) => boolean): T {
@@ -20,7 +20,7 @@ export function useTabDraft<T extends object>(id: string, initial: T, valid?: (d
     try { return readDraft(JSON.parse(sessionStorage.getItem(key) ?? 'null'), initial, valid); }
     catch { return initial; }
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       if (draft === initial) sessionStorage.removeItem(key);
       else sessionStorage.setItem(key, JSON.stringify(draft));
