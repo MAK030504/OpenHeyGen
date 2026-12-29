@@ -42,7 +42,9 @@ export async function preparePlayer(
   list: Choice[],
   get: (id: string) => Promise<Blob | undefined>,
   second = 0,
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   const at = questionTime(duration, when, second);
   if (!ask.trim() || !list.length || list.some(c => !c.text.trim() || !goals.includes(c.goal)))
     throw Error('Write a question and a label for each choice.');
@@ -72,12 +74,12 @@ export async function preparePlayer(
         if (!file) throw Error('This video is missing. Choose another library video.');
         check(file);
         indices.set(assetId, clips.length);
-        clips.push(await dataUrl(file));
+        clips.push(await dataUrl(file, signal));
       }
       choices.push({text, clip: indices.get(assetId)});
     }
   }
-  return { url: await dataUrl(blob), choices, clips, ask, side, at, duration };
+  return { url: await dataUrl(blob, signal), choices, clips, ask, side, at, duration };
 }
 
 export type Player = PlayerData;

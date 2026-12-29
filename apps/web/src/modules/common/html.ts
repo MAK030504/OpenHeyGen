@@ -1,9 +1,14 @@
-export function dataUrl(file: Blob) {
+export function dataUrl(file: Blob, signal?: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
+    signal?.throwIfAborted();
     const r = new FileReader();
+    const cancel = () => r.abort();
+    r.onabort = () => reject(signal?.reason);
+    r.onloadend = () => signal?.removeEventListener('abort', cancel);
     r.onload = () => resolve(String(r.result));
     r.onerror = () => reject(Error('Could not read file.'));
     r.readAsDataURL(file);
+    signal?.addEventListener('abort', cancel, { once: true });
   });
 }
 export function page(title: string, body: string, data: unknown, script: string) {
