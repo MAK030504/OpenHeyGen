@@ -1,5 +1,5 @@
 # What is left to build
 
-There are no remaining registered placeholder controls. This check covers the local registry only. See the [implementation notes](implemented-modules.md) and [Creative Studio guide](creative-studio.md) for feature limits, external services, and verification.
+The registry currently has no placeholder controls. See the [roadmap](../ROADMAP.md) for planned work, the [tool guides](tools/README.md) for supported features and [troubleshooting](troubleshooting.md#what-still-needs-verification) for known limits.
 
 This file is written by `npm run stubs`. Change the lists in `apps/web/src/stubs` instead.
