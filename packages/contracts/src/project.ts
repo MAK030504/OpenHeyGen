@@ -31,6 +31,7 @@ export type WordAnchor = number | null | 'missing';
 export interface LayerCue { start: WordAnchor; end: WordAnchor }
 
 interface ElementBase extends LayerEffects {
+  compositionId?: string;
   id: string; name: string;
   /** Position and size as fractions of the frame, 0 to 1. x and y are the top-left corner. */
   x: number; y: number; w: number; h: number;
@@ -74,6 +75,7 @@ export interface SceneTake { inputHash: string; segments: TakeSegment[]; words: 
 export interface SceneAction { label: string; target: string; question?: string; url?: string }
 export interface SceneQuiz { question: string; answers: { label: string; correct: boolean }[]; explanation: string }
 export interface Scene {
+  compositions?: {id:string;name:string;html:string}[];
   interactions?: SceneAction[];
   quiz?: SceneQuiz;
   waitForClick?: boolean;

@@ -2,7 +2,7 @@ import type { Asset } from '@openheygen/contracts';
 import { createScene, rebaseCues } from '@openheygen/studio-core';
 import { Button, Notice, Slider } from '@openheygen/ui-theme';
 import { ChevronRight, ImagePlus, Languages, PencilLine, SquarePlay, type LucideIcon } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, lazy, Suspense, useState } from 'react';
 import { DataNote, SetupNotice } from '../../pages/common/sources.tsx';
 import { progressText, useTask } from '../../pages/common/use-task.ts';
 import { useApp, useAssetUrl } from '../../services.tsx';
@@ -14,11 +14,17 @@ import { VideoGenerator, ImageEditor, Cutout } from './studio-media.tsx';
 import { pictureBox, useEditor, usePanelHead } from '../context.tsx';
 import { describeEstimate } from '../generate.ts';
 
+const Composition=lazy(()=>import('./composition.tsx'));
+function CompositionTool(){
+  const {page,scene}=useEditor();
+  return page==='composition'?<Suspense fallback={<p>Opening compositions…</p>}><Composition key={scene.id}/></Suspense>:null;
+}
 const TOOLS = [
   { id: 'script', name: 'Script Writer', about: 'Describe an idea, or change the words of this scene', icon: PencilLine, Tool: ScriptTool },
   { id: 'image', name: 'Image Generator', about: 'Describe a picture for the background or the scene', icon: ImagePlus, Tool: ImageTool },
   { id: 'motion', name: 'Motion Designer', about: 'Direct the entrance and exit of a layer', icon: Zigzag, Tool: MotionDesigner },
   { id: 'keyframes', name: 'Keyframes', about: 'Move, resize and fade a layer over time', icon: Zigzag, Tool: Keyframes },
+  { id: 'composition', name: 'Motion compositions', about: 'Design animated titles and shapes, or edit HTML', icon: PencilRuler, Tool: CompositionTool },
   { id: 'video', name: 'Video Generator', about: 'Create a clip from text or a picture', icon: SquarePlay, Tool: VideoGenerator },
   { id: 'voice', name: 'Voice director', about: 'Set pace and volume with keywords', icon: AudioLines, Tool: VoiceDirector },
   { id: 'edit', name: 'AI Edit', about: 'Rework an image with a local checkpoint', icon: PencilRuler, Tool: ImageEditor },

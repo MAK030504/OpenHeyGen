@@ -121,6 +121,7 @@ function readElement(v: unknown, at: string): SceneElement {
   const e = obj(v, at);
   const base = {
     id: id(e.id, at), name: str(e.name, at), x: num(e.x, at, -10, 10), y: num(e.y, at, -10, 10), w: num(e.w, at, 0, 20), h: num(e.h, at, 0, 20),
+    ...(e.compositionId !== undefined && {compositionId:id(e.compositionId,at)}),
     ...(e.cue === undefined ? {} : { cue: readCue(e.cue, at) }),
     ...readEffects(e, at), from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
   };
@@ -153,6 +154,10 @@ function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
   const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
   const scene: Scene = {
+    ...(s.compositions!==undefined&&{compositions:list(s.compositions,at,16,(value,part)=>{
+      const item=obj(value,part);
+      return {id:id(item.id,part),name:str(item.name,part,80),html:str(item.html,part,16000)};
+    })}),
     ...(s.language !== undefined && { language: str(s.language, at, 120) }),
     ...(s.waitForClick !== undefined && { waitForClick: bool(s.waitForClick, at) }),
     ...(quiz && { quiz: {
@@ -172,6 +177,7 @@ function readScene(v: unknown, at: string): Scene {
     layout: { ...readEffects(l, at), ...(l.speechMotion === 'gentle' || l.speechMotion === 'lively' ? { speechMotion: l.speechMotion } : {}), mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },
     elements: list(s.elements, `${at} element`, 1000, readElement), take: maybe(s.take, (x) => readTake(x, `${at} take`)),
   };
+  if (scene.compositions && new Set(scene.compositions.map(c=>c.id)).size!==scene.compositions.length) throw damaged(at);
   for (const { cue } of scene.elements) {
     if (cue && [cue.start, cue.end].some((edge) => typeof edge === 'number' && edge >= scriptTrack(scene).words.length)) throw damaged(`${at} cue`);
   }
