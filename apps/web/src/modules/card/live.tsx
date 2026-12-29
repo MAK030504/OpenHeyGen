@@ -9,7 +9,8 @@ import { useCapture } from '../../editor/capture.ts';
 import { transcribeWords } from '../../pages/common/transcribe.ts';
 import { useTask } from '../../pages/common/use-task.ts';
 import { EditBar, OpenEdit, useEdits } from '../common/edits.tsx';
-import { useUrl } from '../common/files.tsx';
+import { images, inspect, useUrl } from '../common/files.tsx';
+import { ModuleSetup } from '../../lib/local-module.tsx';
 import { AppPage } from '../frame.tsx';
 import { blank, example, knowledge, transcript, type LiveSettings, type Turn } from './live-context.ts';
 import { answerFromNotes, playIllustration, speakAnswer } from './live-audio.ts';
@@ -25,6 +26,9 @@ export function LiveAvatar() {
   const { store } = useApp();
   const edits = useEdits(blank);
   const { value: settings, patch } = edits;
+  // A model can take a while to download. Keep any notes edited while it loads.
+  const latestPatch = useRef(patch);
+  latestPatch.current = patch;
   const setup = useTask(), response = useTask(), mic = useCapture('microphone');
   const [phase, show] = useState<Phase>('setup');
   const [status, report] = useState('');
@@ -34,6 +38,7 @@ export function LiveAvatar() {
   const [delay, latency] = useState<string>();
   const [permission, agree] = useState('');
   const [approved, authorize] = useState<File>();
+  const [installed, setInstalled] = useState(false);
   const [recordVideo, chooseVideo] = useState(false);
   const [clip, saveClip] = useState<Blob>();
   const [recordError, recordingProblem] = useState('');
@@ -44,8 +49,11 @@ export function LiveAvatar() {
   const stage = useRef<HTMLDivElement>(null);
   const recorder = useRef<MediaRecorder | undefined>(undefined);
   const head = !settings.video && settings.presenter === 'head';
-  const illustrated = !settings.video && !head;
-  const canRecord = head && typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
+  const photo = !settings.video && settings.presenter === 'photo';
+  const preview = useUrl(photo ? settings.photo : undefined);
+  const illustrated = !settings.video && !head && !photo;
+  const canRecord = typeof MediaRecorder !== 'undefined' &&
+    (photo || (head && typeof HTMLCanvasElement.prototype.captureStream === 'function'));
   const room = useRef<Room | undefined>(undefined);
   const log = useRef<HTMLOListElement>(null);
   const greeting = settings.greeting.trim();
@@ -166,6 +174,7 @@ export function LiveAvatar() {
   };
   const start = (reconnect = false) => {
     if (head && (!settings.head || approved !== settings.head)) return;
+    if (photo && (!installed || !settings.photo || approved !== settings.photo)) return;
     if (settings.video && (!configured || permission !== settings.faceId || !confirm('Start a new paid Simli session? Your generated speech goes to Simli. Charges apply until you end the session, up to ten minutes.'))) return;
     void setup.run(async () => {
       const notes = knowledge(settings.notes);
@@ -174,16 +183,17 @@ export function LiveAvatar() {
       const controller = new AbortController();
       const session: Room = { signal: controller.signal, close: () => {
         if (session.signal.aborted) return;
-        controller.abort();
         if (recorder.current?.state === 'recording') recorder.current.stop();
+        controller.abort();
         session.video?.close();
         void session.audio?.close();
       }};
-      const lost = () => {
-        if (!session.signal.aborted) end('lost', 'Connection lost. Reconnect to keep talking with the same notes.');
+      const lost = (reason?: string) => {
+        if (!session.signal.aborted) end('lost', reason || 'Connection lost. Reconnect to keep talking with the same notes.');
       };
       room.current = session;
       recordingProblem('');
+      if (photo) setInstalled(false);
       show('connecting');
       report('Connecting…');
       latency(undefined);
@@ -194,10 +204,14 @@ export function LiveAvatar() {
         } else {
           const ctx = session.audio = new AudioContext();
           await Promise.all([ctx.resume(), checkPresenter()]);
-          if (head) {
+          session.signal.throwIfAborted();
+          if (photo) {
+            const {connectPhoto} = await import('./live-photo.ts');
+            session.video = await connectPhoto(settings.photo!, video.current!, ctx, session.signal, lost, report);
+          } else if (head) {
             report('Preparing your 3D presenter…');
             const {connectHead} = await import('./live-head.ts');
-            session.video = await connectHead(settings, stage.current!, ctx, session.signal, lost);
+            session.video = await connectHead(settings, stage.current!, ctx, session.signal, () => lost());
           }
           ctx.onstatechange = () => { if (ctx.state !== 'running') lost(); };
         }
@@ -213,7 +227,7 @@ export function LiveAvatar() {
       }
       if (session.signal.aborted) return;
       if (session.video) capture(session.video);
-      latency((head ? '3D avatar ready' : settings.video ? 'First video frame' : 'Sound ready') + ' · ' + Math.round(time() - started) + ' ms');
+      latency((head ? '3D avatar ready' : settings.video || photo ? 'First video frame' : 'Sound ready') + ' · ' + Math.round(time() - started) + ' ms');
       show('ready');
       report('');
       if (!reconnect || !history.length) {
@@ -266,6 +280,16 @@ export function LiveAvatar() {
     found(true);
   });
   const reset = () => { agree(''); authorize(undefined); found(false); setup.cancel(); report(''); };
+  const choosePhoto = (file?: File) => {
+    if (!file) return;
+    reset();
+    void setup.run(async ({signal}) => {
+      const {width, height} = await inspect(file, file.name, images);
+      signal.throwIfAborted();
+      if (Math.min(width, height) < 96) throw Error('Choose a larger portrait with a clear face.');
+      latestPatch.current({photo:file});
+    });
+  };
   const chooseHead = (file?: File) => {
     reset();
     void setup.run(async ({signal}) => {
@@ -274,7 +298,7 @@ export function LiveAvatar() {
         const avatar = file ?? await downloadHead(signal, report);
         await inspectHead(avatar);
         signal.throwIfAborted();
-        patch({head:avatar,body:'F'});
+        latestPatch.current({head:avatar,body:'F'});
       } finally { if (!signal.aborted) report(''); }
     });
   };
@@ -288,14 +312,14 @@ export function LiveAvatar() {
       if (!file.name.toLowerCase().endsWith('.json')) {
         if (text.length > 25000) throw Error('Keep notes under 25,000 characters.');
         knowledge(text);
-        patch({notes:text});
+        latestPatch.current({notes:text});
         return;
       }
       let data: LiveSettings;
       try { data = JSON.parse(text); }
       catch { throw Error('Choose a valid settings file exported by Live Avatar.'); }
       if (!data || !Object.keys(blank).every(k => typeof data[k as keyof LiveSettings] === typeof blank[k as keyof LiveSettings])
-        || ![...people,'head'].includes(data.presenter) || !Object.hasOwn(browserVoices, data.voice) || data.greeting.length > 500
+        || ![...people,'head','photo'].includes(data.presenter) || !Object.hasOwn(browserVoices, data.voice) || data.greeting.length > 500
         || data.notes.length > 25000 || data.faceId.length > 128) throw Error('Choose settings exported by Live Avatar.');
       patch({presenter:data.presenter, voice:data.voice, greeting:data.greeting, notes:data.notes,
         video:data.video, faceId:data.faceId, conversational:data.conversational,
@@ -309,13 +333,14 @@ export function LiveAvatar() {
     <p>Give a presenter your notes, then ask questions by voice or text and hear the answers.</p>
     <section className="la-stage">
       <div className="la-face">
-        <video ref={video} autoPlay playsInline muted hidden={!settings.video || !active} aria-label="Live video" />
+        <video ref={video} autoPlay playsInline muted hidden={!(settings.video || photo) || !active} aria-label="Live video" />
         <audio ref={audio} autoPlay />
+        {photo && !active && (preview ? <img alt="Your selected portrait" src={preview} /> : <p>Choose a portrait to see it here.</p>)}
         <div className="la-head" hidden={!head || !active} ref={stage} aria-label="Animated 3D presenter"/>
         {head && !active && <p>{settings.head ? 'Start to see your 3D presenter.' : 'Try the example or choose a 3D avatar.'}</p>}
         {illustrated && <img alt={settings.presenter + ', illustrated presenter'} src={portraits[pose]} />}
         {settings.video && !active && <p>Connect to see your authorized presenter.</p>}
-        <strong>{!active ? phase === 'lost' ? 'Disconnected' : phase === 'closed' ? 'Ended' : settings.video ? 'Live video' : head ? '3D presenter' : 'Illustration'
+        <strong>{!active ? phase === 'lost' ? 'Disconnected' : phase === 'closed' ? 'Ended' : settings.video ? 'Live video' : photo ? 'Live photo' : head ? '3D presenter' : 'Illustration'
           : mic.active ? 'Listening · ' + mic.seconds + ' s' : mic.busy ? 'Requesting microphone…' : status || 'Ready for a question'}</strong>
         {delay && <small>{delay}</small>}
       </div>
@@ -335,6 +360,7 @@ export function LiveAvatar() {
             }}>
               {people.map(p => <option key={p} value={p}>{p} · illustrated</option>)}
               <option value="head">3D avatar · in this browser</option>
+              <option value="photo">Live photo · on this computer</option>
               <option value="video">Live video · Simli account required</option>
             </select></label>
             <label className="field">English voice<select className="input" value={settings.voice} onChange={e => patch({voice:e.target.value})}>
@@ -343,6 +369,22 @@ export function LiveAvatar() {
           </div>
           <label><input type="checkbox" checked={settings.conversational} onChange={e=>patch({conversational:e.target.checked})}/> Rephrase answers with local AI using recent conversation · 367 MB on first use</label>
           <p className="small">{settings.conversational ? 'AI can make mistakes. Check answers against your notes.' : 'Reads the closest matching note aloud.'} Local speech may download 97 MB. Your microphone stays off until you choose Record.</p>
+          {photo && <section className="la-setup">
+            <b>Animate a portrait</b>
+            <p>Pick a clear photo of one person facing the camera. Your connected computer receives the portrait and spoken replies. It needs to stay connected until you end the conversation.</p>
+            <p className="small">For commercial use, check permission and credit requirements with the <a href="https://github.com/MRzzm/HDTF" target="_blank" rel="noreferrer">HDTF team</a> first.</p>
+            <ModuleSetup id="livetalking" onReady={setInstalled} disabled={setup.busy}/>
+            <label className="field">Portrait · JPG, PNG or WebP up to 20 MB
+              <input type="file" accept={images} disabled={setup.busy}
+                onChange={e=>{choosePhoto(e.target.files?.[0]); e.target.value='';}}/>
+            </label>
+            {settings.photo && <>
+              <span>{settings.photo.name}</span>
+              <label><input type="checkbox" checked={approved===settings.photo}
+                onChange={e=>authorize(e.target.checked ? settings.photo : undefined)}/> I have permission to animate this person and use their photo on the connected computer.</label>
+              <Button disabled={setup.busy} onClick={()=>{reset(); patch({photo:undefined});}}>Remove portrait</Button>
+            </>}
+          </section>}
           {head && <section className="la-setup">
             <b>3D presenter</b>
             <p>Use the free example or your own avatar. Speech and animation stay in this browser. Mouth timing is estimated from the words.</p>
@@ -363,6 +405,7 @@ export function LiveAvatar() {
               </div>
               <label><input type="checkbox" checked={approved===settings.head}
                 onChange={e=>authorize(e.target.checked ? settings.head : undefined)}/> I have permission to animate this avatar.</label>
+              <Button disabled={setup.busy} onClick={()=>{reset(); patch({head:undefined});}}>Remove 3D avatar</Button>
             </>}
             <details><summary>Advanced</summary>
               <p>Use a self-contained GLB under 100 MB with a full-body Mixamo rig, ARKit face shapes and Oculus visemes. The example is TalkingHead’s CC0 MPFB model from GitHub.</p>
@@ -386,12 +429,13 @@ export function LiveAvatar() {
             {configured && <p role="status">The runner has a key. Simli checks it when you connect.</p>}
             <a href="./simli-notice.txt">Video transport credits</a>
           </section>}
-          <EditBar edits={edits} id={id} data={settings} disabled={setup.busy} onChange={reset}/>
+          <EditBar edits={edits} id={id} data={{...settings,head:head ? settings.head : undefined,photo:photo ? settings.photo : undefined}} disabled={setup.busy} onChange={reset}/>
           <OpenEdit<LiveSettings> id={id} load={data=>{reset(); edits.reset(data);}} disabled={setup.busy}/>
           <a href={config} download="live-avatar.json">Download settings</a>
-          {head && <small>Save a draft to keep the avatar here. Downloaded settings contain text and preferences only.</small>}
+          {(head || photo) && <small>Save a draft to keep the avatar here. Downloaded settings contain text and preferences only.</small>}
           <Button variant="primary" disabled={setup.busy || !greeting || !settings.notes.trim() ||
             (head && (!settings.head || approved!==settings.head)) ||
+            (photo && (!installed || !settings.photo || approved!==settings.photo)) ||
             (settings.video && (!configured || !settings.faceId || permission !== settings.faceId))}
             onClick={() => start(phase === 'lost')}>{phase === 'lost' ? 'Reconnect' : 'Start conversation'}</Button>
           {phase === 'lost' && <Button onClick={() => end('closed','Session ended.')}>End session</Button>}
