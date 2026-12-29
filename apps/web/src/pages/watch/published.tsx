@@ -1,6 +1,6 @@
 import type { ExportedVideo } from '@openheygen/contracts';
 import { Button, Field, Notice } from '@openheygen/ui-theme';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../services.tsx';
 import { clock, download, fileName } from '../common/format.ts';
 import { messageOf, useTask } from '../common/use-task.ts';
@@ -56,6 +56,9 @@ function Management({client,video,jump}:Props & {client:Publisher}) {
   const [upload,setUpload] = useState<AbortController>();
   const filtered = links?.filter(link=>!video || video.id === link.source);
   const current = filtered?.find(link=>link.id === selected) ?? filtered?.[0];
+  const refreshLink = useCallback((latest:Link)=>{
+    replace(previous=>previous?.map(item=>item.id === latest.id ? latest : item));
+  },[]);
   const load = async (signal:AbortSignal) => {
     const list = await client.list(signal);
     if (!signal.aborted) replace(list);
@@ -114,7 +117,7 @@ function Management({client,video,jump}:Props & {client:Publisher}) {
         <Field label="Review link"><select value={current.id} onChange={e=>select(e.target.value)}>
           {filtered?.map(link=><option key={link.id} value={link.id}>{link.title} · {new Date(link.created).toLocaleString()} · {linkState(link)}</option>)}
         </select></Field>
-        <Detail key={current.id} client={client} link={current} jump={jump} />
+        <Detail key={current.id} client={client} link={current} jump={jump} refreshLink={refreshLink} />
         <div className="pg-row">
           {linkState(current) === 'live' && <Button disabled={task.busy} onClick={()=>change('revoke',current)}>Revoke link</Button>}
           <Button variant="danger" disabled={task.busy} onClick={()=>change('remove',current)}>Delete hosted copy</Button>
@@ -126,11 +129,12 @@ function Management({client,video,jump}:Props & {client:Publisher}) {
   </>;
 }
 
-function Detail({client,link,jump}:{client:Publisher;link:Link;jump?:Props['jump']}) {
+function Detail({client,link,jump,refreshLink}:{client:Publisher;link:Link;jump?:Props['jump'];refreshLink:(link:Link)=>void}) {
   const {toast} = useApp();
   const [data,show] = useState<Report>();
   const [problem,error] = useState('');
   const [refresh,update] = useState(0);
+  const [reply,write] = useState<{parent:string;id:string;text:string}>();
   const task = useTask();
   const href = client.origin+'/view/'+link.id;
   const state = linkState(link);
@@ -141,13 +145,18 @@ function Detail({client,link,jump}:{client:Publisher;link:Link;jump?:Props['jump
     async function poll() {
       try {
         const details = await client.report(link.id,signal);
-        if (!signal.aborted) { show(details); error(''); }
+        if (!signal.aborted) {
+          if (details.link?.id === link.id) refreshLink(details.link);
+          show(details);
+          write(previous=>previous && details.feedback.some(entry=>entry.id === previous.parent) ? previous : undefined);
+          error('');
+        }
       } catch (e) { if (!signal.aborted) error(messageOf(e)); }
       if (!signal.aborted) handle = window.setTimeout(poll,7000);
     }
     void poll();
     return ()=>{ controller.abort(); clearTimeout(handle); };
-  },[client,link.id,refresh]);
+  },[client,link.id,link.state,refresh,refreshLink]);
   const moderate = (entry:Entry,status:'visible'|'hidden'|'delete') => {
     if (status === 'delete' && !confirm('Delete this feedback and its replies permanently?')) return;
     void task.run(async ({signal})=>{
@@ -156,6 +165,7 @@ function Detail({client,link,jump}:{client:Publisher;link:Link;jump?:Props['jump
     });
   };
   const stats = data?.stats;
+  const comments = new Map(data?.feedback.map(entry=>[entry.id,entry] as const));
   return <>
     {state === 'unpublished' ? <Notice tone="warn">This upload was never published. Delete the incomplete copy and publish again.</Notice> :
       state === 'revoked' || state === 'expired' ? <p role="status">{state === 'revoked' ? 'Link revoked.' : 'Link expired.'}</p> : <>
@@ -186,18 +196,42 @@ function Detail({client,link,jump}:{client:Publisher;link:Link;jump?:Props['jump
       <p className="small muted">Sessions count player page loads with playback. Replays add time. Completion requires watching at least 95% of the video. Skipped sections do not count.</p>
       <div className="pg-row">
         <Button onClick={()=>update(i=>i+1)}>Refresh activity</Button>
-        <Button onClick={()=>download(new Blob([JSON.stringify({link,...data},null,2)],{type:'application/json'}),fileName(link.title+' review','json'))}>Save activity and feedback</Button>
+        <Button onClick={()=>download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),fileName(link.title+' review','json'))}>Save activity and feedback</Button>
       </div>
       <h3>Viewer feedback · {data.feedback.length}</h3>
       <div className="ov-comments">{data.feedback.map(entry=><div className="ov-comment" key={entry.id}>
-        {jump ? <Button onClick={()=>jump(entry.time)}>{clock(entry.time)}</Button> : clock(entry.time)} <b>{entry.author}</b> · {entry.status}
-        {entry.reply && <p className="small muted">Reply to {data.feedback.find(parent=>parent.id === entry.reply)?.author}</p>}
+        <div className="pg-row">
+          {jump ? <Button onClick={()=>jump(entry.time)}>{clock(entry.time)}</Button> : clock(entry.time)}
+          <b>{entry.publisher ? 'You (publisher)' : entry.author}</b> · {entry.status}
+        </div>
+        {entry.reply && <p className="small muted">Reply to {comments.get(entry.reply)?.author} · {comments.get(entry.reply)?.text}</p>}
         <p>{entry.text}</p>
         <div className="pg-row">
+          {state === 'live' && !entry.reply && !entry.reaction && entry.status === 'visible' &&
+            <Button disabled={task.busy || !!reply} onClick={()=>write({parent:entry.id,id:crypto.randomUUID(),text:''})}>Reply</Button>}
           {entry.status !== 'visible' && <Button disabled={task.busy} onClick={()=>moderate(entry,'visible')}>Approve</Button>}
           {entry.status !== 'hidden' && <Button disabled={task.busy} onClick={()=>moderate(entry,'hidden')}>Hide</Button>}
           <Button disabled={task.busy} variant="danger" onClick={()=>moderate(entry,'delete')}>Delete feedback</Button>
         </div>
+        {state === 'live' && reply?.parent === entry.id && <form className="ov-stack" onSubmit={event=>{
+          event.preventDefault();
+          if (task.busy || !reply.text.trim()) return;
+          void task.run(async ({signal})=>{
+            await client.reply(link.id,entry.id,{id:reply.id,text:reply.text},signal);
+            if (signal.aborted) return;
+            write(undefined);
+            update(i=>i+1);
+          });
+        }}>
+          <Field label={'Reply to '+entry.author} help="Everyone with the link can read your reply.">
+            <textarea value={reply.text} rows={3} maxLength={1500} required disabled={task.busy}
+              onChange={event=>write({...reply,text:event.target.value})}/>
+          </Field>
+          <div className="pg-row">
+            <Button type="submit" variant="primary" disabled={task.busy || !reply.text.trim() || entry.status !== 'visible'}>Publish reply</Button>
+            <Button disabled={task.busy} onClick={()=>write(undefined)}>Cancel</Button>
+          </div>
+        </form>}
       </div>)}</div>
     </>}
   </>;

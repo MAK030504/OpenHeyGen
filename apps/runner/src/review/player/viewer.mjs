@@ -74,6 +74,8 @@ function comment(item) {
   const article = document.createElement('article');
   const name = document.createElement('strong');
   name.textContent = item.author;
+  if (item.publisher) name.className = 'publisher';
+  else name.append(' · Guest reviewer');
   const message = document.createElement('p');
   message.textContent = item.text;
   article.append(action(stamp(item.time),()=>jump(item.time)),name,message);

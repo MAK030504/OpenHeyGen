@@ -7,10 +7,11 @@ export interface Link {
   state:'draft'|'uploaded'|'live'|'revoked'; comments:'off'|'open'|'moderated'; download:number; embed:string|null;
 }
 export interface Entry {
-  id:string; time:number; author:string; text:string; reaction:number; reply:string|null;
+  id:string; time:number; author:string; text:string; reaction:number; reply:string|null; publisher:number;
   status:'pending'|'hidden'|'visible'; created:number;
 }
 export interface Report {
+  link:Link;
   stats: {plays:number; visitors:number; total:number; average:number; downloads:number; copies:number; fraction:number; completed:number};
   feedback: Entry[];
 }
@@ -26,7 +27,7 @@ export function originOf(value: string) {
 
 // A snapshot retains the same consent references as its export, even if the
 // draft changes. A review link cannot outlive any consent in the chain.
-export async function checkShare(store: StudioStore, clip: ExportedVideo) {
+export async function checkShare(store: StudioStore, clip: Pick<ExportedVideo,'projectId'|'permissions'>) {
   const original = !clip.permissions && clip.projectId ? await store.projects.get(clip.projectId) : undefined;
   const refs = clip.permissions ?? (original && references(original));
   if (!refs && clip.projectId) throw Error('The source permissions are missing. Export the project again.');
@@ -85,6 +86,8 @@ export function publisher(address:string, code:string) {
     remove:(id:string,signal:AbortSignal)=>api('/'+safeId(id),signal,'DELETE'),
     moderate:(id:string,entry:Entry,status:'hidden'|'visible'|'delete',signal:AbortSignal)=>
       api('/'+safeId(id)+'/feedback/'+safeId(entry.id),signal,'POST',{status}),
+    reply:(id:string,parent:string,reply:{id:string;text:string},signal:AbortSignal)=>
+      api('/'+safeId(id)+'/feedback/'+safeId(parent)+'/reply',signal,'POST',reply),
     async publish(store:StudioStore, video:ExportedVideo, form:FormData, signal:AbortSignal) {
       const text = (name:string) => String(form.get(name) || '');
       const expires = text('expires') ? new Date(text('expires')).getTime() : Infinity;
