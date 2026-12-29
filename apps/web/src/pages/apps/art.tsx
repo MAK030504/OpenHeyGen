@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { shotsOn } from './photo.tsx';
 /** A picture for each app: the project's own photos with small shapes on top. No real screens and no results. */
-export type ArtKind = 'creative' | 'agent' | 'podcast' | 'slides' | 'cinematic' | 'studio' | 'card' | 'remix' | 'upscale' | 'interactive' | 'clipping' | 'translate' | 'batch';
+export type ArtKind = 'cleanup' | 'creative' | 'agent' | 'podcast' | 'slides' | 'cinematic' | 'studio' | 'card' | 'remix' | 'upscale' | 'interactive' | 'clipping' | 'translate' | 'batch';
 const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 const bars = (x: number, y: number, widths: number[], fill: string, gap = 10, h = 5) => widths.map((w, i) => <rect key={`${x}-${i}`} x={x} y={y + i * gap} width={w} height={h} rx={h / 2} fill={fill} />);
 const spark = (x: number, y: number, r: number, fill: string) => <path d={`M${x} ${y - r}q${r * .15} ${r * .85} ${r} ${r}q${-r * .85} ${r * .15} ${-r} ${r}q${-r * .15} ${-r * .85} ${-r} ${-r}q${r * .85} ${-r * .15} ${r} ${-r}z`} fill={fill} />;
@@ -18,6 +18,10 @@ const greetings = (id: string, at: Array<[x: number, y: number, size: number, te
   {at.map(([x, y, size, text], i) => { const color = i % 2 ? '#d9a8ff' : '#7fdcff'; return <g key={text} fillOpacity=".88" style={{ filter: `drop-shadow(0 0 ${size / 6}px ${color})` }}>{words(x, y, size, text, color)}</g>; })}</>;
 
 const ART: Record<ArtKind, ReactNode> = {
+  cleanup: <>{shot('lens',[120,10,370])}{draw(<><rect x="24" y="24" width="188" height="64" rx="10" fill="#093453" opacity=".86"/>{Array.from({length:41},(_,i)=>{
+    const h = 5 + Math.abs(Math.sin(i*.56) * Math.cos(i*.16)) * 40;
+    return <rect key={i} x={37+i*4} y={56-h/2} height={h} width="2.6" rx="1.3" fill={i>18&&i<23?'#f09999':'#7de6dc'}/>;
+  })}</>)}</>,
   creative: shot('ocean', [110, 30, 500]),
   agent: <>{shot('coffee', [40, 20, 500])}{draw(<><rect x="52" y="70" width="132" height="34" rx="6" fill="#fff" />{bars(60, 78, [104, 72], '#8b94a3', 8, 3.5)}<circle cx="174" cy="94" r="5.500" fill="#e58bf5" /><path d="M174 97v-6m-2.500 2.500 2.500-2.500 2.500 2.500" stroke="#fff" strokeWidth="1.300" {...line} />{spark(63, 97.5, 3.5, '#00c4ff')}</>)}</>,
   podcast: <>{shot('maker', [140, 24, 350])}{draw(<><path d="M236 14 196 6l-34 50" stroke="#15171a" strokeWidth="5" {...line} /><circle cx="196" cy="7" r="5" fill="#2b2f36" /><g transform="rotate(34 158 64)"><rect x="149" y="52" width="18" height="33" rx="9" fill="#15171a" /><path d="M149 66h18" stroke="#4b4f57" strokeWidth="2" /><path d="M153 58h10M153 62h10" stroke="#3a3e45" strokeWidth="1.200" /></g></>)}</>,

@@ -114,7 +114,7 @@ export async function movie(
   width: number,
   height: number,
   seconds: number,
-  paint: Paint,
+  paint: (ctx: CanvasRenderingContext2D, time: number) => void | Promise<void>,
   signal: AbortSignal,
   progress: (n: number) => void,
   options: { audio?: AudioBuffer; mp4?: boolean } = {},
@@ -136,7 +136,7 @@ export async function movie(
   async function frames() {
     for (let i = 0; i < seconds * 24; i++) {
       signal.throwIfAborted();
-      paint(g, i / (seconds * 24));
+      await paint(g, i / (seconds * 24));
       await source.add(i / 24, Math.min(1 / 24, seconds - i / 24));
       progress(i / (seconds * 24));
     }

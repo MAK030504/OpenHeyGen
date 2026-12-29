@@ -42,6 +42,7 @@ const examples = [
   ],
 ] as const;
 const directory = [
+  ['Speech Cleanup', '../apps/ai-speech-cleanup', 'model-cinema', 'Trim pauses and reduce noise in recordings and videos.'],
   ['Talking Avatar', 'talking-avatar', 'avatar-presenter', 'Animate an illustrated presenter with a recording.'],
   [
     'Audio to Video',

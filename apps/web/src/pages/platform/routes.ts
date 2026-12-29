@@ -12,6 +12,7 @@ export const screens = {
   mcp: 'Studio for agents',
   research: 'Research',
   tools: 'Video tools',
+  'ai-speech-cleanup': 'Speech Cleanup',
   'talking-avatar': 'Talking Avatar',
   'audio-to-video-converter': 'Audio to Video Converter',
   'image-to-video': 'Image to Video',
@@ -20,6 +21,7 @@ export const screens = {
 } as const;
 export type Screen = keyof typeof screens;
 export function publicScreen(page: string, id: string | null): Screen | undefined {
+  if (page === 'apps' && id === 'ai-speech-cleanup') return id;
   const name =
     page === 'tool'
       ? (id ?? 'tools')
@@ -32,6 +34,7 @@ export function publicScreen(page: string, id: string | null): Screen | undefine
 }
 
 export function screenPath(screen: string) {
+  if (screen === 'ai-speech-cleanup') return '#/apps/ai-speech-cleanup';
   if (screen === 'tools') return '#/tool';
   return (
     (['talking-avatar', 'audio-to-video-converter', 'image-to-video', 'text-to-video', 'ai-captions'].includes(screen)

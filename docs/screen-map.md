@@ -1,6 +1,6 @@
 # OpenHeyGen screen map
 
-[29 December creator workflow checks](creator-workflows.md) cover homepage file and script import, a searchable video tools directory, direct MP4 and WebM export, timed caption editing, webcam portraits, grouped avatar looks, Studio quiz editing, standalone interactive playback, timed dubbing and Colab media import.
+[29 December creator workflow checks](creator-workflows.md) cover homepage file and script import, a searchable video tools directory, noise reduction and pause trimming, direct MP4 and WebM export, timed caption editing, webcam portraits, grouped avatar looks, Studio quiz editing, standalone interactive playback, timed dubbing and Colab media import.
 
 [Public layout measurements, controls and outstanding routes](public-screen-inventory.md)
 
@@ -10,7 +10,7 @@ Use this alongside the product plan. The layouts in the diagrams are proposed ar
 
 ## Public comparison on 29 December 2026
 
-Chrome compared the live public pages and a production build at 1440 × 860 and 390 × 860. Remote video streams were blocked during the layout pass. The [55 local routes and screen states](local-screen-check.md) and [creator checks](creator-workflows.md) record separate visual and interaction coverage. All 530 automated checks passed, including 19 Playwright tests in Chrome.
+Chrome compared the live public pages and a production build at 1440 × 860 and 390 × 860. Remote video streams were blocked during the layout pass. The [56 local routes and screen states](local-screen-check.md) and [creator checks](creator-workflows.md) record separate visual and interaction coverage. All 541 automated checks passed, including 22 Playwright tests in Chrome.
 
 | Public page | Local route | Observed difference and local behavior |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Chrome compared the live public pages and a production build at 1440 × 860 and 
 | [Avatars](https://www.heygen.com/avatars) | `#/platform/avatars` | The ribbon and mobile heading follow the public hierarchy. The local catalog offers selectable illustrations and consented uploads. |
 | [Computer](https://www.heygen.com/heygen-computer) | `#/platform/mcp` | Client tabs, prompt builder, optional downloadable stdio MCP tool, JSON transfer and Studio preview. Hosted connections and automatic rendering remain separate. |
 | [Identity Vault](https://www.heygen.com/identity-vault) | `#/platform/identity-vault` | Local portrait permissions, associated projects, withdrawal and reconfirmation. No biometric verification or cross-account protection. |
+| [Speech Cleanup](https://www.heygen.com/apps/ai-speech-cleanup) | `#/apps/ai-speech-cleanup` | Breadcrumbs, two-column intro with a waveform and a stacked phone view. The file picker opens a local cut editor. Retakes use manual ranges and video cuts can be visible. |
 | [Research](https://www.heygen.com/research) | `#/platform/research` | Original engineering notes with an actual MP4 and WebM encoding check in place of a commercial publication archive. |
 
 ## Local illustration animation

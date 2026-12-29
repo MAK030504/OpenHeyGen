@@ -246,6 +246,7 @@ export default function Landing({screen}:{screen?:Screen}) {
                   <a className="hg-mega-item" href="#/tool/image-to-video" onClick={() => setMega(null)}><b>Image to Video</b><small>Make a clip with a photo and audio</small></a>
                   <a className="hg-mega-item" href="#/tool/ai-captions" onClick={() => setMega(null)}><b>Captions</b><small>Edit, style and export subtitles</small></a>
                   <a className="hg-mega-item" href="#/voices" onClick={() => setMega(null)}><b>Voice Studio</b><small>Hear the voices of your source</small></a>
+                  <a className="hg-mega-item" href="#/apps/ai-speech-cleanup" onClick={() => setMega(null)}><b>Speech Cleanup</b><small>Cut pauses and clean up audio</small></a>
                   <a className="hg-mega-item" href="#/tool/talking-avatar" onClick={() => setMega(null)}><b>Talking Avatar</b><small>Animate a cartoon with your voice</small></a>
                   <a className="hg-mega-item" href="#/tool/audio-to-video-converter" onClick={() => setMega(null)}><b>Audio to Video</b><small>Add a voiceover to a picture</small></a>
                   <a className="hg-mega-item" href="#/platform/templates" onClick={() => setMega(null)}><b>Templates</b><small>8 landscape, portrait, and square layouts</small></a>

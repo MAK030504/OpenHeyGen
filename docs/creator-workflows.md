@@ -48,6 +48,7 @@ Under **Research → Test browser exports**, the browser uses MediaBunny to enco
 
 | Public reference | Local tool | What to try |
 | --- | --- | --- |
+| [Speech Cleanup](https://www.heygen.com/apps/ai-speech-cleanup) | `#/apps/ai-speech-cleanup` | Drop in an audio or video take, review suggested cuts, remove retakes, reduce noise and export a new copy. |
 | [Audio to video](https://www.heygen.com/tool/audio-to-video-converter) | `#/tool/audio-to-video-converter` | Upload a voice recording or record in the browser. Add a picture, waveform and title. Confirm permission, choose a shape and export. |
 | [Image to video](https://www.heygen.com/tool/image-to-video) | `#/tool/image-to-video` | Choose a photo, library item or the ocean example. Select a camera move, scrub the preview and export. Optional audio sets the duration. |
 | [Text to video](https://www.heygen.com/tool/text-to-video) | `#/tool/text-to-video` | Try a sample or paste text. Blank lines divide the script into scenes. Choose caption styling, then edit the scenes in Studio or review the script with Agent. |
@@ -56,6 +57,16 @@ Under **Research → Test browser exports**, the browser uses MediaBunny to enco
 Audio and image exports support landscape, portrait and square at 24 frames per second. The picture is a still with an optional camera movement. For generated motion use Creative Studio and a compatible source. **Edit in Studio** transfers the image, recording and editable title. The waveform, camera move and clip timing belong to the direct export. Audio uploads are limited to 50 MB and ten minutes. Images are limited to 20 MB.
 
 Captioned video export preserves the source track when it is decodable. MP4 and WebM availability depends on browser codecs. Try WebM if MP4 is unavailable. Local transcription requires a separate model download. A plain text transcript is timed by text length, so check the cue boundaries against playback. Download your work or save the rendered clip to the media library before leaving.
+
+## Clean up a take
+
+1. Choose **Tools → Speech Cleanup** or **Apps → Enhance → Speech Cleanup**. Drop in a recording up to five minutes and 250 MB. In Studio, choose **Clean up recording** on a scene with recorded narration.
+2. Click the waveform to seek. Red marks show cuts. Adjust **Minimum pause** and **Quiet level** to identify long gaps. Click a cut’s time to hear it in context. Clear a checkbox to keep that part of the recording. For a retake, choose **Set start here**, **Set end here** and **Add cut**.
+3. Under **Find filler words**, import SRT or WebVTT with individual cues such as “um”, “uh” or “you know”. Only short English filler-only cues are suggested. Alternatively, **Transcribe locally** asks before downloading [Whisper Tiny](https://huggingface.co/onnx-community/whisper-tiny) through [Transformers.js](https://github.com/huggingface/transformers.js) 4.3.2 (Apache-2.0). Speech stays in your browser. Whisper can skip fillers, so review the suggestions.
+4. Pick the noise reduction strength and optional peak normalization. Select **Clean speech** and compare the original and the cleaned audio. Download a 48 kHz mono WAV or **Save to Media**. In Studio, **Use cleaned recording** creates a separate asset with the original speaker permission. Undo restores the original.
+5. For video, export WebM or MP4 if your browser supports the codecs. The same cuts apply to both tracks. Video is re-encoded at 24 fps with a maximum long edge of 1920 pixels. Cuts can be visible. There is no automatic retake recognition or reconstruction of missing video frames.
+
+The [replaceable filter interface](../apps/web/src/pages/cleanup/speech.ts) takes mono samples, rate, suppression level and a cancellation signal. A filter must preserve the sample count. The [default adapter](../apps/web/src/pages/cleanup/speex.ts) runs [SpeexDSP](https://github.com/xiph/speexdsp) (BSD-3-Clause) through [speex-preprocess-wasm](https://github.com/sapphi-red/speex-preprocess-wasm) 0.4.0 (MIT) in 20 ms blocks with delay compensation. The binary ships with the app. Noise reduction works best on steady background noise. [Mediabunny](https://github.com/Vanilagy/mediabunny) 1.66.8 (MPL-2.0) handles the media tracks. See [bundled notices](../apps/web/public/third-party-notices.txt).
 
 ## Animate an illustrated presenter
 
@@ -115,12 +126,15 @@ Return to the same dialog and select **Import Colab result**. Review the preview
 
 ## Verification on 29 December 2026
 
-All 530 automated checks passed, including 462 web, core and storyboard tests, 30 avatar runner tests, 19 image runtime tests and 19 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
+All 541 automated checks passed, including 470 web, core and storyboard tests, 30 avatar runner tests, 19 image runtime tests and 22 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
+
+The [cleanup tests](../apps/web/src/pages/test/cleanup.test.ts) exercised the real WebAssembly filter with stationary noise and a late transient. [Chrome](../scripts/browser/cleanup.browser.mjs) shortened a three-second synthetic recording to 2.20 seconds, reviewed a timed filler on a phone, decoded exported WAV and WebM audio and verified Studio undo, redo and reload. These checks used no weights or paid services. A separate Chrome check opened Speech Cleanup from Tools and decoded a trimmed 1280 × 720 MP4. Both video and audio measured 2.26 seconds. Optional Whisper inference remains unverified.
 
 | Flow | Desktop 1440 × 860 | Phone 390 × 860 |
 | --- | --- | --- |
 | Open the espresso example directly in Studio. Choose Canvas on mobile to inspect the image and editable title. | [Studio](screens/creator/featured-studio-1440.jpg) | [Studio](screens/creator/featured-studio-390.jpg) |
 | Review the ocean example in Agent before opening Studio | [Agent](screens/creator/featured-agent-1440.jpg) | [Agent](screens/creator/featured-agent-390.jpg) |
+| Import a recording for local edits | [Speech Cleanup](screens/preview/apps-ai-speech-cleanup-1440.jpg) | [Speech Cleanup](screens/preview/apps-ai-speech-cleanup-390.jpg) |
 | Choose an illustrated presenter and inspect the recording and animation controls | [Talking Avatar](screens/preview/tool-talking-avatar-1440.jpg) | [Talking Avatar](screens/preview/tool-talking-avatar-390.jpg) |
 | Download and run the MCP server, import its JSON result, inspect the second scene and open an editable vertical project | [Storyboard](screens/creator/storyboard-1440.png) | [Storyboard](screens/creator/storyboard-390.png) |
 | Load a simulated HTTPS text response, select a public avatar, attach Markdown and an image and open the generated storyboard in Studio | [Attachments](screens/creator/oh-tools-attachments-1440.png) | [Attachments](screens/creator/oh-tools-attachments-390.png) |
