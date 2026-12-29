@@ -7,6 +7,7 @@ import { useRoute } from '../router.ts';
 import { useApp } from '../services.tsx';
 import { STAGE_NAMES } from './common/sources.tsx';
 import { Page } from './common/ui.tsx';
+import { BackupCard } from './settings/backup/backup-card.tsx';
 import { DangerZone } from './settings/danger-zone.tsx';
 import { StageCard, StageSection } from './settings/stage-section.tsx';
 import './settings/settings.css';
@@ -33,6 +34,7 @@ export default function Settings() {
       {animator && !animator.resolutions.includes(settings.resolution) ? <Notice tone="warn">Your animation source does not offer {settings.resolution}. Choose {animator.resolutions.join(' or ')}.</Notice> : null}</StageCard>
     <DangerZone />
     </>}
+    <BackupCard />
     <p className="small muted">{BRAND.name} is an independent open-source project. It is not made, sponsored or approved by any AI source or video service named here. Their names belong to them. <a href="third-party-notices.txt" target="_blank" rel="noopener">Licences of included software</a></p>
   </Page>;
 }
