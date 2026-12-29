@@ -151,7 +151,7 @@ it('checks launcher files in place and falls back only for a missing file', asyn
   const base = speech.dictionary.localPath!.slice(0,-'cmudict.dict'.length);
   expect(base).toMatch(/^\/__models\/[a-z]+\/$/);
   expect(speech.voice).toMatchObject({ localPath: base+'voices/af_heart.bin' });
-  expect(speech.model.files.wasm).toMatchObject({ localPath: base+'onnx/model_q8f16.onnx' });
+  expect(speech.model.files.wasm).toMatchObject({ localPath: base+'onnx/model_quantized.onnx' });
   expect(speechFiles('af_heart').voice).not.toHaveProperty('localPath');
   const cache = { match: vi.fn(), put: vi.fn() };
   const load = vi.fn(async () => new Response('abc'));

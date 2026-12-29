@@ -14,7 +14,7 @@ const library:Voice[] = (Object.keys(voices) as (keyof typeof voices)[]).map(voi
   gender:voice.startsWith('af_')?'female':'male', language:'en-US',
   description:'American English · Local speech',
 }));
-const about = 'Your text stays on this device. The first use may download 91 MB of model and pronunciation files.';
+const about = 'Your text stays on this device. The first use may download 97 MB of model and pronunciation files.';
 const maxChars = 2000;
 
 export const browserVoice:ProviderAdapter = {

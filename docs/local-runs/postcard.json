@@ -3,10 +3,10 @@
   "licence": "Apache-2.0",
   "route": "#/workflows",
   "prompt": "Take a quiet moment. Listen to the waves, and breathe in the fresh sea air.",
-  "seconds": 15.406,
+  "seconds": 14.891,
   "width": 1280,
   "height": 720,
-  "duration": 5.371033,
+  "duration": 5.380433,
   "steps": [
     "Title card",
     "Make speech",
@@ -16,11 +16,11 @@
   "loaded": [
     "/__models/kokoro/cmudict.dict",
     "/__models/kokoro/voices/af_heart.bin",
-    "/__models/kokoro/onnx/model_q8f16.onnx"
+    "/__models/kokoro/onnx/model_quantized.onnx"
   ],
   "ext": "mp4",
-  "sha256": "0c44645db12b9234098dcf107e6705450e99e79a56f6e3de06ae15c9cd66fa6f",
-  "started": "2026-12-29T01:41:26.097Z",
+  "sha256": "6583f55479b5bc485ffff0aabe38b6dc8e5e92120e09445b2f04d1dca3fa2d31",
+  "started": "2026-12-29T01:52:42.690Z",
   "platform": "darwin",
   "arch": "arm64",
   "browser": "159.0.8154.113"

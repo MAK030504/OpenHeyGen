@@ -3,7 +3,7 @@ import {button,expect,test} from './fixtures.mjs';
 test('a new browser has a free English voice, four choices and no request until Generate',async({page})=>{
   await page.goto('./#/creative/voice');
   await expect(page.getByRole('link',{name:'Kokoro English'})).toBeVisible();
-  await expect(page.getByText(/first use may download 91 MB/)).toBeVisible();
+  await expect(page.getByText(/first use may download 97 MB/)).toBeVisible();
   await button(page,'Heart').click();
   const dialog=page.getByRole('dialog');
   for (const name of ['Heart','Bella','Michael','Adam']) await expect(button(dialog,'Play '+name)).toBeVisible();

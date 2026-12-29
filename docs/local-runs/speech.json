@@ -3,19 +3,19 @@
   "licence": "Apache-2.0",
   "text": "This is our English voice. You can turn these words into a short video.",
   "voice": "af_heart",
-  "seconds": 10.968,
+  "seconds": 9.39,
   "rate": 44100,
-  "duration": 5.509977324263039,
-  "peak": 17380,
-  "sha256": "a77b67274da98942a8463691bf62f7020a2bac91c95de3177b476a06cdb97b53",
-  "started": "2026-12-29T01:40:32.738Z",
+  "duration": 5.484988662131519,
+  "peak": 20735,
+  "sha256": "317e8333711eb1003db3ed9e5298d7599684707e3bf0adbdf28d8658a17439e9",
+  "started": "2026-12-29T01:52:31.437Z",
   "route": "#/creative/voice",
   "platform": "darwin",
   "arch": "arm64",
   "browser": "159.0.8154.113",
   "loaded": [
     "/__models/kokoro/cmudict.dict",
-    "/__models/kokoro/onnx/model_q8f16.onnx",
+    "/__models/kokoro/onnx/model_quantized.onnx",
     "/__models/kokoro/voices/af_heart.bin"
   ]
 }
