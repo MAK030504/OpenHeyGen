@@ -3,6 +3,7 @@ export { poseAt, setSpeakerSource, type SpeakerFrames } from './speaker.ts';
 export {prepareBrand,brandFont,loadBrand,registerFont} from './brand-fonts.ts';
 export { openStore, type DbMigration } from './store.ts';
 export { createProject, createScene, hasConsent, migrateProject, sceneProblems } from './project.ts';
+export { voiceLocale } from './voice-locale.ts';
 export { setPronouncer, spokenText, isTakeCurrent, sceneInputHash, seenBySource, takeResolution } from './hash.ts';
 export { chunkScript, estimateSpeechSeconds } from './speech.ts';
 export { decodeAudio, encodeWav, padAudio, splitAudio, type DecodeAudio, type DecodedAudio } from './audio.ts';
@@ -16,7 +17,7 @@ export { buildTimeline, withCurrentTakes, type Clip, type Timeline } from './tim
 export { canExport, exportFormats, createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProblems, renderProject } from './render.ts';
 
 export { addWebmDuration, readWebmElement } from './webm.ts';
-export { FrameVideo } from './media.ts';
+export { FrameVideo, probeMedia } from './media.ts';
 export { videoDefaults, videoAt } from './video-timing.ts';
 export { voicePhrases, shapePhrase, setPitchProcessor } from './voice-delivery.ts';
 export { bindConsent, checkPermission, checkReferences, permitted, references, type MediaAction } from './permissions.ts';
