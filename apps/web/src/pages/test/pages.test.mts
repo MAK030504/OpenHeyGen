@@ -108,6 +108,18 @@ describe('scripts', () => {
   it('reads subtitles without times, numbers or tags', () => expect(parseScript('WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\n<i>Hello</i>\nthere.\n\n2\n00:00:03.000 --> 00:00:04.000\nBye.', 'a.vtt')).toEqual(['Hello there. Bye.']));
   it('leaves out Markdown headings', () => expect(parseScript('# Title\nIntro **bold**.\n\n---\n\n- Point', 'a.md')).toEqual(['Intro bold.', 'Point']));
   it('splits long text between sentences', () => expect(chunkSentences('One two three. Four five six. Seven.', 6)).toEqual(['One two three. Four five six.', 'Seven.']));
+  it('never splits a number or address between scenes', () => {
+    expect(chunkSentences('One two. Sales rose 3.5 percent.', 5)).toEqual(['One two.', 'Sales rose 3.5 percent.']);
+    expect(chunkSentences('Read it now. Go to example.com today.', 5)).toEqual(['Read it now.', 'Go to example.com today.']);
+  });
+  it('keeps every character when splitting', () => expect(chunkSentences('Wait. ...and then?! "Yes." 好。对！')).toEqual(['Wait. ...and then?! "Yes." 好。对！']));
+  it('splits full-width sentences that have no spaces', () => expect(chunkSentences('好。对！', 1)).toEqual(['好。', '对！']));
+  it('reads subtitle character codes as characters', () => {
+    expect(parseScript('WEBVTT\n\n00:01.000 --> 00:02.000\nTom &amp; Jerry&nbsp;&#39;live&#x27; &lt;now&gt; &unknown;', 'a.vtt')).toEqual(["Tom & Jerry 'live' <now> &unknown;"]);
+  });
+  it('reads the words of Markdown links, not their addresses', () => {
+    expect(parseScript('See [our guide](https://example.com/a_(b)) today. ![logo](logo.png)', 'a.md')).toEqual(['See our guide today.']);
+  });
   it('makes a title', () => { expect(titleFrom('  Hello there, everyone.\nMore')).toBe('Hello there, everyone'); expect(titleFrom('')).toBe('Untitled Video'); });
 });
 
