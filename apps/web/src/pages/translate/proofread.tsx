@@ -1,7 +1,7 @@
 import type { VoiceChoice } from '@openheygen/contracts';
 import { encodeWav } from '@openheygen/studio-core';
 import { Button, Notice } from '@openheygen/ui-theme';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { paintCaptions } from '../../modules/clipping/segments.ts';
 import { convert } from '../../modules/common/convert.ts';
 import { useRender, useUrl, type Media } from '../../modules/common/files.tsx';
@@ -9,6 +9,7 @@ import { useApp } from '../../services.tsx';
 import { download, fileName } from '../common/format.ts';
 import { useTask } from '../common/use-task.ts';
 import { pronunciations } from '../glossary/apply.ts';
+import { locale } from '../glossary/locale.ts';
 import { termStore } from '../glossary/terms.ts';
 import { VoiceDialog } from '../voices/dialog.tsx';
 import { SpeakerFace } from './speaker-face.tsx';
@@ -40,10 +41,14 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
   const detect = useTask();
   const choices = useId();
   const speakers = Array.from(new Set(rows.map(row => row.speaker?.trim()).filter((name):name is string => !!name)));
-  const [mix, setMix] = useState<{ rows: DubCue[]; voice: VoiceChoice | null; language: string; track: AudioBuffer; wav: Blob }>();
-  const audio = mix?.rows === rows && mix.voice === voice && mix.language === language ? mix : undefined;
-  const url = useUrl(audio?.wav);
   const app = useApp(), job = useRender(), prep = useTask();
+  const source = app.bound('voice'), providerId = source?.adapter.manifest.id;
+  const terms = termStore.use();
+  const say = useMemo(()=>pronunciations(terms,language,providerId),[terms,language,providerId]);
+  const reading = useMemo(()=>JSON.stringify([providerId,rows.map(r=>r.recording ? null : say(r.text))]),[rows,say,providerId]);
+  const [mix, setMix] = useState<{ rows: DubCue[]; voice: VoiceChoice | null; language: string; reading:string; track: AudioBuffer; wav: Blob }>();
+  const audio = mix?.rows === rows && mix.voice === voice && mix.language === language && mix.reading === reading ? mix : undefined;
+  const url = useUrl(audio?.wav);
   const busy = job.busy || prep.busy || detect.busy || disabled;
   useEffect(() => { onBusy?.(job.busy || prep.busy || detect.busy); }, [job.busy, prep.busy, detect.busy, onBusy]);
   useEffect(() => () => onBusy?.(false), [onBusy]);
@@ -60,9 +65,10 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
   const build = async (signal: AbortSignal, tick: (n: number) => void) => {
     if (audio) return audio.track;
     if (media.seconds > 600 || rows.length > 200) throw Error('Dub up to ten minutes and 200 cues at a time.');
-    const source = app.bound('voice'), stage = source?.adapter.voice;
-    const plan = dubPlan(rows, voice, source?.adapter.manifest.id, pronunciations(termStore.get(), language));
+    const stage = source?.adapter.voice;
+    const plan = dubPlan(rows, voice, providerId, say);
     const requests = plan.flatMap(row => 'request' in row ? [row.request] : []);
+    for (const request of requests) request.language = locale(language) || language;
     if (requests.length) {
       if (!stage || !source) throw Error('Select a voice source or attach local recordings.');
       if (requests.some(r => r.text.length > stage.maxChars)) throw Error('A subtitle is too long for this voice. Shorten the cue.');
@@ -81,7 +87,7 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
     const track = await mixDub(media.seconds, rows, clips, signal);
     signal.throwIfAborted();
     const wav = encodeWav({ samples: track.getChannelData(0), sampleRate: track.sampleRate, durationSec: track.duration });
-    setMix({ rows, voice, language, track, wav });
+    setMix({ rows, voice, language, reading, track, wav });
     return track;
   };
   const replace = () => job.render(async (signal, tick) => {
