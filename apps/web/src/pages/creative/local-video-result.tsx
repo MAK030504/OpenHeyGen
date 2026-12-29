@@ -3,6 +3,7 @@ import type { StudioStore } from '@openheygen/studio-core';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { videoLayer } from '../../editor/video-layer.ts';
 import { inspect, useUrl } from '../../modules/common/files.tsx';
+import { mediaTimes } from '../../modules/common/media-times.ts';
 import { useApp } from '../../services.tsx';
 import { fileName } from '../common/format.ts';
 import { draftProject, openNew } from '../common/projects.ts';
@@ -37,7 +38,7 @@ export async function saveShot(
   return asset;
 }
 
-export async function openShot(store: StudioStore, asset: Asset, signal: AbortSignal, includeAudio = false) {
+export async function openShot(store: StudioStore, asset: Asset, signal: AbortSignal, includeAudio?: boolean) {
   if (asset.kind !== 'video' || !await store.assets.get(asset.id))
     throw Error('This clip is no longer in Media. Import it again to edit it.');
   const ratio = (asset.width ?? 16) / (asset.height ?? 9);
@@ -47,7 +48,9 @@ export async function openShot(store: StudioStore, asset: Asset, signal: AbortSi
   try {
     signal.throwIfAborted();
     if (!layer.video) throw Error('The clip length is missing. Try another video.');
-    if (includeAudio) layer.video.volume = 1;
+    const audible = includeAudio ?? (await mediaTimes(await asset.blob.arrayBuffer())).hasAudio;
+    signal.throwIfAborted();
+    if (audible) layer.video.volume = 1;
     const scene = project.scenes[0]!;
     scene.elements.push(layer);
     scene.silentDurationSec = layer.video.durationSec;
