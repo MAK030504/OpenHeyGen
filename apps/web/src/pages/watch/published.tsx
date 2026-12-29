@@ -8,6 +8,11 @@ import { connect, connected, publisher, type Entry, type Link, type Publisher, t
 
 interface Props { video?:ExportedVideo; jump?:(seconds:number)=>void }
 const loopback = 'http://127.0.0.1:7732';
+const expired = (link:Link) => link.expires !== null && link.expires <= Date.now();
+function linkState(link:Link) {
+  if (link.state === 'draft' || link.state === 'uploaded') return 'unpublished';
+  return link.state === 'live' && expired(link) ? 'expired' : link.state;
+}
 
 export function Published({video,jump}:Props) {
   const [client,set] = useState(connected);
@@ -48,6 +53,7 @@ function Management({client,video,jump}:Props & {client:Publisher}) {
   const [links,replace] = useState<Link[]>();
   const [selected,select] = useState('');
   const [newLink,setNew] = useState(false);
+  const [upload,setUpload] = useState<AbortController>();
   const filtered = links?.filter(link=>!video || video.id === link.source);
   const current = filtered?.find(link=>link.id === selected) ?? filtered?.[0];
   const load = async (signal:AbortSignal) => {
@@ -69,12 +75,22 @@ function Management({client,video,jump}:Props & {client:Publisher}) {
     {task.error && <Notice tone="danger">{task.error} <Button onClick={()=>void task.run(({signal})=>load(signal))}>Refresh links</Button></Notice>}
     {video && links && (newLink || !filtered?.length) ? <form className="ov-stack" onSubmit={event=>{
       event.preventDefault();
+      if (task.busy) return;
       const form = new FormData(event.currentTarget);
+      const stop = new AbortController();
+      setUpload(stop);
       void task.run(async ({signal})=>{
-        const id = await client.publish(store,video,form,signal);
-        await load(signal);
-        select(id);
-        setNew(false);
+        try {
+          const link = await client.publish(store,video,form,AbortSignal.any([signal,stop.signal]));
+          if (signal.aborted) return;
+          replace(previous=>[link,...(previous ?? []).filter(item=>item.id !== link.id)]);
+          select(link.id);
+          setNew(false);
+        } catch (error) {
+          if (!stop.signal.aborted || !(error instanceof DOMException && error.name === 'AbortError')) throw error;
+        } finally {
+          if (!signal.aborted) setUpload(undefined);
+        }
       });
     }}>
       <p>Upload “{video.title}” to {client.origin}. For example, protect a client review with a password and approve feedback before it appears.</p>
@@ -90,18 +106,19 @@ function Management({client,video,jump}:Props & {client:Publisher}) {
       <label><input type="checkbox" name="download" /> Offer a download button</label>
       <label><input type="checkbox" required /> I can share the video and understand that viewers may keep a copy.</label>
       <p className="small muted">The service stores comments and playback activity. Deleting the local video does not remove a hosted copy. Revoke links under Exported Videos if permission changes.</p>
-      {task.busy ? <div className="pg-row"><span role="status">Publishing video…</span><Button onClick={task.cancel}>Cancel upload</Button></div>
-        : <Button type="submit" variant="primary">Publish review link</Button>}
+      {upload ? <div className="pg-row"><span role="status">Publishing video…</span><Button onClick={()=>upload.abort()}>Cancel upload</Button></div>
+        : <Button type="submit" disabled={task.busy} variant="primary">Publish review link</Button>}
       {newLink && <Button disabled={task.busy} onClick={()=>setNew(false)}>Back to existing links</Button>}
     </form> : <>
       {!links ? <p role="status">Loading links…</p> : !current ? <p>No hosted links. Open a video and choose Share to publish one.</p> : <>
         <Field label="Review link"><select value={current.id} onChange={e=>select(e.target.value)}>
-          {filtered?.map(link=><option key={link.id} value={link.id}>{link.title} · {new Date(link.created).toLocaleString()} · {link.state}</option>)}
+          {filtered?.map(link=><option key={link.id} value={link.id}>{link.title} · {new Date(link.created).toLocaleString()} · {linkState(link)}</option>)}
         </select></Field>
         <Detail key={current.id} client={client} link={current} jump={jump} />
         <div className="pg-row">
-          {current.state === 'live' && <Button disabled={task.busy} onClick={()=>change('revoke',current)}>Revoke link</Button>}
+          {linkState(current) === 'live' && <Button disabled={task.busy} onClick={()=>change('revoke',current)}>Revoke link</Button>}
           <Button variant="danger" disabled={task.busy} onClick={()=>change('remove',current)}>Delete hosted copy</Button>
+          <Button disabled={task.busy} onClick={()=>void task.run(({signal})=>load(signal))}>Refresh links</Button>
         </div>
       </>}
       {video && current && <Button disabled={task.busy} onClick={()=>setNew(true)}>Create another link</Button>}
@@ -116,7 +133,7 @@ function Detail({client,link,jump}:{client:Publisher;link:Link;jump?:Props['jump
   const [refresh,update] = useState(0);
   const task = useTask();
   const href = client.origin+'/view/'+link.id;
-  const expired = !!link.expires && link.expires <= Date.now();
+  const state = linkState(link);
   useEffect(()=>{
     const controller = new AbortController();
     const signal = controller.signal;
@@ -140,8 +157,8 @@ function Detail({client,link,jump}:{client:Publisher;link:Link;jump?:Props['jump
   };
   const stats = data?.stats;
   return <>
-    {link.state === 'draft' ? <Notice tone="warn">This upload did not finish. Delete the incomplete copy and publish again.</Notice> :
-      link.state === 'revoked' || expired ? <p role="status">{link.state === 'revoked' ? 'Link revoked.' : 'Link expired.'}</p> : <>
+    {state === 'unpublished' ? <Notice tone="warn">This upload was never published. Delete the incomplete copy and publish again.</Notice> :
+      state === 'revoked' || state === 'expired' ? <p role="status">{state === 'revoked' ? 'Link revoked.' : 'Link expired.'}</p> : <>
         <div className="pg-row">
           <input aria-label="Published video URL" readOnly value={href} onFocus={e=>e.target.select()}/>
           <Button variant="primary" onClick={async()=>{
