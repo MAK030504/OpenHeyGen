@@ -23,7 +23,8 @@ export function Appearance() {
   const { state, scene } = useEditor();
   const style = scene.interactionStyle ?? defaultStyle;
   const change = (patch: Partial<NonNullable<Scene['interactionStyle']>>) =>
-    state.updateScene(scene.id, { interactionStyle: { ...style, ...patch } });
+    state.updateScene(scene.id, { interactionStyle: { ...style, ...patch } },
+      patch.accent ? { key: 'accent:' + scene.id } : undefined);
   return <section className="ed-stack">
     <label className="field">Button color
       <input type="color" value={style.accent} onChange={e => change({ accent: e.target.value })}/>
