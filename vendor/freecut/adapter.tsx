@@ -4,7 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { GlobalTooltip } from '@/components/ui/global-tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import { Editor } from '@/features/editor/components/editor';
-import { useTimelineStore } from '@/features/editor/deps/timeline-store';
+import { useTimelineSettingsStore, useTimelineStore } from '@/features/editor/deps/timeline-store';
 import { mediaLibraryService } from '@/features/media-library';
 import { buildDroppedMediaTimelineItems } from '@/features/timeline/utils/dropped-media';
 import { createProject, deleteProject, getAllProjects, getProject } from '@/infrastructure/storage/indexeddb/projects';
@@ -142,7 +142,7 @@ addEventListener('studio-close', () => {
   // A dirty exit here means the editor's own discard dialog was confirmed.
   // A clean exit should also retain a changed playhead, zoom or scroll offset.
   const state = useTimelineStore.getState();
-  if (!active || state.isDirty || state.isTimelineLoading) return send('close');
+  if (!active || state.isDirty || useTimelineSettingsStore.getState().isTimelineLoading) return send('close');
   void state.saveTimeline(active).then(() => send('close'), () => toast.error('Could not save your position. Free some browser storage and try again.'));
 });
 send('ready');
