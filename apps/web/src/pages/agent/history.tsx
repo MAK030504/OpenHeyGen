@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { useApp } from '../../services.tsx';
 import type { Attachment } from '../common/attachments.tsx';
 import { titleFrom } from '../common/script-text.ts';
+import { draftArchive } from './authoring.ts';
+import { download, fileName } from '../common/format.ts';
 import { useTask } from '../common/use-task.ts';
 import { showcase, type StoryRow } from '../landing/showcase.ts';
 import { STYLES, type PlanRequest } from './brief.ts';
@@ -52,8 +54,24 @@ export function BoardHistory({board,restore,disabled}:{
     await store.storyboards.put({id:crypto.randomUUID(),createdAt:Date.now(),title,content:checkedBoard(board)});
     toast('Saved a copy in this browser.');
   });
+  const exportDraft=()=>task.run(async({signal})=>{
+    const draft=checkedBoard(board);
+    const images=new Map<string,Blob>();
+    const rows=[];
+    for (const row of draft.rows) {
+      const sample=showcase(row.example);
+      if (sample && !row.picture && !images.has(sample.id)) {
+        const response=await fetch(sample.image,{signal});
+        if (!response.ok) throw Error('An example picture is unavailable. Reload or replace the picture.');
+        images.set(sample.id,await response.blob());
+      }
+      rows.push({...row,picture:row.picture ?? images.get(row.example ?? '')});
+    }
+    const zip=await draftArchive({...draft,rows},rows.map(r=>r.text).join('\n\n') || draft.text,signal);
+    download(zip,fileName(draft.title || 'storyboard','zip'));
+  });
   const browse=()=>task.run(async({signal})=>{
-    const entries=await store.storyboards.list();
+    const entries=(await store.storyboards.list()).filter(item=>!item.id.includes(':'));
     if (!signal.aborted) {list(entries);show(true);}
   });
   const remove=(item:StoredBoard)=>task.run(async()=>{
@@ -70,6 +88,7 @@ export function BoardHistory({board,restore,disabled}:{
   return <div className="ag-history">
     <Button disabled={busy || empty} onClick={()=>void save()}><Save size={16}/>Save draft</Button>
     <Button disabled={busy} onClick={()=>void browse()}><History size={16}/>Saved drafts</Button>
+    <Button disabled={busy || empty} onClick={()=>void exportDraft()}>Download storyboard</Button>
     <small>Save a copy with attachments on this device.</small>
     {!open && task.error && <Notice tone="warn">{task.error}</Notice>}
     <Modal open={open} onClose={close} title="Saved drafts">

@@ -20,6 +20,8 @@ import { cleanPicture } from './common/photo.ts';
 import { money, plural } from './common/format.ts';
 import { useAttachments } from './common/attachments.tsx';
 import { exampleRows, openStoryboard, showcase, type StoryRow as Row } from './landing/showcase.ts';
+import { useRevisions } from './agent/authoring.ts';
+import { priorTakes, revisePanels } from './agent/revision.ts';
 import { readLink } from './agent/reference.ts';
 import { titleFrom } from './common/script-text.ts';
 import { DataNote } from './common/sources.tsx';
@@ -59,15 +61,15 @@ export default function VideoAgent() {
   const [look, style] = useState<Style>({clip:given?.reference});
   const patch = (value:Style) => style(prev=>({...prev,...value}));
   const phone=useMedia(PHONE);
-  const [plan, setPlan] = useState<Row[] | null>(draft.scenes.length?draft.scenes:null); const [title, setTitle] = useState(draft.title); const [wide, setWide] = useState(phone); const [film, setFilm] = useState(false); const field = useRef<HTMLTextAreaElement>(null);
+  const edits = useRevisions<Row[] | null>(draft.scenes.length ? draft.scenes : null);
+  const {value:plan, set:setPlan} = edits; const [title, setTitle] = useState(draft.title); const [wide, setWide] = useState(phone); const [film, setFilm] = useState(false); const field = useRef<HTMLTextAreaElement>(null);
   // What gets the focus once the list has changed, so that the keyboard does not lose its place.
   const next = useRef<string | null>(null);
   useEffect(() => { const e = next.current && document.getElementById(next.current); next.current = null; if (e) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); } }, [plan]);
   const avatar = avatars.find((a) => a.id === avatarId); const kit = kits.find((k) => k.id === kitId);
-  const [past,remember]=useState<Row[][]>([]);
   const change = (rows: Row[], focus: string) => {
-    if(plan&&rows!==plan)remember(history=>[...history.slice(-19),plan]);
-    next.current = focus; setPlan(rows);
+    next.current = focus;
+    if (plan) setPlan(rows); else edits.reset(rows);
   };
   const split=(index:number)=>{
     if(!plan)return;
@@ -78,7 +80,7 @@ export default function VideoAgent() {
     change(rows,rows[index+1]!.id);
   };
 
-  const files=useAttachments(task.busy,()=>setPlan(null),'Documents join the brief. Images stay in this browser.', given?.files);
+  const files=useAttachments(task.busy,()=>{},'Documents join the brief. Images stay in this browser.', given?.files);
   const [restoreWarning,warn]=useState(!given&&draft.missingMedia);
   const board:Storyboard={version:1,text,title,instructions,avatarId,voice,kitId,aspect,choices,localOnly,chat,messages:history,look,film,rows:plan??[],files:files.files};
   const restore=(saved:Storyboard)=>{
@@ -87,7 +89,7 @@ export default function VideoAgent() {
     setText(saved.text);setTitle(saved.title);instruct(saved.instructions);setAvatarId(saved.avatarId);setVoice(saved.voice);setKitId(saved.kitId);
     setAspect(saved.aspect);setChoices(saved.choices);setLocalOnly(saved.localOnly);
     mode(saved.chat);messages(saved.messages);style(saved.look);setFilm(saved.film);
-    remember([]);setPlan(saved.rows.length?saved.rows:null);files.replace(saved.files);warn(false);
+    edits.reset(saved.rows.length?saved.rows:null);files.replace(saved.files);warn(false);
   };
   useLayoutEffect(()=>{
     saveBoard({text,title,aspect:aspect??'',avatar:avatarId??'',seconds:choices.seconds,localOnly,
@@ -133,7 +135,7 @@ export default function VideoAgent() {
     const scenes = await planScenes({ text:forWriter(request), ...choices }, source, ctx);
     if (!ctx.signal.aborted) {
       if (!plan || !chat) setTitle(titleFrom(chat ? history[0] ?? brief : brief));
-      change(scenes.map((s,i)=>({...row(s), picture:chat ? plan?.[i]?.picture : undefined})), 'ag-plan');
+      change(revisePanels(plan ?? [], scenes), 'ag-plan');
       if (chat) {
         messages([...history,input,writes ? 'Updated the storyboard below.' : 'Your original words are now scenes. Use “Scene 1: new words” to edit locally. A writer can adapt the script for your audience.']);
         setText('');
@@ -145,31 +147,60 @@ export default function VideoAgent() {
     const scenes = await planScenes({ text:forWriter(idea), ...choices }, source, ctx);
     if (!ctx.signal.aborted) { setText(scenes.join('\n\n')); field.current?.focus(); }
   });
-  const illustrate = (rows:Row[]) => task.run(async ({signal})=>{
-    const provider = app.bound('image');
+  const pictures = app.bound('image');
+  const missing = plan?.filter(r=>r.text.trim() && !r.picture && !r.example) ?? [];
+  const quote = (count:number) => {
+    const estimate = pictures?.adapter.image?.estimate();
+    if (estimate?.usd == null) return 'Unknown cost';
+    if (estimate.usd === 0) return 'Free';
+    return money({...estimate,usd:estimate.usd*count});
+  };
+  const illustrate = (rows:Row[]) => task.run(async ({signal,onProgress})=>{
+    const provider = pictures;
     if (!provider?.adapter.image) throw Error('Choose an image source in AI sources first.');
     const {image,manifest} = provider.adapter;
-    const estimate = image.estimate();
-    const cost = estimate.usd == null ? 'unknown cost' : money({...estimate,usd:estimate.usd * rows.length});
-    if (!confirm('Send the selected scene text to ' + manifest.name + ' for ' + rows.length + ' pictures? ' +
-      manifest.dataSent + ' Estimated total ' + cost + '. Requests already sent may incur charges.')) return;
-    for (const r of rows) {
+    const cost = quote(rows.length);
+    if (!confirm('Send the selected scene text to ' + manifest.name + ' for ' + plural(rows.length,'picture') + '? ' +
+      manifest.dataSent + ' Estimated total ' + cost + '. Finished pictures are saved in drafts.' +
+      (manifest.location==='remote'?' Requests already sent may incur charges.':''))) return;
+    const checkpoint = {id:crypto.randomUUID(),title:'Pictures · '+(title.trim()||titleFrom(rows[0]!.text))};
+    let current = board.rows;
+    await store.storyboards.put({...checkpoint,createdAt:Date.now(),content:board});
+    for (const [index,r] of rows.entries()) {
+      onProgress({phase:'running',note:'Drawing picture '+(index+1)+' of '+rows.length});
       signal.throwIfAborted();
       const prompt = 'Background illustration, no lettering. ' + (film ? 'Cinematic light. ' : '') +
         (look.clip ? 'Palette near '+look.clip.color+'. ' : '') + r.text;
-      const result = await image.create({prompt,aspect:aspect ?? '16:9'},{credentials:provider.credentials,signal});
+      const result = await image.create({prompt,aspect:aspect ?? '16:9'},{
+        credentials:provider.credentials,signal,
+        onProgress:p=>onProgress({...p,note:'Picture '+(index+1)+' of '+rows.length+' · '+progressText(p,'Drawing')}),
+      });
       const picture = await cleanPicture(result.image); signal.throwIfAborted();
-      setPlan(current=>current?.map(item=>item.id===r.id?{...item,picture,example:undefined}:item) ?? null);
+      current = current.map(item=>item.id===r.id?{...item,picture,example:undefined}:item);
+      setPlan(current,'batch'+checkpoint.id);
+      await store.storyboards.put({...checkpoint,createdAt:Date.now(),content:{...board,rows:current}});
+      signal.throwIfAborted();
     }
   });
   const open = () => task.run(async ({signal}) => {
     const rows = (plan ?? []).filter(r=>r.text.trim());
     const scripts = rows.map(r=>r.text.trim());
     if (!scripts.length) throw new Error('Write something in at least one scene first.');
+    const speaker = avatar?.id ?? null;
+    const narration = voice ?? avatar?.voice ?? null;
+    if (avatarId && !speaker) throw Error('That avatar is unavailable or its permission was withdrawn. Choose another avatar or clear the presenter.');
+    if (kitId && !kit) throw Error('The saved brand is missing. Select an available brand or clear the brand selection.');
+    const takes = await priorTakes(store, rows, speaker, narration, signal);
     await openStoryboard(store, {
       title: title.trim() || titleFrom(scripts[0]!), aspect: aspect ?? '16:9',
-      avatarId: avatar?.id ?? null, voice:voice??avatar?.voice, brandKitId: kit?.id ?? null,
-    }, rows, files.files, signal, project=>applyStyle(project,look,film));
+      avatarId: speaker, voice:narration, brandKitId: kit?.id ?? null,
+    }, rows, files.files, signal, project=>{
+      project.scenes.forEach((scene,index)=>{
+        const entry=rows[index];
+        if (entry) { scene.id=entry.id; scene.take=takes.get(entry.id) ?? null; }
+      });
+      applyStyle(project,look,film);
+    });
     clearBoard();
   });
   const move = (i: number, by: -1 | 1) => { const rows = [...plan!]; rows.splice(i + by, 0, ...rows.splice(i, 1)); change(rows, plan![i]!.id); };
@@ -181,21 +212,22 @@ export default function VideoAgent() {
     }} {...choices} onChange={(patch) => setChoices((c) => ({ ...c, ...patch }))} writes={writes} kits={kits} kit={kit} onKit={setKitId} />;
   return <AppPage title="What will your next video be about?" name="Scene planner" className="ag">
     <Glow area="near" />
-    <div className="ag-cards">{!phone && inspiration}
+    <p className="ag-help">Turn a script or an idea into an editable storyboard, then generate and export the video in Studio.</p>
+    <div className="ag-cards" inert={task.busy}>{!phone && inspiration}
       <section className={`ag-card ${wide ? 'ag-wide' : ''}`} aria-label="Your video"><i className="ag-edge" aria-hidden="true" />
         <header><h2>Avatar and References</h2><button type="button" className="ag-expand" aria-pressed={wide} aria-label={wide ? 'Show inspiration' : 'Hide inspiration'} title={wide ? 'Show inspiration' : 'Hide inspiration'} onClick={() => setWide(!wide)}>{wide ? <Shrink size={16} aria-hidden="true" /> : <Expand size={16} aria-hidden="true" />}</button>
           <div className="ag-tray"><AvatarPart avatars={avatars} value={avatar} onChange={setAvatarId} /><VoicePart value={voice} onChange={setVoice} /><ShapePart value={aspect} onChange={setAspect} />{wide ? filmSwitch : null}</div><MorePart attach={files.choose} link={link}>{wide ? null : filmSwitch}</MorePart></header>
-        <form onSubmit={(e) => { e.preventDefault(); if (brief && !files.busy) void make(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (brief && !files.busy && !task.busy) void make(); }}>
           <textarea ref={field} aria-label="Your idea or script" maxLength={20_000} placeholder="Write down your idea or paste a script." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
           <BriefOptions kits={kits} kit={kit} onKit={setKitId} notes={instructions} onNotes={instruct} attach={()=>files.choose()} count={files.files.length} writes={writes} disabled={task.busy||files.busy}/>
-          <footer><WriterPart writes={writes} busy={task.busy} onWrite={(idea) => void write(idea)} /><ModePart chat={chat} choose={mode} /><button type="submit" className="ag-go" title="Makes a storyboard first" disabled={!brief || files.busy || (chat && !!history.length && !text.trim())}><i className="ag-edge" aria-hidden="true" />{chat?'Send message':'Draft scenes'}<ArrowRight size={16} aria-hidden="true" /></button></footer></form></section></div>
+          <footer><WriterPart writes={writes} busy={task.busy} onWrite={(idea) => void write(idea)} /><ModePart chat={chat} choose={mode} /><button type="submit" className="ag-go" title="Makes a storyboard first" disabled={task.busy || !brief || files.busy || (chat && !!history.length && !text.trim())}><i className="ag-edge" aria-hidden="true" />{chat?'Send message':'Draft scenes'}<ArrowRight size={16} aria-hidden="true" /></button></footer></form></section></div>
     <div className="ag-below">{files.picker}
     {phone && <><Button onClick={()=>setWide(!wide)} aria-expanded={!wide}>{wide?'Add inspiration and set the style':'Close style options'}</Button>{inspiration}</>}
     <BoardHistory board={board} restore={restore} disabled={task.busy||files.busy}/>
     {chat && <section className="ag-chat" aria-label="Conversation">
       {history.map((message,i)=><p key={i}><b>{i%2?'Agent':'You'}</b> {message}</p>)}
       {!history.length && <p>Describe your video. I’ll ask about your audience before writing.</p>}
-      <Button disabled={task.busy} onClick={()=>{messages([]);setPlan(null);setText('');setTitle('');instruct('');files.replace([]);remember([]);warn(false);setSample(undefined);}}>New chat</Button>
+      <Button disabled={task.busy} onClick={()=>{messages([]);edits.reset(null);setText('');setTitle('');instruct('');files.replace([]);warn(false);setSample(undefined);}}>New chat</Button>
     </section>}
     {(look.clip || look.intro || look.captions) && <p>{[look.intro,look.captions,look.clip?.color].filter(Boolean).join(' · ')} <Button onClick={()=>style({})}>Clear style</Button></p>}
     {task.busy ? <div className="ag-busy"><span role="status">{progressText(task.progress, 'Working on it')}</span><Button variant="quiet" onClick={task.cancel}>Cancel</Button></div> : null}
@@ -204,23 +236,36 @@ export default function VideoAgent() {
       : sample && brief===sample.prompt && !files.attached ? <p className="small muted">Your example includes editable narration, titles and pictures. Review the storyboard below or replace the brief with your own script.</p>
       : <p className="small muted">Without a script source your own words become the scenes, and nothing is sent. <a href="#/settings?stage=script">Choose a script source</a></p>}
       {plan ? <p className="small muted">Making it again replaces the storyboard below, including your changes.</p> : null}</div>
+    {avatarId && !avatar && <Button onClick={()=>setAvatarId(null)}>Clear unavailable avatar</Button>}
+    {kitId && !kit && <Button onClick={()=>setKitId(null)}>Clear unavailable brand</Button>}
     {restoreWarning&&<Notice tone="warn">Only the text was restored. Open a saved draft or reattach your files before opening Studio.</Notice>}
     {plan ? <section className="ag-plan" aria-labelledby="ag-plan">
-      <header><h2 id="ag-plan" tabIndex={-1}>Storyboard</h2><Button disabled={!past.length||task.busy} onClick={()=>{setPlan(past.at(-1)!); remember(past.slice(0,-1));}}>Undo scene change</Button><span>{plural(plan.length, 'scene')}{seconds ? `, about ${plural(seconds, 'second')}` : ''}</span></header>
+      <header><h2 id="ag-plan" tabIndex={-1}>Storyboard</h2><Button disabled={!edits.canUndo||task.busy} onClick={edits.undo}>Undo scene change</Button><Button disabled={!edits.canRedo||task.busy} onClick={edits.redo}>Redo scene change</Button><span>{plural(plan.length, 'scene')}{seconds ? `, about ${plural(seconds, 'second')}` : ''}</span></header>
       <label className="field"><span>Title</span><input className="input" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      <p className="small muted">{pictures?.adapter.image ?
+        <>{pictures.adapter.manifest.name} · {quote(1)} per picture{missing.length>1?' · '+quote(missing.length)+' for '+missing.length+' missing pictures':''}. Recover completed pictures from Saved drafts.</>
+        : <>To illustrate the storyboard, <a href="#/settings?stage=image">choose an image source</a>.</>}</p>
       <ol>{plan.map((r, i) => <li key={r.id}><div><b>Scene {i + 1}</b>
         <Popover menu label={`Actions for scene ${i+1}`} className="btn btn-quiet" trigger="•••" disabled={task.busy}>
           {close=><MenuItem onClick={()=>{close();split(i)}}>Split at cursor</MenuItem>}
         </Popover>
-        <IconButton label={`Move scene ${i + 1} up`} disabled={!i} onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden="true" /></IconButton><IconButton label={`Move scene ${i + 1} down`} disabled={i === plan.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden="true" /></IconButton>
-        <IconButton label={`Remove scene ${i + 1}`} disabled={plan.length === 1} onClick={() => change(plan.filter((x) => x !== r), (plan[i + 1] ?? plan[i - 1])!.id)}><Trash2 size={16} aria-hidden="true" /></IconButton></div>
+        <IconButton label={`Move scene ${i + 1} up`} disabled={task.busy || !i} onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden="true" /></IconButton><IconButton label={`Move scene ${i + 1} down`} disabled={task.busy || i === plan.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden="true" /></IconButton>
+        <IconButton label={`Remove scene ${i + 1}`} disabled={task.busy || plan.length === 1} onClick={() => change(plan.filter((x) => x !== r), (plan[i + 1] ?? plan[i - 1])!.id)}><Trash2 size={16} aria-hidden="true" /></IconButton></div>
         {(r.picture || r.example) && <>{r.picture ? <Preview picture={r.picture}/> : <img width={130} src={showcase(r.example)?.image} alt="Example background"/>}
           <Button disabled={task.busy} onClick={()=>change(plan.map(v=>v===r?{...v,picture:undefined,example:undefined}:v),r.id)}>Remove picture</Button></>}
-        {r.heading!==undefined && <label className="field"><span>Scene title</span><input className="input" maxLength={100} value={r.heading} onChange={e=>setPlan(plan.map(v=>v===r?{...v,heading:e.target.value}:v))}/></label>}
-        <Button disabled={task.busy || !r.text.trim()} onClick={()=>void illustrate([r])}>{r.picture||r.example?'Replace picture':'Illustrate scene'}</Button>
-        <textarea id={r.id} className="input" rows={3} maxLength={20_000} aria-label={`Script of scene ${i + 1}`} value={r.text} onChange={(e) => setPlan(plan.map((x) => (x === r ? { ...r, text: e.target.value } : x)))} /></li>)}</ol>
-      <footer><Button disabled={task.busy || !plan.some(r=>r.text.trim()&&!r.picture&&!r.example)} onClick={()=>void illustrate(plan.filter(r=>r.text.trim()&&!r.picture&&!r.example))}>Illustrate missing scenes</Button>
-      <Button onClick={() => { const added = row(); change([...plan, added], added.id); }}><Plus size={16} aria-hidden="true" />Add a scene</Button><Button variant="primary" disabled={task.busy} onClick={() => void open()}>Open in the studio<ArrowRight size={16} aria-hidden="true" /></Button></footer>
+        {r.heading!==undefined && <label className="field"><span>Scene title</span><input className="input" disabled={task.busy} maxLength={100} value={r.heading} onChange={e=>setPlan(plan.map(v=>v===r?{...v,heading:e.target.value}:v),'heading'+r.id)}/></label>}
+        {pictures?.adapter.image && <Button disabled={task.busy || !r.text.trim()} onClick={()=>void illustrate([r])}>{r.picture||r.example?'Replace picture':'Illustrate scene'}</Button>}
+        <label className="field"><span>Use my picture</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={task.busy} onChange={e=>{
+          const file=e.target.files?.[0]; e.target.value='';
+          if(file) void task.run(async({signal})=>{
+            const picture=await cleanPicture(file);
+            signal.throwIfAborted();
+            change(plan.map(v=>v===r?{...v,picture,example:undefined}:v),r.id);
+          });
+        }}/></label>
+        <textarea disabled={task.busy} id={r.id} className="input" rows={3} maxLength={20_000} aria-label={`Script of scene ${i + 1}`} value={r.text} onChange={(e) => setPlan(plan.map((x) => (x === r ? { ...r, text: e.target.value } : x)),r.id)} /></li>)}</ol>
+      <footer>{pictures?.adapter.image && <Button disabled={task.busy || !missing.length} onClick={()=>void illustrate(missing)}>Illustrate missing scenes</Button>}
+      <Button disabled={task.busy} onClick={() => { const added = row(); change([...plan, added], added.id); }}><Plus size={16} aria-hidden="true" />Add a scene</Button><Button variant="primary" disabled={task.busy} onClick={() => void open()}>Open in the studio<ArrowRight size={16} aria-hidden="true" /></Button></footer>
     </section> : null}</div>
     <Rows onIdea={(idea) => { setText(idea); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); field.current?.focus({ preventScroll: true }); }} />
   </AppPage>;
