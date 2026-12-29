@@ -1,6 +1,6 @@
 /** The open project: edits, undo, selection and autosave. No React in here. */
 import type { Project, Scene, SceneElement, SceneNote, SceneTake } from '@openheygen/contracts';
-import { createScene, rebaseCues, spokenText, type StudioStore } from '@openheygen/studio-core';
+import { createScene, rebaseCues, voiceInputs, type StudioStore } from '@openheygen/studio-core';
 
 import { changeProject, nextRevision } from '../lib/project-change.ts';
 
@@ -29,7 +29,7 @@ const closing = new Map<string, Promise<void>>();
 /** What the voice and face are made from. A new take belongs to every undo step that shares these. */
 export const takeInputs = (s: Scene, ignoresMotion=false) => JSON.stringify([
   s.avatarId, ignoresMotion ? '' : s.motionPrompt.trim(),
-  s.audioAssetId ? ['recording',s.audioAssetId] : ['speech',spokenText(s),s.voice?.providerId,s.voice?.voiceId,s.voice?.speed],
+  voiceInputs(s),
 ]);
 
 export async function openProject(store: StudioStore, id: string): Promise<EditorState | null> {
