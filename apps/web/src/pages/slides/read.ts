@@ -7,7 +7,7 @@ export interface Slide {
   picture?: Blob;
   page?: boolean;
 }
-const maximum = 80;
+export const maximum = 80;
 const count = (n: number) => {
   if (!n || n > maximum) throw Error('Choose a presentation with 1 to 80 pages.');
 };

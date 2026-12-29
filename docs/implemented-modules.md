@@ -4,7 +4,7 @@ These features share the project store and provider interfaces. Project and medi
 
 | Entry point | What works | Limits |
 | --- | --- | --- |
-| PPT/PDF to Video | Import a local file, paste an outline or ask a configured writer for a draft. Studio receives one scene per slide. | Up to 80 pages and 50 MB. PDFs keep page images and extract available text. PPTX imports editable text, speaker notes and the first supported picture. Use PDF for complex layouts. |
+| PPT/PDF to Video | Import a presentation, extract sentences from notes, write slides or ask a connected writer. Review headings, on-screen text, narration and order. Studio receives one scene per slide. | Up to 80 pages and 50 MB. PDFs keep page images and extract available text. PPTX imports editable text, speaker notes and the first supported picture. Use PDF for complex layouts. |
 | Video Podcast | Choose cast and voices, swap speakers, upload a script or request a topic and draft. Label turns with Host: and Guest:. Review each cut in Studio. | A background image applies to the episode. Length and language guide the writer. Generation happens separately in Studio. |
 | Avatar and Batch | Choose a locally illustrated presenter or a saved avatar. Assign a preferred voice, filter voice metadata and preview samples. | Voice tags depend on provider metadata. Matching uses description search. |
 | Creative Studio | Import a script, draft text or original lyrics with the script source, choose a voice, set speed and gain, and download speech as WAV. | See [Creative Studio](creative-studio.md) for voice comparisons, pace controls, original music with a local API and silent video with a provider key. |
@@ -20,6 +20,7 @@ See [Studio tools](studio-tools.md) for setup, consent and feature limits.
 
 The web package pins each browser module. The lockfile records the dependency tree. Run `npm run notices` after changing versions.
 
+- [MiniSearch](https://github.com/lucaong/minisearch) 7.3.0 (MIT) ranks original sentences for [local presentation summaries](creator-workflows.md#review-a-presentation).
 - [Mozilla PDF.js](https://github.com/mozilla/pdf.js) 6.5.438 renders PDF pages with a local worker.
 - [fflate](https://github.com/101arrowz/fflate) 0.8.4 reads the PPTX archive. The slide module resolves internal relationships.
 - [DiceBear](https://github.com/dicebear/dicebear) core and avataaars 9.4.3 render synthetic avatars using [Pablo Stanley’s Avataaars design](https://www.dicebear.com/styles/avataaars/).
@@ -33,6 +34,7 @@ Run `npm run check` for contract checks, browser component tests, runner tests a
 
 The shared file picker validates type, dimensions, duration and size. The local renderer needs WebCodecs and supports downloadable WebM, PNG and saved library assets. Generated HTML exports include their data, so review all contact information, notes and embedded media before sending them to anyone.
 
+- [SpeexDSP](https://github.com/xiph/speexdsp) (BSD-3-Clause) and [speex-preprocess-wasm](https://github.com/sapphi-red/speex-preprocess-wasm) 0.4.0 (MIT) reduce noise in [Speech Cleanup](creator-workflows.md#clean-up-a-take).
 - [Mediabunny](https://github.com/Vanilagy/mediabunny) 1.66.8 (MPL-2.0, used unmodified) handles muxing, trimming, frame conversion and audio in the browser. The [upstream source](https://github.com/Vanilagy/mediabunny/tree/v1.66.8) is available under its license.
 - [Pica](https://github.com/nodeca/pica) 10.0.3 (MIT) resizes images and applies unsharp masking. Video enhancement uses scaling and contrast. Neither performs neural reconstruction. Slow motion exports are silent.
 - [Papa Parse](https://github.com/mholt/PapaParse) 5.7.2 (MIT) reads spreadsheet rows into editable project drafts. Other integrations import calendar greetings, documents and presentations or offer downloads and the system share sheet. These manual operations are independent of connected automation tools.

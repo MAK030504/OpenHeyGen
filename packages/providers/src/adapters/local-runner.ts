@@ -118,6 +118,10 @@ export const localRunner: ProviderAdapter = {
     const state = (on: boolean, what: string) => `${what}: ${on ? 'ready' : 'not set up'}.`;
     return [`Connected${version ? ` to version ${c.clean(version)}` : ''}.`, state(has.voice, 'Voice'), state(has.talkingPhoto, 'Talking photo'), ...has.notices].join(' ');
   }),
+  availableStages: async (ctx) => {
+    const has = await capabilities(connect(ctx));
+    return [...(has.voice ? ['voice' as const] : []), ...(has.talkingPhoto ? ['talking-photo' as const] : [])];
+  },
   prepare: async (ctx) => { await capabilities(connect(ctx)); },
   notices: () => licences,
   voice, talkingPhoto,

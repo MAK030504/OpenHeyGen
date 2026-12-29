@@ -98,6 +98,7 @@ test('first visit: photo, consent, script, recording and a finished scene, with 
 
 test('a key entered in AI sources lasts for the tab, then makes a long script in parts that fit', async () => {
   await open('settings?stage=voice');
+  await press('Advanced');
   for (const stage of ['voice', 'talking-photo']) await click(await until('the source', () => [...document.querySelectorAll(`#stage-${stage} label.pg-source`)].find((l) => l.textContent?.startsWith('Cloud'))));
   await type(await one('#stage-voice input[type=password]'), 'test-key');
   const inTab = () => sessionStorage.getItem('ov.keys.cloud'); const onDevice = () => localStorage.getItem('ov.keys.cloud');

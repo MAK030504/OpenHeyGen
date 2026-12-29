@@ -10,6 +10,25 @@ These workflows run from a static project path on GitHub Pages. Projects, saved 
 | [Video translation](https://help.heygen.com/en/articles/10029081-how-to-get-started-with-video-translation) and [voice assignment](https://help.heygen.com/en/articles/9834925-how-to-get-started-with-voices) | `#/translate` → Browse local files | Independent manual language copies, split and merge, timed text, per-cue voices or recordings, audio preview, WAV and WebM export, optional caption burn-in | Browser dubbing replaces the entire original soundtrack. Speaker identification, voice cloning and automatic lip movement are separate capabilities. |
 | GPU media | `#/settings?stage=image`, `#/creative/image`, `#/creative/video` or Studio → Media | Download the bundled notebook and import the resulting image or clip into a new or current project | File transfer is manual. The notebook runs inside Google Colab. There is no tunnel or persistent GPU session. |
 
+## Choose a model
+
+Start in [AI Sources](https://imagine-art.github.io/OpenHeyGen/#/settings). Choose **Images**, **Voice**, **Animation**, **Writing** or **Translation**. Browser links open tools that work with your recordings, illustrations, notes or translations. They remain available without an account or installed weights.
+
+- **Pick the best available model** checks a connected computer. For images it prefers the installed recommendation reported by the image service. If that model is unavailable, the first installed model is used. Existing connections for voice or face animation can report their installed capabilities. With no matching service, the app offers a browser workflow. A still photo does not produce lip sync.
+- **Choose a model** lets you override the recommendation. **Advanced** contains the original provider list, pairing credentials, manual connection settings, resolution and storage controls. Paid services require a deliberate choice.
+- The [desktop launcher](../runtime/launch.mjs) passes the local address and temporary connection directly to the app. A new session with no image provider can select an installed image model on startup. The credential stays in memory. A hosted page cannot obtain this launcher session. A launcher connection by itself does not install an image service or weights.
+- If a compatible download is offered, review the model license, download size and free space before accepting. **Download model** stays disabled without approval. **Google Colab GPU** remains an alternative for importing a finished file.
+
+## Review a presentation
+
+The [public PPT/PDF workflow](https://help.heygen.com/en/articles/13007313-ppt-pdf-to-video) and [issue 83](https://github.com/imagine-art/OpenHeyGen/issues/83) informed these controls.
+
+1. Open **Apps → PPT/PDF to Video**. Upload a PPTX or PDF up to 80 pages and 50 MB. PPTX retains editable text, the first supported image and available speaker notes. PDF pages are images with editable narration.
+2. Alternatively, [generate a presentation](https://imagine-art.github.io/OpenHeyGen/#/slides?write=1). **From notes** needs at least two sentences. Use blank lines to separate sections, or import TXT, Markdown, SRT or VTT. The [extractor](../apps/web/src/pages/slides/outline.ts) ranks sentences with [MiniSearch](https://github.com/lucaong/minisearch) 7.3.0 (MIT). It selects text from the notes and retains the full sentences for narration. Long sections split every five sentences. The ranking function is replaceable.
+3. For a short topic, select **Script writer** and set the audience and tone. Connected writers receive a slide-specific request after any remote confirmation. **Write myself** accepts a heading and supporting lines per slide, with blank lines separating slides.
+4. Review each slide, edit its heading, on-screen text and narration separately, then move, duplicate, add or remove slides. **Back to source** keeps the current review available until you start another review or leave the page. Save by opening the slides in Studio before reloading. Heading, body and accent are separate layers on text slides.
+5. Check the Studio canvas for line wrapping and position. The preview is approximate. The local importer does not reproduce complex PowerPoint layouts, infer brand systems from the file, or generate images automatically.
+
 ## Start on the public page
 
 Open the [homepage](https://imagine-art.github.io/OpenHeyGen/) or use the bare project path locally. Choose **+ → Attach file or link** to add pictures, TXT or Markdown documents and SRT or WebVTT files. A direct HTTPS link can load publicly readable text with browser permission from the source site. The request omits cookies and refuses redirects. Use a file for private documents. You can also drop files on the prompt.
@@ -126,7 +145,9 @@ Return to the same dialog and select **Import Colab result**. Review the preview
 
 ## Verification on 29 December 2026
 
-All 541 automated checks passed, including 470 web, core and storyboard tests, 30 avatar runner tests, 19 image runtime tests and 22 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
+All 556 automated checks passed, including 477 web, core and storyboard tests, 30 avatar runner tests, 20 image runtime tests and 29 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
+
+Chrome exercised [slide review](../scripts/browser/slides.browser.mjs) from local notes, manual text, a PPTX and a simulated response through the connected writer. A separate phone check rendered a two-page PDF, reordered the pages, changed narration and verified the result in Studio. [Launcher checks](../scripts/browser/device.browser.mjs) used a simulated device at a nondefault loopback port. They verified model choice, manual override, generation payload, credentials outside browser storage and disabled downloads without license approval. No paid generation or model installation was exercised.
 
 The [cleanup tests](../apps/web/src/pages/test/cleanup.test.ts) exercised the real WebAssembly filter with stationary noise and a late transient. [Chrome](../scripts/browser/cleanup.browser.mjs) shortened a three-second synthetic recording to 2.20 seconds, reviewed a timed filler on a phone, decoded exported WAV and WebM audio and verified Studio undo, redo and reload. These checks used no weights or paid services. A separate Chrome check opened Speech Cleanup from Tools and decoded a trimmed 1280 × 720 MP4. Both video and audio measured 2.26 seconds. Optional Whisper inference remains unverified.
 
@@ -134,6 +155,8 @@ The [cleanup tests](../apps/web/src/pages/test/cleanup.test.ts) exercised the re
 | --- | --- | --- |
 | Open the espresso example directly in Studio. Choose Canvas on mobile to inspect the image and editable title. | [Studio](screens/creator/featured-studio-1440.jpg) | [Studio](screens/creator/featured-studio-390.jpg) |
 | Review the ocean example in Agent before opening Studio | [Agent](screens/creator/featured-agent-1440.jpg) | [Agent](screens/creator/featured-agent-390.jpg) |
+| Compare model choices and browser tools | [AI Sources](screens/preview/settings-1440.jpg) | [AI Sources](screens/preview/settings-390.jpg) |
+| Choose notes, a script writer or manual slides | [Create slides](screens/preview/slides-write-1-1440.jpg) | [Create slides](screens/preview/slides-write-1-390.jpg) |
 | Import a recording for local edits | [Speech Cleanup](screens/preview/apps-ai-speech-cleanup-1440.jpg) | [Speech Cleanup](screens/preview/apps-ai-speech-cleanup-390.jpg) |
 | Choose an illustrated presenter and inspect the recording and animation controls | [Talking Avatar](screens/preview/tool-talking-avatar-1440.jpg) | [Talking Avatar](screens/preview/tool-talking-avatar-390.jpg) |
 | Download and run the MCP server, import its JSON result, inspect the second scene and open an editable vertical project | [Storyboard](screens/creator/storyboard-1440.png) | [Storyboard](screens/creator/storyboard-390.png) |

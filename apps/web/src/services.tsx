@@ -1,3 +1,5 @@
+import { DEFAULT_ORIGIN, installed, launched, type Pair } from './lib/device.ts';
+import type { ImageRunnerStatus } from '@openheygen/contracts';
 import { setPairing } from './lib/media.ts';
 /** The only place the page wires modules together: storage, settings, keys, providers and navigation. */
 import { type Asset, type Project, type ProviderAdapter, type Stage } from '@openheygen/contracts';
@@ -7,6 +9,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { loadCredentials, loadSettings, saveCredentials, saveSettings, type Settings } from './settings.ts';
 
 export interface AppServices {
+  device?: ImageRunnerStatus;
+  checking: boolean;
+  connectionFailed: boolean;
+  connectDevice(status:ImageRunnerStatus, pair:Pair, selected?:string):void;
   store: StudioStore;
   providers: ProviderAdapter[];
   settings: Settings;
@@ -24,6 +30,40 @@ export function useApp(): AppServices { const v = useContext(Ctx); if (!v) throw
 export function AppProvider({ store, children }: { store: StudioStore; children: ReactNode }) {
   const [settings, setSettings] = useState(loadSettings);
   const [keys, setKeys] = useState<Record<string, Record<string, string>>>(() => Object.fromEntries(providers.map((p) => [p.manifest.id, p.imageRunner ? {} : loadCredentials(p.manifest.id)])));
+  const [device,setDevice] = useState<ImageRunnerStatus>();
+  const [checking,check] = useState(false);
+  const [connectionFailed,failed] = useState(false);
+  const connectDevice = useCallback((status:ImageRunnerStatus, pair:Pair, selected='')=>{
+    const model = installed(status,selected);
+    setPairing(pair.token,pair.origin);
+    setDevice(status); failed(false);
+    setKeys(previous=>{
+      const next = {...previous};
+      for (const p of providers) if (p.imageRunner) {
+        const ready = p.imageRunner.keyVariable ? status.providers.includes(p.imageRunner.provider) : status.comfy;
+        next[p.manifest.id] = {...pair,model,enabled:ready?'yes':''};
+      }
+      return next;
+    });
+  },[]);
+  useEffect(()=>{
+    const pair=launched();
+    const local=providers.find(p=>p.imageRunner && !p.imageRunner.keyVariable);
+    if (!pair || !local?.imageRunner) return;
+    const controller=new AbortController();
+    const signal=controller.signal;
+    check(true);
+    void local.imageRunner.status({credentials:{...pair},signal}).then(status=>{
+      if (signal.aborted) return;
+      connectDevice(status,pair);
+      if (installed(status)) setSettings(prev=>{
+        if (prev.sources.image) return prev;
+        // The automatic choice belongs to this launcher session only.
+        return {...prev,sources:{...prev.sources,image:local.manifest.id}};
+      });
+    }).catch(()=>{if (!signal.aborted) failed(true);}).finally(()=>{if (!signal.aborted) check(false);});
+    return ()=>controller.abort();
+  },[connectDevice]);
   const [toasts, setToasts] = useState<Array<{ id: number; message: string }>>([]);
   const toast = useCallback((message: string) => {
     const id = Date.now() + Math.random();
@@ -33,15 +73,17 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
   const value = useMemo<AppServices>(() => {
     const credentialsFor = (id: string) => {
       const p = getProvider(id); const saved = keys[id] ?? {};
+      if (p?.imageRunner) return { ...saved, origin:saved.origin || DEFAULT_ORIGIN };
       return Object.fromEntries((p?.manifest.credentials ?? []).map((f) => [f.key, saved[f.key] || f.defaultValue || '']));
     };
     const isReady = (p: ProviderAdapter) => { const c = credentialsFor(p.manifest.id); return p.manifest.credentials.every((f) => !f.required || c[f.key]); };
     return {
-      store, providers, settings, toast, credentialsFor, isReady,
+      store, providers, settings, toast, device, connectDevice, checking, connectionFailed, credentialsFor, isReady,
       updateSettings: (patch) => setSettings((s) => { const next = { ...s, ...patch }; saveSettings(next); return next; }),
       setCredentials: (id, values, remember) => {
         if (getProvider(id)?.imageRunner) {
-          setPairing(values.token ?? '');
+          if (!values.token) setDevice(undefined);
+          setPairing(values.token ?? '', values.origin);
           // One loopback token. Never persist it, even in sessionStorage.
           const paired = providers.filter((p) => p.imageRunner).map((p) => {
             const enabled = values.enabled?.split(',').includes(p.imageRunner!.provider);
@@ -58,7 +100,7 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
         return p && p.manifest.stages.includes(stage) && isReady(p) ? { adapter: p, credentials: credentialsFor(p.manifest.id) } : null;
       },
     };
-  }, [store, settings, keys, toast]);
+  }, [store, settings, keys, toast, device, connectDevice, checking, connectionFailed]);
   return <Ctx.Provider value={value}>{children}<div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast">{t.message}</div>)}</div></Ctx.Provider>;
 }
 

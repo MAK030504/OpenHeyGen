@@ -3,3 +3,50 @@
 .sl-way span { display: grid; gap: 4px; min-width: 0; } .sl-way b { font-size: 20px; line-height: 28px; font-weight: 700; } .sl-way small { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ink-3); }
 .sl-way:hover { border-color: var(--tint); background: var(--surface-2); }
 @media (max-width: 359px) { .sl-way { gap: 20px; } .sl-way i { width: 96px; } }
+
+.sl-panel, .sl-review, .sl-edit, .sl-panel label:not(.btn) { display:grid; min-width:0; gap:16px; margin:0; }
+.sl-panel { padding:24px; align-content:start; }
+.sl-panel label:not(.btn) { gap:7px; font-size:14px; font-weight:600; }
+.sl-panel :is(input,textarea,select).input { width:100%; min-width:0; line-height:1.45; font-weight:400; }
+.sl-review { padding:0; border:0; }
+.sl-compose { width:min(100%,730px); margin:auto; }
+.sl-compose > a { display:inline-flex; align-items:center; gap:6px; color:var(--ink-2); text-decoration:none; font-size:14px; justify-self:start; }
+.sl-actions,.sl-resume,.sl-controls,.sl-methods { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.sl-methods { background:var(--surface-3); padding:4px; border-radius:14px; gap:3px; }
+.sl-methods button { border:0; background:transparent; flex:1; padding:10px 6px; color:var(--ink-2); font-weight:600; border-radius:10px; font-size:14px; }
+.sl-methods button[aria-pressed=true] { background:var(--surface); box-shadow:var(--shadow-1); color:var(--ink); }
+.sl-actions { justify-content:space-between; }
+.sl-actions > input { min-width:0; flex:1 1 235px; font-weight:650; }
+.sl-actions .btn { white-space:normal; }
+.sl-controls { gap:6px; }
+.sl-controls strong { margin-right:auto; }
+.sl-controls button.btn { padding-inline:10px; }
+.sl-work { display:grid; grid-template-columns:190px minmax(0,1fr); align-items:start; gap:18px; min-width:0; }
+.sl-list { display:grid; gap:8px; max-height:60vh; overflow:auto; padding:2px; }
+.sl-list button { display:flex; align-items:center; min-width:0; gap:10px; padding:10px; border:1px solid var(--line); border-radius:14px; text-align:left; color:var(--ink); font-size:14px; font-weight:600; }
+.sl-list button:hover { background:var(--hover); }
+.sl-list [aria-current] { background:var(--accent-soft); border-color:var(--accent); }
+.sl-list button b { display:grid; place-items:center; background:var(--surface); border:1px solid var(--line); border-radius:9px; height:32px; flex:none; width:32px; }
+.sl-list button span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.sl-fields,.sl-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; min-width:0; }
+.sl-preview { container-type:inline-size; display:flex; align-items:center; overflow:hidden; background:#eff5ff; color:#112640; aspect-ratio:16/9; border-radius:10px; margin-bottom:12px; }
+.sl-preview div { min-width:0; padding:5%; height:100%; flex:1; display:grid; align-content:start; gap:2cqw; overflow:hidden; overflow-wrap:anywhere; }
+.sl-preview i { background:#1265dc; height:1cqw; width:8cqw; display:block; }
+.sl-preview strong { font-size:4.4cqw; line-height:1.1; }
+.sl-preview span { font-size:2.65cqw; white-space:pre-line; }
+.sl-preview img { width:40%; height:100%; object-fit:contain; }
+.sl-preview.sl-page { background:#161b25; }
+.sl-preview.sl-page img { width:100%; }
+@media (max-width:1110px) { .sl-fields { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:799px) {
+  .sl-work,.sl-options { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .sl-list { display:flex; }
+  .sl-list button { flex:0 0 148px; padding:7px; }
+  .sl-panel { padding:14px; }
+  .sl-methods button { font-size:13px; }
+  .sl-controls strong { width:100%; }
+  .sl-way { padding:14px; gap:16px; }
+  .sl-way i { width:70px; height:78px; }
+  .sl-way b { font-size:18px; line-height:1.2; }
+  .sl-resume { gap:8px; }
+}

@@ -10,6 +10,12 @@ export async function readDocument(file: File) {
 }
 
 export async function writeDraft(app: AppServices, instruction: string, signal: AbortSignal, seconds?: number) {
+  return (await writeSceneList(app, instruction, signal, {targetSeconds:seconds})).join('\n\n');
+}
+
+/** Keep provider scene boundaries intact even when a slide contains several paragraphs. */
+export async function writeSceneList(app: AppServices, instruction: string, signal: AbortSignal,
+  options: {targetSeconds?: number; format?: 'slides'}) {
   const source = app.bound('script');
   if (!source?.adapter.script) throw Error('Choose a script writer in AI sources first.');
   const { name, dataSent, location } = source.adapter.manifest;
@@ -17,16 +23,15 @@ export async function writeDraft(app: AppServices, instruction: string, signal: 
     location === 'remote' &&
     !confirm(`Send your text to ${name}? ${dataSent} This source may charge your account. The exact price is unknown.`)
   )
-    return '';
+    return [];
   const result = await source.adapter.script.write(
-    { instruction, targetSeconds: seconds },
+    { instruction, ...options },
     { credentials: source.credentials, signal },
   );
   signal.throwIfAborted();
   const draft = result.scenes
     .map((s) => s.trim())
-    .filter(Boolean)
-    .join('\n\n');
-  if (!draft) throw Error('The writer returned no text. Try a more specific request.');
+    .filter(Boolean);
+  if (!draft.length) throw Error('The writer returned no text. Try a more specific request.');
   return draft;
 }

@@ -13,17 +13,12 @@ export function ImageRunnerConnection({ provider, runner }: { provider: Provider
   const ready = app.isReady(provider);
 
   function activate(s: ImageRunnerStatus, model: string) {
-    const enabled = app.providers.flatMap((p) => {
-      const source = p.imageRunner;
-      if (!source) return [];
-      return (source.keyVariable ? s.providers.includes(source.provider) : s.comfy) ? [source.provider] : [];
-    });
-    app.setCredentials(id, { token, model, enabled: enabled.join(',') }, false);
+    app.connectDevice(s,{token,origin:saved.origin!}, model);
   }
 
   function refresh(install = false) {
     void task.run(async ({ signal }) => {
-      const ctx = { credentials: { token }, signal };
+      const ctx = { credentials: { token,origin:saved.origin! }, signal };
       if (install && recommendation) {
         await runner.install(recommendation.id, accepted === recommendation.id, ctx);
         setAccepted('');
