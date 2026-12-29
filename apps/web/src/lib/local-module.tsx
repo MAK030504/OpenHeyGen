@@ -145,10 +145,11 @@ function SetupPanel({ id, onReady, disabled }: SetupProps) {
   const [running, setRunning] = useState(false)
   const [attempt, retry] = useState(0)
   const task = useRef<AbortController | null>(null)
-  const ready = setup?.ready === true && !running
+  const ready = setup?.ready === true && !running && !error
+  const checked = Boolean(setup || error || running)
   const callback = useRef(onReady)
   callback.current = onReady
-  useEffect(() => { callback.current?.(ready) }, [ready])
+  useEffect(() => { if (checked) callback.current?.(ready) }, [checked, ready])
 
   async function refresh(install: boolean) {
     task.current?.abort()
@@ -160,7 +161,10 @@ function SetupPanel({ id, onReady, disabled }: SetupProps) {
     setStatus(install ? 'Starting setup…' : 'Checking this computer…')
     let ticket: string | undefined
     try {
-      if (install) ticket = (await request(id, 'install', {})).ticket
+      if (install) {
+        ticket = (await request(id, 'install', {})).ticket
+        setSetup(previous => previous && { ...previous, ready: false })
+      }
       else {
         const info = await moduleStatus(id, signal)
         signal.throwIfAborted()

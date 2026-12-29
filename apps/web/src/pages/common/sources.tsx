@@ -5,6 +5,8 @@ import { Info } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { BoundProvider } from '@openheygen/studio-core';
 import { useApp, type AppServices } from '../../services.tsx';
+import { localVoice, localVoiceId } from '../../lib/voice/local.ts';
+import { portraitId } from '../../lib/portrait.ts';
 import { useTask } from './use-task.ts';
 import { money } from './format.ts';
 
@@ -33,6 +35,11 @@ export function sourceState(app: AppServices, stage: Stage): SourceState {
 export function SetupNotice({ stage, purpose, children }: { stage: Stage; purpose: string; children?: string }) {
   const state = sourceState(useApp(), stage);
   if (state.kind === 'ready') return null;
+  if (state.kind === 'incomplete' && [localVoiceId, portraitId].includes(state.provider.manifest.id))
+    return <Notice tone="hint" icon={<Info size={17} />}>
+      Connect this computer and finish setting up {state.provider.manifest.name}.{' '}
+      <a className="link-out" href={`#/settings?stage=${stage}&advanced=1`}>Open setup</a>.{children ? ` ${children}` : ''}
+    </Notice>;
   return <Notice tone="hint" icon={<Info size={17} />}>
     {state.kind === 'none' ? `${purpose} needs an AI source.` : `${state.provider.manifest.name} is chosen, but its key or address is missing.`}{' '}
     <a className="link-out" href={`#/settings?stage=${stage}`}>{state.kind === 'none' ? 'Choose one in AI sources' : 'Add it in AI sources'}</a>.{children ? ` ${children}` : ''}
@@ -61,18 +68,20 @@ export function useLicences(sources: Array<BoundProvider | null>): string[] {
   return found;
 }
 /** Voices from the chosen source. voices is undefined until the list has arrived. */
-export function useVoices() {
+export function useVoices(includeOfflineLocal = false) {
   const app = useApp();
-  const source = app.bound('voice');
+  const source = app.bound('voice') ?? (includeOfflineLocal && app.settings.sources.voice === localVoiceId
+    ? {adapter:localVoice, credentials:{}} : null);
   const key = source ? JSON.stringify([source.adapter.manifest.id, source.credentials]) : '';
-  const [voices, setVoices] = useState<Voice[]>();
-  const { run, busy, error } = useTask();
+  const [list, setList] = useState<{ key: string; voices: Voice[] }>();
+  const { run, busy, error, cancel } = useTask();
   const reload = useCallback(() => {
-    setVoices(undefined);
+    setList(undefined);
     const stage = source?.adapter.voice;
-    if (source && stage) void run((ctx) => stage.listVoices({ credentials: source.credentials, ...ctx })).then((v) => { if (v) setVoices(v); });
+    if (source && stage) void run((ctx) => stage.listVoices({ credentials: source.credentials, ...ctx })).then((voices) => { if (voices) setList({key, voices}); });
+    else cancel();
     // key stands for source, which is a new object on every render.
-  }, [key, run]);
+  }, [key, run, cancel]);
   useEffect(reload, [reload]);
-  return { source, voices, loading: busy, error, reload };
+  return { source, voices: list?.key === key ? list.voices : undefined, loading: busy, error, reload };
 }
