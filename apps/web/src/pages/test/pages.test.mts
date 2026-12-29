@@ -115,4 +115,8 @@ it('needs a choice and a tick for consent', () => {
   expect(consentFrom(NO_CONSENT)).toBeNull(); expect(consentFrom({ basis: 'self', ticked: false, note: '' })).toBeNull();
   expect(consentFrom({ basis: 'self', ticked: true, note: '' })).toMatchObject({ basis: 'self' });
 });
+it('keeps every letter of a title in the download name', () => {
+  for (const title of ['हिन्दी', 'বাংলা', 'ภาษาที่ดี', 'می\u200cروم', 'ශ්\u200dරී', 'Cafe\u0301']) expect(fileName(title, 'srt')).toBe(`${title}.srt`);
+  expect(fileName(`${'a'.repeat(79)}𠮷野`, 'mp4')).toBe(`${'a'.repeat(79)}𠮷.mp4`);
+});
 it('formats names and times', () => { expect(fileName('My / video: 1', 'mp4')).toBe('My-video-1.mp4'); expect(relativeTime(0, 7_200_000)).toBe('2 hours ago'); });
