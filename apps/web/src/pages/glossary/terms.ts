@@ -1,29 +1,46 @@
 /** Words with a fixed way to say, translate or keep them. Saved in this browser, moved around as a file. */
+import { localeKey } from './locale.ts';
+import { phonemes } from './pronunciation.ts';
 import { items, key, line, localValue, when } from '../common/local.ts';
 
 /** How to say or translate a term. An empty language means every language. */
-export interface Entry { id: string; language: string; text: string }
+export interface Entry { id: string; language: string; text: string; ipa?: string; recording?: string }
 export interface Term { id: string; text: string; /** Stays as it is in every language. */ keep: boolean; say: Entry[]; translate: Entry[]; createdAt: number }
 export type Rule = 'say' | 'translate' | 'keep';
 export const TERM_LIMIT = { count: 2000, entries: 50, text: 120, entry: 300, language: 60 } as const;
 
-function readEntries(raw: unknown): Entry[] {
+export function audioData(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 180000 || !/^data:audio\/wav;base64,UklGR[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
+  const data = value.slice(value.indexOf(',')+1);
+  if (data.length<64 || data.length%4) return false;
+  const bytes = Uint8Array.from(atob(data.slice(0,60)),c=>c.charCodeAt(0));
+  const header = new DataView(bytes.buffer);
+  const length = data.length*3/4 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
+  return header.getUint32(8)===0x57415645 && header.getUint32(12)===0x666d7420 &&
+    header.getUint16(20,true)===1 && header.getUint16(22,true)===1 &&
+    header.getUint32(24,true)===16000 && header.getUint16(34,true)===16 &&
+    header.getUint32(36)===0x64617461 && header.getUint32(40,true)===length-44 && length<=131244;
+}
+
+function readEntries(raw: unknown, say = false): Entry[] {
   const seen = new Set<string>(); const out: Entry[] = [];
   for (const e of items(raw)) {
     const id = key(e.id); const text = line(e.text, TERM_LIMIT.entry);
     if (!id || !text || seen.has(id) || out.length >= TERM_LIMIT.entries) continue;
-    seen.add(id); out.push({ id, language: line(e.language, TERM_LIMIT.language), text });
+    const ipa = say && line(e.ipa, 80);
+    seen.add(id); out.push({ id, language: line(e.language, TERM_LIMIT.language), text,
+      ...(say && audioData(e.recording) ? { recording:e.recording } : ipa && phonemes(ipa) ? { ipa } : {}) });
   }
   return out;
 }
-const same = (text: string) => text.toLocaleLowerCase();
+const same = (text: string) => text.normalize('NFC').toLowerCase();
 export function readTerms(raw: unknown): Term[] {
   const ids = new Set<string>(); const names = new Set<string>(); const out: Term[] = [];
   for (const t of items(raw)) {
     const id = key(t.id); const text = line(t.text, TERM_LIMIT.text);
     if (!id || !text || ids.has(id) || names.has(same(text)) || out.length >= TERM_LIMIT.count) continue;
     ids.add(id); names.add(same(text));
-    out.push({ id, text, keep: t.keep === true, say: readEntries(t.say), translate: readEntries(t.translate), createdAt: when(t.createdAt) });
+    out.push({ id, text, keep: t.keep === true, say: readEntries(t.say,true), translate: readEntries(t.translate), createdAt: when(t.createdAt) });
   }
   return out;
 }
@@ -42,7 +59,7 @@ export interface TermFilter { query: string; rule: Rule | ''; language: string }
 export function filterTerms(terms: Term[], { query, rule, language }: TermFilter): Term[] {
   const q = same(query.trim());
   return terms.filter((t) => (!q || [t.text, ...t.say.map((e) => e.text), ...t.translate.map((e) => e.text)].some((x) => same(x).includes(q)))
-    && (!rule || ruleOf(t, rule)) && (!language || [...t.say, ...t.translate].some((e) => e.language === language)));
+    && (!rule || ruleOf(t, rule)) && (!language || [...t.say, ...t.translate].some((e) => localeKey(e.language) === localeKey(language))));
 }
 /** Terms under their first letter. Anything that is not a letter goes under #. */
 export function byLetter(terms: Term[]): Array<{ letter: string; terms: Term[] }> {
@@ -56,9 +73,9 @@ export function byLetter(terms: Term[]): Array<{ letter: string; terms: Term[] }
 
 const FORMAT = 'talking-video-glossary'; const VERSION = 1;
 export const MAX_GLOSSARY_BYTES = 5 * 1024 * 1024;
-export const exportTerms = (terms: Term[]): Blob => new Blob([JSON.stringify({ format: FORMAT, version: VERSION, terms: terms.map(({ text, keep, say, translate }) => ({ text, keep, say: say.map(({ language, text: s }) => ({ language, text: s })), translate: translate.map(({ language, text: s }) => ({ language, text: s })) })) }, null, 2)], { type: 'application/json' });
+export const exportTerms = (terms: Term[]): Blob => new Blob([JSON.stringify({ format: FORMAT, version: VERSION, terms: terms.map(({ text, keep, say, translate }) => ({ text, keep, say: say.map(({ language, text: s, ipa, recording }) => ({ language, text: s, ipa, recording })), translate: translate.map(({ language, text: s }) => ({ language, text: s })) })) }, null, 2)], { type: 'application/json' });
 /** Everything gets a new id, so a file can add terms but never replace one that is here. */
-export function parseTerms(text: string): Term[] {
+export function parseTerms(text: string, preserveRows = false): Term[] {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { raw = null; }
   const root = items([raw])[0];
@@ -66,15 +83,51 @@ export function parseTerms(text: string): Term[] {
   if (typeof root.version === 'number' && root.version > VERSION) throw new Error('This file was made by a newer version of the app. Reload the page to update, then try again.');
   if (root.version !== VERSION || !Array.isArray(root.terms)) throw new Error('This glossary file is damaged. Export it again.');
   if (root.terms.length > TERM_LIMIT.count) throw new Error(`This file has more than ${TERM_LIMIT.count} terms, which is the limit.`);
-  const fresh = (v: unknown) => items(v).slice(0, TERM_LIMIT.entries).map((e) => ({ language: e.language, text: e.text, id: crypto.randomUUID() }));
-  const terms = readTerms(items(root.terms).map((t) => ({ text: t.text, keep: t.keep, say: fresh(t.say), translate: fresh(t.translate), id: crypto.randomUUID(), createdAt: Date.now() })));
+  const fresh = (v: unknown) => items(v).slice(0, TERM_LIMIT.entries).map((e) => ({ language: e.language, text: e.text, ipa: e.ipa, recording: e.recording, id: crypto.randomUUID() }));
+  const rows = items(root.terms).map((t) => ({ text: t.text, keep: t.keep, say: fresh(t.say), translate: fresh(t.translate), id: crypto.randomUUID(), createdAt: Date.now() }));
+  if (rows.some(row=>row.say.some(r=>r.recording!==undefined && !audioData(r.recording))))
+    throw Error('A recording in the backup is damaged. Export the glossary again or import a spreadsheet of the written rules.');
+  const terms = preserveRows ? rows.flatMap(row=>readTerms([row])) : readTerms(rows);
   if (!terms.length) throw new Error('There are no terms in this file.');
   return terms;
 }
-/** A term that is already here stays as it is. */
-export function mergeTerms(terms: Term[], incoming: Term[]): { terms: Term[]; added: number; skipped: number } {
-  const known = new Set(terms.map((t) => same(t.text)));
-  const add = incoming.filter((t) => !known.has(same(t.text)));
-  if (terms.length + add.length > TERM_LIMIT.count) throw new Error(`There is room for ${TERM_LIMIT.count} terms, and this file would go over it.`);
-  return { terms: [...terms, ...add], added: add.length, skipped: incoming.length - add.length };
+export interface Merge {
+  terms: Term[]; added:number; updated:number; skipped:number; conflicts:string[];
+}
+/** Fill gaps by locale. Never replace an existing rule or silently suppress an existing translation. */
+export function mergeTerms(terms: Term[], incoming: Term[]): Merge {
+  const merged = new Map(terms.map(t => [same(t.text), t]));
+  const originals = new Map(merged);
+  const seen = new Set<string>();
+  const conflicts:string[] = [];
+  for (const item of incoming) {
+    const name = same(item.text);
+    seen.add(name);
+    if (!merged.has(name) && merged.size >= TERM_LIMIT.count) throw new Error(`There is room for ${TERM_LIMIT.count} terms, and this file would go over it.`);
+    const before = merged.get(name) ?? {...item,keep:false,say:[],translate:[]};
+    const next = {...before};
+    if (item.keep && !before.keep) {
+      if (before.translate.length) conflicts.push(before.text+' already has translations. The keep rule was skipped.');
+      else next.keep = true;
+    }
+    for (const kind of ['say','translate'] as const) for (const rule of item[kind]) {
+      if (kind==='translate' && next.keep && !item.keep) {
+        conflicts.push(before.text+' stays unchanged in every language. Its translation was skipped.');
+        continue;
+      }
+      const existing = next[kind].find(r => localeKey(r.language) === localeKey(rule.language));
+      if (existing) {
+        if (existing.text !== rule.text || existing.ipa !== rule.ipa || existing.recording !== rule.recording)
+          conflicts.push(`${before.text} already has a ${kind==='say'?'pronunciation':'translation'} for ${rule.language || 'all languages'}. Kept the current rule.`);
+        continue;
+      }
+      if (next[kind].length >= TERM_LIMIT.entries) throw Error(before.text+' has too many rules. Keep up to 50 of each kind.');
+      next[kind] = [...next[kind],rule];
+    }
+    if (!merged.has(name) || before.keep !== next.keep || before.say !== next.say || before.translate !== next.translate)
+      merged.set(name,next);
+  }
+  const added = merged.size - originals.size;
+  const updated = [...originals].filter(([name,term])=>merged.get(name)!==term).length;
+  return { terms:[...merged.values()], added, updated, skipped:seen.size-added-updated, conflicts };
 }

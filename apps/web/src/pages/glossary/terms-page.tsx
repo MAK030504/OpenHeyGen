@@ -22,16 +22,23 @@ export function Terms() {
     tour.current=driver({showProgress:true,steps:[
       {element:'.gt-bar',popover:{title:'Find a word',description:'Search by name or filter by language and rule.'}},
       {element:'.gt-actions .btn-primary',popover:{title:'Add a term',description:'Create a name here. Choose a pronunciation or a translation for each language.'}},
-      ...(document.querySelector('.gd')?[{element:'.gd',popover:{title:'Check the sound',description:'Choose a voice and listen to a word on its own or in a sentence.'}}]:[]),
-      {element:'.gt-actions .pg-file',popover:{title:'Move your glossary',description:'Export your terms to JSON, then import the file on another device.'}}
+      ...(document.querySelector('.gd')?[{element:'.gd',popover:{title:'Check the sound',description:'Choose a voice and listen to a word on its own or in a sentence. Use the local English voice to hear a recording or IPA.'}}]:[]),
+      {element:'.gt-actions .pg-file',popover:{title:'Bring in your terms',description:'Choose a CSV or Excel file. Match columns and review any conflicts before saving.'}},
+      {element:'.gt-template',popover:{title:'Start from an example',description:'Download a sample spreadsheet with a pronunciation, a translation and a name that stays the same in every language.'}},
+      {element:'.gt-export',popover:{title:'Back up your glossary',description:'Download JSON to keep your recordings, or a spreadsheet to edit the written rules.'}}
     ]});tour.current.drive();
   }
-  const terms = termStore.use(); const task = useTask(); const undo = useUndo(); const { save, load } = useTransfer(task.run);
+  const terms = termStore.use(); const task = useTask(); const undo = useUndo(); const { save, load, template, dialog } = useTransfer(task.run);
   const [query, setQuery] = useState(''); const [rule, setRule] = useState<Rule | ''>(''); const [language, setLanguage] = useState('');
   const [openId, setOpenId] = useState<string | null>(null); const [adding, setAdding] = useState(false); const detail = useRef<HTMLElement>(null);
   useEffect(() => { document.title = `Brand Glossary terms - ${BRAND.name}`; scrollTo(0, 0); }, []);
   const shown = filterTerms(terms, { query, rule, language }); const groups = byLetter(shown); const open = shown.find((t) => t.id === openId) ?? groups[0]?.terms[0];
-  const change = (t: Term) => task.run(async () => termStore.set(termStore.get().map((x) => (x.id === t.id ? t : x))));
+  const change = (t: Term) => task.run(async () => {
+    const now = termStore.get();
+    if (!now.some(x=>x.id===t.id)) throw Error('This term was removed. Add it again to save the rule.');
+    termStore.set(now.map(x=>x.id===t.id ? t : x));
+    return true;
+  });
   const remove = (t: Term) => task.run(async () => { const before = termStore.get(); termStore.set(before.filter((x) => x.id !== t.id)); undo.offer({ label: `Deleted "${t.text}"`, key: t.id, undo: async () => termStore.set([...termStore.get().filter((x) => x.id !== t.id), t]) }); });
   // On a phone the open term is under the list, so it has to be brought into view.
   const show = (id: string) => { setOpenId(id); if (matchMedia('(max-width: 1099px)').matches) setTimeout(() => detail.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
@@ -40,11 +47,16 @@ export function Terms() {
       <Select label="Rule" value={rule} onChange={(v) => setRule(v as Rule | '')}><option value="">All rules</option>{RULES.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</Select>
       <Select label="Language" value={language} onChange={setLanguage}><option value="">Languages</option>{languagesOf(terms).map((l) => <option key={l}>{l}</option>)}</Select><b role="status">{plural(shown.length, 'term')}</b>
       <div className="gt-actions"><button type="button" onClick={startTour} className="btn btn-quiet"><CircleHelp size={16} aria-hidden="true" />Take a tour</button><Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />New term</Button>
-        <label className="btn btn-quiet pg-file"><CloudUp size={16} aria-hidden="true" />Import<input type="file" className="sr-only" accept=".json,application/json" onChange={(e) => { load(e.target.files?.[0]); e.target.value = ''; }} /></label><Button variant="quiet" disabled={!terms.length} onClick={save}><Download size={16} aria-hidden="true" />Export</Button></div></div>
+        <label className="btn btn-quiet pg-file"><CloudUp size={16} aria-hidden="true" />Import<input type="file" disabled={task.busy} className="sr-only" accept=".json,.csv,.tsv,.xlsx" onChange={(e) => { load(e.target.files?.[0]); e.target.value = ''; }} /></label><Button className="gt-export" variant="quiet" disabled={!terms.length} onClick={save}><Download size={16} aria-hidden="true" />Export</Button></div></div>
+    <div className="gt-help">
+      <span>{task.busy?'Preparing your file…':'Import an Excel, CSV, TSV or JSON file up to 5 MB.'}</span>
+      <button className="btn btn-quiet gt-template" type="button" disabled={task.busy} onClick={template}>Download example spreadsheet</button>
+    </div>
+    {dialog}
     {task.error ? <div className="gt-note"><Notice tone="danger">{task.error}</Notice></div> : null}
     {!open ? <div className="gt-note"><EmptyState icon={<BookA />} title={terms.length ? 'No terms match' : 'No terms yet'}>{terms.length ? 'Try a different word or filter.' : 'Add a name or a word that should always be said or translated the same way.'}</EmptyState></div>
       : <div className="gt-main"><div className="gt-list">{groups.map((g) => <section key={g.letter} aria-label={g.letter}><h2>{g.letter}</h2><ul>{g.terms.map((t) => <li key={t.id}><button type="button" data-key={t.id} aria-current={t === open ? 'true' : undefined} onClick={() => show(t.id)}><b>{t.text}</b><span>{summary(t)}</span></button></li>)}</ul></section>)}</div>
-        <Detail key={open.id} ref={detail} term={open} onChange={(t) => void change(t)} onDelete={() => void remove(open)} /></div>}
+        <Detail key={open.id} ref={detail} term={open} onChange={change} onDelete={() => void remove(open)} /></div>}
     <Modal title="New term" open={adding} onClose={() => setAdding(false)} width={440}><NewTerm onDone={(t) => { setAdding(false); setQuery(''); setRule(''); setLanguage(''); setOpenId(t.id); }} /></Modal>
     {undo.bar}
   </div>;
@@ -52,7 +64,7 @@ export function Terms() {
 function NewTerm({ onDone }: { onDone: (t: Term) => void }) {
   const [text, setText] = useState(''); const [keep, setKeep] = useState(false); const [error, setError] = useState('');
   return <form className="pg-form" onSubmit={(e) => { e.preventDefault(); try { const now = termStore.get(); const t = newTerm(now, text, keep); termStore.set([...now, t]); onDone(t); } catch (x) { setError(x instanceof Error ? x.message : 'The term was not saved. Try again.'); } }}>
-    <Field label="Term"><input className="input" data-focus required maxLength={TERM_LIMIT.text} value={text} onChange={(e) => { setText(e.target.value); setError(''); }} /></Field>
+    <Field label="Term"><input className="input" data-focus required placeholder="For example, Cove" maxLength={TERM_LIMIT.text} value={text} onChange={(e) => { setText(e.target.value); setError(''); }} /></Field>
     <label className="pg-check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Do not translate it</label>
     {error ? <Notice tone="danger">{error}</Notice> : null}<Button type="submit" variant="primary" disabled={!text.trim()}>Add the term</Button></form>;
 }
