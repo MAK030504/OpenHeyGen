@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VoiceChoice } from '@openheygen/contracts'
 import { voiceSpeedRange } from '@openheygen/studio-core'
 import { insertPause } from '../../editor/words.ts'
+import { localVoiceId } from '../../lib/voice/local.ts'
 import { directionIssue, narration, voiceSourceKey, type NarrationCache } from '../../lib/voice/narrate.ts'
 import { EditBar, OpenEdit } from '../../modules/common/edits.tsx'
 import useUndo from '../../modules/common/vendor/use-undo.ts'
@@ -189,6 +190,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
     <div className={`cr-card cr-voice ${part ? 'cr-open' : ''}`}>
       <p>Turn your script into a voiceover you can download or use in a video.</p>
       <SetupNotice stage="voice" purpose="Making a voiceover" />
+      {current?.manifest.id === localVoiceId && <a href="#/voices">Set up or manage local voices</a>}
       <div className="cr-adds">
         <div className="cr-who">
           <PlayVoice label="Preview voice" voice={directed} text={words.trim().slice(0, 175) || undefined} enhance={levels.enhance} onChoose={() => choose(true)} />
