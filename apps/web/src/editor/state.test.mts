@@ -149,3 +149,35 @@ it('groups typing with its cue edits in history, then reloads both from storage'
   const reopened = await openProject(store, 'p');
   expect(reopened!.getSnapshot().project.scenes[0]).toEqual(changed());
 });
+
+describe('project clipboard',()=>{
+  it('pastes independent scene and layer IDs, preserves self links and supports undo',()=>{
+    state.updateScene('a',s=>({...s,script:'Before',interactions:[{label:'Again',target:'a'},{label:'Next',target:'b'}]}));
+    expect(state.copy('a')).toBe(true);
+    state.updateScene('a',s=>({...s,script:'Changed'}));
+    expect(state.paste('b')).toBe(true);
+    const pasted=current().project.scenes.at(-1)!;
+    expect(pasted.script).toBe('Before');
+    expect(['a','b']).not.toContain(pasted.id);
+    expect(pasted.elements[0]!.id).not.toBe('a-t');
+    expect(pasted.interactions?.map(i=>i.target)).toEqual([pasted.id,'b']);
+    state.undo();
+    expect(current().project.scenes).toHaveLength(2);
+    expect(current().sceneId).toBe('b');
+    state.redo();
+    expect(current().project.scenes).toHaveLength(3);
+  });
+  it('pastes a layer across scenes without modifying the original or retaining the clipboard on a reload',async()=>{
+    expect(state.copy('a','a-t')).toBe(true);
+    expect(state.paste('missing')).toBe(false);
+    expect(state.paste('b')).toBe(true);
+    expect(current().project.scenes[0]!.elements).toHaveLength(1);
+    const target=current().project.scenes[1]!.elements;
+    expect(target).toHaveLength(2);
+    expect(target[1]!.id).not.toBe('a-t');
+    expect(current().elementId).toBe(target[1]!.id);
+    expect(await state.loadLatest()).toBeTruthy();
+    expect(state.paste('a')).toBe(false);
+    expect(current().clipKind).toBeUndefined();
+  });
+});

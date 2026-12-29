@@ -189,3 +189,7 @@
 .ed-words small { display: block; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .ed-word-picker [aria-pressed=true] { background: var(--accent-soft); font-weight: 650; }
 .ed-word-picker button:hover { background: var(--surface-3); }
+
+/* Announcements must leave the timeline and scene buttons available to touch. */
+body:has(.ed) .toasts { pointer-events:none; bottom:auto; top:68px; }
+@media (max-width:799px) { body:has(.ed) .toasts { top:150px; } }

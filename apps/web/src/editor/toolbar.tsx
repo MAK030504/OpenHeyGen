@@ -67,6 +67,8 @@ export function ElementToolbar({ element: e }: { element: SceneElement }) {
       : <ColorField compact label={e.type === 'text' ? 'Text color' : 'Shape color'} value={e.color} onChange={(color) => set({ color }, 'color')} />}
     {e.type === 'text' ? <TextTools element={e} set={set} /> : null}{e.type === 'image' ? null : all}<Motion />
     <Popover menu label={`More for ${e.name}`} className="ed-act" trigger={<Ellipsis size={16} />} width={200}>{(close) => { const then = (job: () => void) => () => { close(); job(); }; return <>
+      <MenuItem icon={<Copy size={15} />} onClick={then(()=>state.copy(scene.id,e.id))}>Copy layer</MenuItem>
+      {state.getSnapshot().clipKind==='layer' && <MenuItem icon={<Copy size={15} />} onClick={then(()=>state.paste(scene.id))}>Paste layer</MenuItem>}
       <MenuItem icon={<Clock size={15} />} onClick={then(setTiming)}>Set when it shows</MenuItem>
       <MenuItem icon={<Copy size={15} />} onClick={then(() => state.addElements(scene.id, [{ ...e, id: crypto.randomUUID(), x: e.x + 0.02, y: e.y + 0.02 }]))}>Duplicate</MenuItem>
       <MenuItem icon={<ArrowUp size={15} />} disabled={index === elements.length - 1} onClick={then(() => state.moveElement(scene.id, e.id, index + 1))}>Bring forward</MenuItem>
