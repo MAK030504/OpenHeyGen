@@ -6,7 +6,7 @@ export const FRAME_SIZE: Record<Aspect, { width: number; height: number }> = {
   '16:9': { width: 1280, height: 720 }, '9:16': { width: 720, height: 1280 }, '1:1': { width: 960, height: 960 },
 };
 
-export interface VoiceChoice { providerId: string; voiceId: string; name: string; speed: number; volume: number }
+export interface VoiceChoice { pitch?: number; pauseSec?: number; providerId: string; voiceId: string; name: string; speed: number; volume: number }
 export type Background = { kind: 'color'; color: string } | { kind: 'image'; assetId: string };
 /** full = photo fills the frame, circle = round cut-out, closeup = zoomed on the face. */
 export type Animation = 'none' | 'fade' | 'rise' | 'slide' | 'grow';

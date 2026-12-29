@@ -137,7 +137,9 @@ function readElement(v: unknown, at: string): SceneElement {
 }
 function readVoice(v: unknown, at: string): VoiceChoice {
   const c = obj(v, at);
-  return { providerId: id(c.providerId, at), voiceId: str(c.voiceId, at, 2000), name: str(c.name, at), speed: num(c.speed, at, 0.1, 5), volume: num(c.volume, at, 0, 5) };
+  return { providerId: id(c.providerId, at), voiceId: str(c.voiceId, at, 2000), name: str(c.name, at), speed: num(c.speed, at, 0.1, 5), volume: num(c.volume, at, 0, 5),
+    ...(c.pitch === undefined ? {} : { pitch: num(c.pitch, at, -6, 6) }),
+    ...(c.pauseSec === undefined ? {} : { pauseSec: num(c.pauseSec, at, 0.1, 3) }) };
 }
 const DAY = 86_400;
 function readTake(v: unknown, at: string): SceneTake {
