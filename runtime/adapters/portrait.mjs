@@ -41,7 +41,9 @@ export async function install(ctx) {
   const program = join(ctx.dir, 'infinitetalk')
   await rm(program, {recursive: true, force: true})
   await cp(vendor, program, {recursive: true})
-  await ctx.exec('git', ['apply', '--no-index', '--whitespace=nowarn', 'single-gpu.patch'], {cwd: program})
+  await ctx.exec('git', ['apply', '--no-index', '--whitespace=nowarn', 'single-gpu.patch'], {
+    cwd: program, env: {GIT_CEILING_DIRECTORIES: ctx.dir},
+  })
 
   ctx.progress('Installing the graphics tools')
   await ctx.pip('numpy==1.26.4', 'packaging==24.2', 'wheel==0.45.1', 'psutil==6.1.1', 'ninja==1.11.1.3',
@@ -64,6 +66,7 @@ export async function install(ctx) {
     'opencv-python-headless==4.11.0.86', 'scikit-image==0.25.2', 'numpy==1.26.4',
     'easydict==1.13', 'ftfy==6.3.1', 'loguru==0.7.3', 'librosa==0.11.0',
     'pyloudnorm==0.1.1', 'soundfile==0.13.1', 'tqdm==4.67.1')
+  ctx.progress('Checking the talking photo installation')
   await ctx.exec(ctx.python, [join(program, cli), '--help'], {env: {HF_HUB_OFFLINE: '1'}})
   const models = JSON.parse(await readFile(join(vendor, 'weights.json'), 'utf8'))
   for (const [folder, {repo, revision, files}] of Object.entries(models)) {
@@ -101,7 +104,9 @@ async function animate(ctx, resolution, seconds) {
   try {
     await ctx.exec(ctx.python, args, {cwd: ctx.work, env: {IMAGEIO_FFMPEG_EXE: 'ffmpeg'}, onLine(line) {
       if (/out of memory|cudaErrorMemoryAllocation/i.test(line)) issue = 'Close other graphics apps, choose 480p and try a shorter scene.'
-      else if (/Generating video/.test(line)) ctx.progress('Matching the face to the recording')
+      else if (line.includes('Loading quantized T5')) ctx.progress('Loading movement directions')
+      else if (line.includes('Loading Quantized MultiTalk')) ctx.progress('Loading the face animation model')
+      else if (line.includes('No conversion needed.')) ctx.progress('Matching the face to the recording')
       else if (/Saving video/.test(line)) ctx.progress('Saving the moving portrait')
       else {
         const step = line.match(/\|\s*(\d+)\/(\d+)\s*\[/)
@@ -144,20 +149,24 @@ export async function run(ctx, input) {
     throw Error('The recording length changed during decoding. Try a WAV recording.')
   // The audio encoder requires more than 81 frames at 25 fps, even in clip mode.
   // Supply a little trailing silence to round up fractional frames. Keep the original audio for playback.
-  await ctx.exec('ffmpeg', [...ffmpeg, '-i', recording, '-ac', '1', '-ar', '16000', '-af', 'apad=whole_dur=' + Math.max(3.5, seconds + 0.08),
+  await ctx.exec('ffmpeg', [...ffmpeg, '-i', recording, '-ac', '1', '-ar', '16000', '-af', 'apad=whole_dur=' + Math.max(3.5, durationSec + 0.08),
     'speech.wav'], {cwd: scratch})
   await writeFile(join(scratch, 'scene.json'), JSON.stringify({
     prompt: motionPrompt.trim() || 'One person speaks to the camera, with relaxed expressions and natural head movement.',
     cond_video: 'portrait.png', cond_audio: {person1: 'speech.wav'},
   }), {mode: 0o600})
-  await animate({...ctx, work: scratch}, resolution, seconds)
+  await animate({...ctx, work: scratch}, resolution, durationSec)
   const rendered = join(scratch, 'animated.mp4')
   ctx.progress('Checking timing and restoring the original voice')
   if (await duration(ctx, rendered, 'v:0') < durationSec - 0.05)
     throw Error('The animation ended before the recording. Try a shorter scene.')
   const file = join(ctx.work, 'portrait.mp4')
   await ctx.exec('ffmpeg', [...ffmpeg, '-i', rendered, '-i', recording, '-map', '0:v:0', '-map', '1:a:0',
-    '-t', String(durationSec), '-c:v', 'copy', '-c:a', 'aac', '-movflags', '+faststart', file], {cwd: scratch})
+    '-af', 'apad', '-t', String(durationSec), '-c:v', 'copy', '-c:a', 'aac', '-movflags', '+faststart', file], {cwd: scratch})
+  const videoLength = await duration(ctx, file, 'v:0')
+  const audioLength = await duration(ctx, file, 'a:0')
+  if (videoLength < durationSec - 0.05 || Math.abs(audioLength - durationSec) > 0.05)
+    throw Error('The saved take is missing part of the video or sound. Check free space and retry the scene.')
   await rm(scratch, {recursive: true, force: true})
   return {file, type: 'video/mp4'}
 }

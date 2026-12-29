@@ -6,7 +6,7 @@ export const info = {
   name: 'Lip sync · MuseTalk 1.5',
   size: '3.9 GB of models plus Python packages. Allow 6 GB for temporary files.',
   memory: '16 GB of memory recommended. Apple silicon and Nvidia graphics can speed up processing.',
-  requirements: 'Python 3.11, Git and FFmpeg with libx264 and ffprobe. Check with HDTF before commercial use.',
+  requirements: 'Python 3.11, Git, ffprobe and FFmpeg with libx264 and AAC. Check with HDTF before commercial use.',
 }
 
 const source = fileURLToPath(new URL('../vendor/musetalk/', import.meta.url))
@@ -31,20 +31,30 @@ const checkpoints = [
 
 export async function install(ctx) {
   const code = join(ctx.dir, 'inference')
-  let h264 = false
+  ctx.progress('Checking video and audio tools')
+  let h264 = false, aac = false
   await ctx.exec('ffmpeg', ['-hide_banner', '-encoders'], {
-    onLine: line => { if (/\blibx264\b/.test(line)) h264 = true },
+    onLine(line) {
+      if (/\blibx264\b/.test(line)) h264 = true
+      if (/\baac\b/.test(line)) aac = true
+    },
   })
-  if (!h264) throw Error('Install a version of FFmpeg that can save H.264 video with libx264.')
+  if (!h264 || !aac) throw Error('Install FFmpeg with libx264 video and AAC audio support, then retry setup.')
   await ctx.exec('ffprobe', ['-version'])
+  // A cancelled update may have left patched files behind. Keep downloaded models separately.
+  await rm(code, { recursive: true, force: true })
   await cp(source, code, { recursive: true })
   await cp(new URL('./lipsync_faces.py', import.meta.url), join(code, 'lipsync_faces.py'))
-  await ctx.exec('git', ['apply', '--whitespace=nowarn', 'inference.patch'], {
+  await ctx.exec('git', ['apply', '--no-index', '--whitespace=nowarn', 'inference.patch'], {
     cwd: code, env: { GIT_CEILING_DIRECTORIES: ctx.dir },
   })
   await ctx.pip('torch==2.6.0', 'torchvision==0.21.0', 'diffusers==0.30.2', 'accelerate==0.28.0',
     'numpy==1.26.4', 'transformers==4.39.2', 'huggingface_hub==0.30.2', 'opencv-python-headless==4.10.0.84',
     'soundfile==0.12.1', 'librosa==0.11.0', 'einops==0.8.1', 'omegaconf==2.3.0')
+  ctx.progress('Checking the lip sync installation')
+  await ctx.exec(ctx.python, ['-m', 'scripts.inference', '--help'], {
+    cwd: code, env: { PYTHONPATH: code, HF_HUB_OFFLINE: '1' },
+  })
   await installMuseModels(ctx)
 }
 
@@ -76,12 +86,15 @@ export async function run(ctx, input) {
   const scale = 'min(1,min(1280/max(iw,ih),720/min(iw,ih)))'
   const filter = `fps=${fps},scale='trunc(iw*${scale}/2)*2':'trunc(ih*${scale}/2)*2',setsar=1`
   await ffmpeg(ctx.files.video, ['-map', '0:v:0', '-an', '-vf', filter, '-frames:v', String(30 * fps + 1),
-    '-start_number', '0', 'frames/%08d.png'])
+    '-start_number', '0', 'frames/%08d.png']).catch(error => {
+    ctx.signal.throwIfAborted()
+    throw Error('Could not read the video. Choose a playable MP4, MOV or WebM and check the free disk space.', { cause: error })
+  })
   const total = (await readdir(frames)).length
   if (total < fps || total > 30 * fps) throw Error('Choose a video between 1 and 30 seconds long.')
   ctx.progress('Fitting the recording to the clip')
   // The model floors audio duration to a frame count. A small guard covers resampling roundoff.
-  await ffmpeg(ctx.files.audio, ['-map', '0:a:0', '-vn', '-af', 'apad', '-t', String(total / fps + 0.002),
+  await ffmpeg(ctx.files.audio, ['-map', '0:a:0', '-vn', '-af', 'apad', '-t', String(Math.min(30, total / fps + 0.002)),
     '-ac', '2', '-ar', '48000', 'speech.wav']).catch(error => {
     ctx.signal.throwIfAborted()
     throw Error('Could not read the recording. Choose an audio file or a dubbed video with sound.', { cause: error })
@@ -102,6 +115,8 @@ export async function run(ctx, input) {
       if (line.startsWith('STAGE ')) ctx.progress(line.slice(6))
       if (line.includes('MULTIPLE_FACES')) throw Error('Several faces appeared. Choose a clip showing only the speaker.')
       if (line.includes('NO_FACE')) throw Error('No clear face found. Try a closer shot with the mouth visible.')
+      if (/out of memory|MemoryError/i.test(line)) throw Error('Close other apps or choose a shorter clip, then try Quick lip sync.')
+      if (line.includes('Audio and video frame counts differ')) throw Error('The recording could not be aligned. Try a WAV file and a constant frame rate video.')
       if (line.startsWith('Video generation command')) ctx.progress('Saving the video and recording')
     },
   })
