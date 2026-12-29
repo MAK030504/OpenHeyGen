@@ -36,6 +36,7 @@
 
 - **Try it without an API key.** Choose **MCP → Load example**, preview three scenes and open them in Studio. To use your own script, paste it on the homepage with blank lines between scenes. Attach a picture, document or reference clip.
 - **Edit a featured example.** Choose **Use this example template in Studio** under the homepage carousel. Each of the eight examples includes a local picture, three original narration sections and editable titles. With an empty composer and no script writer, **Plan my video** opens the same storyboard in Video Agent for review.
+- **Clean up a take.** [Speech Cleanup](https://imagine-art.github.io/OpenHeyGen/#/apps/ai-speech-cleanup) finds long pauses, trims retakes and reduces steady noise with [SpeexDSP](https://github.com/xiph/speexdsp) (BSD-3-Clause) and its [WebAssembly wrapper](https://github.com/sapphi-red/speex-preprocess-wasm) (MIT). Review English fillers from timed captions. Save a WAV or export the trimmed video. In Studio, choose **Clean up recording** to edit a copy. [Workflow, module licenses and limits](docs/creator-workflows.md#clean-up-a-take).
 - **Make an illustrated presenter talk.** Open [Talking Avatar](https://imagine-art.github.io/OpenHeyGen/#/tool/talking-avatar), choose one of 12 characters and record or upload your voice. Preview the animation, export a video or edit the scene in Studio. This runs in your browser without a model download.
 - **Bring a plan from chat.** Copy the prompt from Studio for agents and paste the resulting JSON back. A [standalone MCP server](apps/web/public/openheygen-mcp.mjs) checks storyboards in compatible desktop clients. The user reviews the plan before Studio saves a project.
 - **Manage a presenter.** Capture a portrait, save alternate looks and use Identity Vault to review or withdraw local photo permissions. Existing exports remain unchanged.
@@ -116,7 +117,7 @@ This is an early version, 0.1.0.
 
 | State | Parts |
 | --- | --- |
-| **Works** | Video agent (brief to storyboard to studio), scene editor with undo and autosave, avatars from a photo, voices, recordings, captions and SRT, music, templates, brand systems, translated copies of a project, folders and trash, export as MP4 or WebM, Creative Studio image generation, local runners |
+| **Works** | Video agent (brief to storyboard to studio), scene editor with undo and autosave, avatars from a photo, voices, recordings, speech cleanup, captions and SRT, music, templates, brand systems, translated copies of a project, folders and trash, export as MP4 or WebM, Creative Studio image generation, local runners |
 | **Not tried yet** | Real hosted accounts, full checkpoint downloads and GPU inference, a talking-photo plugin, Windows and Linux runner setups, and hosted-to-local pairing. Tests simulate model results |
 | **Browser extensions** | Import presentations, trim and caption videos, assemble interactive players and business cards, run a batch and send an approved integration event. [Browser workflows](docs/browser-workflows.md) explains project copies, sharing and the open-tab requirement. |
 | **Optional engines** | [Creative Studio](docs/creative-studio.md) supports Wan video, voice comparisons and a local ACE-Step service. [Studio tools](docs/studio-tools.md) covers voice and face permissions. [Implemented modules](docs/implemented-modules.md) covers transcription, translation, brand assets and exports. |
@@ -144,7 +145,7 @@ Open `http://127.0.0.1:7717`, go to **AI sources → Local runner**, and paste t
 
 ## Verification
 
-On 29 December 2026, all 530 checks passed, including 462 web and core tests, 30 avatar runner tests, 19 image runtime tests and 19 Playwright tests in Chrome. [See the workflows and limits](docs/creator-workflows.md#verification-on-29-december-2026).
+On 29 December 2026, all 541 checks passed, including 470 web and core tests, 30 avatar runner tests, 19 image runtime tests and 22 Playwright tests in Chrome. [See the workflows and limits](docs/creator-workflows.md#verification-on-29-december-2026).
 
 ```bash
 # TypeScript strict check, module boundaries and vendor neutrality, stub list, Vitest, runner tests, and the production build

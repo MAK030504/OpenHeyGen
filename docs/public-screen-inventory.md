@@ -26,8 +26,12 @@ The local page now uses these desktop and mobile arrangements, including soft di
 
 ## /tool
 
-The local directory links to nine working destinations, including a local [Talking Avatar](creator-workflows.md#animate-an-illustrated-presenter) tool. Direct pages include [Audio to Video](https://www.heygen.com/tool/audio-to-video-converter), [Image to Video](https://www.heygen.com/tool/image-to-video), [AI Captions](https://www.heygen.com/tool/ai-captions) and [Text to Video](https://www.heygen.com/tool/text-to-video). These comparisons cover public product descriptions, component organization and browser tasks. The pages offer immediate local editing with independent assets and controls. Commercial example clips, usage statistics and signed-in screens were not reproduced.
+The local directory links to ten working destinations, including a local [Talking Avatar](creator-workflows.md#animate-an-illustrated-presenter) tool. Direct pages include [Audio to Video](https://www.heygen.com/tool/audio-to-video-converter), [Image to Video](https://www.heygen.com/tool/image-to-video), [AI Captions](https://www.heygen.com/tool/ai-captions) and [Text to Video](https://www.heygen.com/tool/text-to-video). These comparisons cover public product descriptions, component organization and browser tasks. The pages offer immediate local editing with independent assets and controls. Commercial example clips, usage statistics and signed-in screens were not reproduced.
 
+
+## /apps/ai-speech-cleanup
+
+On 29 December, the [public Speech Cleanup page](https://www.heygen.com/apps/ai-speech-cleanup) used a 68 px heading at x=80 on a 1440 px screen and 40 px at x=20 on a 390 px phone. The [local route](creator-workflows.md#clean-up-a-take) keeps this alignment, typography and stacked mobile layout. Its shorter title wraps differently. The original waveform illustration opens a file chooser. Local audio processing replaces the hosted onboarding flow. The signed-in editing interface was unavailable for comparison.
 
 ## /ai-studio
 

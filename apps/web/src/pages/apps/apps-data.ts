@@ -3,6 +3,7 @@ import type { ArtKind } from './art.tsx';
 
 export interface AppItem { title: string; text: string; isNew?: true; /** Left out on a phone, where it does not fit. */ wide?: true; /** Nothing = an empty project in the studio. */ href?: string }
 export const apps: Record<ArtKind, AppItem> = {
+  cleanup: {title:'Speech Cleanup',text:'Remove pauses, cut retakes and reduce noise in speech.',isNew:true,href:'#/apps/ai-speech-cleanup'},
   creative: { title: 'Creative Studio', text: 'One place to make clips, pictures, voices and music from words.', isNew: true, href: '#/creative' },
   agent: { title: 'Video Agent', text: 'Describe your idea and let an agent plan all the scenes.', href: '#/agent' },
   podcast: { title: 'Video Podcast', text: 'A talk between two avatars, from a topic or script.', isNew: true, href: '#/podcast' },
@@ -21,7 +22,7 @@ export type Group = 'create' | 'enhance' | 'edit' | 'interactive';
 /** all = its part of the whole list. alone = what its filter shows. The marked word of the heading sits between the first two parts, the last part is the second line. */
 export const groups: Array<{ id: Group; label: string; heading: [string, string, string, string]; all: ArtKind[]; alone: ArtKind[] }> = [
   { id: 'create', label: 'Create', heading: ['Apps to ', 'create', ' a video', 'from wherever you begin.'], all: ['creative', 'agent', 'podcast', 'slides', 'cinematic', 'studio', 'card'], alone: ['podcast', 'card', 'studio', 'agent', 'cinematic', 'slides', 'creative', 'batch', 'interactive'] },
-  { id: 'enhance', label: 'Enhance', heading: ['Apps to ', 'enhance', '', 'what you already have.'], all: ['remix', 'upscale', 'interactive', 'agent'], alone: ['clipping', 'upscale', 'remix'] },
+  { id: 'enhance', label: 'Enhance', heading: ['Apps to ', 'enhance', '', 'what you already have.'], all: ['cleanup', 'remix', 'upscale', 'interactive', 'agent'], alone: ['cleanup', 'clipping', 'upscale', 'remix'] },
   { id: 'edit', label: 'Edit', heading: ['Apps to ', 'edit', ', cut', 'and reuse your content'], all: ['clipping', 'translate', 'batch'], alone: ['translate', 'clipping', 'upscale'] },
   { id: 'interactive', label: 'Interactive', heading: ['Apps that ', 'answer', '', 'the people who watch.'], all: [], alone: ['interactive', 'card'] },
 ];

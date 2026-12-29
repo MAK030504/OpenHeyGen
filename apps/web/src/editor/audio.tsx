@@ -2,8 +2,8 @@
 import type { Asset, Consent, Scene } from '@openheygen/contracts';
 import { decodeAudio, encodeWav, hasConsent } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
-import { AudioLines, Mic, Pause, Play, Square, Trash2, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AudioLines, Mic, Pause, Play, Square, Trash2, TriangleAlert, Scissors } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ConsentFields, consentFrom, NO_CONSENT } from '../pages/avatars/consent.tsx';
 import { messageOf, useTask } from '../pages/common/use-task.ts';
 import { useApp, useCollection } from '../services.tsx';
@@ -11,6 +11,7 @@ import { useEditor } from './context.tsx';
 import { clock } from './geometry.ts';
 import { playSound, stopSound, usePlaying } from './sound.ts';
 
+const RecordingCleaner = lazy(async () => ({default:(await import('../pages/cleanup/workspace.tsx')).RecordingCleaner}));
 const MAX_MB = 100;
 export async function checkAudio(file: File): Promise<void> {
   if (file.size > MAX_MB * 1024 * 1024) throw new Error(`${file.name} is over ${MAX_MB} MB. Choose a shorter or smaller file.`);
@@ -50,11 +51,29 @@ export function useSceneAudio(scene: Scene): { upload(): void; record(): void; d
 /** Shown in place of the voice when a scene uses a recording. */
 export function RecordingPill({ scene }: { scene: Scene }) {
   const { state } = useEditor(); const { store, toast } = useApp(); const asset = useCollection('assets')?.find((a) => a.id === scene.audioAssetId); const [asking, setAsking] = useState(false);
+  const [cleaning,clean] = useState<Asset|null>(null);
+  const applyClean = async (blob:Blob,name:string) => {
+    const valid = () => state.getSnapshot().project.scenes.find(s=>s.id===scene.id)?.audioAssetId===cleaning?.id;
+    if (!cleaning || !valid()) throw Error('The source recording changed. Reopen Speech Cleanup.');
+    const original = await store.assets.get(cleaning.id);
+    if (!original || !hasConsent(original)) throw Error('Confirm permission for the original recording first.');
+    const asset = await store.addAsset({kind:'audio',blob,name});
+    try {
+      await store.assets.put({...asset,consent:original.consent});
+      if (!valid()) throw Error('The source recording changed. Reopen Speech Cleanup.');
+      state.updateScene(scene.id,{audioAssetId:asset.id});
+      clean(null);
+    } catch (error) { await store.assets.remove(asset.id); throw error; }
+  };
   const key = `recording:${scene.id}`; const playing = usePlaying(key); const name = asset?.name ?? 'Recording';
   return <span className="ed-pill">
     <span className="ed-pill-name" title={`${name}. The script is used only for captions.`}><AudioLines size={12} aria-hidden="true" /> {name}</span>
     <button type="button" className="ed-mini" disabled={!asset} aria-label={playing ? 'Stop the recording' : 'Play the recording'} onClick={() => (playing ? stopSound() : asset && void playSound(key, asset.blob).catch((e: unknown) => toast(messageOf(e))))}>{playing ? <Pause size={13} /> : <Play size={13} />}</button>
     {asset && !hasConsent(asset) ? <button type="button" className="ed-mini ed-bad" aria-label="Confirm whose voice this is" title="Confirm whose voice this is before you use it" onClick={() => setAsking(true)}><TriangleAlert size={13} /></button> : null}
+    {asset && hasConsent(asset) && <button type="button" className="ed-mini" aria-label="Clean up recording" title="Clean up recording" onClick={()=>{stopSound();clean(asset);}}><Scissors size={13}/></button>}
+    {cleaning && <Modal open title="Speech Cleanup" width={920} onClose={()=>clean(null)}>
+      <Suspense fallback={<p>Opening Speech Cleanup…</p>}><RecordingCleaner file={cleaning} apply={applyClean}/></Suspense>
+    </Modal>}
     <button type="button" className="ed-mini" aria-label="Remove the recording" title="Remove the recording and use a generated voice" onClick={() => { stopSound(); state.updateScene(scene.id, { audioAssetId: null }); }}><Trash2 size={12} /></button>
     <Modal title="Whose voice is this?" open={asking} onClose={() => setAsking(false)}><VoiceConsent name={name} action="Confirm" onAgree={async (consent) => { await store.assets.put({ ...(asset as Asset), consent }); setAsking(false); }} /></Modal>
   </span>;

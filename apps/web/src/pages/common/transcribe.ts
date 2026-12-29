@@ -34,7 +34,7 @@ export function toCues(parts: SpeechPart[], duration: number) {
 }
 
 /** Mix and downsample the audio track in small blocks, preserving offsets and gaps. */
-export async function extractSpeech(media: Media, signal: AbortSignal) {
+export async function extractSpeech(media: Media, signal: AbortSignal, sampleRate = 16000) {
   if (media.seconds > 3600) throw Error('Use a clip up to 60 minutes or load timed subtitles.');
   const { Input, ALL_FORMATS, BlobSource, AudioBufferSink } = await import('mediabunny');
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(media.blob) });
@@ -42,13 +42,13 @@ export async function extractSpeech(media: Media, signal: AbortSignal) {
     const track = await input.getPrimaryAudioTrack();
     if (!track || !(await track.canDecode())) throw Error('No decodable audio track. Import a transcript or try another video.');
     const zero = await input.getFirstTimestamp(),
-      samples = new Float32Array(Math.ceil(media.seconds * 16000));
+      samples = new Float32Array(Math.ceil(media.seconds * sampleRate));
     let peak = 0;
     for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers()) {
       signal.throwIfAborted();
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
-      const offset = (timestamp - zero) * 16000,
-        step = buffer.sampleRate / 16000;
+      const offset = (timestamp - zero) * sampleRate,
+        step = buffer.sampleRate / sampleRate;
       const end = Math.min(samples.length, Math.round(offset + buffer.length / step));
       for (let i = Math.max(0, Math.round(offset)); i < end; i++) {
         const start = Math.max(0, Math.round((i - offset) * step));
@@ -67,11 +67,11 @@ export async function extractSpeech(media: Media, signal: AbortSignal) {
   }
 }
 
-export async function transcribe(media: Media, signal: AbortSignal, onProgress: (label: string) => void) {
+export async function transcribeWords(media: Media, signal: AbortSignal, onProgress: (label: string) => void) {
   onProgress('Reading the audio track…');
   const audio = await extractSpeech(media, signal);
   signal.throwIfAborted();
-  return new Promise<Cue[]>((resolve, reject) => {
+  return new Promise<SpeechPart[]>((resolve, reject) => {
     const worker = new Worker(new URL('./transcribe-worker.ts', import.meta.url), { type: 'module' });
     const cancel = () => {
       worker.terminate();
@@ -96,11 +96,16 @@ export async function transcribe(media: Media, signal: AbortSignal, onProgress: 
         reject(Error(data.error));
         return;
       }
-      const cues = toCues(data.parts, media.seconds);
-      if (cues.length) resolve(cues);
+      if (data.parts.length) resolve(data.parts);
       else reject(Error('No speech detected. Try importing timed subtitles.'));
     };
     onProgress('Loading the local speech model…');
     worker.postMessage(audio, [audio.buffer]);
   });
+}
+
+export async function transcribe(media: Media, signal: AbortSignal, onProgress: (label: string) => void) {
+  const cues = toCues(await transcribeWords(media, signal, onProgress), media.seconds);
+  if (!cues.length) throw Error('No speech detected. Try importing timed subtitles.');
+  return cues;
 }

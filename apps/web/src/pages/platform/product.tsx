@@ -17,6 +17,7 @@ import {Research} from './research.tsx';
 import {IdentityVault} from './identity-vault.tsx';
 import './extensions.css';
 import { Tools, TextTool, MediaTool } from './tools.tsx';
+import Cleanup from '../cleanup/workspace.tsx';
 import { CaptionTool } from './caption-tool.tsx';
 
 function Agent() {
@@ -203,6 +204,7 @@ const sections: Record<Screen, () => React.JSX.Element> = {
   research: Research,
   'identity-vault':IdentityVault,
   tools:Tools,
+  'ai-speech-cleanup': Cleanup,
   'talking-avatar':()=> <MediaTool audioFirst talking/>,
   'audio-to-video-converter':()=> <MediaTool audioFirst/>,
   'image-to-video':()=> <MediaTool audioFirst={false}/>,

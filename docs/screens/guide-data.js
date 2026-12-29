@@ -283,6 +283,12 @@ globalThis.screenGuide = [
   ],
   [
     "OpenHeyGen",
+    "#/apps/ai-speech-cleanup",
+    "preview/apps-ai-speech-cleanup-1440.jpg",
+    "preview/apps-ai-speech-cleanup-390.jpg"
+  ],
+  [
+    "OpenHeyGen",
     "#/tool/talking-avatar",
     "preview/tool-talking-avatar-1440.jpg",
     "preview/tool-talking-avatar-390.jpg"
