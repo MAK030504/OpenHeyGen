@@ -66,7 +66,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
-      if (req.method !== 'POST' || !['/local-video', '/install', '/generate', '/score', '/media', '/agent'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
+      if (req.method !== 'POST' || !['/local-video', '/install', '/generate', '/score', '/media', '/agent', '/twins'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
       const input = await body(req)
       if (req.url === '/local-video') {
         const locked = () => busy || state.installing
@@ -83,6 +83,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (req.url === '/score') return reply(200, await selected.score.run(input, env));
       if (req.url === '/media') return reply(200, await selected.media.run(input, env));
+      if (req.url === '/twins') {
+        const { runTwins } = await import('./adapters/twins.mjs');
+        return reply(200, await runTwins(input, env));
+      }
       if (req.url === '/agent') return reply(200, await selected.agent.run(input));
       if (req.url === '/install') {
         if (input.id !== 'z-image' && input.acceptLicense !== true) return reply(400, { error: 'Accept the model license before installing.' });
