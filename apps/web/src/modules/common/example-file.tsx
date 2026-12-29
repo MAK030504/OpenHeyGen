@@ -5,7 +5,7 @@ import { useTask } from '../../pages/common/use-task.ts';
 export function ExampleFile({load,photo=false}:{load:(blob:Blob,name:string)=>unknown;photo?:boolean}) {
   const task=useTask();
   const open=()=>void task.run(async({signal})=>{
-    const response=await fetch(import.meta.env.BASE_URL+(photo?'showcase/hero-ocean.jpg':'examples/postcard.mp4'),{signal});
+    const response=await fetch(import.meta.env.BASE_URL+(photo?'showcase/hero-ocean.jpg':'showcase/postcard.mp4'),{signal});
     if (!response.ok) throw Error('Could not load the example. Try again or open your own file.');
     const blob=await response.blob();
     signal.throwIfAborted();

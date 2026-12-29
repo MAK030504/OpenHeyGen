@@ -62,7 +62,7 @@ test('a user can decline a scheduled file transfer before any bytes leave the pa
     expect(sent).toHaveLength(0);
     confirm.mockReturnValue(true);
     await click('Review delivery');
-    expect(sent).toHaveLength(1);
+    await act(async()=>{ await vi.waitFor(()=>expect(sent).toHaveLength(1)); });
     const request=sent[0]!;
     const header=new Headers(request.headers).get('x-delivery')!;
     const data=JSON.parse(Buffer.from(header,'base64url').toString('utf8'));

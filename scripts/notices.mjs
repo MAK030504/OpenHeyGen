@@ -16,6 +16,7 @@ const special = new Map([
   ['driver.js', 'node_modules/driver.js/license'],
   ['minisearch', 'node_modules/minisearch/LICENSE.txt'],
   ['signalsmith-stretch', 'scripts/licenses/signalsmith-stretch.txt'],
+  ['img-comparison-slider', 'scripts/licenses/img-comparison-slider.txt'],
   ['@sapphi-red/speex-preprocess-wasm', 'scripts/licenses/speex.txt'],
   ['onnxruntime-web', 'scripts/licenses/onnxruntime.txt'],
 ]);
@@ -57,6 +58,7 @@ for (const names of [['flatbuffers', 'long'], ['platform'], ['protobufjs'], help
 }
 for (const [name,notice] of [
   ['Whisper Tiny, https://github.com/openai/whisper (MIT). Model card https://huggingface.co/openai/whisper-tiny (Apache-2.0). ONNX conversion https://huggingface.co/onnx-community/whisper-tiny','whisper'],
+  ['English to Spanish translation model, Helsinki-NLP/opus-mt-en-es (Apache-2.0), converted by Xenova','opus-mt'],
   ['OpenFal media export adapter (adapted), Apache-2.0','openfal'],
   ['OpenFal subject worker (adapted), including rembg preprocessing (MIT), https://github.com/danielgatis/rembg','rembg'],
   ['U²-Net by Xuebin Qin and contributors (Apache-2.0) via https://huggingface.co/nfa04/u2netp-onnx','u2net'],

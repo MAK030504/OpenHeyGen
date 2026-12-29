@@ -63,13 +63,17 @@ it('limits install to the local adapter after license acceptance', async () => {
 it.each(imageRunners.map((source) => [source.manifest.name, source] as const))('%s sends one image request with explicit routing', async (_, source) => {
   const s = server({ ['POST ' + base + '/generate']: json({ image: 'data:image/png;base64,aW1hZ2U=' }) });
   const { ctx } = context(s.fetch, keys);
-  const { image } = await source.image!.create({ prompt: '  A lake ', aspect: '9:16' }, ctx);
+  if (source !== local) {
+    await expect(source.image!.create({ prompt: 'A lake', aspect: '9:16' }, ctx)).rejects.toMatchObject({ code: 'invalid-input' });
+    expect(s.calls).toHaveLength(0);
+  }
+  const { image } = await source.image!.create({ prompt: '  A lake ', aspect: '9:16', approved: true }, ctx);
   expect(image.type).toBe('image/png');
   expect(await image.text()).toBe('image');
   expect(s.calls).toHaveLength(1);
   expect(s.calls[0]!.body).toEqual({
     provider: source.imageRunner!.provider, prompt: 'A lake', width: 576, height: 1024,
-    ...(source === local ? { model: keys.model } : {}),
+    ...(source === local ? { model: keys.model } : { confirmed: true, rights: true }),
   });
 });
 

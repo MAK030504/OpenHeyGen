@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { browserVoice } from '@openheygen/providers';
 import { openStore, type StudioStore } from '@openheygen/studio-core';
 import { AppProvider } from '../../services.tsx';
 import { setUpBrowser, sound } from '../../test/browser.ts';
@@ -63,7 +64,7 @@ test('local narration starts with editable examples and offers voice setup befor
   await mount(false, false);
   await press('Quick lesson');
   expect(document.querySelector('textarea')?.value).toContain('pencil');
-  expect(document.body.textContent).toContain('Kokoro English');
+  expect(document.body.textContent).toContain(browserVoice.manifest.name);
   await mount(true, false);
   expect(document.querySelector('a[href="#/settings?stage=voice"]')?.textContent).toContain('Set up voice cloning');
   expect(document.querySelector('input[type=file]')).toBeNull();
@@ -78,8 +79,13 @@ test('declining clone confirmation sends nothing, then a confirmed voice can nar
   expect(calls.clone).not.toHaveBeenCalled();
   await press('Create my voice clone');
   expect(calls.clone.mock.calls[0]![0]).toMatchObject({ name: 'My reading', confirmedOwnVoice: true });
+  await act(async () => { await vi.waitFor(() => expect(button('Team message')).toBeDefined()); });
   await press('Team message');
   await press('Generate');
+  await vi.waitFor(async () => {
+    await act(async () => {}); // Let React show what has finished so far.
+    expect(document.querySelector('a[download="voice.wav"]')).toBeTruthy();
+  }, 4000);
   expect(calls.speak.mock.calls[0]![0]).toMatchObject({ voiceId: 'private-voice', text: expect.stringContaining('notebook') });
   expect(document.querySelector('a[download="voice.wav"]')).toBeTruthy();
   expect(await store.assets.list()).toMatchObject([{ kind: 'audio', creative: { kind: 'voice' }, blob: { type: 'audio/wav' } }]);

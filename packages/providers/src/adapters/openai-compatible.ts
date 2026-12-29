@@ -7,7 +7,7 @@
 import type { ProviderAdapter, RunContext, ScriptStage, TranslateStage, VoiceStage } from '@openheygen/contracts';
 import { at, baseUrl, checked, createClient, secretFrom, setting, submit, textAt, type Client } from '../http.ts';
 
-const ID = 'openai-compatible'; const NAME = 'The AI server';
+const ID = 'openai-compatible'; export const textServiceId = ID; const NAME = 'The AI server';
 const BASE = 'https://api.openai.com/v1'; const TEXT_MODEL = 'gpt-6-luna'; const SPEECH_MODEL = 'gpt-4o-mini-tts';
 const VOICES = 'marin, cedar, alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse';
 const MAX_CHARS = 4096;

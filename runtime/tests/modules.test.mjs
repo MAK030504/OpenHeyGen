@@ -72,7 +72,9 @@ test('hardware and image replacements preserve paired HTTP responses without add
   assert.equal(JSON.stringify(status).includes('fixture'), false);
   assert.equal(status.memoryGB, 8);
   assert.equal((await request('/inference', { action: 'submit' })).status, 404);
-  assert.deepEqual(await (await request('/generate', { provider: 'fal', prompt: 'sky' })).json(),
+  // Nothing may be sent or charged before the user agreed.
+  assert.equal((await request('/generate', { provider: 'fal', prompt: 'sky' })).status, 400);
+  assert.deepEqual(await (await request('/generate', { provider: 'fal', prompt: 'sky', confirmed: true, rights: true })).json(),
     { image: 'data:image/webp;base64,c2FtcGxl' });
   assert.equal(calls, 1);
 });

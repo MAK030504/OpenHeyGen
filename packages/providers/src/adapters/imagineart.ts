@@ -85,7 +85,7 @@ export async function runImagineModel(model: ImagineModel, input: Record<string,
   ctx.onProgress?.({ phase: 'queued' });
   try {
     const count = await poll(c, {
-      everyMs: model.type === 'video' ? 5000 : 3000, timeoutMs: 600_000, patienceMs: 120_000,
+      everyMs: model.type === 'video' ? 5000 : 3000, timeoutMs: 600_000, patienceMs: 420_000,
       timeoutMessage: 'Still waiting after 10 minutes. ' + resume, lostMessage: 'Lost the connection. ' + resume,
       onFault: () => ctx.onProgress?.({ phase: 'running', note: 'Reconnecting to the same job…' }),
       step: async () => {

@@ -70,6 +70,7 @@ function select(team:Team|null) {
 }
 
 export async function account(signal?:AbortSignal) {
+  if (!/(?:^|; )ov-team=1/.test(document.cookie)) throw new TeamError(404,setupHelp);
   const result = await request<Account|null>('account',{},signal);
   if (!signal?.aborted) select(result?.teams.find(t => t.id === result.active) ?? null);
   return result;

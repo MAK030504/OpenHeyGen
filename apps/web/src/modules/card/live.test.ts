@@ -11,7 +11,7 @@ test('finds a topic in local notes and does not volunteer an unrelated answer', 
   expect(notes.match('Tell me your salary')).toBeUndefined();
   expect(notes.match('can you tell me?')).toBeUndefined();
   expect(knowledge('When | This Friday.').match('when')?.answer).toBe('This Friday.');
-  expect(() => knowledge('Where | Paris\nwhere | London')).toThrow(/different topic/);
+  expect(() => knowledge('Where | Paris\nwhere | London')).toThrow(/different name/);
   expect(() => knowledge('Hours')).toThrow(/Separate/);
   expect(() => knowledge('topic | ' + 'a'.repeat(501))).toThrow(/500/);
 });
