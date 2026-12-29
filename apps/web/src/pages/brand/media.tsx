@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
 import { PICTURE_TYPES, cleanPicture } from '../common/photo.ts';
 import { removeUnusedAssets } from '../common/projects.ts';
+import { changeKit } from './kits.ts';
 import { useTask } from '../common/use-task.ts';
 
 function Thumb({ id, video }: { id: string; video: boolean }) {
@@ -16,15 +17,12 @@ export function BrandMedia({ kit, logos = false }: { kit: BrandKit; logos?: bool
     assets = useCollection('assets') ?? [];
   const field = logos ? 'logoAssetIds' : 'assetIds';
   const ids = kit[field] ?? [];
-  const update = async (change: (current: BrandKit) => Partial<BrandKit>) => {
-    const current = await store.brandKits.get(kit.id);
-    if (!current) throw Error('This brand system was removed.');
-    await store.brandKits.put({ ...current, ...change(current) });
-  };
+  const update = (change: (current: BrandKit) => Partial<BrandKit>) => changeKit(store,kit.id,change);
   const upload = (files: File[]) =>
     task.run(async ({ signal }) => {
       const added: string[] = [];
       try {
+        if (ids.length + files.length > 1000) throw Error('Split this collection into kits with up to 1,000 files each.');
         for (const file of files) {
           signal.throwIfAborted();
           const video = !logos && ['video/mp4', 'video/webm'].includes(file.type);
@@ -54,6 +52,7 @@ export function BrandMedia({ kit, logos = false }: { kit: BrandKit; logos?: bool
     );
   return (
     <>
+      {task.busy && <button type="button" className="btn" onClick={task.cancel}>Stop upload</button>}
       {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
       <ul className="by-tiles">
         <li>

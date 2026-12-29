@@ -69,7 +69,7 @@ function Workspace({ state }: { state: EditorState }) {
   const editor: Editor = {
     state, snap, player: p, project, live, timeline, scene, sceneIndex, avatars, assets, images, face, voiceFor, tool, page, openTool, setHead, view, setView,
     element: scene.elements.find((e) => e.id === snap.elementId) ?? null, resolution: resolutionFor(app, face),
-    brandColors: kits?.find((k) => k.id === project.brandKitId)?.colors ?? [],
+    brandColors: project.brandSnapshot?.colors ?? kits?.find((k) => k.id === project.brandKitId)?.colors ?? [],
     problems: useMemo(() => findProblems(project, avatarList, voiceFor, face, assets), [project.scenes, avatarList, assets, app.settings, app.credentialsFor]),
     setTiming: () => {
       if (!scene.script.trim()) { openTool('layers'); return; }

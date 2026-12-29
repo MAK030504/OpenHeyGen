@@ -162,7 +162,7 @@ function InlineText({ element, scale, onDone }: { element: TextElement; scale: n
   const { state, scene, project } = useEditor(); const before = useRef(element.text);
   const pad = element.background ? element.size * 0.35 * scale : 0;
   return <textarea className="ed-inline" data-doc aria-label="Edit text" autoFocus value={element.text} onFocus={(e) => e.target.select()} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
-    style={{ color: element.color, background: element.background, fontSize: element.size * scale, fontWeight: element.weight, textAlign: element.align, fontFamily: layerFont(project.brandKitId,element), padding: pad }}
+    style={{ color: element.color, background: element.background, fontSize: element.size * scale, fontWeight: element.weight, textAlign: element.align, fontFamily: layerFont(project.brandSnapshot?.id ?? project.brandKitId,element), padding: pad }}
     onChange={(e) => state.updateElement(scene.id, element.id, { text: e.target.value }, { key: `text:${element.id}` })} onBlur={onDone}
     onKeyDown={(e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') return;

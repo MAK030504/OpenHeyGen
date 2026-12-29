@@ -4,7 +4,7 @@ import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useAssetUrl, useCollection } from '../services.tsx';
 import { StyleArt } from './brand/art.tsx';
-import { copyKit } from './brand/kits.ts';
+import { brandFiles, copyKit } from './brand/kits.ts';
 import { NewSystem } from './brand/new-system.tsx';
 import { System } from './brand/system.tsx';
 import { CardMenu } from './common/card-menu.tsx';
@@ -23,9 +23,17 @@ function List() {
   const { store } = useApp(); const kits = useCollection('brandKits'); const undo = useUndo(); const task = useTask();
   const remove = (k: BrandKit) => task.run(async () => {
     await store.brandKits.remove(k.id);
-    undo.offer({ label: `Deleted "${k.name}"`, key: k.id, undo: () => store.brandKits.put(k), finish: () => removeUnusedAssets(store, [...k.logoAssetId ? [k.logoAssetId] : [],...k.assetIds??[],...k.logoAssetIds??[]]) });
+    undo.offer({ label: `Deleted "${k.name}"`, key: k.id, undo: () => store.brandKits.put(k), finish: () => removeUnusedAssets(store, brandFiles(k)) });
   });
-  return <Page title="Brand Systems" className="pg-lib">
+  return <Page title="Brand Systems" className="pg-lib" intro="Save your colors, fonts, media and motion in a kit, then use it in any video."
+    actions={<label className="btn pg-file">Import kit ZIP<input className="sr-only" type="file" accept=".zip" disabled={task.busy}
+      onChange={e=>{
+        const file=e.target.files?.[0]; e.target.value='';
+        if (file) void task.run(async ({signal})=>{
+          const { importKit } = await import('./brand/archive.ts');
+          go('brand/' + await importKit(store,file,signal));
+        });
+      }}/></label>}>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {!kits ? <Loading /> : <ul className="bs-grid"><li><a className="bs-card bs-new" href="#/brand/new"><i><Plus size={20} aria-hidden="true" /></i>New Brand System</a></li>
       {kits.map((k) => <li key={k.id} data-key={k.id}><Card kit={k} /><div className="bs-row"><div><h2 title={k.name}>{k.name}</h2><p>{plural(k.colors.length, 'color')}, {k.logoAssetId ? 'with a logo' : 'no logo'}</p></div>

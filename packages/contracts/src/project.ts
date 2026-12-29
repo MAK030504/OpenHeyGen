@@ -135,6 +135,10 @@ export interface Project {
   notes?: SceneNote[];
   /** Where it is kept in this browser. Neither is part of a project file. */
   folderId?: string | null; trashedAt?: number | null;
+  /** Frozen when selected. The kit may later change or be removed from the library. */
+  brandSnapshot?: BrandEdition;
+  brandVersion?: number;
+  brandWatermark?: string;
   brandKitId: string | null; createdAt: number; updatedAt: number;
 }
 
@@ -162,7 +166,16 @@ export interface Avatar { illustration?: string; starterId?: string; identityId?
 export type FontRole='Body'|'Title'|'Label';
 export interface BrandFont {id:string;name:string;file?:Blob}
 export interface BrandMotion {id:string;kind:'Opening'|'Ending'|'Lower third';title:string;subtitle:string;enter:Animation;exit:Animation;ms:number}
-export interface BrandKit { fonts?:Partial<Record<FontRole,BrandFont>>;motions?:BrandMotion[]; assetIds?: string[]; logoAssetIds?:string[]; id: string; name: string; colors: string[]; logoAssetId: string | null; createdAt: number }
+export interface BrandEdition {
+  id: string; name: string; colors: string[]; logoAssetId: string | null; createdAt: number;
+  fonts?: Partial<Record<FontRole, BrandFont>>; motions?: BrandMotion[];
+  assetIds?: string[]; logoAssetIds?: string[]; avatarIds?: string[];
+  revision?: number; updatedAt?: number;
+}
+export interface BrandKit extends BrandEdition {
+  previous?: BrandEdition[]; following?: BrandEdition[];
+  lastRevision?: number;
+}
 export interface ExportedVideo {
   permissions?: { avatars: string[]; recordings: string[] };
   /** Saved with the render, so later script edits never change this version's words. */
