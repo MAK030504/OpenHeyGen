@@ -1,9 +1,18 @@
-import type { ImageRunnerStatus, ProviderAdapter, RunContext } from '@openheygen/contracts';
+import type { ImageModel, ImageRunnerStatus, ProviderAdapter, RunContext } from '@openheygen/contracts';
 import { checked, createClient, secretFrom, setting, textAt } from '../http.ts';
 
 const BASE = 'http://127.0.0.1:8789';
 const SIZES = { '16:9': [1024, 576], '9:16': [576, 1024], '1:1': [768, 768] };
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
+function validModel(value: unknown): value is ImageModel {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as Partial<ImageModel>;
+  return typeof r.id === 'string' && !!r.id && typeof r.name === 'string' && !!r.name
+    && typeof r.gb === 'number' && Number.isFinite(r.gb) && r.gb > 0
+    && typeof r.license === 'string' && typeof r.url === 'string' && r.url.startsWith('https://')
+    && typeof r.installed === 'boolean';
+}
 
 function validStatus(value: unknown): value is ImageRunnerStatus {
   if (!value || typeof value !== 'object') return false;
@@ -12,8 +21,8 @@ function validStatus(value: unknown): value is ImageRunnerStatus {
     && (s.diskGB === null || Number.isFinite(s.diskGB)) && typeof s.comfy === 'boolean'
     && strings(s.models) && strings(s.providers) && typeof s.reason === 'string'
     && typeof s.installing === 'boolean' && Number.isFinite(s.progress) && (s.error === undefined || typeof s.error === 'string')
-    && (r === null || (!!r && typeof r.id === 'string' && typeof r.name === 'string' && Number.isFinite(r.gb)
-      && typeof r.license === 'string' && typeof r.url === 'string' && r.url.startsWith('https://') && typeof r.installed === 'boolean'));
+    && (r === null || validModel(r))
+    && (s.manualOptions === undefined || (Array.isArray(s.manualOptions) && s.manualOptions.every(validModel)));
 }
 
 function adapter(provider: string, title: string, keyVariable?: string, keyUrl?: string): ProviderAdapter {
@@ -51,8 +60,10 @@ function adapter(provider: string, title: string, keyVariable?: string, keyUrl?:
       },
       async install(modelId, acceptLicense, ctx) {
         const c = connect(ctx);
-        if (keyVariable || !modelId || !acceptLicense) throw c.fail('invalid-input', 'Review and accept the checkpoint license before downloading.');
-        await c.post('/install', { id: modelId, acceptLicense });
+        const open = modelId === 'z-image';
+        if (keyVariable || !modelId || (!open && !acceptLicense)) throw c.fail('invalid-input', 'Review and accept the checkpoint license before downloading.');
+        const restricted = modelId === 'sdxl' || modelId === 'sd15';
+        await c.post('/install', open ? { id: modelId } : { id: modelId, acceptLicense, ...(restricted && {manual:true}) });
       },
     },
     image: {

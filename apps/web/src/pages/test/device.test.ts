@@ -12,12 +12,18 @@ test('a launcher session is accepted only on an explicit loopback origin',()=>{
   expect(launchPair(host,{...launch,token:'  '})).toBeUndefined();
 });
 test('an installed recommended model wins automatically, manual selection wins when valid',()=>{
-  const status={comfy:true,models:['other','recommended'],recommendation:{installed:true,name:'recommended'}} as ImageRunnerStatus;
-  expect(installed(status)).toBe('recommended');
+  const name='Z-Image Turbo';
+  const status={comfy:true,models:['other',name],recommendation:{installed:true,id:'z-image',name,license:'Apache-2.0'}} as ImageRunnerStatus;
+  expect(installed(status)).toBe(name);
   expect(installed(status,'other')).toBe('other');
-  expect(installed({...status,models:['other']})).toBe('other');
+  expect(installed({...status,models:['other']})).toBe('');
+  expect(installed({...status,models:['other']},'other')).toBe('other');
   expect(installed({...status,comfy:false})).toBe('');
   expect(installed({...status,models:[]})).toBe('');
+  expect(installed({...status,recommendation:null})).toBe('');
+  for (const change of [{id:'unknown'},{license:'Open RAIL'},{name:'other'},{installed:false}]) {
+    expect(installed({...status,recommendation:{...status.recommendation!,...change}})).toBe('');
+  }
 });
 test('friendly names omit paths and extensions',()=>{
   expect(modelLabel('sd_xl_base_1.0.safetensors')).toBe('SDXL Base');

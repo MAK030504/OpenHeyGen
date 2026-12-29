@@ -49,18 +49,16 @@
 
 ## Pick an image model
 
-Open [AI Sources](https://imagine-art.github.io/OpenHeyGen/#/settings) and select a task. **Pick the best available model** checks your connected computer for an installed option. **Choose a model** lets you make the choice yourself. Browser tools remain available without an account. Downloads require license approval. Automatic selection never enables a paid service.
+Open [ComfyUI](https://www.comfy.org/download) on your computer, then launch OpenHeyGen. Choose **Use the best model for my computer**. The app checks whether [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo) fits. It runs locally under Apache-2.0. If it is missing, review the size and click **Download model**. When the verified files are available, Creative Studio opens. Enter a description and choose **Generate**.
 
-[![AI Sources showing automatic model selection and browser tools](docs/screens/preview/settings-1440.jpg)](docs/creator-workflows.md#choose-a-model)
+**Choose a model** shows installed alternatives and manual downloads. **Continue without a model** opens the editor. You can revisit the picker in **AI Sources → Images**. The hosted web editor needs a separate connection to use local models.
+
+[![The model picker after a simulated device check](docs/screens/setup-1440.jpg)](docs/creator-workflows.md#choose-a-model)
 
 <details>
 <summary>Advanced setup for image models, external providers and manual pairing</summary>
 
 Open **AI Sources → Advanced → Image creation → ComfyUI** to check model files, hardware and storage.
-
-![Example of Image creation showing the suggested SDXL model and license](docs/screens/model-picker.png)
-
-*Example with a sample hardware report. A separate live check on a Mac with 24 GB of unified memory also suggested SDXL Base. The check stopped before downloading the weights.*
 
 Open **AI Sources → Advanced → Image creation** to make scene backgrounds and illustrations. GitHub Pages serves the editor. Your computer or a provider you choose runs the image model.
 
@@ -77,15 +75,16 @@ node runtime/server.mjs
 ```
 
 1. Select **ComfyUI** or a provider marked **via image runner**. Paste the terminal's **Pairing token** and click **Connect image runner**. The token stays in memory until you disconnect or reload.
-2. For ComfyUI, review your GPU, memory and free disk space. Select an **Installed checkpoint** or review the suggested model and its licence. Check the acceptance box and click **Download model** to approve the download. The runner verifies the file size and SHA-256 before placing the checkpoint in ComfyUI. The picker selects it when ComfyUI reports it installed.
+2. For ComfyUI, review your GPU, memory and free disk space. Select an **Installed checkpoint** or review the suggested model and its licence. Click **Download model** to approve the download. Restricted models require separate licence approval and are never chosen automatically. The runner verifies each file size and SHA-256 digest before installing it. The picker selects it when ComfyUI reports it installed.
 3. Open **Creative Studio → Image**, describe the picture and click **Generate**. The result is saved in Media. Choose **Download image** or **Use as background in a new video**. In an existing project, use **AI Tools → Image Generator → Create picture**, then **Use as background** or **Add to scene**.
 
-The picker uses these starting estimates for a single image. It prefers a compatible installed model. Other workloads and checkpoint requirements can affect the fit.
+The picker uses these starting estimates for a single image. Only Z-Image Turbo is selected automatically. Other workloads and checkpoint requirements can affect the fit.
 
-| Suggested checkpoint | Dedicated GPU and system RAM | Apple Silicon unified memory | Download | Free disk required |
+| Model | Dedicated GPU and system RAM | Apple Silicon unified memory | Download | Free disk required |
 | --- | --- | --- | --- | --- |
-| SDXL Base 1.0 | 8 GB VRAM and 8 GB RAM | 24 GB | 7 GB | 8 GB |
-| Stable Diffusion 1.5 | 4 GB VRAM and 8 GB RAM | 16 GB | 4.3 GB | 6 GB |
+| Z-Image Turbo | 8 GB VRAM and 16 GB RAM | 24 GB | 12.2 GB | 14 GB |
+| SDXL Base 1.0 (manual, restricted) | 8 GB VRAM and 8 GB RAM | 24 GB | 7 GB | 8 GB |
+| Stable Diffusion 1.5 (manual, restricted) | 4 GB VRAM and 8 GB RAM | 16 GB | 4.3 GB | 6 GB |
 
 </details>
 

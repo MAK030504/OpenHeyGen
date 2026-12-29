@@ -16,12 +16,16 @@ export function launched() {
   return launchPair(window.location.origin,(window as Window & {__OPEN_STUDIO__?:unknown}).__OPEN_STUDIO__);
 }
 
+/** Old runners may still recommend restricted checkpoints. Make those opt-in only. */
+export function automaticImage(pick: ImageRunnerStatus['recommendation'] | undefined) {
+  return pick?.id === 'z-image' && pick.name === 'Z-Image Turbo' && pick.license === 'Apache-2.0';
+}
 export function installed(status: ImageRunnerStatus, selected = '') {
   if (!status.comfy) return '';
   if (selected && status.models.includes(selected)) return selected;
   const pick = status.recommendation;
-  if (pick?.installed && status.models.includes(pick.name)) return pick.name;
-  return status.models[0] ?? '';
+  if (pick?.installed && automaticImage(pick) && status.models.includes(pick.name)) return pick.name;
+  return '';
 }
 
 export function modelLabel(name:string) {

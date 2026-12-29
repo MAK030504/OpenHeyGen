@@ -103,10 +103,14 @@ export interface ImageStage {
   estimate(): Estimate;
 }
 
+export interface ImageModel {
+  id: string; name: string; gb: number; license: string; url: string; installed: boolean;
+}
 export interface ImageRunnerStatus {
   gpu: string; memoryGB: number; vramGB: number; diskGB: number | null;
   comfy: boolean; models: string[]; providers: string[];
-  recommendation: { id: string; name: string; gb: number; license: string; url: string; installed: boolean } | null;
+  recommendation: ImageModel | null;
+  manualOptions?: ImageModel[];
   reason: string; installing: boolean; progress: number; error?: string;
 }
 /** Pairing credentials are held in memory and shared only among the image runner adapters. */

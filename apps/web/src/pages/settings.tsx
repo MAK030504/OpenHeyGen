@@ -14,8 +14,9 @@ import './settings/settings.css';
 const STAGES = Object.keys(STAGE_NAMES) as Stage[];
 export default function Settings() {
   const { providers, settings, updateSettings } = useApp();
-  const wanted = useRoute().query.get('stage');
-  const [advanced,expand] = useState<Stage>();
+  const {query} = useRoute();
+  const wanted = query.get('stage');
+  const [advanced,expand] = useState<Stage|undefined>(()=>query.get('advanced')==='1'?'image':undefined);
   useEffect(() => { if (advanced) document.getElementById('stage-'+advanced)?.scrollIntoView({ block:'start' }); }, [advanced]);
   const stage = STAGES.find(s=>s===wanted) ?? 'image';
   // A source used for several jobs shows its key fields once, at the first of them.
