@@ -133,5 +133,5 @@ export interface BrandMotion {id:string;kind:'Opening'|'Ending'|'Lower third';ti
 export interface BrandKit { fonts?:Partial<Record<FontRole,BrandFont>>;motions?:BrandMotion[]; assetIds?: string[]; logoAssetIds?:string[]; id: string; name: string; colors: string[]; logoAssetId: string | null; createdAt: number }
 export interface ExportedVideo {
   /** Saved with the render, so later script edits never change this version's words. */
-  subtitles?: { srt: string; vtt: string };
+  subtitles?: { srt: string; vtt: string; /** Keep the optional text track clear of burned-in subtitles. */ linePercent?: number };
   id: string; projectId: string; title: string; assetId: string; mimeType: string; durationSec: number; createdAt: number }

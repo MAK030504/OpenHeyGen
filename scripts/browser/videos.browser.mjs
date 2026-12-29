@@ -1,0 +1,126 @@
+import {readFile} from 'node:fs/promises';
+import {button,expect,test} from './fixtures.mjs';
+import {open,speech} from './recorded-project.mjs';
+
+const item=(page,name)=>page.getByRole('menuitem',{name,exact:true});
+const more=page=>button(page,/^More for /);
+async function download(page,control){
+  const event=page.waitForEvent('download',{timeout:10000});
+  await control.click();
+  const file=await event;
+  return {name:file.suggestedFilename(),bytes:await readFile(await file.path())};
+}
+async function screen(page,step,width){
+  await page.evaluate(()=>document.fonts.ready);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+  if(process.env.RECORD_WORKSPACE==='yes')await page.screenshot({
+    path:'docs/screens/videos-'+step+'-'+width+'.jpg',quality:90,animations:'disabled',
+  });
+}
+async function makeVideo(page,width,type){
+  await open(page,width);
+  await button(page,'Generate').click();
+  const dialog=page.getByRole('dialog');
+  await button(dialog,'Generate 1 scene').click();
+  await expect(button(dialog,'Export video')).toBeVisible();
+  if(await dialog.getByRole('group',{name:'Video file type'}).count())await button(dialog,type).click();
+  await button(dialog,'Export video').click();
+  await expect(button(dialog,'Download')).toBeVisible({timeout:30000});
+  const original=await download(page,button(dialog,'Download'));
+  await button(dialog,'Close').click();
+  await page.goto('./#/projects');
+  await page.locator('.lc').hover();
+  await more(page).click();
+  await item(page,'Move to trash').click();
+  await expect(page.locator('.lc')).toHaveCount(0);
+  await page.getByRole('link',{name:'Open the trash'}).click();
+  await button(page,/^Delete .* for ever$/).click();
+  await button(page,'Delete for ever').click();
+  await expect(page.getByText('The trash is empty')).toBeVisible();
+  await page.goto('./#/videos');
+  await page.reload();
+  return original;
+}
+
+for(const [width,type] of [[1440,'WebM'],[390,'MP4']])test('review saved '+type+' after removing the project at '+width,async({page})=>{
+  test.setTimeout(100000);
+  const original=await makeVideo(page,width,type);
+  const title=await page.locator('.lc-name').innerText();
+  const search=page.getByLabel('Search videos');
+  await search.fill('unmatched');
+  await expect(page.getByText('No videos match')).toBeVisible();
+  await search.fill(title.slice(0,6));
+  await page.locator('.lc').hover();
+  await more(page).click();
+  await expect(item(page,'Open project')).toHaveCount(0);
+  await item(page,'Add to a collection').click();
+  await page.getByLabel('Collection name').fill('Field stories');
+  await button(page,'Create').click();
+  await search.clear();
+  const collection=page.getByRole('link',{name:'Field stories'});
+  await expect(collection).toBeVisible();
+  await screen(page,'gallery',width);
+  await collection.click();
+  await expect(page.locator('main video')).toHaveJSProperty('videoWidth',1280);
+  await page.reload();
+  await expect(page.locator('main video')).toHaveJSProperty('videoHeight',720);
+  const playlist=page.locator('main video');
+  await expect(playlist.locator('track')).toHaveCount(1);
+  await playlist.evaluate(v=>{v.textTracks[0].mode='showing';});
+  await expect.poll(()=>playlist.evaluate(v=>Array.from(v.textTracks[0]?.cues??[],c=>c.text).join(' '))).toBe(speech.text);
+  await playlist.evaluate(v=>{v.textTracks[0].mode='hidden';});
+  await screen(page,'collection',width);
+  await page.getByRole('link',{name:'Review'}).click();
+  const film=page.locator('.wa-player video');
+  await expect(film).toHaveJSProperty('videoWidth',1280);
+  await expect(page.getByRole('link',{name:'Edit Video'})).toHaveCount(0);
+  await button(page,'Captions in the video').click();
+  await expect.poll(()=>film.evaluate(v=>Array.from(v.textTracks[0]?.cues??[],c=>c.text).join(' '))).toBe(speech.text);
+  await expect.poll(()=>film.evaluate(v=>v.textTracks[0].cues[0].line)).toBe(16);
+  await button(page,'Play').click();
+  await expect.poll(()=>film.evaluate(v=>v.currentTime)).toBeGreaterThan(.45);
+  await button(page,'Pause').click();
+  await more(page).click();
+  await expect(item(page,'Translate source draft')).toHaveCount(0);
+  await screen(page,'downloads',width);
+  const frame=await download(page,item(page,'Download current frame (PNG)'));
+  expect(frame.name).toMatch(/\.png$/);
+  expect(frame.bytes.toString('ascii',1,4)).toBe('PNG');
+  expect([frame.bytes.readUInt32BE(16),frame.bytes.readUInt32BE(20)]).toEqual([1280,720]);
+  expect(frame.bytes.length).toBeGreaterThan(5000);
+  await more(page).click();
+  const wav=await download(page,item(page,'Download audio (WAV)'));
+  expect(wav.name).toMatch(/\.wav$/);
+  expect(wav.bytes.subarray(0,4).toString()).toBe('RIFF');
+  expect(Math.abs((wav.bytes.length-44)/88200-speech.duration)).toBeLessThan(.45);
+  expect(wav.bytes.subarray(44).some(byte=>byte!==0)).toBe(true);
+  const file=await download(page,button(page,'Download'));
+  expect(file.bytes.equals(original.bytes)).toBe(true);
+  const captions=await download(page,button(page,'Captions'));
+  expect(captions.bytes.toString().trim().split(/\n\s*\n/).map(c=>c.split('\n').slice(2).join(' ')).join(' ')).toBe(speech.text);
+  await button(page,'Translate').click();
+  await expect(page).toHaveURL(/#\/translate$/);
+  const text=page.getByLabel('Cue 1 text');
+  await expect(text).toHaveValue('This is our English voice.');
+  await expect(page.getByLabel('Cue 2 text')).toHaveValue('You can turn these words into a short video.');
+  await page.getByLabel('Create a manual translation').selectOption({label:'Spanish'});
+  const translation='Esta es nuestra voz en inglés.';
+  await text.fill(translation);
+  await page.getByLabel('Cue 2 text').fill('Puedes convertir estas palabras en un vídeo corto.');
+  const srt=await download(page,button(page,'Download SRT'));
+  expect(srt.bytes.toString()).toContain(translation);
+  expect(srt.bytes.toString()).toContain('Puedes convertir estas palabras en un vídeo corto.');
+  expect(srt.bytes.toString()).toContain('00:00:05,485');
+  await button(page,'Original').click();
+  await expect(text).toHaveValue('This is our English voice.');
+  await expect(page.getByLabel('Cue 2 text')).toHaveValue('You can turn these words into a short video.');
+  await page.goto('./#/videos');
+  await collection.click();
+  await button(page,'Remove video').click();
+  await expect(page.locator('main video')).toHaveCount(0);
+  await page.getByRole('link',{name:'All videos'}).click();
+  await page.locator('.lc').hover();
+  await more(page).click();
+  const saved=await download(page,item(page,'Download'));
+  expect(saved.bytes.equals(original.bytes)).toBe(true);
+});

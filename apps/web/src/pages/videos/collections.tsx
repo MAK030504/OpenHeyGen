@@ -3,6 +3,7 @@ import type { ExportedVideo } from '@openheygen/contracts';
 import { useState } from 'react';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
 import { items, line, key, localValue } from '../common/local.ts';
+import { useSavedTrack } from './track.ts';
 import { go } from '../../router.ts';
 import './sharing.css';
 
@@ -44,6 +45,7 @@ export function CollectionPlayer({ id }: { id: string }) {
   const [picked, pick] = useState('');
   const current = list?.find(v => v.id === picked) ?? list?.[0];
   const url = useAssetUrl(current?.assetId);
+  const track = useSavedTrack(current?.subtitles?.vtt, current?.subtitles?.linePercent);
   if (!group) return <a href="#/videos">Return to collections</a>;
   const edit = (next?: Group) => collections.set(groups.flatMap(g => g.id !== id ? g : next ? [next] : []));
   return <section className="ov-stack">
@@ -52,7 +54,9 @@ export function CollectionPlayer({ id }: { id: string }) {
     </div>
     {current && url && <video key={current.id} style={{ width: '100%', maxHeight: '55vh', background: 'black' }} aria-label={current.title} src={url} controls playsInline onEnded={() => {
       const next = list?.[list.indexOf(current) + 1]; if (next) pick(next.id);
-    }} autoPlay={!!picked} />}
+    }} autoPlay={picked === current.id}>
+      {track && <track kind="captions" label="Captions" src={track}/>}
+    </video>}
     {list?.length === 0 && <p>Export a selected project to play it here.</p>}
     {list?.map(v => <div className="pg-row" key={v.id}>
       <Button aria-pressed={v.id === current?.id} onClick={() => pick(v.id)}>{v.title}</Button>

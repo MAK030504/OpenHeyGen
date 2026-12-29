@@ -13,12 +13,16 @@ import { publicFile } from '../common/public-file.ts';
 import { readTimed } from './timed.ts';
 import { TranscribeButton } from '../common/transcribe-button.tsx';
 
-export function useVideoTranslation(original: string, languages: string[], initial?: Media) {
+export function useVideoTranslation(original: string, languages: string[], initial?: Media, subtitles?: string) {
   const f = useFile(undefined, initial),
     app = useApp(),
     task = useTask(),
     source = app.bound('translate');
-  const [cues, set] = useState<DubCue[]>([]),
+  const [cues, set] = useState<DubCue[]>(() => {
+    if (!initial || !subtitles) return [];
+    try { return readTimed(subtitles, 'captions.srt', initial.seconds); }
+    catch { return []; }
+  }),
     [results, put] = useState<Record<string, DubCue[]>>({}),
     [active, show] = useState('');
   const video = useRef<HTMLVideoElement>(null);
@@ -129,6 +133,7 @@ export function useVideoTranslation(original: string, languages: string[], initi
         </label>
         <TranscribeButton media={media} onCues={reset} disabled={task.busy} />
       </div>
+      {!cues.length && initial === media && subtitles ? <Notice tone="warn">The saved captions could not be loaded. Import a caption file or transcribe this video.</Notice> : null}
       <p className="small muted">
         SRT and WebVTT keep their times. TXT and Markdown divide the video by paragraph length. Create a manual translation below or use a translation source with the language selector above.
       </p>

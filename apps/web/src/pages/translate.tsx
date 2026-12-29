@@ -44,7 +44,7 @@ function Translator({
   const [incoming] = useState(pendingVideo);
   useEffect(forgetVideo, []);
   const [initial] = useState(() => ({
-    languages: incoming ? [incoming.language] : targets,
+    languages: incoming?.language ? [incoming.language] : targets,
     original: '',
     revision: 0,
     includeLayers: false,
@@ -72,7 +72,7 @@ function Translator({
   const review = useRef<HTMLElement>(null);
   const task = useTask(),
     source = app.bound('translate');
-  const video = useVideoTranslation(original, languages, incoming?.media);
+  const video = useVideoTranslation(original, languages, incoming?.media, incoming?.subtitles);
   const choose = (id: string) => {
     video.remove();
     onChoose(languages);

@@ -1,7 +1,7 @@
 import type { ExportedVideo } from '@openheygen/contracts';
 import { BRAND, Button, EmptyState, Modal, Notice } from '@openheygen/ui-theme';
 import { buildSrt, withCurrentTakes } from '@openheygen/studio-core';
-import { ArrowLeft, ChartLine, Clapperboard, ClosedCaption, Film, Languages, MessageSquare, MessageSquareMore, Pencil, SmilePlus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChartLine, Clapperboard, ClosedCaption, Film, ImageDown, AudioLines, Languages, MessageSquare, MessageSquareMore, Pencil, SmilePlus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useCollection, useProjects } from '../services.tsx';
@@ -12,7 +12,8 @@ import { clock, download, fileName } from './common/format.ts';
 import { removeUnusedAssets } from './common/projects.ts';
 import { Loading } from './common/ui.tsx';
 import { useTask } from './common/use-task.ts';
-import { saveVideo } from './videos/file.ts';
+import { saveAudio, saveFrame, saveVideo, videoBlob } from './videos/file.ts';
+import { handVideo } from './translate/transfer.ts';
 import { Player } from './watch/player.tsx';
 import './common/cards.css';
 import './watch/watch.css';
@@ -63,11 +64,23 @@ export default function Watch() {
     if (!words?.[ext]) return;
     download(new Blob([words[ext]], { type: ext==='vtt' ? 'text/vtt' : 'application/x-subrip' }), fileName(video.title, ext));
   };
+  const translate = () => task.run(async ({ signal }) => {
+    const current = film();
+    if (!current?.videoWidth || !current.videoHeight) throw new Error('Wait for the video to load, then try translating again.');
+    const { videoWidth: width, videoHeight: height } = current;
+    const blob = await videoBlob(store, video);
+    signal.throwIfAborted();
+    handVideo({ blob, width, height, name: video.title, seconds: video.durationSec, video: true }, undefined, video.subtitles?.srt);
+  });
   const remove = () => task.run(async () => { setRemoved(true); await store.exports.remove(video.id); save(blank()); await removeUnusedAssets(store, [video.assetId]); toast(`Deleted "${video.title}"`); go('videos'); });
   return <div className="wa"><header className="wa-head"><a className="icon-btn" href="#/videos" aria-label="Back to exported videos" title="Back to exported videos"><ArrowLeft size={18} aria-hidden="true" /></a><h1 title={video.title}>{video.title}</h1>
     {project ? <a className="btn" href={`#/studio/${project.id}`}><Pencil size={16} aria-hidden="true" />Edit Video</a> : null}
     <div className="wa-end"><Button disabled={task.busy} onClick={() => void task.run(() => saveVideo(store, video))}>Download</Button><button onClick={() => show('share')} className="btn btn-primary">Share</button>
-      <CardMenu name={video.title} className="outlined" actions={[...(words?.vtt ? [{label:'Download WebVTT',icon:ClosedCaption,onSelect:()=>captions('vtt')}] : []), ...(project ? [{ label: 'Open project', icon: Clapperboard, onSelect: () => go(`studio/${project.id}`) }] : []), { label: 'Delete for ever', icon: Trash2, danger: true, onSelect: () => setAsking(true) }]} /></div></header>
+      <CardMenu width={268} name={video.title} className="outlined" actions={[
+        { label: 'Download audio (WAV)', icon: AudioLines, disabled: task.busy, onSelect: () => void task.run(({ signal }) => saveAudio(store, video, signal)) },
+        { label: 'Download current frame (PNG)', icon: ImageDown, disabled: task.busy, onSelect: () => void task.run(({ signal }) => saveFrame(film() ?? null, video.title, signal)) },
+        ...(project ? [{ label: 'Translate source draft', icon: Languages, onSelect: () => go('translate?project=' + encodeURIComponent(project.id)) }] : []),
+        ...(words?.vtt ? [{label:'Download WebVTT',icon:ClosedCaption,onSelect:()=>captions('vtt')}] : []), ...(project ? [{ label: 'Open project', icon: Clapperboard, onSelect: () => go(`studio/${project.id}`) }] : []), { label: 'Delete for ever', icon: Trash2, danger: true, onSelect: () => setAsking(true) }]} /></div></header>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <div className="wa-main"><div className="wa-player" ref={player}
       style={{aspectRatio:ratio,maxWidth:ratio<=1 ? 'max(320px,'+(ratio*66)+'svh)' : undefined}}
@@ -77,7 +90,7 @@ export default function Watch() {
           setFrame({id:video.id,ratio:target.videoWidth/target.videoHeight});
       }} onPlayCapture={() => log('start')} onPauseCapture={() => log('pause')} onEndedCapture={() => log('end')}><Player key={video.id} video={video} captions={words?.vtt || null} /></div>
       <div className="wa-side"><button onClick={comment}><i><MessageSquareMore size={22} aria-hidden="true" /></i>Comments</button>
-        {project ? <a href={`#/translate?project=${encodeURIComponent(project.id)}`}><i><Languages size={22} aria-hidden="true" /></i>Translate</a> : <button type="button" disabled title="Its project is no longer here"><i><Languages size={22} aria-hidden="true" /></i>Translate</button>}
+        <button type="button" disabled={task.busy} onClick={() => void translate()} title="Translate this saved version"><i><Languages size={22} aria-hidden="true" /></i>Translate</button>
         <button onClick={() => show('stats')}><i><ChartLine size={22} aria-hidden="true" /></i>Insights</button>
         <button type="button" disabled={!words?.srt} title={words?.srt ? video.subtitles ? 'Download captions saved with this video' : 'Download captions from the current draft' : 'No captions available'} onClick={() => captions()}><i><ClosedCaption size={22} aria-hidden="true" /></i>Captions</button></div>
       <div className="wa-react" role="group" aria-label="Reactions">{signs.map(([label, sign]) => {
