@@ -84,6 +84,12 @@ export default function Batch() {
   const tabs = useRef<HTMLDivElement>(null); const removed = useRef(false);
   useEffect(() => { if (removed.current) tabs.current?.querySelector<HTMLElement>('.bt-on > button')?.focus(); removed.current = false; }, [scripts]);
   const add = (s: Script) => { setScripts([...scripts, s]); setAt(scripts.length); };
+  useEffect(() => {
+    if (!task.busy) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [task.busy]);
   const report=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(task.busy || task.error) report.current?.scrollIntoView?.({block:'nearest'});
