@@ -1,4 +1,5 @@
 import { people, publicPortrait, speakerFrames } from '../avatars/illustration.ts';
+import { hasConsent } from '@openheygen/studio-core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Aspect } from '@openheygen/contracts';
 import { ArrowRight, ImagePlus, AudioLines, FileText } from 'lucide-react';
@@ -290,7 +291,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
     return () => { active = false; };
   }, [presenter, talking]);
   const avatars = useCollection('avatars');
-  const blocked = talking && avatars?.some(a => a.id === 'illustrated-' + presenter && !a.consent.attestedAt);
+  const blocked = talking && avatars?.some(a => a.id === 'illustrated-' + presenter && !hasConsent(a));
   const speaker = talking && !blocked && loaded?.name === presenter ? { ...loaded, motion: expression } : undefined;
   const { store } = useApp(),
     task = useTask(),
@@ -420,6 +421,9 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
               ? 'Turn a voiceover or podcast recording into a video with a waveform, cover image and title.'
               : 'Create a camera move across a still image. Add a title or use a recording to set the length.'}
           </Heading>
+          {talking && <p className="small">
+            <a className="link-out" href="#/avatar">Animate your own portrait in Studio</a> with InfiniteTalk on a compatible computer or a service with your own key.
+          </p>}
           {talking || file.media || recording ? (
             <Preview options={options} />
           ) : (
