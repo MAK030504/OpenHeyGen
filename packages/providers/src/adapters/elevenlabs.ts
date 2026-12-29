@@ -97,6 +97,9 @@ const voice: VoiceStage = {
         const id = textAt(v, 'voice_id');
         if (id) voices.push({
           id, name: textAt(v, 'name') ?? 'Unnamed voice', language: textAt(v, 'labels.language') ?? textAt(v, 'verified_languages.0.language'),
+          owned: at(v, 'is_owner') === true,
+          saved: at(v, 'is_bookmarked') === true || Boolean(at(v, 'favorited_at_unix')),
+          accent: textAt(v, 'labels.accent') ?? textAt(v, 'verified_languages.0.accent'),
           age: textAt(v, 'labels.age'), style: textAt(v,'labels.description'), use: textAt(v,'labels.use_case'), gender: textAt(v, 'labels.gender'), description: textAt(v, 'description') ?? textAt(v, 'labels.accent'), previewUrl: textAt(v, 'preview_url'),
         });
       }
