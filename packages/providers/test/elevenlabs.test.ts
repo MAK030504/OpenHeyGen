@@ -91,3 +91,12 @@ it('distinguishes owned voices from saved shared voices and named accents', asyn
     { id: 'c', owned: false, saved: false },
   ]);
 });
+
+it('estimates at the price of the chosen model', () => {
+  const cost = (model?: string) => elevenlabs.voice!.estimate({ text: 'x'.repeat(1000), voiceId: 'v', speed: 1 }, model === undefined ? undefined : { apiKey: KEY, model });
+  expect(cost()).toMatchObject({ usd: 0.08, note: expect.stringContaining('eleven_multilingual_v2') });
+  expect(cost('').usd).toBe(0.08); expect(cost('eleven_multilingual_v2').usd).toBe(0.08); expect(cost('eleven_v3').usd).toBe(0.08); expect(cost('eleven_v4').usd).toBe(0.08);
+  for (const cheap of ['eleven_flash_v2_5', 'eleven_flash_v2', 'eleven_turbo_v2_5', 'eleven_turbo_v2', 'eleven_v4_turbo', 'eleven_v3_conversational', ' eleven_flash_v2_5 ']) {
+    expect(cost(cheap)).toMatchObject({ usd: 0.04, note: expect.stringContaining('$0.04') });
+  }
+});

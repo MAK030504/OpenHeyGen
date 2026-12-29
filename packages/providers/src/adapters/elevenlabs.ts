@@ -1,6 +1,6 @@
 /**
  * Docs, read 2026-12-25: https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps,
- * /docs/api-reference/voices/search, /docs/eleven-api/resources/errors. Prices: https://elevenlabs.io/pricing/api
+ * /docs/api-reference/voices/search, /docs/eleven-api/resources/errors. Prices, read 2026-12-28: https://elevenlabs.io/pricing/api
  */
 import { settings } from './voice-sdk/VoiceSettings.ts';
 import { checkVoice, isRevoked, voiceTools } from './voice-sdk/professional.ts';
@@ -11,6 +11,8 @@ const ID = 'elevenlabs'; const NAME = 'ElevenLabs';
 const MODEL = 'eleven_multilingual_v2';
 /** The smallest limit among the models a user can pick, so any choice works. */
 const MAX_CHARS = 5000;
+/** USD per 1,000 characters. Flash, Turbo, v4 Turbo and v3 Conversational cost half of the others. */
+export const pricePer1000 = (model: string): number => (/^eleven_(flash|turbo)_|^eleven_v4_turbo$|^eleven_v3_conversational$/.test(model) ? 0.04 : 0.08);
 
 function connect(ctx: RunContext): Client {
   const key = secretFrom(ctx, 'apiKey', ID, NAME);
@@ -157,7 +159,10 @@ const voice: VoiceStage = {
     if (!audio?.size) throw c.fail('unknown', `${NAME} sent no usable audio. Try again.`);
     return { audio, words: toWords(at(reply, 'alignment')) };
   },
-  estimate: ({ text }) => ({ usd: roundUsd(text.length * 0.08 / 1000), note: 'Approximate: $0.08 per 1,000 characters with the default model. Flash and Turbo models cost about half. Your plan may include credits.' }),
+  estimate: ({ text }, credentials) => {
+    const model = credentials?.model?.trim() || MODEL; const price = pricePer1000(model);
+    return { usd: roundUsd(text.length * price / 1000), note: `Approximate: $${price.toFixed(2)} per 1,000 characters with ${model}. Your plan may include credits.` };
+  },
 };
 
 export const elevenlabs: ProviderAdapter = {
