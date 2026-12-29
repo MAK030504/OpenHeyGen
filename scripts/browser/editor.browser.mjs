@@ -118,3 +118,32 @@ test('keyboard editing, moving, resizing, layer clipboard and undo retain scene 
   await scene(page,1).click();
   await expect(title).toHaveCount(1);
 });
+
+test('tool changes refit the canvas before pending resize notifications arrive', async ({ page }) => {
+  // Keep external resize notifications pending for just the stage. The editor
+  // knows its own grid has changed when the tool panel opens or closes.
+  await page.addInitScript(() => {
+    window.ResizeObserver = class extends ResizeObserver {
+      observe(target, options) {
+        if (!target.matches('.ed-area')) super.observe(target, options);
+      }
+    };
+  });
+  await open(page, 1440);
+  const frame = page.locator('.ed-stage .ed-frame');
+  const width = () => frame.evaluate(node => node.clientWidth);
+  const full = await width();
+  expect(full).toBeGreaterThan(0);
+  await button(page, 'Elements').click();
+  await expect(button(page, 'Close Elements')).toBeVisible();
+  expect(await width()).toBeLessThan(full);
+  await button(page, 'Title').click();
+  await button(page, 'Close Elements').click();
+  await expect(button(page, 'Close Elements')).toHaveCount(0);
+  expect(await width()).toEqual(full);
+  const layer = button(page, 'Text: Your title');
+  await layer.focus();
+  const before = await layer.boundingBox();
+  await layer.press('Shift+ArrowRight');
+  await expect.poll(async () => (await layer.boundingBox()).x - before.x).toBeCloseTo(full * 0.05, 1);
+});
