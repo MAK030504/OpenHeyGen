@@ -1,0 +1,41 @@
+{
+  "wan": {
+    "repo": "Wan-AI/Wan2.1-I2V-14B-480P",
+    "revision": "6b73f84e66371cdfe870c72acd6826e1d61cf279",
+    "license": "apache-2.0",
+    "files": {
+      "config.json": "f5a12b285ec9c2497cafc4a4443fc6ba61b1a30b",
+      "Wan2.1_VAE.pth": "38071ab59bd94681c686fa51d75a1968f64e470262043be31f7a094e442fd981",
+      "models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth": "628c9998b613391f193eb67ff68da9667d75f492911e4eb3decf23460a158c38",
+      "google/umt5-xxl/special_tokens_map.json": "14855e7052ffbb595057dfd791d293c1c940db2c",
+      "google/umt5-xxl/spiece.model": "e3909a67b780650b35cf529ac782ad2b6b26e6d1f849d3fbb6a872905f452458",
+      "google/umt5-xxl/tokenizer.json": "6e197b4d3dbd71da14b4eb255f4fa91c9c1f2068b20a2de2472967ca3d22602b",
+      "google/umt5-xxl/tokenizer_config.json": "4e1cc1cd85599ce0b47fd0a746af188fe4043ff2",
+      "xlm-roberta-large/sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+      "xlm-roberta-large/special_tokens_map.json": "d5698132694f4f1bcff08fa7d937b1701812598e",
+      "xlm-roberta-large/tokenizer.json": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626",
+      "xlm-roberta-large/tokenizer_config.json": "6de1940d16d38be9877bf7cc228c9377841b311f"
+    }
+  },
+  "wav2vec": {
+    "repo": "TencentGameMate/chinese-wav2vec2-base",
+    "revision": "5f7a6cfdfc5440ec78748f79a9dd66f077c2b463",
+    "license": "mit",
+    "files": {
+      "config.json": "74fe6760e497a3ce7647338c725395d7b2f7e63a",
+      "preprocessor_config.json": "7d03dfc4ecba260febb718eb2ed6bb0d2da4f0f9",
+      "model.safetensors": "b86f5be7b752fc655c27387a75712f733315a30f976e5875491599615399e773"
+    }
+  },
+  "talk": {
+    "repo": "MeiGen-AI/InfiniteTalk",
+    "revision": "d59847ebdacf19245bfca3fb23311c0cada8378a",
+    "license": "apache-2.0",
+    "files": {
+      "quant_models/t5_map_fp8.json": "ea81101bf0ca06535ae38b65e82d3e664de419e2",
+      "quant_models/t5_fp8.safetensors": "585a6f8cd13432f79e18695b58a4312c1782528a6f3cfc58121dbc2c018a7467",
+      "quant_models/infinitetalk_single_fp8.json": "f0e564518c445e5d860e4b76eecdf65f8d237f60",
+      "quant_models/infinitetalk_single_fp8.safetensors": "5cb097f827f03368f9aaed8f69c1d357179b9268dafb8e80f2312a7067205045"
+    }
+  }
+}
