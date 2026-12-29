@@ -12,7 +12,7 @@ export { buildSrt, subtitleText, CAPTION_STYLES, sceneDuration, sceneWords } fro
 export { cueForTiming, layerForScript, layerTiming, rebaseCues, scriptTrack, setLayerCue, visibleLayers, type ScriptTrack } from './layer-timing.ts';
 export { AI_LABEL, assetKey, avatarBox, avatarKey, drawFrame, wrapText, FRAME_FONT_FAMILY, FRAME_FONT_NAME, layerFont, loadFrameFonts } from './compose.ts';
 export { buildTimeline, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
-export { canExport, createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProblems, renderProject } from './render.ts';
+export { canExport, exportFormats, createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProblems, renderProject } from './render.ts';
 
 export { addWebmDuration } from './webm.ts';
 export { FrameVideo } from './media.ts';

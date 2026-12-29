@@ -4,7 +4,7 @@ import { resolutionFor, voiceSourceFor } from '../../editor/context.tsx';
 import { describeCost, planScenes, totalCost } from '../../editor/generate.ts';
 import { oldJobs } from '../../editor/old-jobs.ts';
 import type { AppServices } from '../../services.tsx';
-import { fileName } from '../common/format.ts';
+import { storeVideo } from '../videos/file.ts';
 import { key, localValue } from '../common/local.ts';
 
 export const queue = localValue('ov.batch.queue.v1', raw =>
@@ -70,10 +70,7 @@ export async function runBatch(job: Job) {
       progress(label + 'Rendering');
       const { blob, mimeType, durationSec } = await renderProject({ store, project, signal, onProgress:f => progress(label + Math.round(f*100) + '%') });
       await check(project);
-      const name = fileName(project.title,mimeType.includes('mp4')?'mp4':'webm');
-      const asset = await store.addAsset({kind:'video',name,blob});
-      try { await store.exports.put({id:crypto.randomUUID(), projectId:project.id, assetId:asset.id, title:project.title, mimeType,durationSec,createdAt:Date.now()}); }
-      catch (error) { await store.assets.remove(asset.id); throw error; }
+      await storeVideo(store,project,{blob,mimeType,durationSec});
       queue.set(list.slice(i+1).map(p => p.id));
     }
     app.toast('Batch saved in Exported Videos.');

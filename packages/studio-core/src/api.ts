@@ -38,7 +38,8 @@ export interface GenerateOptions {
   resolution: '480p' | '720p'; signal: AbortSignal;
   onProgress?: (p: Progress & { step: string }) => void;
 }
-export interface RenderOptions { store: StudioStore; project: Project; signal: AbortSignal; onProgress?: (fraction: number) => void }
+export type ExportFormat = 'mp4' | 'webm';
+export interface RenderOptions { format?: ExportFormat; store: StudioStore; project: Project; signal: AbortSignal; onProgress?: (fraction: number) => void }
 export interface RenderResult { blob: Blob; mimeType: string; durationSec: number }
 export interface PreviewHandle { play(): Promise<void>; pause(): void; seek(sec: number): Promise<void>; destroy(): void; readonly durationSec: number }
 

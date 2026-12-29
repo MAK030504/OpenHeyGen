@@ -1,7 +1,8 @@
 /** Runs generation and export. Lives in the studio, not the window, so closing the window does not stop paid work. */
 import { ProviderError, type Progress } from '@openheygen/contracts';
-import { generateScene, renderProject, usesMotion } from '@openheygen/studio-core';
+import { generateScene, renderProject, usesMotion, type ExportFormat } from '@openheygen/studio-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { storeVideo } from '../pages/videos/file.ts';
 import { fileName } from '../pages/common/format.ts';
 import { messageOf } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
@@ -18,7 +19,7 @@ export interface Generator {
   label: string | null;
   /** fresh makes finished scenes again, and pays again. */
   /** resend goes ahead with work that may already have been sent and charged. */
-  run(plans: ScenePlan[], how?: { fresh?: boolean; resend?: boolean }): Promise<void>; exportVideo(): Promise<void>; cancel(): void;
+  run(plans: ScenePlan[], how?: { fresh?: boolean; resend?: boolean }): Promise<void>; exportVideo(format?: ExportFormat): Promise<void>; cancel(): void;
 }
 
 export function useGenerator(ed: Editor): Generator {
@@ -58,15 +59,15 @@ export function useGenerator(ed: Editor): Generator {
       });
     } finally { job.current = null; setGenerating(false); }
   };
-  const exportVideo = async () => {
+  const exportVideo = async (format?: ExportFormat) => {
     if (busy || job.current) return;
     const { signal } = job.current = new AbortController(); const { project } = state.getSnapshot();
     setExporting({ kind: 'running', fraction: 0 });
     try {
-      const { blob, mimeType, durationSec } = await renderProject({ store, project, signal, onProgress: (fraction) => { if (!signal.aborted) setExporting({ kind: 'running', fraction }); } });
+      const { blob, mimeType, durationSec } = await renderProject({ store, project, signal, ...(format ? { format } : {}), onProgress: (fraction) => { if (!signal.aborted) setExporting({ kind: 'running', fraction }); } });
       const name = fileName(project.title, mimeType.includes('mp4') ? 'mp4' : 'webm');
       // Real-time work must not be lost because storage is full, so the download is offered either way.
-      const saved = await store.addAsset({ kind: 'video', name, blob }).then((asset) => store.exports.put({ id: crypto.randomUUID(), projectId: project.id, title: project.title, assetId: asset.id, mimeType, durationSec, createdAt: Date.now() })).then(() => true, () => false);
+      const saved = await storeVideo(store,project,{blob,mimeType,durationSec}).then(()=>true,()=>false);
       setExporting({ kind: 'done', project, video: { blob, name, durationSec, saved } });
     } catch (e) { setExporting(signal.aborted ? { kind: 'idle' } : { kind: 'failed', message: messageOf(e) }); }
     finally { job.current = null; }
