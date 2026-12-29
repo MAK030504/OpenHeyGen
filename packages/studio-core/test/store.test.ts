@@ -83,3 +83,30 @@ test('copying a scene gives new ids and shares nothing', () => {
   const copy = createScene(from);
   expect(copy.id).not.toBe(from.id); expect(copy.elements[0]!.id).not.toBe('e'); expect(copy.layout).toEqual(from.layout); expect(copy.layout).not.toBe(from.layout);
 });
+
+test('upgrading a version three workspace keeps existing work and stores independent board copies', async()=>{
+  const name='before-storyboards';
+  await new Promise<void>((resolve,reject)=>{
+    const open=indexedDB.open(name,3);
+    open.onupgradeneeded=()=>{
+      for(const table of ['projects','assets','avatars','brandKits','exports','jobs']){
+        const created=open.result.createObjectStore(table,{keyPath:'id'});
+        if(table==='projects') created.put({...createProject('16:9','Earlier project'),id:'kept'});
+      }
+    };
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{open.result.close();resolve();};
+  });
+  const upgraded=await openStore(name);
+  expect((await upgraded.projects.get('kept'))?.title).toBe('Earlier project');
+  const content={text:'First draft',picture:new Blob(['data'],{type:'image/png'})};
+  await upgraded.storyboards.put({id:'board',title:'A draft',createdAt:1,content});
+  content.text='Changed in memory';
+  const another=await openStore(name);
+  const saved=(await another.storyboards.get('board'))?.content as typeof content;
+  expect(saved.text).toBe('First draft');
+  expect(await saved.picture.text()).toBe('data');
+  await another.storyboards.remove('board');
+  expect(await upgraded.storyboards.list()).toEqual([]);
+  expect(await upgraded.projects.list()).toHaveLength(1);
+});

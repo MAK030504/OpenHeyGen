@@ -1,11 +1,11 @@
 /** Projects and files, kept in the browser with IndexedDB. */
 import type { Asset, Avatar, BrandKit, Consent, ExportedVideo, Project } from '@openheygen/contracts';
-import type { Collection, PendingJob, StudioStore } from './api.ts';
+import type { Collection, PendingJob, StoredBoard, StudioStore } from './api.ts';
 import { probeMedia } from './media.ts';
 import { hasConsent, migrateProject } from './project.ts';
 
 const FIRST_COLLECTIONS = ['projects', 'avatars', 'assets', 'brandKits', 'exports'] as const;
-type CollectionName = (typeof FIRST_COLLECTIONS)[number] | 'jobs';
+type CollectionName = (typeof FIRST_COLLECTIONS)[number] | 'jobs' | 'storyboards';
 
 /**
  * Database upgrades. Entry n moves the database from version n to n + 1. Append only, never edit a released entry.
@@ -24,6 +24,7 @@ const DB_MIGRATIONS: DbMigration[] = [
       found.onsuccess = () => { if (found.result && !hasConsent(found.result)) assets.put({ ...found.result, consent: audioConsent }); };
     } };
   },
+  (db) => { db.createObjectStore('storyboards', {keyPath:'id'}); },
 ];
 
 const request = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
@@ -87,6 +88,7 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
 
   const assets = collection<Asset>('assets');
   return {
+    storyboards: collection<StoredBoard>('storyboards'),
     projects: collection<Project>('projects', migrateProject), avatars: collection<Avatar>('avatars'), assets,
     brandKits: collection<BrandKit>('brandKits'), exports: collection<ExportedVideo>('exports'), jobs: collection<PendingJob>('jobs'),
     async addAsset({ kind, name: assetName, blob }) {

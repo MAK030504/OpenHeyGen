@@ -1,3 +1,4 @@
+import { FrameVideo } from '@openheygen/studio-core';
 import type { Aspect, Project, TextElement } from '@openheygen/contracts';
 
 export interface Reference { aspect: Aspect; color: string; seconds: number; moving: boolean }
@@ -21,22 +22,33 @@ export function frameStyle(width: number, height: number, duration: number, fram
 }
 export async function inspectClip(file: File, signal: AbortSignal) {
   if (!file.size || file.size > 250_000_000) throw Error('Choose a video up to 250 MB.');
-  const { Input, BlobSource, ALL_FORMATS, CanvasSink } = await import('mediabunny');
-  const input = new Input({source:new BlobSource(file), formats:ALL_FORMATS});
+  signal.throwIfAborted();
+  const video = new FrameVideo(file);
+  const canvas = document.createElement('canvas');
+  canvas.width=64;
+  canvas.height=36;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const stop=()=>video.destroy();
+  signal.addEventListener('abort',stop,{once:true});
   try {
-    const track = await input.getPrimaryVideoTrack();
-    if (!track || !await track.canDecode()) throw Error('Choose a video that your browser can decode.');
-    const [w,h,d,start] = await Promise.all([track.getDisplayWidth(),track.getDisplayHeight(),track.computeDuration(),track.getFirstTimestamp()]);
-    const sink = new CanvasSink(track,{width:64,height:36,fit:'fill'});
-    const frames: Uint8ClampedArray[] = [];
+    if (!ctx || !await video.seek(0)) throw Error('Choose a video that your browser can decode.');
+    signal.throwIfAborted();
+    const {videoWidth:w,videoHeight:h,duration:d}=video.el;
+    if (!w || !h || !Number.isFinite(d) || d<=0) throw Error('Choose a clip with a known size and duration.');
+    const frames:Uint8ClampedArray[]=[];
     for (let i=0;i<6;i++) {
       signal.throwIfAborted();
-      const frame = await sink.getCanvas(start + (i + 0.25) / 6 * Math.min(12,d));
-      const ctx = frame?.canvas.getContext('2d');
-      if (ctx) frames.push(ctx.getImageData(0,0,64,36).data);
+      const ready=await video.seek((i+0.25)/6 * Math.min(12,d));
+      signal.throwIfAborted();
+      if (!ready || !video.ready) throw Error('Could not read the video frames. Try another clip.');
+      ctx.drawImage(video.el,0,0,64,36);
+      frames.push(ctx.getImageData(0,0,64,36).data);
     }
     return frameStyle(w,h,d,frames);
-  } finally { input.dispose(); }
+  } finally {
+    signal.removeEventListener('abort',stop);
+    if (!signal.aborted) video.destroy();
+  }
 }
 const captions: Record<string, [string, number]> = {
   'Highlighted words':['coral',0.78], 'Bottom line':['plain',0.89], Marker:['marker',0.78],
