@@ -1,6 +1,6 @@
 /** Links use stable step identifiers. Changing order can break a link but can never redirect it. */
 export type Input = 'image' | 'audio';
-export type Kind = 'title' | 'image' | 'edit' | 'tone' | 'upscale' | 'speech' | 'normalize' | 'video';
+export type Kind = 'pixel' | 'pixel-scale' | 'title' | 'image' | 'edit' | 'tone' | 'upscale' | 'speech' | 'normalize' | 'video';
 interface Tool {
   label: string;
   inputs: Input[];
@@ -12,6 +12,8 @@ interface Tool {
 }
 export const tools: Record<Kind, Tool> = {
   title: { label: 'Title card', inputs: [], output: 'image', field: 'Headline', text: 'A pause by the sea', options: ['Twilight', 'Lagoon', 'Apricot'] },
+  pixel: { label: 'Pixel art', inputs: [], output: 'image', field: 'Pixel prompt', text: 'green apple with a leaf', range: ['Variation',0,100,1,42] },
+  'pixel-scale': { label: 'Pixel enlargement', inputs: ['image'], output: 'image', options: ['512', '1024', '2048'] },
   image: { label: 'Generate image', inputs: [], output: 'image', field: 'Image prompt', text: 'Blue ceramic teapot on a sunlit kitchen table, natural morning light, watercolor' },
   edit: { label: 'Edit image', inputs: ['image'], output: 'image', field: 'Change to make', text: 'A red ceramic teapot in the same scene, warm sunlight', range: ['Strength', 0.1, 1, 0.05, 0.55] },
   tone: { label: 'Color filter', inputs: ['image'], output: 'image', options: ['Monochrome', 'Warm', 'Vibrant'] },
@@ -23,6 +25,7 @@ export const tools: Record<Kind, Tool> = {
 export const starters: { name:string; description:string; kinds:Kind[] }[] = [
   { name:'Narrated postcard', description:'Card, speech and presenter video', kinds:['title','speech','normalize','video'] },
   { name:'Product spotlight', description:'Local image, edit, upscale and video', kinds:['image','edit','upscale','speech','video'] },
+  { name:'Pixel sticker', description:'Draw locally, filter and enlarge', kinds:['pixel','tone','pixel-scale'] },
   { name:'Print a card', description:'Color and resize without a model', kinds:['title','tone','upscale'] },
 ];
 export interface Step { id:string; kind:Kind; text:string; option?:string; amount?:number; image?:string; audio?:string }
@@ -53,6 +56,7 @@ export function problem(steps:Step[], index:number) {
     if (!sources(steps.slice(0,index),input).some(s=>s.id===step[input])) return 'Connect an earlier '+(input==='image'?'image':'audio')+' step.';
   }
   if (spec.field && !step.text.trim()) return 'Enter '+spec.field.toLowerCase()+'.';
+  if (step.kind==='pixel' && step.text.trim().split(/\s+/).length>12) return 'Describe one object in up to 12 English words.';
   if (spec.options && !spec.options.includes(step.option??'')) return 'Choose an option.';
   if (spec.range && !(Number.isFinite(step.amount) && step.amount!>=spec.range[1] && step.amount!<=spec.range[2])) return 'Adjust '+spec.range[0].toLowerCase()+'.';
 }

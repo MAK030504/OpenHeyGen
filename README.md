@@ -20,7 +20,9 @@
   <a href="docs/todo.md">What is left to build</a>
 </p>
 
-[Open the web studio](https://imagine-art.github.io/OpenHeyGen/) for recording, slide editing and video export. For local models, [download OpenHeyGen](https://github.com/imagine-art/OpenHeyGen/releases/latest), unzip it and open the **Start OpenHeyGen** file. The launcher includes Node.js. Image generation needs a compatible local image service and model.
+[Open the web studio](https://imagine-art.github.io/OpenHeyGen/) for recording, slide editing and video export. For local models, [download OpenHeyGen](https://github.com/imagine-art/OpenHeyGen/releases/latest), unzip it and open the **Start OpenHeyGen** file. The launcher includes Node.js. Full-detail image generation needs a compatible local image service and model.
+
+**Try a free model.** Open **Creative Studio → Image → Pixel art**, describe one small object and click **Generate**. The first use may download 36 MB. See the [16 × 16 result](docs/local-runs/pixel.jpg) from this browser. In **Apps → Workflows**, try [Pixel sticker](docs/local-runs/workflow.jpg) to run generation, a color filter and sharp enlargement in sequence. [Save and edit your own workflow](docs/workflows.md).
 
 ## From a brief to an editable video
 

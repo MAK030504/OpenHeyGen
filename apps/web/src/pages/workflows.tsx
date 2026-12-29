@@ -26,7 +26,7 @@ function Preview({step,result}:{step:Step; result:Result}) {
   const type=tools[step.kind].output;
   if(!url) return <p>Loading the saved file. If it was deleted, run again.</p>;
   return <div className="wf-output">
-    {type==='video'?<video controls playsInline src={url}/>:type==='audio'?<audio controls src={url}/>:<img alt={result.name} src={url}/>}
+    {type==='video'?<video controls playsInline src={url}/>:type==='audio'?<audio controls src={url}/>:<img className={step.kind==='pixel'?'wf-pixel':''} alt={result.name} src={url}/>}
     <a href={url} download={result.name}><Download size={16}/>Download {type}</a>
     {result.projectId?<a href={'#/studio/'+result.projectId}>Edit in Studio</a>:null}
   </div>;
@@ -142,7 +142,7 @@ export default function Workflows() {
       <p role="status">{error?'Unsaved changes':plan.serial?'Saved in this browser':'Template · Edit or save to keep a copy'} · {completed} of {steps.length} complete{active>=0?' · Running step '+(active+1):''}</p>
     </div>
     {error?<Notice tone="danger">{error} <button type="button" onClick={()=>select(plan.id)}>Reopen saved version</button></Notice>:null}
-    <p className="wf-note">Steps run on this device. {steps.some(s=>s.kind==='speech')?'English speech may download 91 MB on first use. ':''}
+    <p className="wf-note">Steps run on this device. {steps.some(s=>s.kind==='pixel')?'Pixel art may download 36 MB on first use. ':''}{steps.some(s=>s.kind==='speech')?'English speech may download 91 MB on first use. ':''}
       {steps.some(s=>s.kind==='video')?'Keep this tab visible while exporting. ':''}
       {steps.some(s=>s.kind==='image'||s.kind==='edit')?<a href="#/settings?stage=image">Set up local images in AI Sources</a>:null}
     </p>
@@ -171,7 +171,7 @@ export default function Workflows() {
             {spec.field?<label className="wf-wide">{spec.field}
               <textarea rows={step.kind==='title'?1:2} value={step.text} maxLength={step.kind==='title'?42:2000} onChange={e=>update({text:e.target.value})}/>
             </label>:null}
-            {spec.options?<label>{step.kind==='video'?'Illustrated presenter':step.kind==='upscale'?'Size':'Style'}
+            {spec.options?<label>{step.kind==='video'?'Illustrated presenter':(step.kind==='upscale'||step.kind==='pixel-scale')?'Size':'Style'}
               <select value={step.option} onChange={e=>update({option:e.target.value})}>{spec.options.map(value=><option key={value}>{value}</option>)}</select>
             </label>:null}
             {range?<Slider label={range[0]} min={range[1]} max={range[2]} step={range[3]} value={step.amount!} onChange={amount=>update({amount})}/>:null}

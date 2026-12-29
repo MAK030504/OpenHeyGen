@@ -1,0 +1,26 @@
+{
+  "model": "Mini Pixel Art l-p1",
+  "licence": "MIT",
+  "route": "#/workflows",
+  "prompt": "green apple with a leaf",
+  "seconds": 4.397,
+  "width": 512,
+  "height": 512,
+  "colors": 29,
+  "steps": [
+    "Pixel art",
+    "Color filter",
+    "Pixel enlargement"
+  ],
+  "loaded": [
+    "/__models/mini-pixel-art/vocab.json",
+    "/__models/mini-pixel-art/palette.bin",
+    "/__models/mini-pixel-art/model.onnx"
+  ],
+  "ext": "png",
+  "sha256": "997cf43a52ac8118c8dda0927410426c2c2274c2fd5868623ade1b4ab29ecf28",
+  "started": "2026-12-29T01:37:10.419Z",
+  "platform": "darwin",
+  "arch": "arm64",
+  "browser": "159.0.8154.113"
+}
