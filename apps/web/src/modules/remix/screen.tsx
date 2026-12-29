@@ -61,7 +61,8 @@ export default function RemixScreen() {
               {people.length < MOST ? <button type="button" className="md-btn rx-more" onClick={() => setPeople([...people, {id:crypto.randomUUID(),target:''}])}><Plus size={14} aria-hidden="true" />Swap another person</button> : null}</div>}
         </div>
         {tab === 'recast' ? <div className="rx-later rx-extra"><Step n={3}>Extra directions (optional)</Step><div className="md-box"><textarea maxLength={1000} aria-label="Extra directions" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="Name anything that should change or stay as it is, for example: keep the evening sun" /></div></div> : null}
-        <div className="rx-foot">{tab==='recast'?<><small>Paid video edit · 3–10 sec MP4 or MOV · 11 MB total</small><button type="button" className="md-rim" disabled={edit.busy||!f.media} onClick={()=>f.media&&edit.run(f.media,{kind:'recast',prompt:extra,people})}><span>Remix</span></button></>:<><small>Local filter · {selected?.name??'No match'}</small><button className="md-rim" disabled={!f.media||job.busy} onClick={()=>void render()}><span>Remix</span></button></>}</div>
+        {tab==='recast' && !edit.ready && <a href="#/tool/face-swap-video">Connect your paid video editing service</a>}
+        <div className="rx-foot">{tab==='recast'?<><small>Paid video edit · 3–10 sec MP4 or MOV · 11 MB total</small><button type="button" className="md-rim" disabled={!edit.ready||edit.busy||!f.media} onClick={()=>f.media&&edit.run(f.media,{kind:'recast',prompt:extra,people})}><span>Remix</span></button></>:<><small>Local filter · {selected?.name??'No match'}</small><button className="md-rim" disabled={!f.media||job.busy} onClick={()=>void render()}><span>Remix</span></button></>}</div>
       </div>
     </section>
     {tab==='recast'?edit.status:job.status}<h2 className="rx-head">Try a style</h2>

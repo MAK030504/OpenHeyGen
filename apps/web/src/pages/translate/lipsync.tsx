@@ -51,9 +51,10 @@ export function LipSync({ media }: { media?: Media }) {
             Use a short clip with one visible speaker. The combined video and audio limit is 11 MB. A paid service
             processes both files only after permission and cost confirmation. Check current rates before submitting.
           </p>
+          {!edit.ready && <a href="#/tool/create-ai-lip-sync-videos">Connect your paid lip sync service</a>}
           <Button
             variant="primary"
-            disabled={edit.busy || !clip || !audio}
+            disabled={!edit.ready || edit.busy || !clip || !audio}
             onClick={() => clip && audio && edit.run(clip, { kind: 'lipsync', audio })}
           >
             Match lip movements
