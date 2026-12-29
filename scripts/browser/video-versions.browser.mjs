@@ -1,14 +1,17 @@
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {button,expect,test} from './fixtures.mjs';
 import {open,speech} from './recorded-project.mjs';
 
 async function provision(page,mode){
-  return page.evaluate(mode=>new Promise((resolve,reject)=>{
+  const face=mode==='long'||mode==='runner' ? (await readFile('node_modules/@fontsource-variable/albert-sans/files/albert-sans-latin-wght-normal.woff2')).toString('base64') : '';
+  return page.evaluate(({mode,face})=>new Promise((resolve,reject)=>{
     const q=indexedDB.open('ov-studio');
     q.onerror=()=>reject(q.error);
     q.onsuccess=()=>{
       let result;
-      const db=q.result,tx=db.transaction(['projects','assets','exports'],'readwrite');
+      const db=q.result,tx=db.transaction(['projects','assets','exports','brandKits'],'readwrite');
       tx.oncomplete=()=>{db.close();resolve(result);};
       tx.onerror=()=>reject(tx.error);
       const projects=tx.objectStore('projects'), assets=tx.objectStore('assets'),exports=tx.objectStore('exports');
@@ -35,10 +38,21 @@ async function provision(page,mode){
           project.music={assetId:mode==='missing'?'absent':'meter',volume:.8,name:'Meter'};
           s.elements.push({id:'signal',name:'Marker',type:'shape',shape:'rect',x:.1,y:.34,w:.12,h:.12,color:'#fa1f20',from:.38,to:.63});
         }
+        if (face) {
+          const file=new Blob([Uint8Array.from(atob(face),c=>c.charCodeAt(0))],{type:'font/woff2'});
+          tx.objectStore('brandKits').put({id:'kit',name:'Test font',createdAt:0,colors:[],logoAssetId:null,
+            fonts:{Title:{id:'runner-test',name:'Test face',file}}});
+          project.brandKitId='kit';
+          s.elements.push({id:'words-layer',type:'text',text:'Field notes',font:'Title',name:'Title',size:45,
+            weight:600,align:'center',x:.69,y:.33,w:.25,h:.18,from:0,to:1,color:'#f1f5fb'});
+        }
+        if (mode==='long') {
+          project.scenes=Array.from({length:12},(_,i)=>({...structuredClone(s),id:'scene-'+i}));
+        }
         projects.put(project);
       };
     };
-  }),mode);
+  }),{mode,face});
 }
 
 async function download(page,target){
@@ -53,14 +67,14 @@ async function screen(page,step,width){
   await page.screenshot({path:'docs/screens/studio-export-'+step+'-'+width+'.jpg',type:'jpeg',quality:87,animations:'disabled'});
 }
 
-async function inspect(page,file){
-  return page.evaluate(async({data,type})=>{
+async function inspect(page,file,offset=0){
+  return page.evaluate(async({data,type,offset})=>{
     const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
     const audio=new AudioContext();
     const decoded=await audio.decodeAudioData(bytes.buffer.slice(0));
     await audio.close();
     const track=decoded.getChannelData(0),rate=decoded.sampleRate;
-    const samples=track.slice(Math.floor(.4*rate),Math.floor(4.8*rate));
+    const samples=track.slice(Math.floor((offset+.4)*rate),Math.floor((offset+4.8)*rate));
     let sin=0,cos=0,power=0;
     samples.forEach((n,i)=>{
       const phase=i*2*Math.PI*1211/rate;
@@ -83,7 +97,7 @@ async function inspect(page,file){
       return matches;
     };
     for(const t of [.4,2.74,4.68]){
-      await new Promise(resolve=>{video.onseeked=resolve;video.currentTime=t;});
+      await new Promise(resolve=>{video.onseeked=resolve;video.currentTime=t+offset;});
       ctx.drawImage(video,0,0);
       const label=count(0,0,200,80,(r,g,b)=>r>174&&g>174&&b>174);
       const caption=count(0,.67*height,width,.3*height,(r,g,b)=>r>227&&g>205&&b>145&&b<230);
@@ -92,7 +106,7 @@ async function inspect(page,file){
     }
     URL.revokeObjectURL(url);
     return {width,height,meter,voice,duration:decoded.duration,frames};
-  },{data:file.bytes.toString('base64'),type:file.name.endsWith('.mp4')?'video/mp4':'video/webm'});
+  },{offset,data:file.bytes.toString('base64'),type:file.name.endsWith('.mp4')?'video/mp4':'video/webm'});
 }
 
 const cases=[
@@ -166,4 +180,76 @@ test('missing mix audio stops export with recovery guidance',async({page})=>{
   await button(dialog,'Export video').click();
   await expect(dialog.getByRole('alert')).toContainText(/missing or damaged.*Choose another track/);
   await expect(button(dialog,'Download')).toHaveCount(0);
+});
+
+const run=promisify(execFile);
+for (const width of [1440,390]) test('local render runner matches Studio at '+width,async({page},testInfo)=>{
+  const long=process.env.RECORD_LONG==='yes' && width===1440;
+  test.setTimeout(long?270000:85000);
+  await open(page,width);
+  await provision(page,long?'long':'runner');
+  await page.reload();
+  const count=long?12:1;
+  const dialog=page.getByRole('dialog');
+  await button(page,'Generate').click();
+  await button(dialog,'Generate '+count+' scene'+(long?'s':'')).click();
+  await expect(button(dialog,'Export video')).toBeVisible({timeout:23000});
+  const ext=width===1440?'webm':'mp4';
+  if (await dialog.getByRole('group',{name:'Video file type'}).count())
+    await button(dialog,ext==='webm'?'WebM':'MP4').click();
+  await dialog.locator('summary').filter({hasText:'local runner'}).click();
+  await button(dialog,'Save render file').scrollIntoViewIfNeeded();
+  if(process.env.RECORD_RUNNER==='yes')await page.screenshot({path:'docs/screens/studio-runner-'+width+'.jpg',quality:90,animations:'disabled'});
+  const promise=page.waitForEvent('download',{timeout:13000});
+  await button(dialog,'Save render file').click();
+  const saved=await promise;
+  const input=testInfo.outputPath('video.render.json'),output=testInfo.outputPath('film.'+ext);
+  await saved.saveAs(input);
+  const data=await readFile(input,'utf8');
+  expect(data).not.toMatch(/"token"|"apiKey"|"password"|"attestationNote"/i);
+  const job=JSON.parse(data);
+  expect(job.render.plan.format).toBe(ext);
+  expect(job.render.plan.sceneStarts).toHaveLength(count);
+  expect(job.render.plan.backgroundAudio).toBe(true);
+  expect(job.render.plan.backgroundVolume).toBe(.8);
+  expect(job.render.plan.layers).toHaveLength(count*2);
+  expect(job.render.plan.layers[0].start).toBeCloseTo(speech.duration*.38,3);
+  expect(job.render.plan.layers.at(-1).end).toBeCloseTo(speech.duration*count,3);
+  expect(job.render.permissions.map(record=>record.kind).sort()).toEqual(['avatar','recording']);
+  const command=(...args)=>run(process.execPath,['scripts/render-studio.mjs',...args],{timeout:long?130000:30000});
+  await expect(command(input,testInfo.outputPath('bad.avi'))).rejects.toThrow(/Choose an MP4 or WebM/);
+  const other=testInfo.outputPath('unconfirmed.render.json');
+  await writeFile(other,JSON.stringify({...job,render:{...job.render,permissions:[]}}));
+  await expect(command(other,'--plan')).rejects.toThrow(/permission record is missing/);
+  const changed=testInfo.outputPath('mismatched.render.json');
+  const metrics=job.render.plan.metrics.map(f=>({...f,width:f.width+1}));
+  await writeFile(changed,JSON.stringify({...job,render:{...job.render,plan:{...job.render.plan,metrics}}}));
+  await expect(command(changed,'--plan')).rejects.toThrow(/scene timing or fonts differ/);
+  const plan=JSON.parse((await command(input,'--plan')).stdout);
+  expect(plan).toEqual(job.render.plan);
+  expect(plan.metrics[0].width).toBeGreaterThan(10);
+  expect(plan.metrics.some(entry=>entry.family.includes('OHGrunnertest'))).toBe(true);
+  const printed=await command(input,output);
+  expect(JSON.parse(printed.stdout)).toEqual(plan);
+  await expect(command(input,output)).rejects.toThrow(/already exists/);
+  const fromRunner={name:output,bytes:await readFile(output)};
+  const runner=await inspect(page,fromRunner);
+  await button(dialog,'Export video').click();
+  await expect(button(dialog,'Download')).toBeVisible({timeout:long?110000:27000});
+  const local=await download(page,button(dialog,'Download'));
+  const browser=await inspect(page,local);
+  const tail=long ? [await inspect(page,fromRunner,plan.sceneStarts.at(-1)),await inspect(page,local,plan.sceneStarts.at(-1))]:[];
+  for (const result of [runner,browser,...tail]){
+    expect([result.width,result.height]).toEqual([1280,720]);
+    expect(Math.abs(result.duration-plan.duration)).toBeLessThan(.45);
+    expect(result.voice).toBeGreaterThan(.012);
+    expect(result.meter).toBeGreaterThan(.012);
+    expect(result.frames.map(f=>f.red)).toEqual([false,true,false]);
+    for(const f of result.frames){
+      expect(f.label).toBeGreaterThan(90);
+      expect(f.caption).toBeGreaterThan(300);
+    }
+  }
+  expect(Math.abs(runner.duration-browser.duration)).toBeLessThan(.4);
+  if(long)await writeFile('docs/local-runs/runner.json',JSON.stringify({plan,runner,browser,tail},null,2)+'\n');
 });

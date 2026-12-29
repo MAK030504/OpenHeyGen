@@ -201,3 +201,23 @@ npm run test -- apps/web/src/pages/test/video-store.test.ts apps/web/src/pages/t
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/videos.browser.mjs scripts/browser/video-versions.browser.mjs --workers=1
 ```
+
+## Local runner and browser comparison
+
+The [Studio overview](https://help.heygen.com/en/articles/11049655-overview-our-new-ai-studio) shows the signed-in editing area and its generation action. On December 29 we compared that desktop guide beside our [1440 px](screens/studio-runner-1440.jpg) and [390 px](screens/studio-runner-390.jpg) views. The usual browser export stays first. Our additional local file action and instructions sit together in a closed disclosure, shown expanded here. At phone width the form stacks in the available width. The command line and the narrower form are local additions. The guide does not describe a compatible render file or phone layout.
+
+Follow the [runner instructions](../apps/runner/README.md) to take a finished scene set out of the original tab. The private file contains source media and permission records. Use a trusted copy of the project on a machine that has the same fonts.
+
+The [recorded comparison](local-runs/runner.json) covers twelve scenes totaling 65.82 seconds at 1280 × 720. A visible browser and the isolated runner used the same timing plan, 30 fps target, voice and background levels, caption and layer boundaries, and text measurements including an embedded WOFF2 face. Chrome decoded both WebMs. In the first and last scenes, the red overlay appeared only between the designated boundaries and both the title and subtitle regions contained rendered text. The test also checks an MP4 at phone width, missing permission records, changed font measurements, unsupported extensions and an existing destination. Browser recording time can vary slightly. These are re-exports using previously generated speech, with no new video inference.
+
+```sh
+npm run test:runner
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/video-versions.browser.mjs --workers=1
+```
+
+To refresh the long comparison and both screenshots, run
+
+```sh
+RECORD_LONG=yes RECORD_RUNNER=yes PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/video-versions.browser.mjs --workers=1 -g "local render runner"
+```
