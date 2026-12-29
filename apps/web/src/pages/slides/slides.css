@@ -50,3 +50,18 @@
   .sl-way b { font-size:18px; line-height:1.2; }
   .sl-resume { gap:8px; }
 }
+.sl-list > div { display:flex; min-width:0; gap:6px; align-items:center; }
+.sl-list button { flex:1; }
+.sl-artwork { display:grid; gap:10px; padding:14px; border-radius:16px; background:var(--surface-2); font-size:14px; overflow-wrap:anywhere; }
+.sl-artwork p, .sl-artwork ul { margin:0; }
+.sl-artwork ul { max-height:86px; overflow:auto; }
+.sl-artwork i { width:18px; height:18px; border-radius:5px; border:1px solid var(--line); }
+.sl-artwork select { padding:6px; border:1px solid var(--line); border-radius:8px; }
+.sl-preview[data-layout="right"] { flex-direction:row-reverse; text-align:right; }
+.sl-preview[data-layout="right"] i { justify-self:end; }
+.sl-preview[data-layout="center"] { text-align:center; }
+.sl-preview[data-layout="center"] i { justify-self:center; }
+@media (max-width:799px) {
+  .sl-list > div { flex:0 0 168px; }
+  .sl-review { grid-template-columns:minmax(0,1fr); }
+}

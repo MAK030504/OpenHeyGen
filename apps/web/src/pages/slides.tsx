@@ -1,66 +1,99 @@
 import { ArrowLeft, WandSparkles } from 'lucide-react';
+import useUndo from 'use-undo';
 import { useState, useRef } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { AppPage } from '../modules/frame.tsx';
 import { go, useRoute } from '../router.ts';
 import { useApp } from '../services.tsx';
 import { CloudUp } from '../shell/icons.tsx';
+import { AvatarSelect } from './common/avatar-select.tsx';
+import { SavedReviews } from './slides/history.tsx';
 import { writeSceneList } from './common/draft-text.ts';
 import { DataNote, SetupNotice } from './common/sources.tsx';
 import { useTask } from './common/use-task.ts';
 import { useTabDraft } from './common/tab-draft.ts';
 import { openDeck } from './slides/project.ts';
-import { readDeck } from './slides/read.ts';
-import { deck, extractNotes, importSlide, manualSlides, readNotes, studioSlide, writtenSlides, type Deck } from './slides/outline.ts';
+import { documentNotes, readDeck } from './slides/read.ts';
+import { extractNotes, uploaded, manualSlides, readNotes, studioSlide, writtenSlides, withArtwork, type Deck } from './slides/outline.ts';
 import { Review } from './slides/review.tsx';
 import './slides/slides.css';
 
 const methods = ['From notes','Script writer','Write myself'];
-const blank = {idea:'',draft:'',method:methods[0]!,tone:'Natural',audience:''};
+const blank = {idea:'',draft:'',method:methods[0]!,tone:'Natural',audience:'',avatarId:'',length:'',language:'',goal:'',detail:'Concise'};
 export default function Slides() {
   const app = useApp(), task = useTask();
   const input = useRef<HTMLInputElement>(null);
   const writing = useRoute().query.get('write') === '1';
   const form = useTabDraft('slides',blank,s=>methods.includes(s.method));
-  const {idea,draft,method,tone,audience} = form.draft;
+  const {idea,draft,method,tone,audience,avatarId,length,language,goal,detail} = form.draft;
   const [status,setStatus] = useState('');
-  const [pending,setDeck] = useState<Deck>();
+  const [{present:pending},history] = useUndo<Deck | undefined>(undefined);
+  const [index,select] = useState(0);
+  const editing = Math.min(index,(pending?.slides.length ?? 1)-1);
   const [reviewing,show] = useState(false);
-  const review = (cards:Deck) => {
-    setDeck(cards); show(true); window.scrollTo(0,0);
+  const review = (cards:Deck, at=0) => {
+    history.reset(cards); select(at); show(true); window.scrollTo(0,0);
   };
-  const upload = (file?:File) => { if(file) void task.run(async ({signal})=>{
+  const start = (cards:Deck) => review({...cards,avatarId});
+  const picture = (file:File) => task.run(async ({signal})=>{
+    if (!pending) return;
+    setStatus('Preparing your picture…');
+    const { cleanPicture } = await import('./common/photo.ts');
+    const picture = await cleanPicture(file);
+    signal.throwIfAborted();
+    history.set({...pending,slides:pending.slides.map((slide,i)=>i===editing ? {...slide,picture}:slide)});
+  });
+  const upload = (file?:File, artwork?:Deck) => { if(file) void task.run(async ({signal})=>{
     setStatus('Reading your presentation…');
     const slides = await readDeck(file,signal,setStatus);
     signal.throwIfAborted();
-    review(deck(slides.map(importSlide),file.name.replace(/\.[^.]+$/,'')));
+    if (artwork) history.set(withArtwork(artwork, slides));
+    else start(uploaded(slides, file.name));
   }); };
   const prepare = () => task.run(async ({signal})=>{
     setStatus('Preparing slides…');
-    if (method==='Write myself') return review(manualSlides(draft));
-    if (method==='From notes') return review(extractNotes(idea));
+    if (method==='Write myself') return start(manualSlides(draft));
+    if (method==='From notes') return start(extractNotes(idea));
     setStatus('Drafting slides…');
-    const instructions = ['Prepare a presentation. Use one scene per slide, with a heading, on-screen text and narration on separate lines.',
-      'Tone: '+tone, audience.trim() ? 'Audience: '+audience.trim() : '', idea].filter(Boolean).join('\n');
-    const scenes = await writeSceneList(app,instructions,signal,{format:'slides'});
-    if (scenes.length) review(writtenSlides(scenes));
+    const local = app.bound('script')?.adapter.manifest.id==='browser-writer';
+    const instructions = [local?'Write a short presentation in '+(length || 'three')+' sentences about the following topic.':'Prepare a presentation. Use one scene per slide, with a heading, on-screen text and narration on separate lines.',
+      'Tone: '+tone, audience.trim() ? 'Audience: '+audience.trim() : '',
+      !local && length && 'Requested slide count: '+length,
+      !local && language.trim() && 'Language: '+language.trim(),
+      goal.trim() && 'Goal: '+goal.trim(), 'Detail: '+detail, idea].filter(Boolean).join('\n');
+    const scenes = await writeSceneList(app,instructions,signal,{format:'slides'},p=>setStatus(p.note||'Drafting slides…'));
+    if (scenes.length) start(writtenSlides(scenes));
   });
-  const open = () => task.run(async ({signal})=>{
+  const open = (downloadFile=false) => task.run(async ({signal})=>{
     if (!pending) return;
     setStatus('Building scenes…');
-    await openDeck(app.store,pending.title.trim(),pending.slides.map(studioSlide),signal);
-    if (writing) form.clear();
+    await openDeck(app.store,pending.title.trim(),pending.slides.filter(s=>!s.excluded).map(studioSlide),signal,pending.brandKitId,pending.avatarId,downloadFile);
+    if (writing && !downloadFile) form.clear();
   });
   const writer = method==='Script writer';
   const manual = method==='Write myself';
   return <AppPage name="Narrated slides" title={reviewing?'Review slides':writing?'Generate a Presentation':'Narrated slides'}>
+    <p>Turn your slides or notes into editable video scenes with separate narration for each page.</p>
+    <div className="sl-actions">
+      <SavedReviews deck={pending} index={editing} onLoad={review} disabled={task.busy}/>
+      {pending && reviewing && <div className="sl-controls">
+        <Button disabled={task.busy||!history.canUndo} onClick={history.undo}>Undo</Button>
+        <Button disabled={task.busy||!history.canRedo} onClick={history.redo}>Redo</Button>
+      </div>}
+    </div>
     {pending && reviewing ?
-      <Review deck={pending} busy={task.busy} change={setDeck} open={()=>void open()} back={()=>{task.cancel();show(false);}}/> :
+      <Review deck={pending} busy={task.busy} change={history.set} artwork={file=>upload(file,pending)}
+        picture={file=>void picture(file)} index={editing} select={select}
+        open={download=>void open(download)} back={()=>{task.cancel();show(false);}}/> :
       <>
         {pending && <div className="sl-resume">
-          <Button onClick={()=>review(pending)} disabled={task.busy}>Resume review</Button>
+          <Button onClick={()=>show(true)} disabled={task.busy}>Resume review</Button>
           <small>Starting another review replaces the current slides.</small>
         </div>}
+        <div className="sl-controls">
+          <AvatarSelect value={avatarId} onChange={avatarId=>form.patch({avatarId})}/>
+          <Button disabled={task.busy} onClick={()=>start(manualSlides('Morning light\nSet seedlings near a bright window.\n\nWater slowly\nLet the soil absorb each splash before adding more.'))}>Try a two-slide example</Button>
+        </div>
         {!writing ? <>
           <input type="file" aria-label="Choose presentation" hidden accept=".pptx,.pdf" ref={input} onChange={e=>{upload(e.target.files?.[0]); e.target.value='';}}/>
           <button type="button" className="sl-way" disabled={task.busy} onClick={()=>input.current?.click()}>
@@ -84,14 +117,15 @@ export default function Slides() {
                 onChange={e=>form.patch({idea:e.target.value})}/>
             </label>
             <div className="sl-resume">
-              <label className="btn">Import notes<input className="sr-only" type="file" accept=".txt,.md,.markdown,.srt,.vtt" onChange={e=>{
+              <label className="btn">Import notes<input className="sr-only" type="file" accept=".txt,.md,.markdown,.srt,.vtt,.pdf,.docx" onChange={e=>{
                 const file=e.target.files?.[0];e.target.value='';
                 if(file) void task.run(async({signal})=>{
                   setStatus('Reading notes…');
-                  const notes=await readNotes(file);signal.throwIfAborted();form.patch({idea:notes});
+                  const notes=/\.(docx|pdf)$/i.test(file.name)?await documentNotes(file,signal,setStatus):await readNotes(file);
+                  signal.throwIfAborted();form.patch({idea:writer?[idea.trim(),notes].filter(Boolean).join('\n\n'):notes});
                 });
               }}/></label>
-              <small>TXT, Markdown, SRT or VTT · 1 MB</small>
+              <small>TXT, Markdown, SRT or VTT up to 1 MB. PDF or Word text up to 50 MB.</small>
             </div>
             {writer ? <>
               <div className="sl-options">
@@ -99,6 +133,15 @@ export default function Slides() {
                 <label>Tone<select className="input" value={tone} onChange={e=>form.patch({tone:e.target.value})}>
                   {['Natural','Formal','Friendly','Instructional'].map(name=><option key={name}>{name}</option>)}
                 </select></label>
+                <label>Goal<input className="input" value={goal} onChange={e=>form.patch({goal:e.target.value})}/></label>
+                <label>Requested slides<select className="input" value={length} onChange={e=>form.patch({length:e.target.value})}>
+                  <option value="">Automatic</option>{[2,3,4,5,6,8,10,12].map(n=><option key={n}>{n}</option>)}
+                </select></label>
+                <label>Detail<select className="input" value={detail} onChange={e=>form.patch({detail:e.target.value})}>
+                  {['Concise','One key point per slide','Detailed with examples'].map(v=><option key={v}>{v}</option>)}
+                </select></label>
+                {app.bound('script')?.adapter.manifest.id==='browser-writer' ? <small>Local drafts are in English. The writer may vary the number of slides.</small> :
+                  <label>Output language<input className="input" placeholder="Same as notes" value={language} onChange={e=>form.patch({language:e.target.value})}/></label>}
               </div>
               <DataNote stage="script"/><SetupNotice stage="script" purpose="Writing from a topic"/>
             </> : <p className="small muted">Your browser selects key sentences for the screen and keeps the full notes for narration. Nothing is uploaded.</p>}
@@ -112,6 +155,7 @@ export default function Slides() {
         </fieldset>}
       </>}
     {task.busy && <div className="pg-row" role="status">{status}<Button onClick={()=>{task.cancel();setStatus('');}}>Cancel</Button></div>}
+    {task.warning && <Notice tone="warn">{task.warning}</Notice>}
     {task.error && <Notice tone="danger">{task.error}</Notice>}
   </AppPage>;
 }
