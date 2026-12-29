@@ -1,11 +1,14 @@
-import Papa from 'papaparse';
 import { Modal, Button, Notice } from '@openheygen/ui-theme';
 import { useApp, useCollection } from '../../services.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
 import { draftProject, openNew } from '../../pages/common/projects.ts';
 import { readDocument } from '../../pages/common/draft-text.ts';
+import { download } from '../../pages/common/format.ts';
+import { go } from '../../router.ts';
 import { useUrl } from '../common/files.tsx';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { readSheet, sheetDrafts, starterCSV, type Sheet } from './spreadsheet.ts';
+import './spreadsheet.css';
 export const supports = ['Spreadsheets', 'Documents', 'Calendar', 'Cloud Storage', 'Team Chat', 'Email'];
 
 export function parseRows(tool: string, text: string) {
@@ -21,55 +24,69 @@ export function parseRows(tool: string, text: string) {
     });
   }
   if (tool === 'Documents') return [{ title: text.slice(0, 50), scripts: text.split(/\n\s*\n/) }];
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    transformHeader: (name) => name.trim().toLowerCase(),
-    skipEmptyLines: 'greedy',
-  });
-  if (parsed.errors.length || !parsed.meta.fields?.includes('script'))
+  const sheet = readSheet(text);
+  if (sheet.script < 0)
     throw Error('Use a CSV file with a script column and an optional title column.');
-  return parsed.data
-    .filter((r) => r.script?.trim())
-    .map((r) => ({ title: r.title?.trim() || r.script!.slice(0, 50), scripts: r.script!.split(/\n\s*\n/) }));
+  return sheetDrafts(sheet);
 }
-export function Connect({ name, close }: { name: string; close: () => void }) {
+export function Connect({ name, close, sample = false }: { name: string; close: () => void; sample?: boolean }) {
   const app = useApp(),
     task = useTask();
-  const [rows, set] = useState<ReturnType<typeof parseRows>>([]);
+  const csv = name === 'Spreadsheets';
+  const [sheet, map] = useState<Sheet | null>(() => sample && csv ? readSheet(starterCSV) : null);
+  const [label, describe] = useState(sample ? 'Example spreadsheet' : '');
+  const [entries, set] = useState<ReturnType<typeof parseRows>>([]);
+  const rows = useMemo(() => sheet ? sheetDrafts(sheet) : entries, [sheet, entries]);
+  const [index, preview] = useState(0);
+  const current = rows[index];
   const read = (file: File) =>
-    task.run(async () => {
+    task.run(async ({signal}) => {
       set([]);
+      map(null);
+      preview(0);
+      describe('');
       if (file.size > 1024 * 1024) throw Error('Choose a file under 1 MB.');
-      const result = parseRows(name, name === 'Documents' ? await readDocument(file) : await file.text());
+      const text = name === 'Documents' ? await readDocument(file) : await file.text();
+      signal.throwIfAborted();
+      describe(file.name);
+      if (csv) {
+        map(readSheet(text));
+        return;
+      }
+      const result = parseRows(name, text);
       if (!result.length || result.length > 100) throw Error('Use a file with 1 to 100 entries.');
       set(result);
     });
-  const create = () =>
-    task.run(async () => {
-      if (rows.length === 1) return openNew(app.store, draftProject(rows[0]!));
+  const create = (all: boolean) =>
+    task.run(async ({signal}) => {
+      if (!current) return;
+      if (!all) return openNew(app.store, draftProject(current));
       const saved: string[] = [];
       try {
         for (const row of rows) {
+          signal.throwIfAborted();
           const project = draftProject(row);
           await app.store.projects.put(project);
           saved.push(project.id);
         }
+        signal.throwIfAborted();
       } catch (error) {
         await Promise.allSettled(saved.map((id) => app.store.projects.remove(id)));
         throw error;
       }
       app.toast(`Saved ${rows.length} drafts in Projects`);
       close();
+      go('projects');
     });
   const format = name === 'Documents' ? '.txt,.md,.vtt,.srt' : name === 'Calendar' ? '.ics' : '.csv';
   return (
     <Modal open title={name} onClose={close}>
-      <div className="pg-stack">
-        {supports.indexOf(name) < 3 ? (
+      <div className="pg-stack sheet-intake">
+        {supports.slice(0, 3).includes(name) ? (
           <>
             <p>
               {format === '.csv'
-                ? 'Choose a CSV with script and optional title columns.'
+                ? 'Choose a spreadsheet saved as CSV, up to 1 MB and 100 entries. A blank line inside a script starts a new scene.'
                 : format === '.ics'
                   ? 'Import calendar events as greeting drafts.'
                   : 'Choose a local script or transcript.'}{' '}
@@ -77,23 +94,61 @@ export function Connect({ name, close }: { name: string; close: () => void }) {
             </p>
             <input
               type="file"
+              aria-label={csv ? 'Import CSV' : 'Import ' + name}
               accept={format}
               disabled={task.busy}
               onChange={(e) => {
                 const f = e.target.files?.[0];
+                e.target.value = '';
                 if (f) void read(f);
               }}
             />
-            {rows.length ? (
+            {csv && <div className="sheet-actions">
+              <Button disabled={task.busy} onClick={() => {
+                task.cancel();
+                describe('Example spreadsheet');
+                preview(0);
+                map(readSheet(starterCSV));
+              }}>Use example CSV</Button>
+              <Button onClick={() => download(new Blob([starterCSV], { type: 'text/csv;charset=utf-8' }), 'video-scripts.csv')}>
+                Download example CSV
+              </Button>
+            </div>}
+            {sheet && <>
+              <strong>{label}</strong>
+              <div className="sheet-columns">
+                {(['script', 'title'] as const).map(key => (
+                  <label key={key}>{key === 'script' ? 'Script column' : 'Title column'}
+                    <select disabled={task.busy} className="input" value={sheet[key]} onChange={e => {
+                      const column = Number(e.target.value);
+                      preview(0);
+                      map({ ...sheet, [key]: column });
+                    }}>
+                      <option value="-1">{key === 'title' ? 'Use the first words' : 'Choose a column'}</option>
+                      {sheet.headers.map((header, i) => <option key={i} value={i}>{header}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              {sheet.script < 0 ? <Notice>Choose the column that contains the words to say.</Notice>
+                : sheet.script === sheet.title ? <Notice tone="warn">Choose different columns for the script and title.</Notice>
+                : !rows.length ? <Notice tone="warn">That column has no scripts. Choose a different column.</Notice>
+                : rows.length < sheet.data.length && <Notice tone="warn">Skipped {sheet.data.length - rows.length} entries without a script.</Notice>}
+            </>}
+            {current ? (
               <>
-                <ol style={{ maxHeight: '30vh', overflow: 'auto' }}>
-                  {rows.map((r, i) => (
-                    <li key={i}>{r.title}</li>
-                  ))}
+                {rows.length > 1 ? <label>Draft to preview
+                  <select value={index} className="input" disabled={task.busy} onChange={e => preview(Number(e.target.value))}>
+                    {rows.map((row, i) => <option key={i} value={i}>{i + 1}. {row.title}</option>)}
+                  </select>
+                </label> : <strong>{current.title}</strong>}
+                <ol aria-label="Scene preview">
+                  {current.scripts.map((script, i) => <li key={i} dir="auto">{script}</li>)}
                 </ol>
-                <Button variant="primary" disabled={task.busy} onClick={() => void create()}>
-                  Create {rows.length} {rows.length === 1 ? 'draft' : 'drafts'}
-                </Button>
+                <div className="sheet-actions">
+                  <Button variant="primary" disabled={task.busy} onClick={() => void create(false)}>Open in Studio</Button>
+                  {rows.length > 1 && <Button disabled={task.busy} onClick={() => void create(true)}>Create {rows.length} drafts</Button>}
+                </div>
               </>
             ) : null}
           </>

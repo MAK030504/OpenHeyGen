@@ -21,25 +21,30 @@ export function CreateCard({ close }: { close: () => void }) {
   const [voice, assign] = useState<VoiceChoice|null>(null);
   const [choosing, choose] = useState(false);
   const [status, progress] = useState('');
+  const [avatarId, select] = useState('');
+  const avatar = avatars.find(a => a.id === avatarId);
+  const chosen = voice ?? avatar?.voice;
+  const speech = app.bound('voice')?.adapter;
+  const face = app.bound('talking-photo')?.adapter;
+  const ready = !!speech?.voice && !!face && (face.manifest.location === 'browser' || !!face.talkingPhoto);
+  const matching = !!chosen && chosen.providerId === speech?.manifest.id;
   const create = (form: HTMLFormElement) =>
     task.run(async ({signal}) => {
       set(undefined); progress('');
       const data = new FormData(form);
       const read = (key:string) => String(data.get(key) || '').trim();
-      const person = avatars.find(a=>a.id===read('avatar'));
-      const photo = person ? await app.store.assets.get(person.photoAssetId) : null;
-      if (!person || !photo) throw Error('Choose an avatar with permission to share its portrait.');
+      const photo = avatar ? await app.store.assets.get(avatar.photoAssetId) : null;
+      if (!avatar || !photo) throw Error('Choose an avatar with permission to share its portrait.');
       const faq = questions(read('notes'));
       const videos:string[] = [];
       const intro = read('intro');
       if (video) {
-        const chosen = voice ?? person.voice;
-        if (!chosen) throw Error('Choose a voice for the recordings.');
+        if (!chosen || !matching) throw Error('Choose a voice from your current voice source.');
         const answers = [intro,...faq.map(f=>f.answer)];
         if (answers.length > 11 || answers.some(t=>t.length>750)) throw Error('Video cards support up to 10 topics and 750 characters per response.');
         const projects = answers.map((script,i)=>draftProject({
           title:read('name')+' · '+(faq[i-1]?.topic ?? 'Greeting'),aspect:'1:1',
-          avatarId:person.id, voice:chosen, scripts:[script]
+          avatarId:avatar.id, voice:chosen, scripts:[script]
         }));
         await runBatch({app,projects,signal,progress});
         const exports = await app.store.exports.list();
@@ -47,7 +52,7 @@ export function CreateCard({ close }: { close: () => void }) {
         for (const p of projects) {
           signal.throwIfAborted();
           const clip = exports.find(v=>v.projectId===p.id);
-          if (!clip) return;
+          if (!clip) throw Error('The videos were not created. Review generation again or turn off video to build a text card.');
           const file = await app.store.assets.get(clip.assetId);
           if (!file) throw Error('An exported clip is missing.');
           bytes += file.blob.size;
@@ -63,6 +68,7 @@ export function CreateCard({ close }: { close: () => void }) {
     <><Modal title="Build my profile card" open onClose={close}>
       <form
         className="pg-stack"
+        onChange={() => set(undefined)}
         onSubmit={(e) => {
           e.preventDefault();
           void create(e.currentTarget);
@@ -70,7 +76,7 @@ export function CreateCard({ close }: { close: () => void }) {
       >
         <label>
           Portrait
-          <select required className="input" name="avatar">
+          <select required className="input" name="avatar" value={avatarId} disabled={task.busy} onChange={e=>select(e.target.value)}>
             <option value="">Choose avatar</option>
             {avatars.map((a) => (
               <option value={a.id} key={a.id}>
@@ -83,24 +89,25 @@ export function CreateCard({ close }: { close: () => void }) {
         {['name', 'role', 'email', 'intro'].map((k) => (
           <label key={k}>
             {k === 'intro' ? 'Welcome message' : k[0]!.toUpperCase() + k.slice(1)}
-            <input required type={k === 'email' ? 'email' : 'text'} className="input" name={k} />
+            <input required readOnly={task.busy} type={k === 'email' ? 'email' : 'text'} className="input" name={k} />
           </label>
         ))}
         <label>
           FAQ · one topic and answer per line
-          <textarea className="input" required name="notes" placeholder="Hours | Monday through Friday, 9 to 5" />
+          <textarea className="input" required readOnly={task.busy} name="notes" placeholder="Hours | Monday through Friday, 9 to 5" />
         </label>
         <p>
           The HTML card includes your portrait, email, FAQ and any generated video. Questions match prepared topics locally.
-          Playback uses your browser’s speech service when clips are unavailable.
+          Without clips, visitors can read answers or listen using their browser’s speech service where supported.
         </p>
-        <label><input type="checkbox" checked={video} disabled={task.busy} onChange={e=>animate(e.target.checked)} /> Include generated avatar videos</label>
+        {ready ? <label><input type="checkbox" checked={video} disabled={task.busy} onChange={e=>animate(e.target.checked)} /> Include generated videos with {speech.manifest.name} and {face.manifest.name}</label> :
+          <p>For optional videos, set up <a href="#/settings?stage=voice">a voice source</a> and <a href="#/settings?stage=talking-photo">a portrait source</a> first.</p>}
         {video && <><p>Renders one greeting and one video per answer. Review the total first. Saved projects and exports stay here. Your sources may charge for submitted jobs.</p>
-          <Button type="button" onClick={()=>choose(true)}>{voice?.name ?? 'Pick a voice or use avatar default'}</Button></>}
+          <Button type="button" disabled={task.busy} onClick={()=>choose(true)}>{matching ? chosen?.name : 'Pick a voice from your current source'}</Button></>}
         <label>
-          <input type="checkbox" required /> I have permission to share this information.
+          <input type="checkbox" required disabled={task.busy} /> I have permission to share this information.
         </label>
-        <Button variant="primary" type="submit" disabled={task.busy}>
+        <Button variant="primary" type="submit" disabled={task.busy || !avatar || (video && (!ready || !matching))}>
           {video?'Review generation':'Build card'}
         </Button>
         {task.busy && <><span role="status">{status}</span><Button type="button" onClick={task.cancel}>Stop</Button></>}
@@ -115,6 +122,6 @@ export function CreateCard({ close }: { close: () => void }) {
         ) : null}
       </form>
     </Modal>
-    {choosing && <VoiceDialog open value={voice} onClose={()=>choose(false)} onPick={v=>{assign(v);choose(false);}}/>}</>
+    {choosing && <VoiceDialog open value={matching ? chosen ?? null : null} onClose={()=>choose(false)} onPick={v=>{set(undefined);assign(v);choose(false);}}/>}</>
   );
 }

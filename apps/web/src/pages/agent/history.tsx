@@ -1,44 +1,15 @@
-import type { Aspect, VoiceChoice } from '@openheygen/contracts';
 import type { StoredBoard } from '@openheygen/studio-core';
 import { Button, Modal, Notice } from '@openheygen/ui-theme';
 import { History, Save } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../../services.tsx';
-import type { Attachment } from '../common/attachments.tsx';
 import { titleFrom } from '../common/script-text.ts';
 import { draftArchive } from './authoring.ts';
 import { download, fileName } from '../common/format.ts';
 import { useTask } from '../common/use-task.ts';
 import { showcase, type StoryRow } from '../landing/showcase.ts';
-import { STYLES, type PlanRequest } from './brief.ts';
-import type { Style } from './style.ts';
-
-export interface Storyboard {
-  version:1;
-  text:string; title:string; instructions:string; avatarId:string|null; voice:VoiceChoice|null; kitId:string|null;
-  aspect:Aspect|null; choices:Omit<PlanRequest,'text'>; localOnly:boolean;
-  chat:boolean; messages:string[]; look:Style; film:boolean;
-  rows:StoryRow[]; files:Attachment[];
-}
-const text = (value:unknown):value is string=>typeof value==='string';
-const nullable = (value:unknown)=>value===null || text(value);
-export function checkedBoard(input:unknown):Storyboard {
-  const b = input as Storyboard;
-  if (b?.version!==1 || !text(b.text) || !text(b.title) || !text(b.instructions) || !nullable(b.avatarId) || !nullable(b.kitId)
-    || ![null,'16:9','9:16','1:1'].includes(b.aspect)
-    || ![b.chat,b.localOnly,b.film].every(v=>typeof v==='boolean')
-    || !Number.isFinite(b.choices?.seconds) || !STYLES.some(s=>s.id===b.choices.style)
-    || !b.look || typeof b.look!=='object' || (b.look.clip && (!/^#[a-f0-9]{6}$/i.test(b.look.clip.color) || !Number.isFinite(b.look.clip.seconds)))
-    || (b.voice!==null && !(text(b.voice?.providerId) && text(b.voice.voiceId) && text(b.voice.name) && Number.isFinite(b.voice.speed) && Number.isFinite(b.voice.volume)))
-    || !Array.isArray(b.messages) || !b.messages.every(text)
-    || !Array.isArray(b.rows) || !b.rows.every(r=>text(r?.id) && text(r.text) && (r.heading===undefined || text(r.heading))
-      && (!r.picture || r.picture instanceof Blob) && (!r.example || !!showcase(r.example)))
-    || !Array.isArray(b.files) || !b.files.every(f=>text(f?.id) && text(f.name) &&
-      ('picture' in f ? f.picture instanceof Blob : Array.isArray(f.scripts) && f.scripts.every(text)))) {
-    throw Error('That draft cannot be opened by this version. Choose another draft.');
-  }
-  return b;
-}
+import { checkedBoard, type Storyboard } from './board.ts';
+export { checkedBoard, type Storyboard } from './board.ts';
 
 export function BoardHistory({board,restore,disabled}:{
   board:Storyboard;restore:(board:Storyboard)=>void;disabled:boolean;
@@ -89,7 +60,7 @@ export function BoardHistory({board,restore,disabled}:{
     <Button disabled={busy || empty} onClick={()=>void save()}><Save size={16}/>Save draft</Button>
     <Button disabled={busy} onClick={()=>void browse()}><History size={16}/>Saved drafts</Button>
     <Button disabled={busy || empty} onClick={()=>void exportDraft()}>Download storyboard</Button>
-    <small>Save a copy with attachments on this device.</small>
+    <small>Saved drafts include your files and settings on this device.</small>
     {!open && task.error && <Notice tone="warn">{task.error}</Notice>}
     <Modal open={open} onClose={close} title="Saved drafts">
       <p>Opening a draft replaces your current work here. It leaves saved copies unchanged.</p>

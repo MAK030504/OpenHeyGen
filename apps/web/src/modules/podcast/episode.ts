@@ -1,8 +1,10 @@
-import type { VoiceChoice } from '@openheygen/contracts';
-import { hasConsent, type StudioStore } from '@openheygen/studio-core';
+import type { Scene, VoiceChoice } from '@openheygen/contracts';
+import { checkPermission, estimateScene, estimateSpeechSeconds, hasConsent, type BoundProvider, type StudioStore } from '@openheygen/studio-core';
+import { describeCost, photoSource, totalCost } from '../../editor/generate.ts';
 import { captions } from '../clipping/segments.ts';
 import type { PicName } from '../common/parts.tsx';
 import { draftProject } from '../../pages/common/projects.ts';
+import { parseScript } from '../../pages/common/script-text.ts';
 import { turns } from './script.ts';
 
 export interface Speaker {
@@ -33,10 +35,15 @@ export const exampleScript = [
 
 /** readDocument folds line breaks. Here a line break can change the speaker. */
 export async function readDialogue(file: File) {
-  if (!/\.(md|txt|srt|vtt)$/i.test(file.name) || file.size > 1024 ** 2)
+  if (!/\.(md|markdown|txt|srt|vtt)$/i.test(file.name) || file.size > 1024 ** 2)
     throw Error('Choose a text, Markdown or subtitle file up to 1 MB.');
   const text = (await file.text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  const script = /\.(srt|vtt)$/i.test(file.name) ? captions(text).map(cue => cue.text).join('\n') : text.trim();
+  // Preserve WebVTT voice tags before the shared subtitle reader removes markup.
+  const script = /\.(srt|vtt)$/i.test(file.name)
+    ? captions(text.replace(/<v\s+(host|guest)>\s*/gi, '$1: ')).map(cue => cue.text).join('\n')
+    : /\.(md|markdown)$/i.test(file.name)
+      ? text.split('\n').flatMap(line => parseScript(line, file.name)).join('\n')
+      : text.trim();
   turns(script);
   return script;
 }
@@ -52,19 +59,13 @@ export function writerDialogue(scenes: string[]) {
   return parts.map((part, i) => (i % 2 ? 'Guest: ' : 'Host: ') + part).join('\n');
 }
 
-export async function episodeProject(store: StudioStore, episode: Episode, signal: AbortSignal) {
+function episodeScenes(episode: Episode) {
   const lines = turns(episode.script);
   const project = draftProject({
     title: 'Podcast · ' + lines[0]!.text.slice(0, 55),
     aspect: episode.layout.startsWith('9') ? '9:16' : '16:9',
     scripts: lines.map(line => line.text),
   });
-  for (const who of episode.cast) {
-    if (!who.id) continue;
-    const avatar = await store.avatars.get(who.id);
-    signal.throwIfAborted();
-    if (!avatar || !hasConsent(avatar)) throw Error('Choose a new presenter for ' + who.name + '. The portrait is missing or permission was withdrawn.');
-  }
   for (const [i, line] of lines.entries()) {
     const who = episode.cast[line.speaker], scene = project.scenes[i]!;
     scene.avatarId = who.id ?? null;
@@ -77,6 +78,38 @@ export async function episodeProject(store: StudioStore, episode: Episode, signa
       text: (who.id ? who.name : line.speaker ? 'Guest' : 'Host').slice(0, 70),
       x: .05, y: .05, w: .9, h: .1, size: 30, weight: 600, from: 0, to: 1, color: '#ffffff', background: '#172031',
       align: 'center' });
+  }
+  return {lines, project};
+}
+
+/** Use the same speech splitting, voice binding and animation quote as Studio. */
+export function episodeReview(episode: Episode, voice: BoundProvider | null, face: BoundProvider | null) {
+  const {lines, project} = episodeScenes(episode);
+  const samples: [Scene?, Scene?] = [];
+  let seconds = 0;
+  const estimates = project.scenes.map((scene, i) => {
+    samples[lines[i]!.speaker] ??= scene;
+    seconds += estimateSpeechSeconds(scene.script, scene.voice?.speed);
+    const animation = photoSource(scene, face);
+    if (!animation || !voice || voice.adapter.manifest.id !== scene.voice?.providerId ||
+        voice.adapter.voice?.lab?.isRevoked?.(scene.voice.voiceId)) return null;
+    return estimateScene(scene, voice, animation, episode.quality);
+  });
+  const count = lines.length;
+  return {samples, count, seconds, cost: describeCost(totalCost(estimates), count)};
+}
+
+export async function episodeProject(store: StudioStore, episode: Episode, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const {project} = episodeScenes(episode);
+  for (const who of episode.cast) {
+    if (!who.id) continue;
+    const avatar = await store.avatars.get(who.id);
+    signal.throwIfAborted();
+    if (!avatar || !hasConsent(avatar) || (await store.assets.get(avatar.photoAssetId))?.kind !== 'image')
+      throw Error('Choose a new presenter for ' + who.name + '. The portrait is missing or permission was withdrawn.');
+    await checkPermission(store, avatar);
+    signal.throwIfAborted();
   }
   return project;
 }
