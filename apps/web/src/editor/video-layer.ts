@@ -7,6 +7,7 @@ export async function videoLayer(
   project: Project,
   name: string,
   blob: Blob,
+  existingId?: string,
 ): Promise<ImageElement> {
   const video = new FrameVideo(blob);
   try {
@@ -19,7 +20,7 @@ export async function videoLayer(
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create a poster.')))),
     );
     const poster = await store.addAsset({ kind: 'image', blob: still, name: name + ' poster' });
-    const clip = await store.addAsset({ kind: 'video', blob, name });
+    const clip = existingId ? { id: existingId } : await store.addAsset({ kind: 'video', blob, name });
     const frame = FRAME_SIZE[project.aspect];
     const ratio = ((canvas.width / canvas.height) * frame.height) / frame.width;
     const w = Math.min(1, ratio),
