@@ -53,3 +53,16 @@ Choose **Edit a reference** on the Image tab, **Edit this picture** on a generat
 The browser option guides Mini Pixel Art with a 16 × 16 copy of the reference. It mixes the reference with noise according to strength and keeps the surrounding pixels during sampling. The local full-detail option sends a square-padded reference to the selected local image service. Its mask is applied after generation. Both paths replace only the selection in the saved result. The full-detail service receives the entire reference, so avoid sensitive pictures.
 
 [The local edit](local-runs/edit.jpg) used the [original apple](local-runs/pixel.png), a rectangular 8 × 8 selection and 95% change strength. In [the downloaded copy](local-runs/edit.png), 60 selected pixels changed and all 192 pixels outside the selection were identical. `node scripts/prove-edit.mjs` verifies those pixels offline. The browser suite also tests undo, repeat edits, phone controls, Studio handoff and a simulated full-detail service.
+
+## Test the local video workflow
+
+The free video card uses a separate local installation of Wan 2.1 VACE 1.3B. It offers three, four or five seconds of silent video in landscape, square or portrait. One optional reference guides the appearance. It does not guarantee a matching first frame. **Edit as B-roll in Studio** puts the result on an editable layer.
+
+The browser tests simulate a model service to check cancellation, handling invalid files and inserting an existing clip. The real recorder opens the production video card, confirms a supported Apache-2.0 model and sends one three-second text prompt through the app. It checks a 512 × 288 MP4, compares three decoded frames and verifies identical bytes in the model response, download and Studio after reopening. The recorder never installs models.
+
+```sh
+npm run build
+node scripts/prove-video.mjs --inspect
+```
+
+Use `node scripts/prove-video.mjs --record` only with the verified model installed and no other generation running. Run `node scripts/prove-video.mjs` to check existing local evidence without running a model. A composed postcard and the browser tests alone do not establish a successful video-model run.
