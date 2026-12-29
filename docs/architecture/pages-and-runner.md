@@ -1,65 +1,45 @@
-# GitHub Pages and the runner
+# GitHub Pages and the local runners
+
+OpenHeyGen serves the editor as a static site. [Open the hosted studio](https://imagine-art.github.io/OpenHeyGen/) or [serve a copy yourself](../self-hosting.md). You can work on a project without starting a local service.
 
 ## What works where
 
-| | GitHub Pages alone | With the runner |
-|---|---|---|
-| All pages, projects, brand kits, templates | Yes, in this browser | Yes |
-| Voice and talking photo through an online source | Yes, with your key | Yes, with your key |
-| Export | 720p in the browser | The same today. Larger exports are planned |
-| Voices and models on your computer | No | Yes, through plugins |
-| Work goes on after you close the tab | A job at an online source goes on. The next steps wait for you | The same today |
-| Accounts, share links, webhooks, public API | No | Plan, server version only |
-| Enforced safety checks | No | Plan, server version only |
+| Task | Where it runs | What to set up |
+| --- | --- | --- |
+| Edit scenes, record a voiceover, animate an illustrated presenter, save projects and export | Browser | [Make your first video](../getting-started.md) |
+| Generate pixel art, English speech or a draft script | Browser worker | [Download the selected model](../local-models.md#try-a-browser-model) on first use |
+| Make a detailed image or prepare a short local clip | ComfyUI on your computer | [Desktop launcher](../local-models.md#pick-an-image-model) and the required weights |
+| Use a provider for a script, translation, image, speech or photo animation | Provider selected for that stage | [Connect a key](../provider-keys.md). Some tools go through the image runner. |
+| Use a local voice or talking-photo plugin | Avatar runner | [Start the runner and configure a plugin](../../apps/runner/README.md) |
+| Render finished scenes outside the active editor tab | A separate local Chrome process | [Save a render file and use the command-line renderer](../../apps/runner/README.md#render-a-saved-studio-job) |
+
+See [Stages and providers](stages-and-providers.md) for model limits and recovery after a connection drops.
 
 ## GitHub Pages
 
-- It serves files only. It cannot run models, hide a key or set security headers. The security policy is written into the page instead, and allows only our own scripts.
-- The limits are 1 GB for the site and a soft limit of 100 GB of traffic a month.
-- GitHub says Pages is not meant for running an online business or for sensitive transactions. A paid hosted version must live elsewhere.
-- All project sites of one account share one address, such as `yourname.github.io`, so they can read each other's browser storage. Use your own domain, or a separate organisation with only this site.
-- The page may connect to any `https` address, so that people can add their own server. If a bad script got into our build, it could send keys anywhere. A build that allows only a fixed list of services is a plan.
+GitHub Pages serves the built editor, scripts and bundled assets. Code in the page can run browser models and contact a service you choose. The site has no backend to hold private keys. Keep keys out of static files and frontend build settings.
 
-## Which file the export makes
+The browser separates storage by origin, including scheme, host and port. Different paths on one origin, including project sites under a single `owner.github.io`, share that storage. For sensitive work, use a dedicated origin you control. [Export a copy](data-and-deletion.md) before moving between the hosted studio and a local installation.
 
-The available codecs determine the file format. The studio checks capabilities in `packages/studio-core/src/render.ts`.
+## Local connections
+
+The two local services have separate credentials.
+
+- The [image runner](../../runtime/README.md) connects to ComfyUI and to supported media providers. The desktop launcher pairs the editor automatically. For [manual pairing](../local-models.md#pair-the-web-studio-manually), the standalone helper listens on `127.0.0.1:8789` by default and prints a temporary token.
+- The [avatar runner](../../apps/runner/README.md) serves the editor and handles speech and talking-photo plugins. It listens on `127.0.0.1:7717` by default and uses its own access token. Install only trusted plugins. They run with your account’s permissions.
+
+A hosted page may need permission to contact a service on this computer. If the browser blocks the connection, open the address printed by the relevant local launcher or runner. See [Troubleshooting](../troubleshooting.md).
+
+## Exports and automation
+
+The available codecs determine the file format. The [Studio renderer](../../packages/studio-core/src/render.ts) checks browser capabilities before exporting 720p video.
 
 | Browser capability | Export |
-|---|---|
+| --- | --- |
 | Native MP4 recording | MP4 in real time |
 | VP8 frames and Opus audio | WebM with a seek index. The studio draws frames on a 30 fps timeline, so a slow draw cannot skip a cue |
 | WebM recording only | WebM in real time. The studio adds the duration if the recorder leaves it out |
 
-Keep the tab visible while exporting. Preview and export use the same audio mix, captions and layer timing. If the browser can encode VP8 only as lossy WebP, the studio holds unchanged stills until the next visual change or one second, whichever comes first.
+Keep the tab visible while exporting. Preview and export use the same audio mix, captions and layer timing. If the browser can encode VP8 only as lossy WebP, the studio holds unchanged stills until the next visual change or one second, whichever comes first. Larger exports are planned. For several projects, use [unattended batches](../../apps/runner/README.md#unattended-batches).
 
-## The runner
-
-It is one Node program with nothing to install. The [runner guide](../../apps/runner/README.md) covers use and plugins.
-
-- It listens on `127.0.0.1` only, needs a private token for every call, and accepts only named websites.
-- Open it at the address it prints. It serves the same app, so that always works. Using it from a hosted page is an extra: Chrome (from version 142) and Firefox (from version 153) ask first, and Safari may refuse.
-- **A plugin is a program with full access to your account.** Install only ones you trust. Running plugins in a locked box is a plan for v2, and the format is not called stable before that.
-
-### Two profiles
-
-| | Personal (works) | Server (plan) |
-|---|---|---|
-| For | One person on one computer | A team, or a hosted service |
-| Reachable from | This computer | A network, behind https |
-| Sign-in | One token | Accounts and workspaces |
-| Data | The browser | Postgres and file storage |
-| Consent and safety | Declared by the user | Checked by the server |
-
-### What local models will need (plan)
-
-These figures were added up from the model pages on 25 December 2026. Nothing was measured.
-
-- Linux, or Windows with WSL2, and an NVIDIA card. The face models we looked at have no version for a Mac.
-- About 85 GB of disk for one model of each kind, before containers: about 28 GB for EchoMimicV3 with its base, 5 GB for VoxCPM2, 30 GB for X-Dub, 15 GB for Hy-MT3-7B and 7 GB for speech to text. LongCat adds about 161 GB.
-- A model has to give its memory back when it is done, so that a voice model and a face model can take turns on one 16 GB card.
-- Nothing is downloaded until you pick a model, and free space is checked first.
-- Inside a container the runner has to listen on `0.0.0.0`. The container must then be published on `127.0.0.1` only.
-
-The personal profile must never be opened to a network by changing one setting. The server profile is a separate program start with its own checks.
-
-We support only these two shapes. Both must pass the same end-to-end test. Kubernetes is never required.
+The [API guide](../api.md) describes the in-tab JavaScript interface, outgoing webhooks and local endpoints. Closing the tab ends browser automation. Check your provider’s history before resubmitting a paid request.

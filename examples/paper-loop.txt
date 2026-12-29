@@ -1,0 +1,5 @@
+Can you draw on both sides of a paper strip without lifting your pen? Start with a long strip of paper and a piece of tape.
+
+Give one end a half turn. Bring the two short ends together and tape them in place.
+
+Draw a line down the middle of the strip. Keep going until you reach your starting point. You drew on what looked like both sides of the paper in one stroke. That's a Möbius strip.

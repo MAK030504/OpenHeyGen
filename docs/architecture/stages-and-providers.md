@@ -1,23 +1,10 @@
 # Stages and providers
 
-Open **AI Sources** to choose each stage. For a first local image, [start the desktop app](../../README.md#pick-an-image-model). For small illustrations and English narration, the [browser tools](../creative-studio.md) run in Chrome after their model files are available.
-
-## Results recorded on 29 December 2026
-
-These runs used the production browser app on an Apple Silicon Mac. Times include the app's wait for the result with files already installed. They vary by computer. Each record identifies the model used.
-
-| Tool | Where it runs | Recorded result |
-| --- | --- | --- |
-| Z-Image Turbo | Local launcher with a separate ComfyUI installation | [768 × 768 PNG](../local-runs/image.png) in [58.868 seconds](../local-runs/image.json). The downloaded bytes matched the Studio background after reopening. |
-| Mini Pixel Art | Browser | [16 × 16 sprite](../local-runs/pixel.png) in [4.391 seconds](../local-runs/pixel.json). A [separate edit](../local-runs/edit.json) changed 60 pixels inside the mask and none outside it. |
-| U²-Net small | Browser | [Cutout](../local-runs/cutout.png) and [mask](../local-runs/cutout-mask.png) in [1.85 seconds](../local-runs/cutout.json). |
-| Kokoro-82M | Browser | [English speech](../local-runs/speech.wav) with the Heart voice, about 5.5 seconds long. [Generation took 9.39 seconds](../local-runs/speech.json). |
-
-The [narrated postcard](../workflows.md) combines speech and an illustrated character using browser video composition. The [local video screen](../creative-studio.md) also has a Wan 2.1 VACE 1.3B option for short, silent clips. The video handoff tests used an existing clip. A successful Wan generation remains unverified.
+Open **AI Sources** to choose each stage. For a first local image, [start the desktop app](../local-models.md#pick-an-image-model). For small illustrations and English narration, the [browser tools](../creative-studio.md) run in Chrome after their model files are available.
 
 ## What each adapter does today
 
-The [adapter registry](../../packages/providers/src/index.ts) connects these sources. Some Creative Studio and editing tools, including pixel art and subject cutout, run separately from the stage adapters. Tests use simulated replies for paid services. They do not establish that a provider account is connected, has credits or allows a particular model.
+The [adapter registry](../../packages/providers/src/index.ts) connects these sources. Some Creative Studio and editing tools, including pixel art and subject cutout, run separately from the stage adapters. For hosted services, [connect a provider](../provider-keys.md) and check that your account has access to the chosen model.
 
 | Source | Voice | Talking photo | Script | Translation | Image | After an interruption |
 |---|---|---|---|---|---|---|
@@ -31,28 +18,32 @@ The [adapter registry](../../packages/providers/src/index.ts) connects these sou
 | OpenAI-compatible server | Yes | | Yes | Yes | | Asks before sending again |
 | fal | Two speech models | Up to 60 seconds with the default model | | | | Collects the same video job |
 
-SmolLM2 English may need a 367 MB download. The selection, cancellation and Studio handoff tests used a test reply. The browser worker rejected a deliberately invalid local model. A draft from the real model remains unverified. The [browser distribution check](../production-dependencies.md) verifies the writing and transcription workers are packaged.
+[SmolLM2 English](../local-writer.md) may need a 367 MB download. [Browser dependencies](../production-dependencies.md) explains how the writing and transcription workers are packaged.
 
-## Prices we found
+## Examples
 
-These examples came from public documents on 25 and 26 December 2026. Check your provider’s current price and model availability before submitting work.
+| Tool | Where it runs | Sample output |
+| --- | --- | --- |
+| Z-Image Turbo | Local launcher with a separate ComfyUI installation | [768 × 768 PNG](../local-runs/image.png) |
+| Mini Pixel Art | Browser | [16 × 16 sprite](../local-runs/pixel.png) and [masked edit](../local-runs/edit.png) |
+| U²-Net small | Browser | [Cutout](../local-runs/cutout.png) and [mask](../local-runs/cutout-mask.png) |
+| Kokoro-82M | Browser | [English speech](../local-runs/speech.wav) with the Heart voice |
 
-| Work | Price | Source |
-|---|---|---|
-| ImagineArt `imagineart-frame-1.0`, 720p | $0.036 per second in its documents, $0.035 on its marketing page. 480p is about half | [ImagineArt documents](https://docs.imagine.art/api/introduction) |
-| fal `veed/fabric-1.0` | $0.08 per second at 480p, $0.15 at 720p | [fal model page](https://fal.ai/models/veed/fabric-1.0/api) |
-| fal `fal-ai/kokoro/american-english` | $0.02 per 1,000 characters | [fal model page](https://fal.ai/models/fal-ai/kokoro/american-english) |
-| fal `fal-ai/elevenlabs/tts/turbo-v2.5` | $0.05 per 1,000 characters | [fal model page](https://fal.ai/models/fal-ai/elevenlabs/tts/turbo-v2.5) |
+The [narrated postcard](../workflows.md#examples) combines speech and an illustrated character using browser video composition. Generating a clip from a text prompt uses a separate [local video setup](../../runtime/workflows/VIDEO.md).
 
-One minute of talking photo at 720p is therefore about $2.16 with ImagineArt and $9.00 with fal's default model. The voice costs extra.
+## Cost estimates
+
+Studio uses the selected provider’s adapter to estimate charges where possible. For example, the [ImagineArt adapter](../../packages/providers/src/adapters/imagineart.ts) rounds animation duration up to the next whole second. The [fal adapter](../../packages/providers/src/adapters/fal.ts) estimates animation using the default model and speech by the number of characters. A custom endpoint can have a different rate.
+
+Review your account’s current pricing before starting a job. Generating narration and animating a photo can incur separate charges. If a connection drops, [check the earlier request](../troubleshooting.md#a-paid-request-was-interrupted) before submitting another one.
 
 ## Known limits
 
-- **ImagineArt** finished files can be fetched for 166 hours, so the app copies them at once. Jobs cannot be stopped once they start.
+- **ImagineArt** can keep processing a submitted request after you stop waiting. Download the result when it is available.
 - **fal's default model** ignores movement directions. The app says so and leaves them out.
 - **OpenAI-compatible servers** vary in their speech models and available voices. Choose a model your server offers.
-- **Replicate** uses the [image runner adapter](../../packages/providers/src/adapters/image-runner.ts). Use [Start with provider](../../README.md#use-your-own-provider-account) in packages that include the shortcut or [launch from source](../../README.md#run-the-latest-launcher-from-source). Choose Replicate for that session.
-- **Browser access** depends on the provider and the website origin. Uploads, live credentials and paid jobs remain unverified.
+- **Replicate** uses the [image runner adapter](../../packages/providers/src/adapters/image-runner.ts). Use [Start with provider](../provider-keys.md#use-your-own-provider-account) in packages that include the shortcut or [launch from source](../local-models.md#run-the-latest-launcher-from-source). Choose Replicate for that session.
+- **Browser access** depends on the provider and the website origin. A successful connection check does not guarantee that uploads and generation are available.
 
 ## What an adapter must provide
 
@@ -64,12 +55,4 @@ The [provider contract](../../packages/contracts/src/provider.ts) defines what e
 - Job records distinguish a pending submission, a job number that can be collected, and a completed request.
 - Provider errors use shared categories and describe recovery without including secrets.
 
-## Stages as data (plan, v2a)
-
-A new kind of AI step, such as lip-sync, means changes in `contracts` and in two files of the runner today. Before that happens:
-
-1. Describe a stage by its name, version, files, fields, result and limits. Adapters and `plugin.json` then share one format.
-2. Let a source list its models, with limits, price, the date the price was read, and the date a model ends. The model and its version become part of a scene's fingerprint.
-3. Give the runner one address for every stage, and let it say which version it speaks, so that a newer page can ask you to update it.
-
-Models to try for each stage, with their licences, are in [safety and licences](safety-and-licences.md#model-licences).
+See [Safety and licences](safety-and-licences.md#model-licences) for model notices and [runner modules](../runner-modules.md) for the image runner’s separate adapter contract.

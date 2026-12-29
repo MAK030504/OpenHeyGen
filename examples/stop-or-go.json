@@ -1,0 +1,97 @@
+{
+  "format": "talking-video-project",
+  "version": 1,
+  "project": {
+    "schemaVersion": 1,
+    "id": "stop-or-go",
+    "title": "Stop or go?",
+    "aspect": "16:9",
+    "createdAt": 1798536494000,
+    "updatedAt": 1798536494000,
+    "captions": { "enabled": true, "styleId": "plain", "y": 0.87 },
+    "scenes": [
+      {
+        "id": "go",
+        "script": "Let's play freeze dance. One color means dance, the other means freeze. Which color gets you moving?",
+        "avatarId": null,
+        "voice": { "providerId": "browser-voice", "voiceId": "af_heart", "name": "Heart", "speed": 1, "volume": 1 },
+        "audioAssetId": null,
+        "motionPrompt": "",
+        "background": { "kind": "color", "color": "#E2FBF7" },
+        "layout": { "mode": "circle", "radius": 0, "x": 0.86, "y": 0.29, "scale": 0.62 },
+        "elements": [
+          {
+            "id": "go-title",
+            "type": "text", "name": "Title", "text": "Freeze dance",
+            "font": "Title", "weight": 800, "size": 78, "color": "#131A2F", "align": "left",
+            "x": 0.1, "y": 0.17, "w": 0.62, "h": 0.16, "from": 0, "to": 1
+          },
+          {
+            "id": "go-card",
+            "type": "text", "name": "Green card", "text": "GO",
+            "weight": 800, "size": 72, "color": "#FFFFFF", "background": "#007956", "align": "center",
+            "x": 0.1, "y": 0.43, "w": 0.28, "h": 0.24, "from": 0, "to": 1
+          },
+          {
+            "id": "stop-card",
+            "type": "text", "name": "Red card", "text": "STOP",
+            "weight": 800, "size": 72, "color": "#FFFFFF", "background": "#BF3248", "align": "center",
+            "x": 0.41, "y": 0.43, "w": 0.28, "h": 0.24, "from": 0, "to": 1
+          }
+        ],
+        "waitForClick": true,
+        "quiz": {
+          "question": "Which color means go?",
+          "answers": [
+            { "label": "Green", "correct": true },
+            { "label": "Red", "correct": false }
+          ],
+          "explanation": "Dance when the green GO card appears."
+        },
+        "interactions": [
+          { "question": "Ready to play?", "label": "Show a card", "target": "freeze" },
+          { "question": "Ready to play?", "label": "Review the colors", "target": "go" }
+        ],
+        "take": null
+      },
+      {
+        "id": "freeze",
+        "script": "Here comes a red card. What should you do now?",
+        "avatarId": null,
+        "voice": { "providerId": "browser-voice", "voiceId": "af_heart", "name": "Heart", "speed": 1, "volume": 1 },
+        "audioAssetId": null,
+        "motionPrompt": "",
+        "background": { "kind": "color", "color": "#FFE9EB" },
+        "layout": { "mode": "circle", "radius": 0, "x": 0.86, "y": 0.29, "scale": 0.62 },
+        "elements": [
+          {
+            "id": "freeze-title",
+            "type": "text", "name": "Title", "text": "Your turn",
+            "font": "Title", "weight": 800, "size": 78, "color": "#131A2F", "align": "left",
+            "x": 0.1, "y": 0.17, "w": 0.62, "h": 0.16, "from": 0, "to": 1
+          },
+          {
+            "id": "freeze-card",
+            "type": "text", "name": "Red card", "text": "STOP",
+            "weight": 800, "size": 90, "color": "#FFFFFF", "background": "#BF3248", "align": "center",
+            "x": 0.1, "y": 0.4, "w": 0.59, "h": 0.3, "from": 0, "to": 1
+          }
+        ],
+        "waitForClick": true,
+        "quiz": {
+          "question": "What do you do on red?",
+          "answers": [
+            { "label": "Keep dancing", "correct": false },
+            { "label": "Freeze in place", "correct": true }
+          ],
+          "explanation": "Hold your pose until you see green again."
+        },
+        "take": null
+      }
+    ],
+    "music": null,
+    "brandKitId": null
+  },
+  "avatars": [],
+  "assets": []
+}
