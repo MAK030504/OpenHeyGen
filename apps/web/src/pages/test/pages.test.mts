@@ -115,4 +115,8 @@ it('needs a choice and a tick for consent', () => {
   expect(consentFrom(NO_CONSENT)).toBeNull(); expect(consentFrom({ basis: 'self', ticked: false, note: '' })).toBeNull();
   expect(consentFrom({ basis: 'self', ticked: true, note: '' })).toMatchObject({ basis: 'self' });
 });
+it('never says 60 minutes, 24 hours or 7 days ago', () => {
+  const ago = (seconds: number) => relativeTime(0, seconds * 1000);
+  expect([59, 60, 3590, 3600, 86_000, 86_400, 600_000, 604_800].map(ago)).toEqual(['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '23 hours ago', 'yesterday', '6 days ago', 'last week']);
+});
 it('formats names and times', () => { expect(fileName('My / video: 1', 'mp4')).toBe('My-video-1.mp4'); expect(relativeTime(0, 7_200_000)).toBe('2 hours ago'); });
