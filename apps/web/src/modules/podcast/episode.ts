@@ -1,11 +1,11 @@
 import type { Scene, VoiceChoice } from '@openheygen/contracts';
-import { checkPermission, estimateScene, estimateSpeechSeconds, hasConsent, type BoundProvider, type StudioStore } from '@openheygen/studio-core';
+import { checkPermission, estimateScene, estimateSpeechSeconds, hasConsent, references, spokenText, type BoundProvider, type StudioStore } from '@openheygen/studio-core';
 import { describeCost, photoSource, totalCost } from '../../editor/generate.ts';
 import { captions } from '../clipping/segments.ts';
 import type { PicName } from '../common/parts.tsx';
 import { draftProject } from '../../pages/common/projects.ts';
 import { parseScript } from '../../pages/common/script-text.ts';
-import { turns } from './script.ts';
+import { podcastfyDialogue, turns } from './script.ts';
 
 export interface Speaker {
   name: string;
@@ -38,19 +38,22 @@ export async function readDialogue(file: File) {
   if (!/\.(md|markdown|txt|srt|vtt)$/i.test(file.name) || file.size > 1024 ** 2)
     throw Error('Choose a text, Markdown or subtitle file up to 1 MB.');
   const text = (await file.text()).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  // Preserve WebVTT voice tags before the shared subtitle reader removes markup.
+  // The shared subtitle reader strips tags and joins lines within a cue. Keep
+  // speaker boundaries even when both people speak in the same subtitle.
   const script = /\.(srt|vtt)$/i.test(file.name)
-    ? captions(text.replace(/<v\s+(host|guest)>\s*/gi, '$1: ')).map(cue => cue.text).join('\n')
+    ? captions(text.replace(/<v(?:\.[^\s>]+)*\s+(host|guest)>[ \t]*/gi, '\u001e$1: ')
+        .replace(/^[ \t]*-?[ \t]*(host|guest)\s*:/gim, '\u001e$1:'))
+        .map(cue => cue.text.replace(/ *\u001e/g, '\n').trim()).join('\n')
     : /\.(md|markdown)$/i.test(file.name)
       ? text.split('\n').flatMap(line => parseScript(line, file.name)).join('\n')
-      : text.trim();
+      : podcastfyDialogue(text.trim());
   turns(script);
   return script;
 }
 
 /** Some script sources supply unlabeled spoken sentences. Alternate only those drafts. */
 export function writerDialogue(scenes: string[]) {
-  const lines = scenes.flatMap(scene => scene.trim().split(/\n+/)).map(s => s.trim()).filter(Boolean);
+  const lines = podcastfyDialogue(scenes.join('\n')).split(/\n+/).map(s => s.trim()).filter(Boolean);
   if (!lines.length) throw Error('No script came back. Try a more specific topic.');
   if (lines.some(line => /^(?:\*\*)?(?:host|guest)(?:\*\*)?\s*:/i.test(line))) return lines.join('\n');
   const parts = lines.length === 1 && typeof Intl.Segmenter !== 'undefined'
@@ -69,7 +72,8 @@ function episodeScenes(episode: Episode) {
   for (const [i, line] of lines.entries()) {
     const who = episode.cast[line.speaker], scene = project.scenes[i]!;
     scene.avatarId = who.id ?? null;
-    scene.voice = who.voice ?? null;
+    // Studio can accept a recording for this turn instead of an English-only voice.
+    scene.voice = who.voice?.providerId === 'browser-voice' && who.language !== 'English' ? null : who.voice ?? null;
     scene.motionPrompt = episode.scene;
     scene.language = who.language;
     scene.background = { kind: 'color', color: line.speaker ? '#17334c' : '#392a52' };
@@ -89,7 +93,7 @@ export function episodeReview(episode: Episode, voice: BoundProvider | null, fac
   let seconds = 0;
   const estimates = project.scenes.map((scene, i) => {
     samples[lines[i]!.speaker] ??= scene;
-    seconds += estimateSpeechSeconds(scene.script, scene.voice?.speed);
+    seconds += estimateSpeechSeconds(spokenText(scene), scene.voice?.speed);
     const animation = photoSource(scene, face);
     if (!animation || !voice || voice.adapter.manifest.id !== scene.voice?.providerId ||
         voice.adapter.voice?.lab?.isRevoked?.(scene.voice.voiceId)) return null;
@@ -102,9 +106,9 @@ export function episodeReview(episode: Episode, voice: BoundProvider | null, fac
 export async function episodeProject(store: StudioStore, episode: Episode, signal: AbortSignal) {
   signal.throwIfAborted();
   const {project} = episodeScenes(episode);
-  for (const who of episode.cast) {
-    if (!who.id) continue;
-    const avatar = await store.avatars.get(who.id);
+  for (const id of references(project).avatars) {
+    const who = episode.cast.find(s => s.id === id)!;
+    const avatar = await store.avatars.get(id);
     signal.throwIfAborted();
     if (!avatar || !hasConsent(avatar) || (await store.assets.get(avatar.photoAssetId))?.kind !== 'image')
       throw Error('Choose a new presenter for ' + who.name + '. The portrait is missing or permission was withdrawn.');
