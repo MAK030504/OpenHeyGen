@@ -300,3 +300,43 @@ test('compact capabilities follow the installed nodes, with no upload or submiss
   }), /remove the picture/)
   assert.deepEqual(sent, [])
 })
+
+test('standard Wan can lock an opening frame without adding a guide to the timeline', async () => {
+  const details = await inspectWan(hardware, async (url) => {
+    const name = url.split('/').at(-1)
+    const result = await mockDefinitions(names)(url)
+    if (name === 'CosmosPredict2ImageToVideoLatent')
+      result[name].input.optional = { start_image: ['IMAGE'] }
+    return result
+  })
+  assert.equal(details.supportsFirstFrame, true)
+  const request = { ...input, images: ['data:image/png;base64,iVBORw0KGgo='], referenceMode: 'first-frame' }
+  const graph = composeWan(request, 'photo.png')
+  assert.equal(graph['109'].inputs.reference_image, undefined)
+  assert.equal(graph['109'].class_type, 'WanVaceToVideo')
+  assert.deepEqual(graph['108'].inputs.positive, ['109', 0])
+  assert.deepEqual(graph['108'].inputs.latent_image, ['120', 0])
+  assert.deepEqual(graph['120'], {
+    class_type: 'CosmosPredict2ImageToVideoLatent',
+    inputs: { width: 512, height: 288, length: 49, batch_size: 1, vae: ['114', 0], start_image: ['73', 0] },
+  })
+  assert.deepEqual(composeWan({ ...request, referenceMode: 'guide' }, 'photo.png')['109'].inputs.reference_image, ['73', 0])
+  assert.throws(() => composeWan({ ...request, referenceMode: 'unknown' }, 'photo.png'), /how to use/)
+  assert.throws(() => composeWan(request), /Choose/)
+  const sent = []
+  const run = createWan({
+    inspect: () => ({ ...details, supportsFirstFrame: false }),
+    call: async (url) => sent.push(url),
+  })
+  await assert.rejects(run(request, { status: () => ({ result: hardware }) }), /model changed/)
+  assert.deepEqual(sent, [])
+})
+
+test('progress only reports rendering for jobs present in the running queue', async () => {
+  const app = harness()
+  const { id } = await app.run({})
+  const read = () => app.run({ action: 'status', id })
+  assert.equal((await read()).phase, undefined)
+  app.start()
+  assert.equal((await read()).phase, 'running')
+})
