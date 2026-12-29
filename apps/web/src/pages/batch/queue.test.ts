@@ -59,3 +59,52 @@ test('a missing avatar blocks the batch before any cost or work', async ()=>{
   expect(dialog).not.toHaveBeenCalled();
   expect(generateScene).not.toHaveBeenCalled();
 });
+
+test('a broken first job leaves a later success untouched when retrying just that project',async()=>{
+  const job=await setup();
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const take={ inputHash:'sample',durationSec:1,segments:[],words:[],talkingPhotoProviderId:null,createdAt:1 };
+  vi.mocked(generateScene).mockRejectedValueOnce(Error('Source failed')).mockResolvedValue(take);
+  vi.mocked(renderProject).mockResolvedValue({blob:new Blob(['demo']),mimeType:'video/webm',durationSec:1});
+  await expect(runBatch(job)).rejects.toThrow('Source failed');
+  const [first,second]=job.projects;
+  expect(queue.get()).toEqual([first!.id]);
+  const [saved]=await job.app.store.exports.list();
+  expect(saved?.projectId).toBe(second!.id);
+  await runBatch({...job,projects:undefined,only:first!.id});
+  const results=await job.app.store.exports.list();
+  expect(results).toHaveLength(2);
+  expect(results).toContainEqual(saved);
+  expect(queue.get()).toEqual([]);
+});
+
+test('a generation result never overwrites a fresher script',async()=>{
+  const job=await setup();
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const [first]=job.projects;
+  vi.mocked(generateScene).mockImplementationOnce(async()=>{
+    await job.app.store.projects.put({...first!,title:'Saved during generation'});
+    return {inputHash:'sample',durationSec:1,segments:[],words:[],talkingPhotoProviderId:null,createdAt:1};
+  });
+  await expect(runBatch({...job,projects:[first!]})).rejects.toThrow('another tab');
+  const stored=await job.app.store.projects.get(first!.id);
+  expect(stored?.title).toBe('Saved during generation');
+  expect(stored?.scenes[0]?.take).toBeNull();
+  expect(renderProject).not.toHaveBeenCalled();
+});
+
+test('a row reserved just before shutdown only reuses the exact matching export',async()=>{
+  const job=await setup();
+  const [first,second]=job.projects;
+  const {store}=job.app;
+  for(const p of job.projects)await store.projects.put(p);
+  const raw=(id:string,output:string)=>({id,output,status:'pending'});
+  localStorage.setItem('ov.batch.queue.v1',JSON.stringify([raw(first!.id,'exact'),raw(second!.id,'reserved')]));
+  for(const [id,projectId] of [['exact',first!.id],['different',second!.id]] as const)
+    await store.exports.put({id,projectId,assetId:'v',title:'Already saved',durationSec:1,createdAt:1,mimeType:'video/webm'});
+  const dialog=vi.spyOn(window,'confirm').mockReturnValue(false);
+  await runBatch({...job,projects:undefined});
+  expect(dialog).toHaveBeenCalledTimes(1);
+  expect(queue.get()).toEqual([second!.id]);
+  expect(generateScene).not.toHaveBeenCalled();
+});

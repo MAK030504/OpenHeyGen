@@ -39,7 +39,7 @@ export async function saveFrame(video: HTMLVideoElement | null, title: string, s
 }
 
 /** Freeze timed text with this version, even when burn-in is off. */
-export async function storeVideo(store: StudioStore, project: Project, result: RenderResult): Promise<ExportedVideo> {
+export async function storeVideo(store: StudioStore, project: Project, result: RenderResult, id: string = crypto.randomUUID()): Promise<ExportedVideo> {
   const { blob, mimeType, durationSec } = result;
   const burned = project.captions.enabled && project.captions.burnIn !== false;
   const subtitles = {
@@ -48,7 +48,7 @@ export async function storeVideo(store: StudioStore, project: Project, result: R
   };
   const asset = await store.addAsset({kind:'video',name:fileName(project.title,extension(mimeType)),blob});
   const data = {
-    id: crypto.randomUUID(), projectId: project.id, assetId: asset.id, title: project.title,
+    id, projectId: project.id, assetId: asset.id, title: project.title,
     mimeType, durationSec, createdAt: Date.now(), subtitles,
   };
   try {
