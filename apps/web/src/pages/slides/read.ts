@@ -6,6 +6,9 @@ export interface Slide {
   script: string;
   picture?: Blob;
   page?: boolean;
+  seconds?: number;
+  pictureLeft?: boolean;
+  omissions?: string[];
 }
 export const maximum = 80;
 const count = (n: number) => {
@@ -30,7 +33,7 @@ const paragraphs = (doc: Document) =>
 const relId = (e: Element, key: string) => e.getAttribute('r:' + key) ?? '';
 
 /** Resolve references only within the archive. Never fetch external targets. */
-export async function readPptx(data: Uint8Array, signal: AbortSignal): Promise<Slide[]> {
+export async function readPptx(data: Uint8Array, signal: AbortSignal, progress?: (label: string) => void): Promise<Slide[]> {
   let size = 0;
   const entries = unzipSync(data, {
     filter: (f) => {
@@ -64,13 +67,18 @@ export async function readPptx(data: Uint8Array, signal: AbortSignal): Promise<S
   const slides: Slide[] = [];
   for (const [index, path] of order.entries()) {
     signal.throwIfAborted();
+    progress?.(`Reading slide ${index + 1} of ${order.length}`);
+    // Yield between pages so Cancel works even in decks without pictures.
+    if (index % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+    signal.throwIfAborted();
     if (!path || !entries[path]) throw Error(`Cannot read slide ${index + 1}. Export the presentation to PDF and try again.`);
     const doc = xml(entries[path]),
       links = relations(path);
     const text = paragraphs(doc);
     const notes = [...links.values()].find((p) => p.startsWith('ppt/notesSlides/'));
     const script = notes && entries[notes] ? paragraphs(xml(entries[notes])) || text : text;
-    const media = tags(doc, 'blip')
+    const images = tags(doc, 'blip');
+    const media = images
       .map((e) => links.get(relId(e, 'embed')))
       .find((p) => p && entries[p] && /\.(png|webp|jpe?g)$/i.test(p));
     const picture = media
@@ -81,7 +89,13 @@ export async function readPptx(data: Uint8Array, signal: AbortSignal): Promise<S
         )
       : undefined;
     if (!text && !picture && !script) throw Error(`Slide ${index + 1} has no supported content. Use PDF for diagrams and charts.`);
-    slides.push({ text, script, picture });
+    const omissions = [];
+    if (images.length > (media ? 1 : 0)) omissions.push('additional or unsupported pictures');
+    if (tags(doc, 'chart').length || tags(doc, 'relIds').length) omissions.push('charts or diagrams');
+    if (tags(doc, 'tbl').length) omissions.push('table formatting');
+    if (tags(doc, 'videoFile').length || tags(doc, 'audioFile').length) omissions.push('embedded audio or video');
+    if (tags(doc, 'timing').length || tags(doc, 'transition').length) omissions.push('animations or transitions');
+    slides.push({ text, script, picture, ...(omissions.length ? { omissions } : {}) });
   }
   return slides;
 }
@@ -89,7 +103,8 @@ export async function readPptx(data: Uint8Array, signal: AbortSignal): Promise<S
 export async function readDeck(file: File, signal: AbortSignal, progress: (label: string) => void) {
   if (file.size > 50 * 1024 ** 2) throw Error('Use a file under 50 MB.');
   const data = new Uint8Array(await file.arrayBuffer());
-  if (/\.pptx$/i.test(file.name)) return readPptx(data, signal);
+  signal.throwIfAborted();
+  if (/\.pptx$/i.test(file.name)) return readPptx(data, signal, progress);
   if (!/\.pdf$/i.test(file.name)) throw Error('Choose a PDF or PPTX file.');
   const [pdf, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
   pdf.GlobalWorkerOptions.workerSrc = worker.default;
