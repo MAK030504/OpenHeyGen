@@ -1,4 +1,4 @@
-import type { Project, Scene, Word } from '@openheygen/contracts';
+import type { Project, Scene, SceneTake, Word } from '@openheygen/contracts';
 import type { CaptionStyle } from './api.ts';
 import { estimateSpeechSeconds } from './speech.ts';
 import { joinWords, tokenize } from './text.ts';
@@ -39,9 +39,46 @@ export function sceneDuration(scene: Scene): number {
   return scene.take ? scene.take.durationSec : Math.max(2, estimateSpeechSeconds(scene.script, scene.voice?.speed));
 }
 
+export interface ScriptTrack {
+  words: readonly Word[];
+  source: NonNullable<SceneTake['wordTiming']> | 'saved';
+  duration: number;
+}
+
+export const wordKey = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\p{P}/gu, '') || text;
+const tracks = new WeakMap<Scene, { words: Word[]; source: ScriptTrack['source']; duration: number }>();
+
+/** Scenes are immutable editor snapshots. Resolve once, even when painting many layers per frame. */
+function resolveTrack(scene: Scene) {
+  const cached = tracks.get(scene);
+  if (cached) return cached;
+  const duration = sceneDuration(scene);
+  let words = scene.take?.words.length && !scene.audioAssetId ? scene.take.words : estimateWords(scene.script, duration);
+  let source: ScriptTrack['source'] = 'estimated';
+  if (words === scene.take?.words) {
+    // A service may omit punctuation, split words, expand numbers, or return part of the script.
+    // Captions and the cue picker must show the script, including words respelled for the voice.
+    const tokens = tokenize(scene.script);
+    const matches = tokens.length === words.length && words.every((w, i) =>
+      wordKey(w.text) === wordKey(tokens[i]!.text) && w.start >= (words[i - 1]?.start ?? 0)
+      && w.start < w.end && w.end <= duration + 0.001);
+    if (matches) {
+      source = scene.take.wordTiming ?? 'saved';
+      words = words.map((w, i) => ({ ...w, text: tokens[i]!.text, end: Math.min(duration, w.end) }));
+    } else words = estimateWords(scene.script, duration);
+  }
+  const track = { duration, words, source };
+  tracks.set(scene, track);
+  return track;
+}
+
+export function scriptTrack(scene: Scene): ScriptTrack { return resolveTrack(scene); }
+
 /** Word timing from the start of the scene. A recording's captions follow the script as it is now, not as it was generated. */
 export function sceneWords(scene: Scene): Word[] {
-  return scene.take?.words.length && !scene.audioAssetId ? scene.take.words : estimateWords(scene.script, sceneDuration(scene));
+  // Older projects sometimes carry only the provider transcript.
+  if (!scene.script.trim() && scene.take?.words.length && !scene.audioAssetId) return scene.take.words;
+  return resolveTrack(scene).words;
 }
 
 export interface Cue { words: Word[]; start: number; end: number }

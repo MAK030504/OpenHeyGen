@@ -11,13 +11,15 @@ import { DataNote, SetupNotice, voiceChoice } from '../common/sources.tsx';
 import { useTask } from '../common/use-task.ts';
 import { VoiceDialog } from '../voices/dialog.tsx';
 import { PlayVoice } from '../voices/sample.tsx';
-import { pronunciations } from './apply.ts';
-import { locale, localeKey } from './locale.ts';
+import { pronunciations, speechLocale } from './apply.ts';
+import { locale, localeKey, ruleFor } from './locale.ts';
 import { phonemes, spokenRule } from './pronunciation.ts';
-import { shortRecording } from './recorded-speech.ts';
+import { shortRecording, withRecordings } from './recorded-speech.ts';
 import { TERM_LIMIT, type Entry, type Term } from './terms.ts';
 
 type Kind = 'say' | 'translate';
+const examples = [...LANGUAGES,'en-US','en-GB','fr-CA','es-MX'];
+interface Preview { term:Term; voice:VoiceChoice|null; choose:()=>void }
 interface Props {
   term:Term;
   ref:Ref<HTMLElement>;
@@ -34,16 +36,18 @@ export function Detail({ term, ref, onChange, onDelete }:Props) {
   const [selected,pick] = useState<VoiceChoice|null>(null), [choosing,show] = useState(false);
   const voice = selected && selected.providerId===source?.manifest.id ? selected :
     source?.voice?.defaultVoice ? voiceChoice(source.manifest.id,source.voice.defaultVoice) : null;
+  const preview:Preview = {term,voice,choose:()=>show(true)};
   const list = term[kind], one = kind === 'say' ? 'pronunciation' : 'translation';
   const paused = kind==='translate' && term.keep;
   const put = async (e:Entry) => {
     const next = editing==='new' ? [...list,e] : list.map(x=>x.id===editing ? e : x);
     if (await onChange({...term,[kind]:next})) setEditing(null);
   };
-  const form = (entry?:Entry) => <EntryForm key={entry?.id ?? 'new'} kind={kind} entry={entry} list={list}
+  const form = (entry?:Entry) => <EntryForm key={entry?.id ?? 'new'} kind={kind} entry={entry} list={list} preview={preview} canPlay={!!source}
     back={()=>entry ? inItem(entry.id) : add.current} onSave={put} onCancel={()=>setEditing(null)} />;
   return <section ref={ref} className="gd" aria-label={term.text}>
     <div className="gd-top"><h2>{term.text}</h2><IconButton label={'Delete '+term.text} onClick={onDelete}><Trash2 size={18}/></IconButton></div>
+    {(term.keep || !!term.say.length || !!term.translate.length) && <Result term={term} provider={source?.manifest.id}/>}
     <div className="gd-tabs" role="group" aria-label="Rules of this term">
       {([['say','Pronunciations'],['translate','Translations']] as const).map(([value,label])=>
         <button key={value} type="button" aria-pressed={kind===value} onClick={()=>{setKind(value);setEditing(null);}}>{label}</button>)}
@@ -53,7 +57,8 @@ export function Detail({ term, ref, onChange, onDelete }:Props) {
         setEditing(null);
         void onChange({...term,keep:e.target.checked});
       }}/>Keep the original spelling in every language</label>
-      {paused && <p className="small muted">Translations are paused. Clear the checkbox to add or use translations.</p>}
+      <p className="small muted">{paused ? 'Translations are paused. Clear the checkbox to add or use translations.' :
+        'Leave the language blank for a default translation. Add a language or region to override it.'}</p>
     </> : <>
       <p className="small muted">Choose a voice to hear the pronunciation. Regional rules take priority over general ones.</p>
       <SetupNotice stage="voice" purpose="Listening to a sample"/>
@@ -68,15 +73,13 @@ export function Detail({ term, ref, onChange, onDelete }:Props) {
           keep(()=>add.current);
         }}><Trash2 size={15}/></IconButton>
       </div>
-      <div className="gd-word"><b>{e.text}</b>
-        {kind==='say' && source && <PlayVoice text={spokenRule(e,voice?.providerId)} label={'Hear '+e.text} voice={voice} onChoose={()=>show(true)}/>}
-      </div>
+      <div className="gd-word"><b dir="auto">{e.keep ? 'Keep original spelling' : e.text}</b></div>
       {e.ipa && <span>IPA · {e.ipa}</span>}
       {e.recording && <audio controls preload="none" aria-label={'Recording of '+term.text} src={e.recording}/>}
       {(e.ipa || e.recording) && source?.manifest.id!=='browser-voice' && <p className="small muted">
         Other voices use the written pronunciation. <a href="#/settings?stage=voice">Choose local English</a> to hear this {e.ipa?'IPA spelling':'recording'} in speech.
       </p>}
-      {kind==='say' && source && <Phrase term={term} entry={e} voice={voice} choose={()=>show(true)}/>}
+      {kind==='say' && source && <Samples {...preview} entry={e}/>}
     </article>)}
     {editing==='new' ? form() : <button ref={add} type="button" className="btn btn-block gd-new"
       disabled={paused || list.length>=TERM_LIMIT.entries} onClick={()=>setEditing('new')}><Plus size={16} aria-hidden="true"/>New {one}</button>}
@@ -84,25 +87,66 @@ export function Detail({ term, ref, onChange, onDelete }:Props) {
   </section>;
 }
 
-function Phrase({term,entry,voice,choose}:{term:Term;entry:Entry;voice:VoiceChoice|null;choose:()=>void}) {
+function Result({term,provider}:{term:Term;provider?:string}) {
+  const [name,setName]=useState(term.say[0]?.language || term.translate[0]?.language || '');
+  const id=useId();
+  const language=locale(name);
+  const translation=ruleFor(term.translate,language);
+  const written=term.keep || translation?.keep ? term.text : translation?.text;
+  const sound=ruleFor(term.say,speechLocale(language,provider));
+  const reading = provider==='browser-voice' && sound?.recording ? 'Your recording' :
+    provider==='browser-voice' && sound?.ipa ? sound.ipa : sound?.text;
+  const choices = new Set([...term.say,...term.translate].map(e=>e.language).filter(Boolean).concat(examples));
+  return <div className="gd-result">
+    <label className="field"><span>Check the rules for a language</span>
+      <input className="input" list={id} value={name} placeholder="All languages" maxLength={TERM_LIMIT.language}
+        onChange={event=>setName(event.target.value)}/>
+      <datalist id={id}>{[...choices].map(l=><option key={l} value={l}/>)}</datalist>
+    </label>
+    {language===undefined ? <small>Enter a language or region, such as French or fr-CA.</small> :
+      <dl aria-live="polite">
+        <div><dt>Written in translation</dt><dd dir="auto">{written || 'Translator decides'}</dd></div>
+        <div><dt>Spoken by the voice</dt><dd dir="auto">{reading || 'Voice decides'}</dd></div>
+      </dl>}
+  </div>;
+}
+
+function Samples({term,entry,voice,choose}:Preview & {entry:Entry}) {
   const [text,setText] = useState('This is how we say “'+term.text+'”.');
-  const spoken = pronunciations([{...term,say:[entry]}],entry.language,voice?.providerId)(text);
-  return <div className="gd-phrase"><span>Hear it in a phrase</span><div>
-    <input className="input" aria-label="Phrase to hear" maxLength={300} value={text} onChange={e=>setText(e.target.value)}/>
-    <PlayVoice label="Play phrase" text={spoken} voice={voice} onChoose={choose}/>
-    <button type="button" className="gd-voice" onClick={choose}>{voice?.name ?? 'Choose voice'}<ChevronDown size={14}/></button>
-    <a href="#/glossary" className="gd-about" aria-label="Where the glossary is used"><Info size={16}/></a>
-  </div></div>;
+  const language=locale(entry.language);
+  if (language && voice?.providerId==='browser-voice' && !/^en(?:-|$)/.test(language))
+    return <p className="small muted">The local voice speaks English. <a href="#/settings?stage=voice">Choose a voice source</a> for {entry.language} to hear the written pronunciation.</p>;
+  let matched=false;
+  const spoken = pronunciations([{...term,say:[entry]}],entry.language,voice?.providerId,()=>{matched=true;})(text);
+  const localSample = entry.recording ? (words:string,signal:AbortSignal,speak:(part:string)=>Promise<Blob>)=>
+    withRecordings(words,signal,speak,entry) : undefined;
+  const options={voice,language,localSample,onChoose:choose};
+  return <div className="gd-phrase">
+    <div className="gd-word">
+      <PlayVoice {...options} text={spokenRule(entry,voice?.providerId)} label={'Hear '+entry.text}/>
+      <span>Hear the word</span>
+      <button type="button" className="gd-voice" onClick={choose}>{voice?.name ?? 'Choose voice'}<ChevronDown size={14}/></button>
+      <a href="#/settings?stage=voice" className="gd-about" aria-label="Choose a different voice source" title="Choose a different voice source"><Info size={16}/></a>
+    </div>
+    <span>Hear it in a phrase</span><div>
+      <input className="input" aria-label="Phrase to hear" dir="auto" maxLength={300} value={text} onChange={e=>setText(e.target.value)}/>
+      <PlayVoice {...options} label="Play phrase" text={matched ? spoken : ''}/>
+    </div>
+    {!matched && <small>Include “{term.text}” in the phrase to hear this rule.</small>}
+  </div>;
 }
 
 interface FormProps {
   kind:Kind; entry?:Entry; list:Entry[]; back:()=>HTMLElement|null;
+  preview:Preview; canPlay:boolean;
   onSave:(entry:Entry)=>Promise<void>; onCancel:()=>void;
 }
-function EntryForm({kind,entry,list,back,onSave,onCancel}:FormProps) {
+function EntryForm({kind,entry,list,back,onSave,onCancel,preview,canPlay}:FormProps) {
   useFocusBack(back);
   const [text,setText] = useState(entry?.text ?? '');
   const [language,setLanguage] = useState(entry?.language ?? '');
+  const [keep,setKeep] = useState(!!entry?.keep);
+  const [draftId,renew] = useState(()=>crypto.randomUUID());
   const [method,select] = useState(entry?.ipa?'ipa':entry?.recording?'clip':'text');
   const [ipa,spell] = useState(entry?.ipa ?? '');
   const [clip,setClip] = useState(entry?.recording);
@@ -112,14 +156,20 @@ function EntryForm({kind,entry,list,back,onSave,onCancel}:FormProps) {
   const id = useId();
   const key = locale(language);
   const duplicate = list.find(r=>r.id!==entry?.id && localeKey(r.language)===key);
-  const safeText = line(text,TERM_LIMIT.entry);
+  const safeText = keep ? preview.term.text : line(text,TERM_LIMIT.entry) || (method!=='text' ? preview.term.text : '');
   const problem = key===undefined ? 'Choose a language or enter a code such as en-GB.' :
-    kind==='translate' && !key ? 'Choose a target language.' :
+    keep && !key ? 'Choose a language or region, or use the checkbox above for every language.' :
     duplicate ? 'There is already a rule for this language. Edit that rule instead.' :
     method==='ipa' && ipa && !phonemes(ipa) ? 'Check the English IPA spelling or use a written pronunciation.' : '';
   const recording = method==='clip' ? clip : undefined;
   const busy = capture.busy || task.busy;
   const ready = !busy && !problem && safeText && (method!=='ipa' || !!phonemes(ipa)) && (method!=='clip' || !!clip && permitted);
+  // Changing a clip gives it a fresh token so saved takes and cached samples are updated.
+  const draft:Entry = {
+    id:entry && entry.recording===recording ? entry.id : draftId,
+    language:key?language.trim():'',text:safeText,...keep && {keep},
+    ...method==='ipa' && {ipa:ipa.trim()},...recording && {recording},
+  };
   useEffect(()=>{
     if (!capture.active) return;
     const timeout = setTimeout(capture.finish,3900);
@@ -129,6 +179,7 @@ function EntryForm({kind,entry,list,back,onSave,onCancel}:FormProps) {
     const data = await shortRecording(file);
     signal.throwIfAborted();
     setClip(data);
+    renew(crypto.randomUUID());
     authorize(false);
   });
   const record = async () => {
@@ -138,22 +189,21 @@ function EntryForm({kind,entry,list,back,onSave,onCancel}:FormProps) {
   return <form className="gd-entry" onSubmit={event=>{
     event.preventDefault();
     if (!ready) return;
-    // A new clip needs its own token so saved takes using the old recording become stale.
-    const id = entry && entry.recording===recording ? entry.id : crypto.randomUUID();
-    void onSave({id,language:key?language.trim():'',text:safeText,
-      ...method==='ipa' && {ipa:ipa.trim()},...recording && {recording}});
+    void onSave(draft);
   }}>
     <div className="gd-form">
       <label className="field"><span>Language or region</span>
         <input list={id} className="input" maxLength={TERM_LIMIT.language} value={language}
-          placeholder={kind==='say'?'All languages':'For example, French'} onChange={e=>setLanguage(e.target.value)}/>
-        <datalist id={id}>{[...LANGUAGES,'en-US','en-GB','fr-CA','es-MX'].map(l=><option key={l} value={l}/>)}</datalist>
+          placeholder="All languages" onChange={e=>setLanguage(e.target.value)}/>
+        <datalist id={id}>{examples.map(l=><option key={l} value={l}/>)}</datalist>
       </label>
       <label className="field"><span>{kind==='say'?'Write it the way it sounds':'Translation'}</span>
-        <input className="input" dir="auto" autoFocus maxLength={TERM_LIMIT.entry} value={text}
+        <input className="input" dir="auto" autoFocus disabled={keep} maxLength={TERM_LIMIT.entry} value={keep ? preview.term.text : text}
           placeholder={kind==='say'?'For example, kohv':'For example, Anse'} onChange={e=>setText(e.target.value)}/>
       </label>
     </div>
+    {kind==='translate' && <label className="pg-check"><input type="checkbox" checked={keep}
+      onChange={e=>setKeep(e.target.checked)}/>Keep the original spelling for this language or region</label>}
     {kind==='say' && <label className="field"><span>Pronunciation for the local English voice</span>
       <select className="input" disabled={busy} value={method} onChange={e=>select(e.target.value)}>
         <option value="text">Use the spelling above</option>
@@ -161,7 +211,7 @@ function EntryForm({kind,entry,list,back,onSave,onCancel}:FormProps) {
         <option value="ipa">Advanced · English IPA</option>
       </select>
     </label>}
-    {method!=='text' && <p className="small muted">Keep a written pronunciation above for other voices. Only that spelling goes to an outside voice service.</p>}
+    {method!=='text' && <p className="small muted">Other voices use the written pronunciation above, or the term itself if left blank. Only that spelling goes to an outside voice service.</p>}
     {method==='ipa' && <label className="field"><span>English IPA</span>
       <input className="input" value={ipa} onChange={e=>spell(e.target.value)} maxLength={80} placeholder="/koʊv/"/>
     </label>}
@@ -189,6 +239,7 @@ function EntryForm({kind,entry,list,back,onSave,onCancel}:FormProps) {
       </>}
     </>}
     {problem && <Notice tone="warn">{problem}</Notice>}
+    {kind==='say' && ready && canPlay && <Samples {...preview} entry={draft}/>}
     <div className="pg-row"><Button type="submit" variant="primary" disabled={!ready}>Save</Button><Button variant="quiet" onClick={onCancel}>Cancel</Button></div>
   </form>;
 }
