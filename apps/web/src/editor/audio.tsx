@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { ConsentFields, consentFrom, NO_CONSENT } from '../pages/avatars/consent.tsx';
 import { messageOf, useTask } from '../pages/common/use-task.ts';
 import { useApp, useCollection } from '../services.tsx';
+import { useCapture } from './capture.ts';
 import { useEditor } from './context.tsx';
 import { clock } from './geometry.ts';
 import { playSound, stopSound, usePlaying } from './sound.ts';
@@ -79,51 +80,40 @@ export function RecordingPill({ scene }: { scene: Scene }) {
   </span>;
 }
 
-type Phase = { kind: 'idle' } | { kind: 'recording'; since: number } | { kind: 'done'; blob: Blob; seconds: number };
-function micError(e: unknown): string {
-  const name = e instanceof DOMException ? e.name : '';
-  if (name === 'NotAllowedError') return 'The microphone is blocked. Allow it in your browser settings for this site, then try again.';
-  if (name === 'NotFoundError') return 'No microphone was found. Connect one, then try again.';
-  if (name === 'NotReadableError') return 'Another app is using the microphone. Close it, then try again.';
-  return messageOf(e);
-}
 export function Recorder({ script, onUse, local = false }: { local?:boolean; script: string; onUse: (blob: Blob) => Promise<void> }) {
-  const [phase, setPhase] = useState<Phase>({ kind: 'idle' }); const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [now, setNow] = useState(0);
-  const recorder = useRef<MediaRecorder | null>(null); const open = useRef(true); const playing = usePlaying('recorder');
-  const release = () => { recorder.current?.stream.getTracks().forEach((t) => t.stop()); recorder.current = null; };
-  useEffect(() => { open.current = true; return () => { open.current = false; release(); stopSound(); }; }, []);
-  useEffect(() => { if (phase.kind !== 'recording') return; const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, [phase.kind]);
-
+  const capture = useCapture('microphone');
+  const [take, review] = useState<{blob:Blob;seconds:number}>();
+  const [error,setError] = useState<string>();
+  const [busy,setBusy] = useState(false);
+  const playing = usePlaying('recorder');
+  useEffect(()=>()=>stopSound(),[]);
   const start = async () => {
-    setError(null); stopSound(); setBusy(true);
+    setError(undefined);
+    stopSound();
+    const made = await capture.record();
+    if(!made) return;
+    setBusy(true);
     try {
-      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('This browser cannot record audio. Upload a file instead.');
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!open.current) { stream.getTracks().forEach((t) => t.stop()); return; }
-      let r:MediaRecorder;
-      try { r = recorder.current = new MediaRecorder(stream); }
-      catch(e){ stream.getTracks().forEach(t=>t.stop()); throw e; } const parts: Blob[] = [];
-      r.ondataavailable = (e) => parts.push(e.data);
-      r.onstop = async () => {
-        release(); if (!open.current) return;
-        // WAV is read by every AI source and has a known length. Browser recordings have neither.
-        try { const audio = await decodeAudio(new Blob(parts, { type: r.mimeType })); setPhase({ kind: 'done', blob: encodeWav(audio), seconds: audio.durationSec }); }
-        catch { setPhase({ kind: 'idle' }); setError('The recording was empty or could not be read. Check your microphone, then record again.'); }
-      };
-      r.start(); const since = Date.now(); setNow(since); setPhase({ kind: 'recording', since });
-    } catch (e) { release(); setError(micError(e)); } finally { setBusy(false); }
+      const audio = await decodeAudio(made.blob);
+      review({blob:encodeWav(audio),seconds:audio.durationSec});
+    } catch { setError('The recording was empty or could not be read. Check your microphone, then record again.'); }
+    finally { setBusy(false); }
   };
   return <>
     {script.trim() ? <blockquote className="ed-read">{script}</blockquote> : local ? null : <p className="muted">Tip: write your script first, so you can read it here while you record.</p>}
-    {error ? <Notice tone="danger">{error}</Notice> : null}
-    <p className="ed-clock" role="timer">{clock(phase.kind === 'recording' ? (now - phase.since) / 1000 : phase.kind === 'done' ? phase.seconds : 0)}</p>
+    {error || capture.error ? <Notice tone="danger">{capture.error ?? error}</Notice> : null}
+    <p className="ed-clock" role="timer">{clock(capture.active ? capture.seconds : take?.seconds ?? 0)}</p>
     <div className="ed-row">
-      {phase.kind === 'recording' ? <Button variant="primary" onClick={() => recorder.current?.stop()}><Square size={15} />Stop</Button>
-        : <Button variant={phase.kind === 'idle' ? 'primary' : 'default'} disabled={busy} onClick={() => void start()}><Mic size={15} />{phase.kind === 'done' ? 'Record again' : 'Start recording'}</Button>}
-      {phase.kind === 'done' ? <>
-        <IconButton outlined label={playing ? 'Stop' : 'Play the recording'} onClick={() => (playing ? stopSound() : void playSound('recorder', phase.blob).catch((e: unknown) => setError(messageOf(e))))}>{playing ? <Pause size={16} /> : <Play size={16} />}</IconButton>
-        <Button variant="primary" disabled={busy} onClick={() => { setBusy(true); onUse(phase.blob).catch((e: unknown) => { setError(messageOf(e)); setBusy(false); }); }}>Use recording</Button>
-      </> : null}
+      {capture.busy ? <>
+        {capture.active && <Button variant="primary" onClick={capture.finish}><Square size={15}/>Stop</Button>}
+        <Button onClick={capture.discard}>{capture.active?'Cancel recording':'Cancel request'}</Button>
+      </> : <>
+        <Button variant={take?'default':'primary'} disabled={busy} onClick={()=>void start()}><Mic size={15}/>{take?'Record again':'Start recording'}</Button>
+        {take && <>
+          <IconButton outlined label={playing ? 'Stop' : 'Play the recording'} onClick={() => (playing ? stopSound() : void playSound('recorder', take.blob).catch((e: unknown) => setError(messageOf(e))))}>{playing ? <Pause size={16} /> : <Play size={16} />}</IconButton>
+          <Button variant="primary" disabled={busy} onClick={() => { setBusy(true);stopSound();onUse(take.blob).catch((e: unknown) => { setError(messageOf(e)); setBusy(false); }); }}>Use recording</Button>
+        </>}
+      </>}
     </div>
     {local ? <p className="small muted">The recording stays in this browser. Keep it under ten minutes.</p> : <p className="small muted">The recording stays in this browser until you generate. It is then sent to the AI source that animates the photo, if you chose one.</p>}
   </>;

@@ -77,3 +77,23 @@ PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/editor-media.b
 ```
 
 The browser can also recover the last timestamp of an unindexed WebM before trimming. If a browser cannot determine a source duration, the inspector asks for a file with timing information. Playback and sound depend on the browser's supported codecs.
+
+## Screen recorder and microphone
+
+The [public screen recording guide](https://help.heygen.com/en/articles/14251628-how-to-use-screen-recorder-in-ai-studio) shows a floating timer, stop and pause. The local inspector used to insert a recording immediately. It now offers a review step. We compared the guide alongside wide and narrow browser screenshots. Desktop uses a floating strip on the left. On a phone-sized viewport the controls sit along the bottom and the preview height leaves room for Add and Discard.
+
+| Screen | 1440 × 860 | 390 × 860 |
+| --- | --- | --- |
+| Active | [Desktop](screens/studio-record-active-1440.jpg) | [Phone](screens/studio-record-active-390.jpg) |
+| Review | [Desktop](screens/studio-record-review-1440.jpg) | [Phone](screens/studio-record-review-390.jpg) |
+
+* Choose **Screen Recorder**. Enable the microphone if wanted, then choose **Record screen**. Pause, resume or stop to review. Discard creates no media. Add stores the video and its poster. The optional microphone goes into one audio track in that clip. It does not replace the scene narration. Mute either source separately in the editor.
+* Keep Studio visible while capturing. Hiding the browser tab, switching away from Tools in the phone layout, leaving the recorder or cancelling a pending request stops capture. If the browser reports a sharing denial, choose another source or upload a video.
+* **Record your voice** records narration separately. Play a take before using it. Cancelling a retake keeps the previous take available.
+* Chrome ran real media capture, recording, decoding and playback using a dedicated test tab and a virtual microphone. The tests separately exercise simulated denial, a late permission callback and a hidden tab. No personal desktop, microphone or account was used. A narrow viewport does not establish mobile OS support for screen capture.
+
+```sh
+npm run test -- apps/web/src/test/flow.test.tsx apps/web/src/editor/state.test.mts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/recording.browser.mjs --workers=1
+```
