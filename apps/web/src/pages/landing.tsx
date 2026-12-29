@@ -10,13 +10,14 @@ import { useApp, useCollection } from '../services.tsx';
 import { ImportScript } from '../shell/import-script.tsx';
 import { applyStyle, inspectClip, type Reference } from './agent/style.ts';
 import { handBrief } from './agent/brief.ts';
-import { openNew } from './common/projects.ts';
+import { SHOWCASE, exampleRows, openStoryboard } from './landing/showcase.ts';
 import { useAttachments, openWithFiles } from './common/attachments.tsx';
 import { useTabDraft } from './common/tab-draft.ts';
 import { parseScript } from './common/script-text.ts';
 import { readLink } from './agent/reference.ts';
 import { hasConsent } from '@openheygen/studio-core';
 import { messageOf, useTask } from './common/use-task.ts';
+import { openNew } from './common/projects.ts';
 import { templates } from './templates-data.ts';
 import { projectFromTemplate } from './templates/build.ts';
 import './landing.css';
@@ -31,57 +32,6 @@ type MegaId = 'platform' | 'use-cases' | 'developers' | 'resources';
 const keep = (title: string) => title.split(/(\S+-\S+)/).map((part, i) => (i % 2 ? <span key={i} className="hg-keep">{part}</span> : part));
 const blankBrief = { text:'', avatarId:'', aspect:'' as Aspect|'', seconds:30, localOnly:false };
 const LENGTHS = [[15, '15s'], [30, '30s'], [60, '1m'], [120, '2m']] as const;
-
-const SHOWCASE = [
-  {
-    id: 'presenter-loft',
-    image: './showcase/hero-studio.jpg',
-    aspect: '16:9' as Aspect,
-    category: 'Presenter',
-    label: 'Studio keynote',
-    prompt: 'Founder keynote: welcome viewers to our open-source presenter video studio in 30 seconds.',
-    templateId: 'quick-update',
-  },
-  {
-    id: 'commercial-ad',
-    image: './showcase/hero-commercial.jpg',
-    aspect: '16:9' as Aspect,
-    category: 'Marketing',
-    label: 'Cinematic product ad',
-    prompt: 'Cinematic ad: introduce a new espresso machine in a sunlit kitchen.',
-    templateId: 'product-tour',
-  },
-  {
-    id: 'ocean-doc',
-    image: './showcase/hero-ocean.jpg',
-    aspect: '16:9' as Aspect,
-    category: 'Storytelling',
-    label: 'Visual explainer',
-    prompt: 'Short explainer: narrate a deep-sea exploration story with word-highlighted subtitles.',
-    templateId: 'short-lesson',
-  },
-  {
-    id: 'avatar-office',
-    image: './showcase/avatar-presenter.jpg',
-    aspect: '16:9' as Aspect,
-    category: 'Photo Avatar',
-    label: 'Team onboarding',
-    prompt: 'Welcome aboard: greet a new teammate and walk through their first week in 45 seconds.',
-    templateId: 'welcome-aboard',
-  },
-  {
-    id: 'cinema-models',
-    image: './showcase/model-cinema.jpg',
-    aspect: '16:9' as Aspect,
-    category: 'Reporting',
-    label: 'Quarterly recap',
-    prompt: 'Quarterly recap: highlight key milestones with bold title cards.',
-    templateId: 'results-recap',
-  },
-  {id:'quick-tip',image:'./showcase/hero-ocean.jpg',aspect:'9:16' as Aspect,category:'Social',label:'One quick tip',prompt:'Write a vertical video about reducing plastic waste on a beach trip.',templateId:'vertical-tip'},
-  {id:'event',image:'./showcase/hero-studio.jpg',aspect:'1:1' as Aspect,category:'Events',label:'Square invitation',prompt:'Create a square invitation for an open studio evening.',templateId:'event-invite'},
-  {id:'three-reasons',image:'./showcase/hero-commercial.jpg',aspect:'9:16' as Aspect,category:'Product',label:'Three reasons',prompt:'List three reasons to make espresso at home in a short vertical video.',templateId:'three-reasons'},
-] as const;
 
 const WORKFLOWS = [
   {
@@ -161,7 +111,7 @@ export default function Landing({screen}:{screen?:Screen}) {
   const submit = () => {
     if (files.busy) return;
     if (imagesOnly) { void direct(); return; }
-    handBrief({text:prompt.trim() || (files.attached?'':activeSlide.prompt), aspect:aspect || reference?.aspect || (!prompt.trim()&&!files.attached?activeSlide.aspect:undefined), reference, seconds:reference?.seconds??seconds, avatarId:avatarId || null, files:files.files, localOnly});
+    handBrief({showcase: !prompt.trim() && !files.attached && (localOnly || !writer) ? activeSlide.id : undefined, text:prompt.trim() || (files.attached?'':activeSlide.prompt), aspect:aspect || reference?.aspect || (!prompt.trim()&&!files.attached?activeSlide.aspect:undefined), reference, seconds:reference?.seconds??seconds, avatarId:avatarId || null, files:files.files, localOnly});
   };
   const [importing, setImporting] = useState(false);
   const [slide, setSlide] = useState(1);
@@ -192,13 +142,28 @@ export default function Landing({screen}:{screen?:Screen}) {
   const activeSlide = SHOWCASE[slide]!;
   const activeWay = WORKFLOWS[way]!;
 
-  const openShowcaseTemplate = (templateId: string) => {
-    const found = templates.find((t) => t.id === templateId) ?? templates[0]!;
-    const selected=avatars.find(a=>a.id===avatarId);
-    if (avatarId&&!selected){toast('Choose a presenter with current permission first.');return;}
-    const project=projectFromTemplate(found,selected?.id??null);
-    if(reference)applyStyle(project,{clip:reference},false);
+  const openTemplate = (templateId: string) => {
+    const found = templates.find(t => t.id === templateId);
+    if (!found) { toast('That template is unavailable. Choose another one.'); return; }
+    const selected = avatars.find(a => a.id === avatarId);
+    if (avatarId && !selected) { toast('Choose a presenter with current permission first.'); return; }
+    const project = projectFromTemplate(found, selected?.id ?? null);
+    if (reference) applyStyle(project, {clip: reference}, false);
     openNew(store, project).catch((e: unknown) => toast(messageOf(e)));
+  };
+
+  const openShowcaseTemplate = () => {
+    if (files.busy) return;
+    void request.run(async ({signal}) => {
+      const selected = avatarId ? await store.avatars.get(avatarId) : null;
+      if (avatarId && (!selected || !hasConsent(selected))) throw Error('Choose a presenter with current permission first.');
+      await openStoryboard(store, {
+        title: activeSlide.label, aspect: aspect || reference?.aspect || activeSlide.aspect,
+        avatarId: selected?.id ?? null, voice: selected?.voice,
+      }, exampleRows(activeSlide), [], signal, project => {
+        if (reference) applyStyle(project, {clip: reference}, false);
+      });
+    });
   };
 
   const scrollToSection = (id: string) => {
@@ -301,17 +266,17 @@ export default function Landing({screen}:{screen?:Screen}) {
               <div className="hg-mega-col">
                 <div className="hg-mega-head">Marketing &amp; Growth</div>
                 <div className="hg-mega-list">
-                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openShowcaseTemplate('product-tour'); }}><b>Product Tours</b><small>Walk through launches with title cards</small></button>
-                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openShowcaseTemplate('vertical-tip'); }}><b>Social Shorts (9:16)</b><small>Tall videos with captions</small></button>
-                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openShowcaseTemplate('event-invite'); }}><b>Event Invites</b><small>Square announcements ready to share</small></button>
+                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openTemplate('product-tour'); }}><b>Product Tours</b><small>Walk through launches with title cards</small></button>
+                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openTemplate('vertical-tip'); }}><b>Social Shorts (9:16)</b><small>Tall videos with captions</small></button>
+                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openTemplate('event-invite'); }}><b>Event Invites</b><small>Square announcements ready to share</small></button>
                 </div>
               </div>
               <div className="hg-mega-col">
                 <div className="hg-mega-head">Teams &amp; Training</div>
                 <div className="hg-mega-list">
-                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openShowcaseTemplate('welcome-aboard'); }}><b>Employee Onboarding</b><small>Greet new people and explain their first days</small></button>
-                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openShowcaseTemplate('short-lesson'); }}><b>Micro-Learning</b><small>Structured step-by-step explainer lessons</small></button>
-                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openShowcaseTemplate('quick-update'); }}><b>Weekly Updates</b><small>Fast status recaps without studio gear</small></button>
+                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openTemplate('welcome-aboard'); }}><b>Employee Onboarding</b><small>Greet new people and explain their first days</small></button>
+                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openTemplate('short-lesson'); }}><b>Micro-Learning</b><small>Structured step-by-step explainer lessons</small></button>
+                  <button type="button" className="hg-mega-item" onClick={() => { setMega(null); openTemplate('quick-update'); }}><b>Weekly Updates</b><small>Fast status recaps without studio gear</small></button>
                 </div>
               </div>
               <div className="hg-mega-col">
@@ -475,7 +440,7 @@ export default function Landing({screen}:{screen?:Screen}) {
             <div className="hg-slide-foot">
               <span className="hg-slide-meta"><i aria-hidden="true" /><span>{activeSlide.category} · {activeSlide.label}</span></span>
               <div className="hg-slide-right">
-                <button type="button" className="hg-slide-cta" style={{ border: 0 }} onClick={() => openShowcaseTemplate(activeSlide.templateId)}>
+                <button type="button" className="hg-slide-cta" style={{ border: 0 }} disabled={files.busy} onClick={openShowcaseTemplate}>
                   Use in Studio <ArrowRight size={13} />
                 </button>
                 <button type="button" className="hg-glass-ico" aria-label={paused ? 'Play showcase motion' : 'Pause showcase motion'} onClick={() => setPaused((p) => !p)}>
@@ -503,7 +468,7 @@ export default function Landing({screen}:{screen?:Screen}) {
             {paused ? <Play size={15} /> : <Pause size={15} />}
           </button>
         </div>
-        <button type="button" className="hg-carousel-note" onClick={()=>openShowcaseTemplate(activeSlide.templateId)}>Use this example template in Studio <ArrowRight size={14}/></button>
+        <button type="button" className="hg-carousel-note" disabled={files.busy} onClick={openShowcaseTemplate}>Use this example template in Studio <ArrowRight size={14}/></button>
       </div>
     </div>
 

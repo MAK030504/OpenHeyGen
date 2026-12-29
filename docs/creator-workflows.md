@@ -22,6 +22,12 @@ Choose **Open in Studio** below the prompt to use your own words directly. A bla
 
 **Match a reference video** in the attachment menu reads six frames from the opening of a local clip up to 250 MB. The composer displays the sampled color, size ratio, target duration and motion choice. A manual shape takes priority. Video Agent receives the style and duration. **Open in Studio** applies the color to scenes without picture backgrounds and adds a zoom effect when motion is detected. The reference video itself remains on your device. This is a style estimate, not a reconstruction of the clip.
 
+### Edit a homepage example
+
+Select one of the eight examples using the dots, arrows or a swipe. **Use this example template in Studio** opens three scenes with editable title layers and narration. The selected frame shape and presenter carry over. If neither is set, the example supplies its own shape and leaves the presenter free to choose. The browser saves a single copy of the featured image as the shared scene background. The sample uses a still image. Add a permitted presenter and a voice or recordings before generating a video.
+
+For a storyboard review, leave the prompt empty and choose **Plan my video** without a connected writer, or select **My words** first. The example opens with editable scene titles, scripts and pictures. Move a scene, remove a picture, or edit the words, then select **Open in the studio**. The tab remembers edits and the bundled picture references through reloads. Attachments still need to be reselected after a reload. Entering your own text or attaching files uses the normal composer instead. A configured writer in **Auto** mode receives the example brief only after approval.
+
 ## Bring a storyboard from a chat
 
 Open **MCP** in the main navigation. Choose a client, enter a brief and frame shape, then select **Copy prompt**. Paste it into your chosen chat and return its JSON using **Import JSON** or the text area. **Load example** supplies a three-scene ocean story for an offline trial.
@@ -109,10 +115,12 @@ Return to the same dialog and select **Import Colab result**. Review the preview
 
 ## Verification on 29 December 2026
 
-All 519 automated checks passed, including 453 web, core and storyboard tests, 30 avatar runner tests, 19 image runtime tests and 17 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
+All 530 automated checks passed, including 462 web, core and storyboard tests, 30 avatar runner tests, 19 image runtime tests and 19 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
 
 | Flow | Desktop 1440 × 860 | Phone 390 × 860 |
 | --- | --- | --- |
+| Open the espresso example directly in Studio. Choose Canvas on mobile to inspect the image and editable title. | [Studio](screens/creator/featured-studio-1440.jpg) | [Studio](screens/creator/featured-studio-390.jpg) |
+| Review the ocean example in Agent before opening Studio | [Agent](screens/creator/featured-agent-1440.jpg) | [Agent](screens/creator/featured-agent-390.jpg) |
 | Choose an illustrated presenter and inspect the recording and animation controls | [Talking Avatar](screens/preview/tool-talking-avatar-1440.jpg) | [Talking Avatar](screens/preview/tool-talking-avatar-390.jpg) |
 | Download and run the MCP server, import its JSON result, inspect the second scene and open an editable vertical project | [Storyboard](screens/creator/storyboard-1440.png) | [Storyboard](screens/creator/storyboard-390.png) |
 | Load a simulated HTTPS text response, select a public avatar, attach Markdown and an image and open the generated storyboard in Studio | [Attachments](screens/creator/oh-tools-attachments-1440.png) | [Attachments](screens/creator/oh-tools-attachments-390.png) |

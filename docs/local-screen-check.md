@@ -12,7 +12,7 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-519 checks passed across 453 web, MCP and core tests, 30 avatar runner tests, 19 image runtime tests and 17 Playwright tests in Chrome. Chrome decoded frames from a direct Talking Avatar export and a Studio export after reload to verify mouth movement during sound and closure in silence. Chrome also exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
+530 checks passed across 462 web, MCP and core tests, 30 avatar runner tests, 19 image runtime tests and 19 Playwright tests in Chrome. Chrome opened the featured examples through both Video Agent and Studio at desktop and phone widths, and tested Agent edits across a reload. Chrome decoded frames from a direct Talking Avatar export and a Studio export after reload to verify mouth movement during sound and closure in silence. Chrome also exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
 
 ### Hardware recommendation
 

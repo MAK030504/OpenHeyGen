@@ -153,3 +153,37 @@ test('translation review protects a source that changed in another tab', async (
   await expect(page.getByText(/The original project changed/)).toBeVisible();
   await expect(field).toHaveValue('Mira las nubes.');
 });
+
+test('the active homepage example opens a real illustrated Studio project with editable narration', async ({ page }) => {
+  await page.goto('./');
+  await button(page, 'Use this example template in Studio').click();
+  await expect(page).toHaveURL(/#\/studio\//);
+  const words = page.locator('textarea.ed-text');
+  await expect(words).toHaveCount(3);
+  await expect(words.first()).toHaveValue(/first espresso/);
+  await expect(words.nth(1)).toHaveValue(/espresso machine/);
+  await expect(page.getByRole('button', { name: 'Text: A quieter morning', exact: true })).toBeAttached();
+  await words.nth(1).fill('A fresh cup, ready before sunrise.');
+  await button(page, /Save now/).click();
+  await page.reload();
+  await expect(words.nth(1)).toHaveValue('A fresh cup, ready before sunrise.');
+});
+
+test('mobile Agent preserves example pictures, edited titles and scene order after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await button(page, 'Visual explainer').click();
+  await button(page, 'Plan my video').click();
+  await button(page, 'Generate video').click();
+  await expect(page.getByLabel('Script of scene 1')).toHaveValue(/submersible/);
+  await page.getByLabel('Scene title', {exact:true}).first().fill('Our midnight dive');
+  await button(page, 'Move scene 1 down').click();
+  await expect(page.getByLabel('Scene title', {exact:true}).nth(1)).toHaveValue('Our midnight dive');
+  await page.reload();
+  await expect(page.getByLabel('Scene title', {exact:true}).nth(1)).toHaveValue('Our midnight dive');
+  await expect(page.getByRole('img', {name:'Example background'})).toHaveCount(3);
+  await button(page, 'Open in the studio').click();
+  await expect(page.locator('.ed-text').nth(1)).toHaveValue(/submersible/);
+  await expect(page.locator('.ed-text').first()).toHaveValue(/blue lights/);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

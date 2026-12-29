@@ -63,7 +63,11 @@ test('a repeated word keeps its layer after a script edit, reload and local expo
   const start = page.locator('#ed-time-from');
   await expect(start).toHaveAttribute('aria-valuenow', '6');
   await start.press('Enter');
-  await page.getByLabel('Script for scene 1', { exact: true }).fill('Start early. Pack a compass. ' + script);
+  const editor = page.getByLabel('Script for scene 1', { exact: true });
+  // Switching from a timing handle to text places the caret on the next animation frame.
+  await expect(editor).toBeFocused();
+  await editor.fill('Start early. Pack a compass. ' + script);
+  await expect(editor).toHaveValue('Start early. Pack a compass. ' + script);
   await button(page, 'Select marker.png').click();
   await expect(start).toHaveAttribute('aria-valuenow', '11');
   await button(page, /Save now/).click();
