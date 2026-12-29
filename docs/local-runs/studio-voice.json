@@ -1,0 +1,17 @@
+{
+  "text": "A green apple grows on a branch. Our basket is almost full.",
+  "model": "Kokoro-82M",
+  "licence": "Apache-2.0",
+  "voice": "af_heart",
+  "seconds": 11.34,
+  "length": 4.96,
+  "stopped": true,
+  "loaded": [
+    "/__models/kokoro/cmudict.dict",
+    "/__models/kokoro/onnx/model_quantized.onnx",
+    "/__models/kokoro/voices/af_heart.bin"
+  ],
+  "started": "2026-12-29T02:47:20.753Z",
+  "browser": "159.0.8154.113",
+  "route": "#/studio/:id"
+}

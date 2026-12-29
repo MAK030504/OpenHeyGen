@@ -22,3 +22,20 @@ npm run test -- apps/web/src/editor/state.test.mts
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/editor.browser.mjs scripts/browser/saving.browser.mjs --workers=1
 ```
+
+## Speech and script timing
+
+Choose a voice on a script line. The play button explains the price and what the source receives. For local speech it shows the possible download size. See the [desktop](screens/studio-sample-1440.jpg) or [phone](screens/studio-sample-390.jpg) preview. It reads up to 160 characters, respects the provider limit and uses the same pronunciation glossary as generation.
+
+* Changing words, speaker or speed stops the previous preview. Going back to the original words reuses the cached sample. Volume changes keep an existing generated take. Script edits on one line leave sibling takes intact.
+* Place the cursor within a word, then choose **Add a pause**. The editor adds an ellipsis after that word. The voice determines pause length. Recordings keep their own timing and voice when applying a speaker to all other scenes.
+* On December 29, 2026, Chrome on this Mac produced a [4.96 second preview](local-runs/studio-voice.json) from [Studio](local-runs/studio-voice.jpg) using local Kokoro Heart files. Playback started after 11.34 seconds, then stopped mid-line on an edit. Automated tests separately delay a worker reply and use an existing sample to test cancellation. The recording test loads a file without processing it.
+
+```sh
+node scripts/prove-studio-voice.mjs
+npm run test -- apps/web/src/editor/words.test.ts apps/web/src/editor/generate.test.ts apps/web/src/test/flow.test.tsx packages/studio-core/test/generate.test.ts packages/studio-core/test/layer-timing.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/editor-voice.browser.mjs --workers=1
+```
+
+With the verified files installed for the launcher, add `--record` to the first command after building to repeat inference. The check blocks all external requests.

@@ -13,6 +13,22 @@ const scene = (script: string) => ({ ...createScene(), script, avatarId: 'a', vo
 const input = (scenes: ReturnType<typeof scene>[], over = {}) => ({ project: { ...createProject(), scenes }, avatars, resolution: '720p' as const, face, voiceFor: () => voice, ...over });
 
 describe('planScenes', () => {
+  it('keeps the other line current when a pause, speaker or speed changes and reuses audio for volume only', async () => {
+    const a = scene('First line.'); const b = scene('Second line.');
+    a.take = take(await sceneInputHash(a, '720p', 'f'));
+    b.take = take(await sceneInputHash(b, '720p', 'f'));
+    const state = async () => (await planScenes(input([a, b]))).map(row => row.state);
+    a.voice.volume = .35;
+    expect(await state()).toEqual(['ready', 'ready']);
+    a.voice.speed = 1.25;
+    expect(await state()).toEqual(['needed', 'ready']);
+    a.voice.speed = 1; b.voice.voiceId = '2';
+    expect(await state()).toEqual(['ready', 'needed']);
+    b.voice.voiceId = '1'; b.script = 'Second… line.';
+    expect(await state()).toEqual(['ready', 'needed']);
+    b.script = 'Second line.';
+    expect(await state()).toEqual(['ready', 'ready']);
+  });
   it('keeps the existing take when a word cue moves and generates only changed speech', async () => {
     const first = scene('Walk to the river.');
     const second = scene('Cross the red bridge.');

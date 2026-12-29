@@ -61,7 +61,7 @@ function Presenter({ avatar }: { avatar: Avatar | undefined }) {
   const [editing, edit] = useState(false);
   const photo = useAssetUrl(avatar?.photoAssetId); const [open, setOpen] = useState<Drawer>(null); const playing = usePlayer(player, (s) => s.playing || s.loading);
   const set = (patch: Partial<Scene>, key?: string) => state.updateScene(scene.id, patch, key ? { key: `${key}:${scene.id}` } : {});
-  const setAll = (patch: Partial<Scene>) => state.update((p) => ({ ...p, scenes: p.scenes.map((s) => ({ ...s, ...patch })) }));
+  const setAll = (patch: Partial<Scene>) => state.update((p) => ({ ...p, scenes: p.scenes.map((s) => patch.voice && s.audioAssetId ? s : { ...s, ...patch }) }));
   const setLayout = (patch: Partial<AvatarLayout>, key?: string) => set({ layout: { ...layout, ...patch } }, key);
   const many = project.scenes.length > 1; const manifest = face?.adapter.manifest; const toggle = (d: Drawer) => setOpen(open === d ? null : d); const sample = voice && voiceFor(scene)?.adapter.voice;
   const position = (label: string, axis: 'x' | 'y') => <Slider label={label} min={0} max={1} step={0.01} value={layout[axis]} format={percent} onChange={(v) => setLayout({ [axis]: v }, `layout-${axis}`)} />;
@@ -109,7 +109,8 @@ function Presenter({ avatar }: { avatar: Avatar | undefined }) {
     <Dial label="Zoom" unit="%" min={20} from={100} max={250} value={layout.scale * 100} onChange={(v) => setLayout({ scale: v / 100 }, 'scale')} />
     <div className="ed-foldouts">
       {voice && !scene.audioAssetId ? <Fold title="Voice Settings"><VoiceSliders scene={scene} voice={voice} /></Fold> : null}
-      {many ? <Fold title="Use in All Scenes">{scene.avatarId ? <Button block onClick={() => setAll({ avatarId: scene.avatarId })}>This avatar</Button> : null}{voice && !scene.audioAssetId ? <Button block onClick={() => setAll({ voice })}>This voice</Button> : null}
+      {many ? <Fold title="Use in All Scenes">{scene.avatarId ? <Button block onClick={() => setAll({ avatarId: scene.avatarId })}>This avatar</Button> : null}{voice && !scene.audioAssetId ? <><Button block onClick={() => setAll({ voice })}>This voice</Button>
+        {project.scenes.some((s) => s.audioAssetId) ? <p className="small muted">Scenes with a recording keep their own voice.</p> : null}</> : null}
         <Button block onClick={() => setAll({ layout })}>This layout</Button><Button block onClick={() => setAll({ background: bg })}>This background</Button></Fold> : null}
       <Fold title="Position"><label className="ed-switch"><span>Close-up of the face</span><input type="checkbox" role="switch" checked={layout.mode === 'closeup'} onChange={(e) => { const mode = e.target.checked ? 'closeup' : 'full'; setLayout({ mode, ...LAYOUTS[mode].start }); }} /></label>{position('Left to right', 'x')}{position('Top to bottom', 'y')}</Fold></div>
     <div className="ed-free"><button type="button" onClick={() => player.toggle()}>{playing ? <CirclePause size={16} aria-hidden="true" /> : <CircleArrowUp size={16} aria-hidden="true" />}{playing ? 'Stop Preview' : 'Free Preview'}</button></div>
