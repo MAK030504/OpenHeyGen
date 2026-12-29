@@ -6,6 +6,31 @@ const base = 'http://127.0.0.1:8789';
 const local = imageRunners.find((p) => p.imageRunner?.provider === 'comfyui')!;
 const keys = { token: 'test-only', model: 'user.safetensors' };
 
+it('downloads the free image model by id without claiming acceptance of terms', async () => {
+  const s = server({ ['POST ' + base + '/install']: json({ installing: true }, 202) });
+  const { ctx } = context(s.fetch, keys);
+  await local.imageRunner!.install('z-image', false, ctx);
+  expect(s.calls[0]?.body).toEqual({ id: 'z-image' });
+  for (const source of imageRunners.filter(p => p !== local)) {
+    await expect(source.imageRunner!.install('z-image', false, ctx)).rejects.toMatchObject({ code: 'invalid-input' });
+  }
+  expect(s.calls).toHaveLength(1);
+});
+
+it('validates manual options before exposing a download or licence link', async () => {
+  const manual = {id:'sdxl',name:'manual',gb:6.9,license:'Restricted',url:'https://example.org',installed:false};
+  const status = {
+    gpu:'GPU',memoryGB:24,vramGB:0,diskGB:20,comfy:true,models:[],providers:[],reason:'',
+    installing:false,progress:0,recommendation:null,manualOptions:[manual],
+  };
+  for (const bad of [null,{...manual,gb:-1},{...manual,url:'javascript:void(0)'}]) {
+    const s = server({ 'GET ': json({ ...status, manualOptions:[bad] }) });
+    await expect(local.imageRunner!.status(context(s.fetch,keys).ctx)).rejects.toMatchObject({code:'unknown'});
+  }
+  const s = server({ 'GET ': json(status) });
+  expect((await local.imageRunner!.status(context(s.fetch,keys).ctx)).manualOptions).toEqual([manual]);
+});
+
 it('limits install to the local adapter after license acceptance', async () => {
   const s = server({ ['POST ' + base + '/install']: json({ ok: true }, 202) });
   const { ctx } = context(s.fetch, keys);
@@ -14,6 +39,11 @@ it('limits install to the local adapter after license acceptance', async () => {
   await local.imageRunner!.install('demo', true, ctx);
   expect(s.calls[0]!.body).toEqual({ id: 'demo', acceptLicense: true });
   expect(s.calls[0]!.headers.get('Authorization')).toEqual('Bearer test-only');
+  for (const id of ['sdxl','sd15']) {
+    await expect(local.imageRunner!.install(id,false,ctx)).rejects.toMatchObject({code:'invalid-input'});
+    await local.imageRunner!.install(id,true,ctx);
+    expect(s.calls.at(-1)?.body).toEqual({id,manual:true,acceptLicense:true});
+  }
 });
 
 it.each(imageRunners.map((source) => [source.manifest.name, source] as const))('%s sends one image request with explicit routing', async (_, source) => {

@@ -14,10 +14,11 @@ These workflows run from a static project path on GitHub Pages. Projects, saved 
 
 Start in [AI Sources](https://imagine-art.github.io/OpenHeyGen/#/settings). Choose **Images**, **Voice**, **Animation**, **Writing** or **Translation**. Browser links open tools that work with your recordings, illustrations, notes or translations. They remain available without an account or installed weights.
 
-- **Pick the best available model** checks a connected computer. For images it prefers the installed recommendation reported by the image service. If that model is unavailable, the first installed model is used. Existing connections for voice or face animation can report their installed capabilities. With no matching service, the app offers a browser workflow. A still photo does not produce lip sync.
-- **Choose a model** lets you override the recommendation. **Advanced** contains the original provider list, pairing credentials, manual connection settings, resolution and storage controls. Paid services require a deliberate choice.
-- The [desktop launcher](../runtime/launch.mjs) passes the local address and temporary connection directly to the app. A new session with no image provider can select an installed image model on startup. The credential stays in memory. A hosted page cannot obtain this launcher session. A launcher connection by itself does not install an image service or weights.
-- If a compatible download is offered, review the model license, download size and free space before accepting. **Download model** stays disabled without approval. **Google Colab GPU** remains an alternative for importing a finished file.
+- The desktop launcher opens the model picker before the editor. **Use the best model for my computer** checks for [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo), licensed under Apache-2.0. If it is installed and fits, Creative Studio opens directly. **Continue without a model** opens Home.
+- If the model is missing, review the size, then select **Download model**. The launcher displays progress while the local service checks the files. An interrupted download needs another click. Automatic selection never enables a paid service. [Desktop](screens/setup-1440.jpg) and [phone](screens/setup-390.jpg) examples use a simulated hardware report.
+- **Choose a model** lists installed models and compatible downloads. SDXL and Stable Diffusion 1.5 have usage restrictions. They require a manual selection and downloading either requires explicit licence approval.
+- Open [ComfyUI](https://www.comfy.org/download) separately to use local images. The desktop launcher passes its temporary connection in memory. A hosted page has no launcher session. **Advanced** contains manual pairing, external services, resolution and storage controls.
+- **Pick the best available model** in AI Sources repeats the check. For voice and animation, connected local sources can report available stages. A still photo does not produce lip sync. **Google Colab GPU** can import a finished file.
 
 ## Review a presentation
 

@@ -1,7 +1,9 @@
 import {button,expect,test} from './fixtures.mjs';
 
-const recommended='sd_xl_base_1.0.safetensors';
-async function launch(page,ready) {
+const recommended='Z-Image Turbo';
+const legacy='sd_xl_base_1.0.safetensors';
+async function launch(page,ready,{restricted=false,first=false,override={},afterInstall=[]}={}) {
+  let installing = false;
   const calls=[];
   const origin='http://127.0.0.1:51891';
   await page.addInitScript(origin=>{window.__OPEN_STUDIO__={origin,token:'launcher-test',comfy:location.origin+'/__comfy'};},origin);
@@ -12,39 +14,53 @@ async function launch(page,ready) {
     expect(req.headers().authorization).toBe('Bearer launcher-test');
     calls.push([path,req.postData()?req.postDataJSON():null]);
     const headers={'access-control-allow-origin':'*'};
+    if (path==='/install') {
+      installing = true;
+      return route.fulfill({status:202,headers,json:{installing:true,progress:0}});
+    }
     if (path==='/generate') return route.fulfill({headers,json:{image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}});
+    const part = installing ? afterInstall.shift() : {};
+    const installed = ready || !!part?.ready;
+    const limit = {id:'sdxl',name:legacy,gb:6.9,license:'CreativeML Open RAIL++-M',url:'https://example.org',installed:installed&&restricted};
     return route.fulfill({headers,json:{
       gpu:'Example',memoryGB:24,vramGB:12,diskGB:40,comfy:true,providers:[],reason:'Available',installing:false,progress:0,
-      models:ready?['Another_model.safetensors',recommended]:[],
-      recommendation:{id:'sdxl',name:recommended,gb:6.9,license:'Example license',url:'https://example.org',installed:ready},
+      models:installed?['Another_model.safetensors',restricted?legacy:recommended]:[],
+      recommendation:restricted
+        ? limit
+        : {id:'z-image',name:recommended,gb:12.2,license:'Apache-2.0',url:'https://example.org',installed},
+      manualOptions:restricted?undefined:[limit],...override,...part,
     }});
   });
-  await page.goto('./#/settings?stage=image');
+  await page.goto(first?'./':'./#/settings?stage=image');
   await expect(page.getByText('Connected to this computer',{exact:true})).toBeVisible();
   return calls;
 }
 test('dynamic launcher address selects the recommendation, allows manual choices and supplies the chosen model for generation',async({page})=>{
   const calls=await launch(page,true);
-  await expect(page.getByText('Using SDXL Base on your computer.')).toBeVisible();
+  await expect(page.getByText('Using Z-Image Turbo on your computer.')).toBeVisible();
   await button(page,'Choose a model').click();
   await button(page,'Another model').click();
   await expect(page.getByText('Using Another model on your computer.')).toBeVisible();
   await button(page,'Pick the best available model').click();
-  await expect(page.getByText('SDXL Base selected for image creation.')).toBeVisible();
+  await expect(page.getByText('Z-Image Turbo selected for image creation.')).toBeVisible();
   expect(await page.evaluate(()=>JSON.stringify([sessionStorage,localStorage]))).not.toContain('launcher-test');
   await page.getByRole('link',{name:'Create an image',exact:true}).click();
+  await expect(page.getByRole('link',{name:recommended,exact:true})).toBeVisible();
   await page.getByLabel('Describe your image').fill('Blue sky');
   await button(page,'Generate').click();
   await expect(page.getByText(/Saved in Media/).first()).toBeVisible();
   expect(calls.map(([path])=>path)).toEqual(['/status','/status','/generate']);
   expect(calls[2][1]).toMatchObject({model:recommended,prompt:'Blue sky'});
 });
-test('phone with a connected computer cannot install a model without approval',async({page})=>{
+test('phone with a connected computer cannot install a restricted model without approval',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  const calls=await launch(page,false);
+  const calls=await launch(page,false,{restricted:true});
   await button(page,'Pick the best available model').click();
-  await expect(button(page,'Download model')).toBeDisabled();
   await expect(page.getByText(/No installed image model is ready/)).toBeVisible();
+  await expect(button(page,'Download model')).toHaveCount(0);
+  await button(page,'Choose a model').click();
+  await expect(button(page,'Download model')).toBeDisabled();
+  await expect(page.getByText(/Manual only · Usage restrictions/)).toBeVisible();
   expect(calls.map(([path])=>path)).toEqual(['/status','/status']);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
 });
@@ -62,4 +78,74 @@ test('a browser-only session exposes free workflows and keeps all technical setu
   await page.getByText('Summarize your notes').click();
   await expect(page.getByLabel('Presentation notes')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+});
+
+for (const width of [390,1440]) test('first launch at '+width+' shows size before download, polls progress and opens the selected local model',async({page})=>{
+  await page.setViewportSize({width,height:860});
+  const calls=await launch(page,false,{first:true,afterInstall:[{installing:true,progress:47},{ready:true}]});
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Which image model would you like to use?');
+  await expect(page.locator('main')).not.toContainText(/safetensors|terminal|localhost|pairing token|127\.0\.0\.1|SDXL/i);
+  await expect(button(page,'Download model')).toHaveCount(0);
+  await button(page,'Use the best model for my computer').click();
+  await expect(page.getByText('Z-Image Turbo · 12.2 GB')).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(button(page,'Download model')).toBeEnabled();
+  if (process.env.RECORD_SETUP==='1') {
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:'docs/screens/setup-'+width+'.jpg',type:'jpeg',quality:90});
+  }
+  expect(calls.map(([path])=>path)).toEqual(['/status','/status']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+  await button(page,'Download model').click();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('value','47');
+  await expect(button(page,'Choose a model')).toBeDisabled();
+  await expect(page).toHaveURL(/#\/creative\/image$/);
+  await expect(page.getByRole('link',{name:recommended,exact:true})).toBeVisible();
+  expect(calls.filter(([path])=>path==='/install')).toEqual([['/install',{id:'z-image'}]]);
+  expect(calls.map(([path])=>path)).toEqual(['/status','/status','/install','/status','/status']);
+  expect(await page.evaluate(()=>JSON.stringify([sessionStorage,localStorage]))).not.toContain('launcher-test');
+});
+
+test('manual restricted options have their own approval and cannot be silently activated',async({page})=>{
+  const calls=await launch(page,true,{restricted:true,first:true});
+  await button(page,'Use the best model for my computer').click();
+  await expect(page.getByText(/No installed image model is ready/)).toBeVisible();
+  await button(page,'Choose a model').click();
+  await button(page,'SDXL Base · Usage restrictions').click();
+  await expect(page.getByRole('link',{name:'SDXL Base',exact:true})).toBeVisible();
+  expect(calls.map(([path])=>path)).toEqual(['/status','/status']);
+});
+
+test('manual options can be inspected while the open model remains the default',async({page})=>{
+  const calls=await launch(page,false,{first:true});
+  await button(page,'Choose a model').click();
+  const manual = page.locator('.qs-download').filter({hasText:'SDXL Base'});
+  await expect(button(manual,'Download model')).toBeDisabled();
+  await expect(manual.getByRole('checkbox')).not.toBeChecked();
+  await expect(button(page.locator('.qs-download').filter({hasText:recommended}),'Download model')).toBeEnabled();
+  await button(page,'Advanced').click();
+  await expect(page.locator('#stage-image')).toBeVisible();
+  expect(calls.filter(([path])=>path==='/install')).toEqual([]);
+});
+
+test('interrupted download gives usable guidance and requires a separate retry',async({page})=>{
+  const calls=await launch(page,false,{first:true,afterInstall:[{error:'internal error /unreadable/folder'}]});
+  await button(page,'Use the best model for my computer').click();
+  await button(page,'Download model').click();
+  await expect(page.getByText(/The download stopped/)).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('/unreadable/folder');
+  await expect(button(page,'Download model')).toBeEnabled();
+  expect(calls.filter(([path])=>path==='/install')).toEqual([['/install',{id:'z-image'}]]);
+});
+
+test('an offline engine offers a recovery link, status refresh and browser-only path',async({page})=>{
+  const calls=await launch(page,false,{first:true,override:{comfy:false}});
+  await button(page,'Use the best model for my computer').click();
+  await expect(page.getByRole('link',{name:'ComfyUI'})).toHaveAttribute('href','https://www.comfy.org/download');
+  await expect(button(page,'Download model')).toHaveCount(0);
+  await button(page,'Check again').click();
+  await expect(button(page,'Check again')).toBeEnabled();
+  expect(calls.map(([path])=>path)).toEqual(['/status','/status','/status']);
+  await page.getByRole('link',{name:'Continue without a model'}).click();
+  await expect(page).toHaveURL(/#\/home$/);
 });

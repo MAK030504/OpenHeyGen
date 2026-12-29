@@ -4,6 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Halo } from '../modules/common/parts.tsx'
 import { AppPage } from '../modules/frame.tsx'
 import { go, useRoute } from '../router.ts'
+import { modelLabel } from '../lib/device.ts'
 import { useApp } from '../services.tsx'
 import { SetupNotice } from './common/sources.tsx'
 import { ImageCard } from './creative/image.tsx'
@@ -110,7 +111,9 @@ export default function CreativeStudio() {
             </a>
           ) : kind === 'image' ? (
             <a className="cr-model" href="#/settings?stage=image">
-              {image?.adapter.manifest.name ?? 'Set up an image source'}
+              {image?.adapter.imageRunner && !image.adapter.imageRunner.keyVariable && image.credentials.model
+                ? modelLabel(image.credentials.model)
+                : image?.adapter.manifest.name ?? 'Set up an image source'}
             </a>
           ) : kind === 'music' ? (
             <a

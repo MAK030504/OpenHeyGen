@@ -16,7 +16,9 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ### Hardware recommendation
 
-The production build connected to the shared image runner at `127.0.0.1:8789` in Chrome. One status check on an Apple Silicon Mac with 24 GB of unified memory returned SDXL Base, a 1024 px target and batch size 1. The test confirmed that the pairing token stayed out of local storage and session storage. It made no install or generation request. The [phone example](screens/model-picker.png) uses a sample status response with illustrative free disk space.
+On 29 December, Chrome opened the production build through the local launcher with the actual runtime and the shared ComfyUI folder. The first screen offered a choice between automatic and manual setup. Selecting automatic setup read the hardware report for the 24 GB Apple Silicon Mac and showed **Z-Image Turbo · 12.2 GB**. The runtime returned SDXL and Stable Diffusion 1.5 as manual alternatives. This check allowed only local reads. It confirmed that the download button became available and issued no download or generation request.
+
+[Desktop](screens/setup-1440.jpg) and [phone](screens/setup-390.jpg) captures show the same selection with a test device. The [browser tests](../scripts/browser/device.browser.mjs) use simulated replies for installation progress, interruption, offline recovery, choosing a manual model and automatic handoff to the image editor. The separate [image check](../scripts/prove-image.mjs) records a real generation only when run with `--record` and a model already installed.
 
 ## Repeat the screen check
 
