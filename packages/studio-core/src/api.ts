@@ -29,7 +29,7 @@ export interface PendingJob { id: string; providerId: string; ticket: string | n
 /** A provider plus the credentials to use. Built by the app, so core never sees key storage. */
 export interface BoundProvider { adapter: ProviderAdapter; credentials: Record<string, string> }
 
-export interface SceneProblem { code: 'no-avatar' | 'no-consent' | 'no-recording-consent' | 'no-script' | 'no-voice' | 'no-voice-provider' | 'no-animation-provider'; message: string }
+export interface SceneProblem { code: 'no-avatar' | 'no-consent' | 'missing-recording' | 'no-recording-consent' | 'no-script' | 'no-voice' | 'no-voice-provider' | 'no-animation-provider'; message: string }
 export interface GenerateOptions {
   store: StudioStore; scene: Scene;
   /** null is allowed only when the scene has uploaded audio. */

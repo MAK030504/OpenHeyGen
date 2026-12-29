@@ -1,12 +1,13 @@
 /** Runs generation and export. Lives in the studio, not the window, so closing the window does not stop paid work. */
 import { ProviderError, type Progress } from '@openheygen/contracts';
-import { generateScene, renderProject } from '@openheygen/studio-core';
+import { generateScene, renderProject, usesMotion } from '@openheygen/studio-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fileName } from '../pages/common/format.ts';
 import { messageOf } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
 import type { Editor } from './context.tsx';
 import { runScenes, type RowStatus, type ScenePlan } from './generate.ts';
+import { takeInputs } from './state.ts';
 import { oldJobs, settleOldJob } from './old-jobs.ts';
 
 export interface Exported { blob: Blob; name: string; durationSec: number; saved: boolean }
@@ -24,6 +25,7 @@ export function useGenerator(ed: Editor): Generator {
   const { store } = useApp(); const { state, face, resolution } = ed;
   const [rows, setRows] = useState<ReadonlyMap<string, RowStatus>>(() => new Map([...oldJobs(state.getSnapshot().project)].map(([id, message]) => [id, { kind: 'failed', message, unconfirmed: true }]))); const [generating, setGenerating] = useState(false);
   const [exporting, setExporting] = useState<ExportState>({ kind: 'idle' });
+  const [active, setActive] = useState<Set<string>>(()=>new Set());
   const job = useRef<AbortController | null>(null);
   const busy = generating || exporting.kind === 'running';
   useEffect(() => () => job.current?.abort(), []);
@@ -34,9 +36,11 @@ export function useGenerator(ed: Editor): Generator {
   }, [busy]);
 
   const run = async (plans: ScenePlan[], how: { fresh?: boolean; resend?: boolean } = {}) => {
-    if (busy || !face || !plans.length) return;
+    if (busy || job.current || !face || !plans.length || plans.some(p=>p.state==='blocked')) return;
     const { signal } = job.current = new AbortController(); const ownerId = state.getSnapshot().project.id;
-    setGenerating(true); setRows(new Map());
+    setActive(new Set(plans.map(p=>p.scene.id)));
+    setGenerating(true);
+    setRows(previous=>new Map([...previous].filter(([,status])=>status.kind==='failed' || status.kind==='cancelled')));
     if (how.resend) for (const { scene } of plans) settleOldJob(ownerId, scene.id);
     const asked = oldJobs(state.getSnapshot().project);
     try {
@@ -44,14 +48,18 @@ export function useGenerator(ed: Editor): Generator {
         signal, face, onRow: (id, status) => setRows((r) => new Map(r).set(id, status)),
         onTake: ({ scene }, take) => { state.setTake(scene.id, scene, take); void state.flush(); },
         generate: async ({ scene, voice }, onProgress: (p: Progress & { step: string }) => void) => {
+          const current = state.getSnapshot().project.scenes.find(s=>s.id===scene.id);
+          const ignore = !usesMotion(face);
+          if (!current || takeInputs(current,ignore)!==takeInputs(scene,ignore))
+            throw Error('This scene changed before its turn. Review it and generate the new version.');
           const old = asked.get(scene.id); if (old) throw new ProviderError(face.adapter.manifest.id, 'unconfirmed', old);
           return generateScene({ store, scene, voice, talkingPhoto: face, resolution, signal, onProgress, ownerId, ...how });
         },
       });
-    } finally { setGenerating(false); }
+    } finally { job.current = null; setGenerating(false); }
   };
   const exportVideo = async () => {
-    if (busy) return;
+    if (busy || job.current) return;
     const { signal } = job.current = new AbortController(); const { project } = state.getSnapshot();
     setExporting({ kind: 'running', fraction: 0 });
     try {
@@ -61,10 +69,12 @@ export function useGenerator(ed: Editor): Generator {
       const saved = await store.addAsset({ kind: 'video', name, blob }).then((asset) => store.exports.put({ id: crypto.randomUUID(), projectId: project.id, title: project.title, assetId: asset.id, mimeType, durationSec, createdAt: Date.now() })).then(() => true, () => false);
       setExporting({ kind: 'done', project, video: { blob, name, durationSec, saved } });
     } catch (e) { setExporting(signal.aborted ? { kind: 'idle' } : { kind: 'failed', message: messageOf(e) }); }
+    finally { job.current = null; }
   };
   const cancel = useCallback(() => job.current?.abort(), []);
 
-  const settled = [...rows.values()].filter((r) => r.kind !== 'waiting' && r.kind !== 'running').length;
-  const label = generating ? `Scene ${Math.min(settled + 1, rows.size)} of ${rows.size}` : exporting.kind === 'running' ? `Exporting ${Math.round(exporting.fraction * 100)}%` : null;
+  const progress = [...rows].filter(([id])=>active.has(id)).map(([,status])=>status);
+  const settled = progress.filter((r) => r.kind !== 'waiting' && r.kind !== 'running').length;
+  const label = generating ? `Scene ${Math.min(settled + 1, active.size)} of ${active.size}` : exporting.kind === 'running' ? `Exporting ${Math.round(exporting.fraction * 100)}%` : null;
   return { rows, generating, exporting, busy, label, run, exportVideo, cancel };
 }

@@ -181,3 +181,23 @@ describe('project clipboard',()=>{
     expect(current().clipKind).toBeUndefined();
   });
 });
+
+it('keeps a late result on the matching undo step without replacing a different take',()=>{
+  const first=current().project.scenes[0]!;
+  state.updateScene('a',{script:'New words'});
+  state.setTake('a',current().project.scenes[0]!,take('new'));
+  state.setTake('a',first,take('late'));
+  expect(current().project.scenes[0]?.take?.inputHash).toBe('new');
+  state.undo();
+  expect(current().project.scenes[0]?.take?.inputHash).toBe('late');
+  state.redo();
+  expect(current().project.scenes[0]?.take?.inputHash).toBe('new');
+});
+
+it('a caption edit during recording preparation keeps the finished audio take',()=>{
+  state.updateScene('a',{audioAssetId:'recording'});
+  const first=current().project.scenes[0]!;
+  state.updateScene('a',{script:'Corrected captions'});
+  state.setTake('a',first,take('ready'));
+  expect(current().project.scenes[0]).toMatchObject({script:'Corrected captions',take:{inputHash:'ready'}});
+});

@@ -80,6 +80,11 @@ function Workspace({ state }: { state: EditorState }) {
       if (code === 'no-consent') { go('avatars'); return; }
       if (code === 'no-voice-provider' || code === 'no-animation-provider') { go(`settings?stage=${code === 'no-voice-provider' ? 'voice' : 'talking-photo'}`); return; }
       state.select(sceneId);
+      if (code === 'missing-recording') {
+        setView('script');
+        toast('Upload a replacement recording from the scene menu, or remove the old one and choose a voice.');
+        return;
+      }
       if (code === 'no-recording-consent') { setView('script'); toast('Press the warning sign beside the recording to confirm whose voice it is.'); return; }
       if (code !== 'no-script') { openTool('avatar', code === 'no-avatar' ? 'replace' : null); return; }
       setView('script'); requestAnimationFrame(() => document.getElementById(`ed-script-${sceneId}`)?.focus());

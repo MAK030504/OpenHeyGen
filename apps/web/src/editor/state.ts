@@ -1,6 +1,6 @@
 /** The open project: edits, undo, selection and autosave. No React in here. */
 import type { Project, Scene, SceneElement, SceneNote, SceneTake } from '@openheygen/contracts';
-import { createScene, rebaseCues, type StudioStore } from '@openheygen/studio-core';
+import { createScene, rebaseCues, spokenText, type StudioStore } from '@openheygen/studio-core';
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'failed';
 /** Set when storage no longer holds the version this tab last read or wrote. Saving stops until the user decides. */
@@ -29,7 +29,10 @@ const exclusive = <T,>(id: string, fn: () => Promise<T>): Promise<T> =>
   typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(`ov.project.${id}`, fn) as Promise<T> : fn();
 
 /** What the voice and face are made from. A new take belongs to every undo step that shares these. */
-const takeInputs = (s: Scene) => JSON.stringify([s.script, s.avatarId, s.voice?.providerId, s.voice?.voiceId, s.voice?.speed, s.audioAssetId, s.motionPrompt]);
+export const takeInputs = (s: Scene, ignoresMotion=false) => JSON.stringify([
+  s.avatarId, ignoresMotion ? '' : s.motionPrompt.trim(),
+  s.audioAssetId ? ['recording',s.audioAssetId] : ['speech',spokenText(s),s.voice?.providerId,s.voice?.voiceId,s.voice?.speed],
+]);
 
 export async function openProject(store: StudioStore, id: string): Promise<EditorState | null> {
   await closing.get(id);
@@ -167,10 +170,18 @@ export class EditorState {
   setNotes(change: (notes: SceneNote[]) => SceneNote[]): void { this.update((p) => ({ ...p, notes: change(p.notes ?? []) })); }
   /** Not an undo step: a take costs money, so undo must never throw one away. */
   setTake(sceneId: string, from: Scene, take: SceneTake): void {
-    const inputs = takeInputs(from);
-    const apply = (p: Project, always = false): Project => ({ ...p, scenes: p.scenes.map((s) => (s.id === sceneId && (always || takeInputs(s) === inputs) ? { ...s, take } : s)) });
-    this.past = this.past.map((p) => apply(p)); this.future = this.future.map((p) => apply(p));
-    this.commit(apply(this.snap.project, true));
+    const inputs = takeInputs(from,take.ignoresMotion);
+    const apply = (p: Project): Project => {
+      const index = p.scenes.findIndex(s=>s.id===sceneId && takeInputs(s,take.ignoresMotion)===inputs);
+      if (index < 0) return p;
+      const scenes = p.scenes.slice();
+      scenes[index] = {...scenes[index]!,take};
+      return {...p,scenes};
+    };
+    this.past = this.past.map(apply); this.future = this.future.map(apply);
+    // A late result belongs to its own script. Keep an edited scene's newer take intact.
+    const next = apply(this.snap.project);
+    if (next !== this.snap.project) this.commit(next);
   }
   undo(): void { const p = this.past.at(-1); if (!p) return; this.past = this.past.slice(0, -1); this.future = [this.snap.project, ...this.future]; this.lastKey = undefined; this.commit(p); }
   redo(): void { const p = this.future[0]; if (!p) return; this.future = this.future.slice(1); this.past = [...this.past, this.snap.project]; this.lastKey = undefined; this.commit(p); }
