@@ -84,7 +84,7 @@ npm ci --prefix runtime  # Once, for model downloads
 node runtime/server.mjs
 ```
 
-1. Select **ComfyUI** or a provider marked **via image runner**. Paste the terminal's **Pairing token** and click **Connect image runner**. The token stays in memory until you disconnect or reload.
+1. Use the official web studio and only pair with a runner you started. Select **ComfyUI** or a provider marked **via image runner**. Paste the terminal's **Pairing token** and click **Connect image runner**. Allow local network access if the browser asks. If you declined, allow it in site settings and connect again, or open the desktop studio directly. A restarted runner issues a new token. Disconnect or reload the hosted page to clear its pairing.
 2. For ComfyUI, review your GPU, memory and free disk space. Select an **Installed checkpoint** or review the suggested model and its licence. Click **Download model** to approve the download. Restricted models require separate licence approval and are never chosen automatically. The runner verifies each file size and SHA-256 digest before installing it. The picker selects it when ComfyUI reports it installed.
 3. Open **Creative Studio → Image**, describe the picture and click **Generate**. The result is saved in Media. Choose **Download image** or **Use as background in a new video**. In an existing project, use **AI Tools → Image Generator → Create picture**, then **Use as background** or **Add to scene**.
 

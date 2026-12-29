@@ -1,4 +1,4 @@
-import type { ImageRunner, ImageRunnerStatus, ProviderAdapter } from '@openheygen/contracts';
+import { ProviderError, type ImageRunner, type ImageRunnerStatus, type ProviderAdapter } from '@openheygen/contracts';
 import { Button, Field, Notice } from '@openheygen/ui-theme';
 import { useEffect, useState } from 'react';
 import { useApp } from '../../services.tsx';
@@ -26,7 +26,13 @@ export function ImageRunnerConnection({ provider, runner }: { provider: Provider
         await runner.install(recommendation.id, accepted, ctx);
         setRequested(recommendation.name);
       }
-      const s = await runner.status(ctx);
+      const s = await runner.status(ctx).catch((error:unknown)=>{
+        if (!signal.aborted && error instanceof ProviderError && error.code==='auth') {
+          setToken(''); setStatus(undefined); setRequested('');
+          if (saved.token) app.setCredentials(id,{},false);
+        }
+        throw error;
+      });
       if (signal.aborted) return;
       setStatus(s);
       const suggested = installed(s);
@@ -52,13 +58,17 @@ export function ImageRunnerConnection({ provider, runner }: { provider: Provider
   }
   return <div className="pg-stack pg-runner">
     {!local && !saved.token && <ProviderStart/>}
-    <p className="small">{local ? <>Start ComfyUI. Set <code>COMFYUI_DIR</code> to its folder before downloading a model.</> :
+    {!saved.token && <details>
+      <summary>Start the runner manually</summary>
+      <p className="small">{local ? <>Start ComfyUI. Set <code>COMFYUI_DIR</code> to its folder before downloading a model.</> :
       <>Set <code>{runner.keyVariable}</code> in your terminal. <a href={provider.manifest.keyUrl} target="_blank" rel="noopener noreferrer">Get an API key</a>.</>} From the project folder, run <code>npm ci --prefix runtime</code> once, then <code>node runtime/server.mjs</code>.</p>
+    </details>}
+    {!saved.token && <p className="small">Connect only to a runner you started. Allow local network access in your browser if asked. To skip this permission, open the studio on your computer.</p>}
+    {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {!saved.token ? <Field label="Pairing token" help="Paste the token printed by the image runner. It clears on reload.">
       <input className="input" type="password" value={token} autoComplete="off" spellCheck={false} disabled={task.busy} onChange={(e) => setToken(e.target.value.trim())} /></Field> : null}
     <div className="pg-row"><Button disabled={!token || task.busy} onClick={() => refresh()}>{saved.token ? 'Refresh status' : 'Connect image runner'}</Button>
       {saved.token ? <Button variant="quiet" onClick={forget}>Disconnect</Button> : null}</div>
-    {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {status && local ? <>
       <dl className="pg-facts"><dt>Hardware</dt><dd>{status.gpu} · {status.memoryGB} GB RAM{status.vramGB ? ' · ' + status.vramGB + ' GB VRAM' : ''}</dd>
         <dt>Free space</dt><dd>{status.diskGB === null ? 'Unknown' : status.diskGB + ' GB'}</dd>
