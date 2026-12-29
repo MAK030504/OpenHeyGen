@@ -1,3 +1,4 @@
+import type { ExportFormat } from './api.ts';
 import { layerTiming, isVisible } from './layer-timing.ts';
 /** Preview and export. Both run the same player, so what you see is what you get. */
 import { FRAME_SIZE, type Project, type TakeSegment } from '@openheygen/contracts';
@@ -415,7 +416,9 @@ const RECORDING_TYPES = [
   'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.64001F,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2',
   'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4',
 ];
-export function pickRecordingType(supported: (type: string) => boolean): string | null { return RECORDING_TYPES.find(supported) ?? null; }
+export function pickRecordingType(supported: (type: string) => boolean, format?: ExportFormat): string | null {
+  return RECORDING_TYPES.find(type=>(!format || type.startsWith('video/'+format)) && supported(type)) ?? null;
+}
 
 /** Why a project cannot be exported yet, in words for the user. Empty when it is ready. */
 export async function renderProblems(project: Project, store: StudioStore): Promise<string[]> {
@@ -431,16 +434,25 @@ export async function renderProblems(project: Project, store: StudioStore): Prom
   return problems.filter((p) => p !== null);
 }
 
-const recordingType = () => (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream ? null : pickRecordingType((t) => MediaRecorder.isTypeSupported(t)));
+const recordingType = (format?: ExportFormat) =>
+  typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream
+    ? null : pickRecordingType(t=>MediaRecorder.isTypeSupported(t),format);
+export function exportFormats(): ExportFormat[] {
+  const first=recordingType();
+  if (!first) return [];
+  const choices: ExportFormat[] = first.startsWith('video/mp4') ? ['mp4','webm'] : ['webm','mp4'];
+  return choices.filter(format=>recordingType(format));
+}
 /** Check before the user pays for anything that could then not be exported. */
 export const canExport = (): boolean => recordingType() !== null;
 
 /** Records the project in real time. Rejects before recording if any scene is not ready. */
-export async function renderProject({ store, project, signal, onProgress }: RenderOptions): Promise<RenderResult> {
+export async function renderProject({ store, project, signal, onProgress, format }: RenderOptions): Promise<RenderResult> {
   throwIfCancelled(signal);
   const problems = await renderProblems(project, store);
   if (problems.length) throw new Error(problems.join(' '));
-  const type = recordingType();
+  const type = recordingType(format);
+  if (!type && format) throw new Error('This browser cannot export '+format.toUpperCase()+'. Choose a supported format and try again.');
   if (!type) throw new Error('This browser cannot record video. Use a current version of Chrome, Edge, Firefox or Safari.');
 
   const canvas = document.createElement('canvas');

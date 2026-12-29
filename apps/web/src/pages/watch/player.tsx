@@ -9,9 +9,9 @@ import { Loading } from '../common/ui.tsx';
 const SPEEDS = [1, 1.25, 1.5, 2, 0.5];
 const time = (seconds: number) => { const s = Math.max(0, Math.floor(seconds)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 /** Captions as the browser wants them, high enough to stay clear of the bar. */
-const toTrack = (srt: string) => `WEBVTT\n\n${srt.replace(/^(\d\d:\d\d:\d\d),(\d{3}) --> (\d\d:\d\d:\d\d),(\d{3})$/gm, '$1.$2 --> $3.$4 line:80%')}`;
+const toTrack = (vtt: string) => vtt.replace(/^(\d+:\d\d:\d\d\.\d{3} --> \d+:\d\d:\d\d\.\d{3})$/gm, '$1 line:80%');
 
-export function Player({ video, captions }: { video: ExportedVideo; /** SRT, or null when there is none. */ captions: string | null }) {
+export function Player({ video, captions }: { video: ExportedVideo; /** WebVTT, or null when there is none. */ captions: string | null }) {
   const url = useAssetUrl(video.assetId); const box = useRef<HTMLDivElement>(null); const film = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false); const [playing, setPlaying] = useState(false); const [at, setAt] = useState(0); const [length, setLength] = useState(video.durationSec);
   const [muted, setMuted] = useState(false); const [speed, setSpeed] = useState(1); const [words, setWords] = useState(false); const [full, setFull] = useState(false); const [track, setTrack] = useState<string | null>(null);

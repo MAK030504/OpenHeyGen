@@ -7,16 +7,29 @@ const WIDTH = 188; const ROW = 38; const EDGE = 8;
 /** The "..." button on a card. The browser's own popover layer handles Escape, outside clicks and clipping. */
 export function CardMenu({ name, actions, className = '' }: { name: string; actions: CardAction[]; className?: string }) {
   const id = useId(); const button = useRef<HTMLButtonElement>(null); const panel = useRef<HTMLDivElement>(null);
+  const anchor = useRef<DOMRect | null>(null);
   const [open, setOpen] = useState(false); const filled = useLinger(open);
   const place = () => {
     const b = button.current?.getBoundingClientRect(); const p = panel.current;
     if (!b || !p) return;
+    anchor.current = b;
     const height = actions.length * ROW + 14; const below = b.bottom + 6;
     p.style.left = `${Math.max(EDGE, Math.min(b.right - WIDTH, innerWidth - WIDTH - EDGE))}px`;
     p.style.top = `${below + height > innerHeight - EDGE ? Math.max(EDGE, b.top - height - 6) : below}px`;
   };
   // The list is fixed to the window, so it would drift away from its card.
-  useEffect(() => { if (!open) return; const hide = () => panel.current?.hidePopover(); addEventListener('scroll', hide, true); addEventListener('resize', hide); return () => { removeEventListener('scroll', hide, true); removeEventListener('resize', hide); }; }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const hide = () => panel.current?.hidePopover();
+    const moved = () => {
+      // A scroll queued before opening can arrive after the trigger is already in place.
+      const at = button.current?.getBoundingClientRect(), before = anchor.current;
+      if (!at || !before || at.top !== before.top || at.left !== before.left) hide();
+    };
+    addEventListener('scroll', moved, true);
+    addEventListener('resize', hide);
+    return () => { removeEventListener('scroll', moved, true); removeEventListener('resize', hide); };
+  }, [open]);
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Tab') { panel.current?.hidePopover(); return; }
     const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled)')]; const at = items.indexOf(document.activeElement as HTMLElement);

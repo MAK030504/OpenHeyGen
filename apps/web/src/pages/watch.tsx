@@ -22,8 +22,18 @@ export default function Watch() {
   const { id, query } = useRoute(); const videos = useCollection('exports'); const video = videos?.find((v) => v.id === id);
   const { store, toast } = useApp(); const project = useProjects()?.find((p) => p.id === video?.projectId); const task = useTask(); const [removed, setRemoved] = useState(false); const [asking, setAsking] = useState(false);
   useEffect(() => { document.title = `${video?.title ?? 'Watch'} - ${BRAND.name}`; }, [video?.title]);
-  const [words, setWords] = useState<string | null>(null);
-  useEffect(() => { let live = true; setWords(null); if (project) void withCurrentTakes(project).then((p) => { if (live) setWords(buildSrt(p) || null); }, () => undefined); return () => { live = false; }; }, [project]);
+  // Earlier exports had no retained subtitles. A legacy fallback is tied to its own video ID.
+  const [frame,setFrame] = useState<{ id:string; ratio:number }>();
+  const [legacy,setLegacy] = useState<{id:string;srt:string;vtt:string}>();
+  useEffect(()=>{
+    if(!video || video.subtitles || !project) return;
+    let live=true;
+    void withCurrentTakes(project).then(p=>{
+      if(live)setLegacy({id:video.id,srt:buildSrt(p),vtt:buildSrt(p,true)});
+    },()=>undefined);
+    return ()=>{live=false;};
+  },[project,video]);
+  const words = video?.subtitles ?? (video?.id===legacy?.id ? legacy : undefined);
   const source = reviews(id ?? ''); const current = source.use();
   const [panel, show] = useState<'comments'|'share'|'stats'|null>(null);
   const [author, name] = useState(''); const [note, write] = useState(''); const [at, seek] = useState(0);
@@ -46,20 +56,30 @@ export default function Watch() {
   if (query.has('clip')) return <SharedClip payload={query.get('clip')!} title={query.get('title')?.slice(0,150) || 'Shared video'} type={query.get('type') ?? ''} />;
   if (!videos || removed) return <div className="pg"><Loading label="Opening the video" /></div>;
   if (!video) return <div className="pg"><EmptyState icon={<Film />} title="This video is not in this browser" action={<a className="btn" href="#/videos">Go to exported videos</a>}>It may have been deleted, or exported on another device.</EmptyState></div>;
+  const ratio = frame?.id===video.id ? frame.ratio : 16/9;
   const stats = insights(current.plays, video.durationSec);
   const signs: typeof REACTIONS = extra ? [...REACTIONS, ['Applause','👏'], ['Amazing','🤩'], ['Thinking','🤔']] : REACTIONS;
-  const captions = () => task.run(async () => { const srt = project && buildSrt(await withCurrentTakes(project)); if (!srt) throw new Error('There are no captions yet. Generate the scenes of this project first.'); download(new Blob([srt], { type: 'text/plain' }), fileName(video.title, 'srt')); });
+  const captions = (ext:'srt'|'vtt'='srt') => {
+    if (!words?.[ext]) return;
+    download(new Blob([words[ext]], { type: ext==='vtt' ? 'text/vtt' : 'application/x-subrip' }), fileName(video.title, ext));
+  };
   const remove = () => task.run(async () => { setRemoved(true); await store.exports.remove(video.id); save(blank()); await removeUnusedAssets(store, [video.assetId]); toast(`Deleted "${video.title}"`); go('videos'); });
   return <div className="wa"><header className="wa-head"><a className="icon-btn" href="#/videos" aria-label="Back to exported videos" title="Back to exported videos"><ArrowLeft size={18} aria-hidden="true" /></a><h1 title={video.title}>{video.title}</h1>
     {project ? <a className="btn" href={`#/studio/${project.id}`}><Pencil size={16} aria-hidden="true" />Edit Video</a> : null}
     <div className="wa-end"><Button disabled={task.busy} onClick={() => void task.run(() => saveVideo(store, video))}>Download</Button><button onClick={() => show('share')} className="btn btn-primary">Share</button>
-      <CardMenu name={video.title} className="outlined" actions={[...(project ? [{ label: 'Open project', icon: Clapperboard, onSelect: () => go(`studio/${project.id}`) }] : []), { label: 'Delete for ever', icon: Trash2, danger: true, onSelect: () => setAsking(true) }]} /></div></header>
+      <CardMenu name={video.title} className="outlined" actions={[...(words?.vtt ? [{label:'Download WebVTT',icon:ClosedCaption,onSelect:()=>captions('vtt')}] : []), ...(project ? [{ label: 'Open project', icon: Clapperboard, onSelect: () => go(`studio/${project.id}`) }] : []), { label: 'Delete for ever', icon: Trash2, danger: true, onSelect: () => setAsking(true) }]} /></div></header>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-    <div className="wa-main"><div className="wa-player" ref={player} onPlayCapture={() => log('start')} onPauseCapture={() => log('pause')} onEndedCapture={() => log('end')}><Player key={video.id} video={video} captions={words} /></div>
+    <div className="wa-main"><div className="wa-player" ref={player}
+      style={{aspectRatio:ratio,maxWidth:ratio<=1 ? 'max(320px,'+(ratio*66)+'svh)' : undefined}}
+      onLoadedMetadataCapture={e=>{
+        const target=e.target;
+        if (target instanceof HTMLVideoElement && target.videoHeight>0 && target.videoWidth>0)
+          setFrame({id:video.id,ratio:target.videoWidth/target.videoHeight});
+      }} onPlayCapture={() => log('start')} onPauseCapture={() => log('pause')} onEndedCapture={() => log('end')}><Player key={video.id} video={video} captions={words?.vtt || null} /></div>
       <div className="wa-side"><button onClick={comment}><i><MessageSquareMore size={22} aria-hidden="true" /></i>Comments</button>
         {project ? <a href={`#/translate?project=${encodeURIComponent(project.id)}`}><i><Languages size={22} aria-hidden="true" /></i>Translate</a> : <button type="button" disabled title="Its project is no longer here"><i><Languages size={22} aria-hidden="true" /></i>Translate</button>}
         <button onClick={() => show('stats')}><i><ChartLine size={22} aria-hidden="true" /></i>Insights</button>
-        <button type="button" disabled={!project} title={project ? 'Download the captions' : 'Its project is no longer here'} onClick={() => void captions()}><i><ClosedCaption size={22} aria-hidden="true" /></i>Captions</button></div>
+        <button type="button" disabled={!words?.srt} title={words?.srt ? video.subtitles ? 'Download captions saved with this video' : 'Download captions from the current draft' : 'No captions available'} onClick={() => captions()}><i><ClosedCaption size={22} aria-hidden="true" /></i>Captions</button></div>
       <div className="wa-react" role="group" aria-label="Reactions">{signs.map(([label, sign]) => {
         const count = current.reactions.filter(s => s === sign).length;
         return <button key={label} aria-label={label} title={label + ' · ' + count} onClick={() => save({...current, reactions: [...current.reactions, sign].slice(-5000)})}><span aria-hidden="true">{sign}</span>{count > 0 && <small>{count}</small>}</button>;

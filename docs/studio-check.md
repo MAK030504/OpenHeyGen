@@ -139,3 +139,24 @@ npm run test -- apps/web/src/editor/generate.test.ts apps/web/src/editor/state.t
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/generation.browser.mjs --workers=1
 ```
+
+## Export and keep each version
+
+Use **Generate** to prepare the scene audio. The export panel lists the file types this browser can record. Choose **MP4** or **WebM** where available. Landscape renders at 1280 × 720, portrait at 720 × 1280 and square at 960 × 960. The canvas dimensions are independent of the talking-photo model's own resolution. The export uses real-time browser recording, so keep the tab visible.
+
+| Screen | 1440 × 860 | 390 × 860 |
+| --- | --- | --- |
+| File type and size | [Desktop](screens/studio-export-format-1440.jpg) | [Phone](screens/studio-export-format-390.jpg) |
+| Saved video | [Desktop](screens/studio-export-watch-1440.jpg) | [Phone](screens/studio-export-watch-390.jpg) |
+
+We used the [Studio overview](https://help.heygen.com/en/articles/11049655-overview-our-new-ai-studio) and [caption guide](https://help.heygen.com/en/articles/8305536-how-to-use-captions) as public references at both widths. The public examples show the canvas controls and caption positions. The local export dialog describes the browser's actual output formats and storage. On phones Watch previously put a portrait movie in a small, wide player. The player now follows the source aspect ratio and the action rail moves below it.
+
+New Studio and batch exports retain their own SRT and WebVTT files. In Watch, **Captions** saves SRT and the **More** menu saves WebVTT. The player uses the same saved words. Editing the project leaves these files unchanged. For videos saved before this change, captions can only be reconstructed from the current project if it still exists.
+
+The Chrome tests decode actual exports of the earlier local picture and narration. They check the waveform and a separate measurement tone, the AI label and caption pixels, and whether a red marker appears during its assigned interval. They also compare download bytes with the saved video after reopening it and check that a missing audio track blocks export. This test exercises composition and recording. A separate video-model proof is still required.
+
+```sh
+npm run test -- apps/web/src/pages/test/video-store.test.ts apps/web/src/pages/test/video-backup.test.ts apps/web/src/test/flow.test.tsx packages/studio-core/test/compose.test.ts packages/studio-core/test/generate.test.ts packages/studio-core/test/video-timing.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/video-versions.browser.mjs scripts/browser/editor-media.browser.mjs scripts/browser/captions.browser.mjs --workers=1
+```

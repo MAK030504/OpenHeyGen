@@ -131,4 +131,7 @@ export type FontRole='Body'|'Title'|'Label';
 export interface BrandFont {id:string;name:string;file?:Blob}
 export interface BrandMotion {id:string;kind:'Opening'|'Ending'|'Lower third';title:string;subtitle:string;enter:Animation;exit:Animation;ms:number}
 export interface BrandKit { fonts?:Partial<Record<FontRole,BrandFont>>;motions?:BrandMotion[]; assetIds?: string[]; logoAssetIds?:string[]; id: string; name: string; colors: string[]; logoAssetId: string | null; createdAt: number }
-export interface ExportedVideo { id: string; projectId: string; title: string; assetId: string; mimeType: string; durationSec: number; createdAt: number }
+export interface ExportedVideo {
+  /** Saved with the render, so later script edits never change this version's words. */
+  subtitles?: { srt: string; vtt: string };
+  id: string; projectId: string; title: string; assetId: string; mimeType: string; durationSec: number; createdAt: number }

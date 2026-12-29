@@ -1,6 +1,6 @@
 /** Shows what will be made, by whom and for how much, before anything is sent. */
-import type { ProviderManifest } from '@openheygen/contracts';
-import { canExport, isTakeCurrent } from '@openheygen/studio-core';
+import { FRAME_SIZE, type ProviderManifest } from '@openheygen/contracts';
+import { canExport, isTakeCurrent, exportFormats, type ExportFormat } from '@openheygen/studio-core';
 import { Button, Chip, Modal, Notice, ProgressBar, Segmented } from '@openheygen/ui-theme';
 import { Check, Download, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -93,11 +93,19 @@ function PlanRow({ plan, status, busy, onRun, onFix }: { plan: ScenePlan; status
 }
 
 function ExportBox({ generator, ready, outdated }: { generator: Generator; ready: boolean; outdated: boolean }) {
-  const { timeline } = useEditor(); const { exporting } = generator;
+  const { timeline,project } = useEditor(); const { exporting } = generator;
+  const formats = exportFormats();
+  const [format,choose] = useState<ExportFormat|undefined>(formats[0]);
+  const {width,height} = FRAME_SIZE[project.aspect];
   return <section className="ed-export">
     <div className="ed-grow"><b>{exporting.kind === 'running' ? 'Exporting' : ready ? 'Ready to export' : 'Not ready to export again'}</b>
       <p className="small muted">The video is recorded in real time, so this takes about {clock(timeline.duration)}. Keep this tab visible: export pauses while it is hidden.{outdated ? ' Your scenes were made with other settings. You can export them as they are.' : ''}</p></div>
-    {exporting.kind === 'running' ? <Button onClick={generator.cancel}>Cancel</Button> : !ready ? null : <Button variant={outdated ? 'default' : 'primary'} onClick={() => void generator.exportVideo()}>Export video</Button>}
+    {ready && formats.length>0 && exporting.kind!=='running' && <div className="ed-row">
+      <span className="small muted">{width} × {height} px</span>
+      {formats.length>1 ? <Segmented label="Video file type" value={format ?? formats[0]!} onChange={choose}
+        options={formats.map(f=>({value:f,label:f==='mp4'?'MP4':'WebM'}))}/> : <b>{format==='mp4'?'MP4':'WebM'}</b>}
+    </div>}
+    {exporting.kind === 'running' ? <Button onClick={generator.cancel}>Cancel</Button> : !ready ? null : <Button variant={outdated ? 'default' : 'primary'} onClick={() => void generator.exportVideo(format)}>Export video</Button>}
     {ready && exporting.kind !== 'running' ? <AiLabelSwitch /> : null}
     {exporting.kind === 'running' ? <ProgressBar value={exporting.fraction} label="Export progress" /> : null}
     {exporting.kind === 'failed' ? <Notice tone="danger">{exporting.message}</Notice> : null}
@@ -108,6 +116,6 @@ function Exported({ generator: { exporting } }: { generator: Generator }) {
   if (exporting.kind !== 'done') return null;
   const { video } = exporting;
   return <Notice icon={<Check size={17} />}><div className="ed-stack">
-    <p>{video.name} is ready ({clock(video.durationSec)}). {video.saved ? <>It is also in <a href="#/videos">Videos</a>.</> : 'Your browser had no room to keep a copy, so download it now.'}{project.scenes !== exporting.project.scenes ? ' You have edited the project since.' : ''}</p>
+    <p>{video.name} is ready ({clock(video.durationSec)}). {video.saved ? <>It is also in <a href="#/videos">Videos</a>.</> : 'Your browser had no room to keep a copy, so download it now.'}{project !== exporting.project ? ' You have edited the project since.' : ''}</p>
     <Button variant="primary" onClick={() => download(video.blob, video.name)}><Download size={15} />Download</Button></div></Notice>;
 }

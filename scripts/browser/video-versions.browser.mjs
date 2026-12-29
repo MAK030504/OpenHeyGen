@@ -1,0 +1,169 @@
+import {readFile} from 'node:fs/promises';
+import {button,expect,test} from './fixtures.mjs';
+import {open,speech} from './recorded-project.mjs';
+
+async function provision(page,mode){
+  return page.evaluate(mode=>new Promise((resolve,reject)=>{
+    const q=indexedDB.open('ov-studio');
+    q.onerror=()=>reject(q.error);
+    q.onsuccess=()=>{
+      let result;
+      const db=q.result,tx=db.transaction(['projects','assets','exports'],'readwrite');
+      tx.oncomplete=()=>{db.close();resolve(result);};
+      tx.onerror=()=>reject(tx.error);
+      const projects=tx.objectStore('projects'), assets=tx.objectStore('assets'),exports=tx.objectStore('exports');
+      const req=projects.get(location.hash.split('/').pop());
+      req.onsuccess=()=>{
+        const project=req.result;
+        const s=project.scenes[0];
+        if(mode==='edit'){
+          s.script='Different words for the next version.';
+          project.updatedAt++;
+          const all=exports.getAll();
+          all.onsuccess=()=>{result=all.result.at(-1)?.id;};
+        }else{
+          project.captions={enabled:true,styleId:'marker',burnIn:true,y:.8,margin:.08};
+          project.aiLabel=true;
+          // A fixed nonmusical measurement tone on the second track separates mix from narration.
+          const rate=16000, wav=new ArrayBuffer(44+rate*2),d=new DataView(wav);
+          const ascii=(at,s)=>[...s].forEach((c,i)=>d.setUint8(at+i,c.charCodeAt(0)));
+          ascii(0,'RIFF');ascii(8,'WAVEfmt ');ascii(36,'data');
+          for(const [at,n] of [[4,wav.byteLength-8],[16,16],[24,rate],[28,rate*2],[40,wav.byteLength-44]])d.setUint32(at,n,true);
+          for(const [at,n] of [[20,1],[22,1],[32,2],[34,16]])d.setUint16(at,n,true);
+          for(let i=0;i<rate;i++)d.setInt16(44+i*2,Math.round(3700*Math.sin(2*Math.PI*1211*i/rate)),true);
+          assets.put({id:'meter',kind:'audio',name:'Meter',blob:new Blob([wav],{type:'audio/wav'}),createdAt:Date.now()});
+          project.music={assetId:mode==='missing'?'absent':'meter',volume:.8,name:'Meter'};
+          s.elements.push({id:'signal',name:'Marker',type:'shape',shape:'rect',x:.1,y:.34,w:.12,h:.12,color:'#fa1f20',from:.38,to:.63});
+        }
+        projects.put(project);
+      };
+    };
+  }),mode);
+}
+
+async function download(page,target){
+  const event=page.waitForEvent('download');
+  await target.click();
+  const file=await event;
+  return {name:file.suggestedFilename(),bytes:await readFile(await file.path())};
+}
+async function screen(page,step,width){
+  if(process.env.RECORD_WORKSPACE!=='yes')return;
+  await page.evaluate(()=>document.fonts.ready);
+  await page.screenshot({path:'docs/screens/studio-export-'+step+'-'+width+'.jpg',type:'jpeg',quality:87,animations:'disabled'});
+}
+
+async function inspect(page,file){
+  return page.evaluate(async({data,type})=>{
+    const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+    const audio=new AudioContext();
+    const decoded=await audio.decodeAudioData(bytes.buffer.slice(0));
+    await audio.close();
+    const track=decoded.getChannelData(0),rate=decoded.sampleRate;
+    const samples=track.slice(Math.floor(.4*rate),Math.floor(4.8*rate));
+    let sin=0,cos=0,power=0;
+    samples.forEach((n,i)=>{
+      const phase=i*2*Math.PI*1211/rate;
+      sin+=n*Math.sin(phase);cos+=n*Math.cos(phase);power+=n*n;
+    });
+    const meter=2*Math.hypot(sin,cos)/samples.length;
+    const voice=Math.sqrt(Math.max(0,power/samples.length-meter*meter/2));
+    const video=document.createElement('video');
+    const url=URL.createObjectURL(new Blob([bytes],{type}));
+    const ready=new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error('Video decode failed'));});
+    video.muted=true;video.src=url;await ready;
+    const canvas=document.createElement('canvas');
+    const width=canvas.width=video.videoWidth,height=canvas.height=video.videoHeight;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    const frames=[];
+    const count=(x,y,w,h,is)=>{
+      const pixels=ctx.getImageData(x,y,w,h).data;
+      let matches=0;
+      for(let i=0;i<pixels.length;i+=4)if(is(pixels[i],pixels[i+1],pixels[i+2]))matches++;
+      return matches;
+    };
+    for(const t of [.4,2.74,4.68]){
+      await new Promise(resolve=>{video.onseeked=resolve;video.currentTime=t;});
+      ctx.drawImage(video,0,0);
+      const label=count(0,0,200,80,(r,g,b)=>r>174&&g>174&&b>174);
+      const caption=count(0,.67*height,width,.3*height,(r,g,b)=>r>227&&g>205&&b>145&&b<230);
+      const red=count(.14*width,.38*height,20,20,(r,g,b)=>r>204&&g<80&&b<80)>300;
+      frames.push({label,caption,red});
+    }
+    URL.revokeObjectURL(url);
+    return {width,height,meter,voice,duration:decoded.duration,frames};
+  },{data:file.bytes.toString('base64'),type:file.name.endsWith('.mp4')?'video/mp4':'video/webm'});
+}
+
+const cases=[
+  [1440,'Landscape 16:9',1280,720,'WebM'],
+  [390,'Portrait 9:16',720,1280,'MP4'],
+  [1440,'Square 1:1',960,960,'MP4'],
+];
+
+for(const [width,shape,w,h,requested] of cases)test('decode a saved '+shape+' export with synchronized layers and stable captions',async({page})=>{
+  test.setTimeout(95000);
+  await open(page,width);
+  await provision(page,'mix');
+  await page.reload();
+  await button(page,shape).click();
+  await button(page,/Save now/).click();
+  await expect(button(page,'Saved in this browser. Save now')).toBeVisible();
+  const dialog=page.getByRole('dialog');
+  await button(page,'Generate').click();
+  await button(dialog,'Generate 1 scene').click();
+  await expect(button(dialog,'Export video')).toBeVisible();
+  await expect(dialog.getByText(w+' × '+h+' px')).toBeVisible();
+  const available=await dialog.getByRole('group',{name:'Video file type'}).count();
+  let ext=requested.toLowerCase();
+  if(available)await button(dialog,requested).click();
+  else ext=await dialog.getByText('WebM',{exact:true}).count()?'webm':'mp4';
+  if(shape!=='Square 1:1')await screen(page,'format',width);
+  await button(dialog,'Export video').click();
+  await expect(button(dialog,'Download')).toBeVisible({timeout:30000});
+  const file=await download(page,button(dialog,'Download'));
+  expect(file.name.endsWith('.'+ext)).toBe(true);
+  const result=await inspect(page,file);
+  expect([result.width,result.height]).toEqual([w,h]);
+  expect(Math.abs(result.duration-speech.duration)).toBeLessThan(.4);
+  expect(result.voice).toBeGreaterThan(.012);
+  expect(result.meter).toBeGreaterThan(.012);
+  expect(result.frames.map(f=>f.red)).toEqual([false,true,false]);
+  for(const f of result.frames){
+    expect(f.label).toBeGreaterThan(90);
+    expect(f.caption).toBeGreaterThan(300);
+  }
+  await button(dialog,'Close').click();
+  const exportID=await provision(page,'edit');
+  expect(exportID).toBeTruthy();
+  await page.goto('./#/watch/'+exportID);
+  await page.reload();
+  const player=page.locator('.wa-player video');
+  await expect(player).toHaveJSProperty('videoWidth',w);
+  await expect.poll(()=>player.evaluate(v=>v.clientWidth/v.clientHeight)).toBeCloseTo(w/h,2);
+  await button(page,'Captions in the video').click();
+  await expect.poll(()=>player.evaluate(v=>v.textTracks[0]?.cues?.[0]?.text)).toContain('This is our English voice.');
+  if(shape!=='Square 1:1')await screen(page,'watch',width);
+  const srt=await download(page,button(page,'Captions'));
+  expect(srt.bytes.toString()).toContain('This is our English voice.');
+  expect(srt.bytes.toString()).not.toContain('Different words');
+  await button(page,/More for /).click();
+  const vtt=await download(page,page.getByText('Download WebVTT',{exact:true}));
+  expect(vtt.bytes.toString()).toContain('WEBVTT');
+  expect(vtt.bytes.toString()).toContain('00:00:05.485');
+  const second=await download(page,button(page,'Download'));
+  expect(second.bytes.equals(file.bytes)).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+});
+
+test('missing mix audio stops export with recovery guidance',async({page})=>{
+  await open(page,1440);
+  await provision(page,'missing');
+  await page.reload();
+  await button(page,'Generate').click();
+  const dialog=page.getByRole('dialog');
+  await button(dialog,'Generate 1 scene').click();
+  await button(dialog,'Export video').click();
+  await expect(dialog.getByRole('alert')).toContainText(/missing or damaged.*Choose another track/);
+  await expect(button(dialog,'Download')).toHaveCount(0);
+});

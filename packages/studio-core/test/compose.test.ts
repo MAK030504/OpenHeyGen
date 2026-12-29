@@ -120,3 +120,10 @@ test('layer effects respect entrance, exit, opacity, short scenes and slow zoom'
   expect(layerFrame(fx, 1, 1)).toMatchObject({ alpha: 0, x: 0.105 });
   expect(layerFrame({ enter: 'grow' }, 0, 1).scale).toBeLessThan(1);
 });
+
+test('an explicit export format never falls back to a differently named container',()=>{
+  expect(pickRecordingType(()=>true,'mp4')).toMatch(/^video\/mp4/);
+  expect(pickRecordingType(()=>true,'webm')).toMatch(/^video\/webm/);
+  expect(pickRecordingType(type=>type.includes('mp4'),'webm')).toBeNull();
+  expect(pickRecordingType(type=>type.includes('webm'),'mp4')).toBeNull();
+});
