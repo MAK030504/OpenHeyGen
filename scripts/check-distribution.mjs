@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { auditPackages, excludedModule } from './license-policy.mjs';
+import { timelineNotices } from './timeline-notices.mjs';
 
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 const lock = json('package-lock.json').packages;
@@ -53,9 +54,10 @@ for (const name of files) {
 assert(speech && writing, 'Expected both the transcription and writing workers in the website.');
 // FreeCut has its own lock and generates its own notices. Its unmodified
 // MPL dependency is allowed only in this separately built editor.
-const timelineNotices = readFileSync(join(dist, 'timeline', 'notices.txt'), 'utf8');
-assert(/\bFreeCut\b/i.test(timelineNotices) && /MIT License/i.test(timelineNotices), 'Missing FreeCut licence.');
-assert(/Mozilla Public License/i.test(timelineNotices) &&
-  /https:\/\/(?:github\.com\/Vanilagy|registry\.npmjs\.org|www\.npmjs\.com\/package)\/mediabunny\b/i.test(timelineNotices),
+const timelineCredits = readFileSync(join(dist, 'timeline', 'notices.txt'), 'utf8');
+assert(/\bFreeCut\b/i.test(timelineCredits) && /MIT License/i.test(timelineCredits), 'Missing FreeCut licence.');
+assert(/Mozilla Public License/i.test(timelineCredits) &&
+  /https:\/\/(?:github\.com\/Vanilagy|registry\.npmjs\.org|www\.npmjs\.com\/package)\/mediabunny\b/i.test(timelineCredits),
   'Missing Mediabunny licence or source link.');
+assert(timelineCredits === timelineNotices(), 'The shipped timeline credits differ from the locked licences.');
 console.log('Browser distribution verified. Both workers and their credits are present. Node-only Sharp and ONNX dependencies are excluded.');

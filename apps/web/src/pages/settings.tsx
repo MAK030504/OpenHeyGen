@@ -33,6 +33,9 @@ export default function Settings() {
       {animator && !animator.resolutions.includes(settings.resolution) ? <Notice tone="warn">Your animation source does not offer {settings.resolution}. Choose {animator.resolutions.join(' or ')}.</Notice> : null}</StageCard>
     <DangerZone />
     </>}
-    <p className="small muted">{BRAND.name} is an independent open-source project. It is not made, sponsored or approved by any AI source or video service named here. Their names belong to them. <a href="third-party-notices.txt" target="_blank" rel="noopener">Licences of included software</a></p>
+    <p className="small muted">{BRAND.name} is an independent open-source project. It is not made, sponsored or approved by any AI source or video service named here. Their names belong to them.{' '}
+      <a href="third-party-notices.txt" target="_blank" rel="noopener">Licences of included software</a> ·{' '}
+      <a href="timeline/notices.txt" target="_blank" rel="noopener">Timeline licences and source code</a>
+    </p>
   </Page>;
 }
