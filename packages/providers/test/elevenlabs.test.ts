@@ -60,10 +60,10 @@ it('stops when cancelled', async () => {
 it('rejects a reply with no audio', async () => { expect((await failure(say(json({ alignment: null })).run)).code).toBe('unknown'); });
 it('lists every page of voices', async () => {
   const s = server({ [`GET ${API}/v2/voices`]: (c) => c.url.includes('next_page_token=p%2B2')
-    ? json({ voices: [{ voice_id: 'b', name: 'Bo', verified_languages: [{ language: 'de' }] }], has_more: false, next_page_token: null })
-    : json({ voices: [{ voice_id: 'a', name: 'Al', labels: { language: 'en', gender: 'male', accent: 'irish' }, preview_url: 'https://x.test/a.mp3' }], has_more: true, next_page_token: 'p+2' }) });
+    ? json({ voices: [{ voice_id: 'b', name: 'Bo', labels: { description: 'deep' }, verified_languages: [{ language: 'de' }] }], has_more: false, next_page_token: null })
+    : json({ voices: [{ voice_id: 'a', name: 'Al', labels: { language: 'en', gender: 'male', accent: 'irish', age: 'young', descriptive: 'calm', use_case: 'conversational' }, preview_url: 'https://x.test/a.mp3' }], has_more: true, next_page_token: 'p+2' }) });
   const voices = await elevenlabs.voice!.listVoices(context(s.fetch, { apiKey: KEY }).ctx);
-  expect(voices).toMatchObject([{ id: 'a', name: 'Al', language: 'en', gender: 'male', description: 'irish', previewUrl: 'https://x.test/a.mp3' }, { id: 'b', language: 'de' }]);
+  expect(voices).toMatchObject([{ id: 'a', name: 'Al', language: 'en', gender: 'male', description: 'irish', previewUrl: 'https://x.test/a.mp3', age: 'young', style: 'calm', use: 'conversational' }, { id: 'b', language: 'de', style: 'deep' }]);
 });
 it('distinguishes owned voices from saved shared voices and named accents', async () => {
   const s = server({ [`GET ${API}/v2/voices`]: json({ voices: [
