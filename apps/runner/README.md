@@ -1,6 +1,6 @@
 # Local runner
 
-The local avatar runner serves the web editor and connects speech and talking-photo plugins on your computer. For image generation or a private provider session see the separate [desktop launcher](../../README.md#run-the-latest-launcher-from-source).
+The local avatar runner serves the web editor and connects speech and talking-photo plugins on your computer. For image generation or a private provider session see the separate [desktop launcher](../../docs/local-models.md#run-the-latest-launcher-from-source).
 
 Use Node.js 22.18 or later. The avatar runner has no npm dependencies of its own. A new checkout needs the web build tools. Run these commands in the repository root.
 
@@ -73,7 +73,7 @@ npm start -w @openheygen/runner -- --allow-origin https://yourname.github.io
 
 To keep the setting, put `{"allowOrigins": ["https://yourname.github.io"]}` in `~/.openheygen/runner.json`. Every page on that address is allowed, but each one still needs your token.
 
-What browsers do when an `https` page calls `http://127.0.0.1`, checked on 25 December 2026:
+An `https` page may need permission to call `http://127.0.0.1`. Review your browser’s local network settings if the connection fails.
 
 | Browser | Behaviour | Source |
 |---|---|---|
@@ -81,7 +81,7 @@ What browsers do when an `https` page calls `http://127.0.0.1`, checked on 25 De
 | Firefox 153 and later | Asks too. Some people had this from 151. You can change it under Device apps and services in Privacy & Security | [Release notes](https://www.firefox.com/en-US/firefox/153.0/releasenotes/), [Mozilla help](https://support.mozilla.org/en-US/kb/control-personal-device-local-network-permissions-firefox) |
 | Safari | Do not rely on it. The request to allow these calls is still open | [WebKit bug 171934](https://bugs.webkit.org/show_bug.cgi?id=171934) |
 
-These come from the published documents. We have not yet tested a hosted copy in each browser. Opening the runner's own address avoids all of this and works in the same way everywhere, because the page and the runner share an address.
+If your browser blocks the connection, open the address printed by the runner. The page and the runner then share an address.
 
 The runner replies to the older `Access-Control-Request-Private-Network` header for old Chromium versions. The [current specification](https://wicg.github.io/local-network-access/) uses the permission prompt and has no special header.
 
@@ -142,7 +142,7 @@ Keep the terminal open and the computer awake. The command starts an isolated, h
 
 If you see a plan mismatch, use the same Studio build, restore missing fonts on the computer and prepare a new job. A damaged job or missing permission record must be corrected in Studio. The file size limit is 350 MB. Very long projects can need substantial browser memory. Split the project into shorter parts if Chrome runs out of memory. MP4 and WebM availability depends on the local browser.
 
-See the [render comparison](../../docs/studio-check.md) for the production browser checks.
+For multiple projects, save a separate render file for each one and follow the batch instructions below.
 
 ## Unattended batches
 
@@ -166,6 +166,6 @@ The report lists the input and output names, state, progress, scene count, durat
 
 Press Control-C to stop. To resume, repeat the first command with the same two folders. Repair failed files under their original names. The job list is fixed on the first run and finished videos are checked against their saved checksums. For a different input list or a replacement of an already completed job, choose a new output folder. A lock from a crashed process may remain for 30 seconds.
 
-A final exit code of 0 means all jobs finished. Code 2 means at least one file failed and other jobs were allowed to finish. Code 1 indicates a problem starting or maintaining the queue. Code 130 indicates a stop request. The [browser and runner checks](../../docs/batch.md) exercise a partial run and resume.
+A final exit code of 0 means all jobs finished. Code 2 means at least one file failed and other jobs were allowed to finish. Code 1 indicates a problem starting or maintaining the queue. Code 130 indicates a stop request. See [Batch videos](../../docs/batch.md) to prepare scripts and presenters in the browser.
 
 The command uses [proper-lockfile](https://github.com/moxystudio/node-proper-lockfile) 4.1.2 (MIT), with graceful-fs 4.2.11 (ISC), retry 0.12.0 (MIT) and signal-exit 3.0.7 (ISC). Their licence files accompany the installed Node packages. None of these packages ships with the browser app or is needed for the voice service.

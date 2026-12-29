@@ -13,19 +13,10 @@ The browser reads WebM, MP4 and QuickTime when the operating system and browser 
 
 [Track timing](../apps/web/src/modules/common/media-times.ts) reads MP4 presentation times through [MP4Box.js 2.6.0](https://github.com/gpac/mp4box.js), BSD-3-Clause. For WebM it reuses the [Studio EBML reader](../packages/studio-core/src/webm.ts). The browser decodes the source video and audio. A missing frame index falls back to 30 fps unless you selected a rate. Long files can take time to seek and use significant memory while the browser decodes the audio. The current path handles a primary audio track. Check another player for unusual codecs or multiple tracks. License texts are included in [third-party notices](../apps/web/public/third-party-notices.txt).
 
-## Reproducing the checks
-
-```sh
-npm run check
-PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/codecs.browser.mjs scripts/browser/cleanup.browser.mjs scripts/browser/talking.browser.mjs scripts/browser/workflows.browser.mjs --workers=1
-```
-
-On December 29 the Chrome tests generated local calibration clips, decoded the files, checked audio after a trim and a dub, inspected pixels at three timestamps, tested slow motion and cancelled a running export. The QuickTime case uses a generated AVC/AAC fixture with the QuickTime file type. This covers the tested codec combination. UI tests uploaded a moving rectangle clip at both widths and sought to the midpoint of each downloaded result preview. These checks exercise conversion and playback. They do not use a video model.
+## Export previews
 
 | Screen | Desktop | Phone |
 | --- | --- | --- |
 | Upscale | [1440](screens/codecs-upscale-1440.jpg) | [390](screens/codecs-upscale-390.jpg) |
 | Clipping | [1440](screens/codecs-clipping-1440.jpg) | [390](screens/codecs-clipping-390.jpg) |
 | Remix | [1440](screens/codecs-remix-1440.jpg) | [390](screens/codecs-remix-390.jpg) |
-
-The public [clipping guide](https://help.heygen.com/en/articles/9278954-ai-clipping-explained) starts in the app library. These pictures document the local export results. They do not establish visual parity with a signed-in workspace.
