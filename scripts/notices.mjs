@@ -5,7 +5,8 @@ import { dirname } from 'node:path';
 const OUT = 'apps/web/public/third-party-notices.txt';
 /** What ends up in the built page. Build and test tools are not shipped, so they are not listed. */
 const bundled = ['@casl/ability','@ucast/core','@ucast/js','@ucast/mongo','@ucast/mongo2js','signalsmith-stretch','react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/albert-sans', '@fontsource-variable/outfit', 'driver.js', 'fflate', 'i18next', 'mustache', 'use-undo', 'idb-keyval', 'zod', 'read-excel-file', 'write-excel-file', 'saxen', 'worker-f', '@dagrejs/graphlib', 'fuse.js', 'pdfjs-dist', '@dicebear/core', '@dicebear/avataaars', 'mp4-muxer','webm-muxer','mp4box','pica','papaparse','glur','multimath','@huggingface/transformers','@huggingface/jinja','@huggingface/tokenizers','onnxruntime-web','@sapphi-red/speex-preprocess-wasm', 'minisearch','@tweenjs/tween.js','parse5','entities'];
-const known = new Set([...bundled]);
+const slidePackages = ['pptxgenjs', 'reveal.js'];
+const known = new Set([...bundled, ...slidePackages]);
 for (const [name] of Object.entries(JSON.parse(readFileSync('apps/web/package.json', 'utf8')).dependencies ?? {}).concat(Object.entries(JSON.parse(readFileSync('packages/ui-theme/package.json', 'utf8')).dependencies ?? {}),Object.entries(JSON.parse(readFileSync('packages/studio-core/package.json','utf8')).dependencies ?? {})))
   if (!name.startsWith('@openheygen/') && !known.has(name)) { console.error(`Add ${name} to scripts/notices.mjs, because it is shipped in the page.`); process.exit(1); }
 
@@ -14,6 +15,13 @@ const parts = bundled.map((name) => {
   const notice = name.startsWith('@ucast/') ? readFileSync(`node_modules/${name}/NOTICE`, 'utf8').trim() + '\n\n' : '';
   return `${name} ${version} (${license})\n\n${notice}${readFileSync(name==='signalsmith-stretch'?'scripts/licenses/signalsmith-stretch.txt':name==='@sapphi-red/speex-preprocess-wasm'?'scripts/licenses/speex.txt':name==='onnxruntime-web'?'scripts/licenses/onnxruntime.txt':`node_modules/${name}/${name === 'idb-keyval' ? 'LICENCE' : name === 'driver.js' ? 'license' : name === 'minisearch' ? 'LICENSE.txt' : 'LICENSE'}`, 'utf8').replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trim()}\n`;
 });
+// Includes the upstream commits and notices of the code bundled into each distribution.
+const slideNotices = readFileSync('apps/web/src/pages/slides/NOTICES.txt', 'utf8').replace(/\r\n/g, '\n').trim();
+for (const name of slidePackages) {
+  const {version} = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8'));
+  if (!slideNotices.includes(`${name} ${version} (MIT)`)) throw Error(`Refresh the source and licence for ${name} ${version} in slides/NOTICES.txt`);
+}
+parts.push(slideNotices+'\n');
 for (const [name,notice] of [
   ['OpenFal media export adapter (adapted), Apache-2.0','openfal'],
   ['OpenFal subject worker (adapted), including rembg preprocessing (MIT), https://github.com/danielgatis/rembg','rembg'],
