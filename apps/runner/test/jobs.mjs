@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { Jobs } from '../src/jobs.mjs';
-import { isAlive, join, MP4, plugin, PNG, sleep, start, tempDir, until, WAV } from '../support/harness.mjs';
+import { isAlive, join, MP4, plugin, PNG, sleep, start, tempDir, TOKEN, until, WAV } from '../support/harness.mjs';
 
 const b64 = (b) => `Buffer.from('${b.toString('base64')}','base64')`;
 /** Logs when it starts and ends, and where its files are, then writes a video. */
@@ -186,4 +188,37 @@ test('a timed-out short job cannot deliver a result even if the provider resolve
   }, new AbortController().signal, () => { sent = true; }), /0\.05 second limit/);
   assert.equal(sent, false);
   assert.ok(!existsSync(dir));
+});
+test('closing the terminal window stops the program and removes its files', { skip: process.platform === 'win32' }, async (t) => {
+  const root = await tempDir(t); const log = join(root, 'log'); const plugins = join(root, 'plugins'); const home = join(root, 'home');
+  const p = await plugin(plugins, { id: 'photo', stage: 'talking-photo' }, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(log)}, process.pid + ' ' + process.argv[2]); setInterval(() => {}, 1000);`);
+  await writeFile(join(p.dir, 'plugin.json'), JSON.stringify(p));
+  const spare = createServer(); await new Promise((r) => spare.listen(0, '127.0.0.1', r));
+  const { port } = spare.address(); await new Promise((r) => spare.close(r));
+  const main = new URL('../src/main.mjs', import.meta.url).pathname.replaceAll('%20', ' ');
+  await mkdir(home); await writeFile(join(home, 'runner-token'), TOKEN);
+  const runner = spawn(process.execPath, [main, '--port', String(port), '--plugins', plugins], { env: { ...process.env, OPENHEYGEN_HOME: home }, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => runner.kill('SIGKILL'));
+  let out = ''; runner.stdout.on('data', (d) => { out += d; });
+  await until(() => out.includes('Press Ctrl+C'), 30_000);
+  const form = new FormData(); form.set('photo', new Blob([PNG])); form.set('audio', new Blob([WAV]));
+  const reply = await fetch(`http://127.0.0.1:${port}/v1/talking-photo`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}` }, body: form });
+  assert.equal(reply.status, 202);
+  const [pid, ...photo] = (await until(() => lines(log)[0])).split(' ');
+  t.after(() => { try { process.kill(+pid, 'SIGKILL'); } catch { /* already gone */ } });
+  runner.kill('SIGHUP');
+  await until(() => runner.exitCode !== null || runner.signalCode !== null);
+  await until(() => !isAlive(+pid));
+  assert.ok(!existsSync(join(photo.join(' '), '..')));
+});
+
+test('a line break in the motion prompt counts as one character', async (t) => {
+  const root = await tempDir(t); const log = join(root, 'prompt');
+  const s = await start(t, { plugins: [await plugin(root, { id: 'photo', stage: 'talking-photo' }, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(log)}, process.argv[5]); writeFileSync(process.argv[4], ${b64(MP4)});`)] });
+  const prompt = `${'a'.repeat(999)}\n${'b'.repeat(1000)}`;
+  const reply = await s.animate({ prompt });
+  assert.equal(reply.status, 202);
+  await until(async () => (await s.status(reply.json.id)).status === 'done');
+  assert.equal(readFileSync(log, 'utf8'), prompt);
+  assert.equal((await s.animate({ prompt: `${prompt}c` })).status, 400);
 });
