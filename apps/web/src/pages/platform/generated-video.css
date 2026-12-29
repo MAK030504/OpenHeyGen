@@ -1,0 +1,48 @@
+.ht-photo-method {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 26px auto 0;
+}
+.ht-photo-method a {
+  background: #f5f6f7;
+  color: #323b41;
+  font-size: 14px;
+  padding: 11px 14px;
+  border-radius: 24px;
+  text-decoration: none;
+  text-align: center;
+}
+.ht-photo-method a[aria-current='page'], .ht-generate button[aria-pressed='true'] {
+  background: #ddf7ff;
+  color: #005a72;
+  box-shadow: inset 0 0 0 1px #39b7d8;
+}
+.hp .ht-generate { align-items: start; gap: 38px; }
+.hp .ht-generate h2 { font-size: 22px; }
+.ht-generate .ht-actions { margin: 14px auto 24px; }
+.ht-generate figure { margin: 0; max-width: 410px; }
+.ht-generate figure img { width: 100%; border-radius: 16px; }
+.ht-generate figcaption { margin-top: 8px; color: #505d65; font-size: 14px; }
+.ht-generate .cr-card { gap: 10px; padding: 20px; min-width: 0; }
+.ht-generate .cr-card > * { max-width: 100%; }
+.ht-generate .cr-card > label { text-transform: none; font-size: 14px; line-height: 1.4; letter-spacing: 0; }
+.hp .ht-generate .ht-shot-source { display: grid; gap: 8px; font-size: 15px; font-weight: 600; }
+.ht-generate .cr-card > textarea { background: #f5f6f7; padding: 12px; height: 108px; resize: vertical; font-size: 16px; }
+.hp .ht-generate .cr-variant input { display: inline; width: 104px; margin: 0 0 0 4px; padding: 6px; border-color: #dce0e4; }
+.hp .ht-generate input[type='checkbox'] { display: inline; width: 16px; height: 16px; margin: 0 5px 0 0; vertical-align: middle; }
+.hp .ht-generate p { line-height: 1.45; font-size: 15px; }
+.hp .ht-generate .hp-copy p { font-size: 17px; }
+.ht-generate .cr-foot { justify-content: flex-start; }
+.ht-generate .cr-go { flex: 1 0 100%; min-height: 44px; font-weight: 600; font-size: 16px; }
+.ht-generate .cr-shot-result, .ht-generate .cr-adds { min-width: 0; gap: 8px; }
+.ht-generate .cr-shot-result video { max-width: 100%; }
+@media (max-width: 800px) {
+  .hp .ht-generate { gap: 20px; }
+  .ht-generate .hp-copy p { margin: 12px 0 20px; }
+  .ht-generate figure { display: flex; align-items: center; gap: 12px; }
+  .ht-generate figure img { width: 100px; }
+  .ht-generate .cr-card { padding: 14px; }
+  .ht-photo-method a { flex: 1 1 0; padding: 9px 10px; font-size: 13px; }
+}
