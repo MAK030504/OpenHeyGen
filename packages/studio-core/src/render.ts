@@ -12,6 +12,7 @@ import { loadSpeaker, poseAt, type SpeakerFrames } from './speaker.ts';
 import { hasConsent, sceneProblems } from './project.ts';
 import { buildTimeline, clipIndexAt, speechRanges, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 import { sceneDuration } from './captions.ts';
+import { musicWindow } from './music-window.ts';
 import { audibleParts, clipAudio, videoAt } from './video-timing.ts';
 import { addWebmDuration } from './webm.ts';
 
@@ -268,7 +269,11 @@ class Player {
       }
     });
     if (!this.music || !this.project.music) return;
-    const full = Math.max(0, Math.min(1, this.project.music.volume)); const end = at + (duration - from) / this.rate;
+    const window = musicWindow(this.project.music, this.music.duration, from, duration);
+    if (!window) return;
+    const full = Math.max(0, Math.min(1, this.project.music.volume));
+    const start = at + window.delay / this.rate;
+    const end = start + window.length / this.rate;
     const ranges = speechRanges(this.project);
     const music = gain(ranges.some((r) => r.start <= from && from < r.end) ? full * MUSIC_DUCK : full);
     for (const r of ranges) {
@@ -277,9 +282,9 @@ class Player {
     }
     const fade = this.audio.createGain(); this.nodes.push(fade);
     music.disconnect(); music.connect(fade); fade.connect(this.output);
-    fade.gain.setValueAtTime(1, Math.max(at, end - 0.6 / this.rate)); fade.gain.linearRampToValueAtTime(0, end);
+    fade.gain.setValueAtTime(1, Math.max(start, end - (window.loop ? 0.6 : 0.01) / this.rate)); fade.gain.linearRampToValueAtTime(0, end);
     const track = source(this.music, music);
-    track.loop = true; track.start(at, from % this.music.duration); track.stop(end);
+    track.loop = window.loop; track.start(start, window.offset); track.stop(end);
   }
 
   private readonly tick = (): void => {
