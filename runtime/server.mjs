@@ -1,3 +1,4 @@
+import { localModules } from './local-modules.mjs'
 import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { createServer } from 'node:http';
@@ -29,6 +30,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   const video = createWan(overrides.wan)
   const state = { installing: false, progress: 0 };
   let busy = false;
+  const tools = localModules(env, () => busy || state.installing);
   async function status() {
     const [directory, { comfy, devices, models }] = await Promise.all([deps.checkpointDir(), deps.inventory()]);
     const hw = await deps.hardware(devices, directory);
@@ -42,7 +44,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     }
     return { directory, result };
   }
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     const reply = (code, obj) => {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(obj));
@@ -70,10 +72,11 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
-      if (req.method !== 'POST' || !['/local-video', '/install', '/generate', '/score', '/media', '/agent', '/twins', '/live-session'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
+      if (req.method !== 'POST' || !['/local-module', '/local-video', '/install', '/generate', '/score', '/media', '/agent', '/twins', '/live-session'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
       const input = await body(req)
+      if (req.url === '/local-module') return reply(200, await tools.request(input))
       if (req.url === '/local-video') {
-        const locked = () => busy || state.installing
+        const locked = () => busy || state.installing || tools.busy()
         const submit = input.action === 'submit'
         if ((submit || input.action === 'install') && locked())
           return reply(409, { error: 'Wait for the current job to finish.' })
@@ -100,7 +103,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         if (input.id !== 'z-image' && input.acceptLicense !== true) return reply(400, { error: 'Accept the model license before installing.' });
         const { directory, result } = await status();
         const model = installationChoice(result, input);
-        if (state.installing || busy) return reply(409, { error: 'Wait for the current job to finish.' });
+        if (state.installing || busy || tools.busy()) return reply(409, { error: 'Wait for the current job to finish.' });
         if (!directory || result.diskGB === null) return reply(409, { error: 'Open ComfyUI Desktop, then restart this app to locate your model folder.' });
         if (!model) return reply(409, { error: 'Refresh the device check before installing.' });
         Object.assign(state, { installing: true, progress: 0, error: undefined });
@@ -114,12 +117,14 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         input.model ||= result.recommendation?.installed ? result.recommendation.name : '';
         if (!result.comfy || !result.models.includes(input.model)) return reply(409, { error: 'Start ComfyUI and select an installed checkpoint.' });
       }
-      if (busy || state.installing) return reply(409, { error: 'Wait for the current job to finish.' });
+      if (busy || state.installing || tools.busy()) return reply(409, { error: 'Wait for the current job to finish.' });
       busy = true;
       try { return reply(200, { image: await deps.generate(input) }); }
       finally { busy = false; }
     } catch (e) { return reply(400, { error: e.message || 'Request failed.' }); }
   });
+  server.on('close', () => { void tools.close() })
+  return server
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
