@@ -27,7 +27,7 @@ interface ElementBase extends LayerEffects {
   cue?: LayerCue;
   hidden?: boolean;
 }
-export interface TextElement extends ElementBase { type: 'text'; text: string; color: string; size: number; weight: 400 | 600 | 800; align: 'left' | 'center' | 'right'; background?: string }
+export interface TextElement extends ElementBase { type: 'text'; font?: 'Auto' | FontRole | 'Studio' | 'Serif' | 'Mono'; text: string; color: string; size: number; weight: 400 | 600 | 800; align: 'left' | 'center' | 'right'; background?: string }
 export interface ShapeElement extends ElementBase { type: 'shape'; shape: 'rect' | 'circle' | 'line'; color: string }
 export interface ImageElement extends ElementBase { type: 'image'; assetId: string; /** Optional silent clip. The image is its poster. */ clipAssetId?: string | null }
 /** Array order is paint order: the last element is on top. */

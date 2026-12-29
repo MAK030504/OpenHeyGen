@@ -77,6 +77,9 @@ function Presenter({ avatar }: { avatar: Avatar | undefined }) {
         {open === 'voice' ? <VoicePicker value={voice} onPick={(v) => { set({ voice: v }); setOpen(null); }} /> : null}</>}
     </Part>
 
+    {voice && !scene.audioAssetId && <Part title="Voice settings">
+      <div className="ed-voice-controls"><VoiceSliders scene={scene} voice={voice} /></div>
+    </Part>}
     {avatar && hasConsent(avatar) && illustration(avatar) &&
       <Part title="Voice animation">
         <select className="input" aria-label="Voice animation" value={layout.speechMotion ?? 'off'}
@@ -108,7 +111,6 @@ function Presenter({ avatar }: { avatar: Avatar | undefined }) {
     <Dial label="Radius" unit="px" max={ROUND} value={(layout.mode === 'circle' ? 1 : layout.radius) * ROUND} onChange={(v) => setLayout({ ...(layout.mode === 'circle' ? { mode: 'full' as const } : {}), radius: v / ROUND }, 'radius')} />
     <Dial label="Zoom" unit="%" min={20} from={100} max={250} value={layout.scale * 100} onChange={(v) => setLayout({ scale: v / 100 }, 'scale')} />
     <div className="ed-foldouts">
-      {voice && !scene.audioAssetId ? <Fold title="Voice Settings"><VoiceSliders scene={scene} voice={voice} /></Fold> : null}
       {many ? <Fold title="Use in All Scenes">{scene.avatarId ? <Button block onClick={() => setAll({ avatarId: scene.avatarId })}>This avatar</Button> : null}{voice && !scene.audioAssetId ? <><Button block onClick={() => setAll({ voice })}>This voice</Button>
         {project.scenes.some((s) => s.audioAssetId) ? <p className="small muted">Scenes with a recording keep their own voice.</p> : null}</> : null}
         <Button block onClick={() => setAll({ layout })}>This layout</Button><Button block onClick={() => setAll({ background: bg })}>This background</Button></Fold> : null}

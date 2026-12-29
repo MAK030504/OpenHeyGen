@@ -39,3 +39,19 @@ PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/editor-voice.b
 ```
 
 With the verified files installed for the launcher, add `--record` to the first command after building to repeat inference. The check blocks all external requests.
+
+## Inspectors, framing and fonts
+
+We compared the [public voice guide](https://help.heygen.com/en/articles/11202248-using-voices-in-the-ai-studio) and the Studio overview with [desktop](screens/studio-framing-1440.jpg) and [phone](screens/studio-framing-390.jpg) Studio. Speed and volume were below the fold. They now sit together immediately under the selected speaker. Desktop positions the panel between the preview and the tools. On the phone, use the Tools tab. These tests change a framing setting without assigning a person or generating another recording.
+
+Select a text layer, then **Aa**. The [desktop](screens/studio-fonts-1440.jpg) and [phone](screens/studio-fonts-390.jpg) pickers preview the first line of your own text with its current weight. Automatic picks a brand role by weight and size. Individual layers can also use a specific brand role, Albert Sans or a system serif or monospace. A missing role falls back to the Studio family. System fonts can vary by device. The same family selection applies to editing, preview and export.
+
+* On phones we reduced toolbar padding so the last action stays visible. Applying a title twice skips identical copies. Editing the copied layer leaves the original alone.
+* In Layers, focus a move button and press the up or down arrow to reorder items. Word timing and canvas zoom preserve the selection.
+* A blue branch symbol marks scenes containing a quiz, link or jump. The scene's accessible name lists its actions and updates when destinations move or disappear. Only the interactive player uses these choices.
+
+```sh
+npm run test -- packages/studio-core/test/layer-font.test.ts packages/studio-core/test/compose.test.ts packages/studio-core/test/layer-timing.test.ts apps/web/src/editor/state.test.mts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/inspector.browser.mjs --workers=1
+```

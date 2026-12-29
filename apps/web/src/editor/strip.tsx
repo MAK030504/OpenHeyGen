@@ -1,7 +1,7 @@
 /** The bottom card: playback and scenes in order. */
 import { createScene } from '@openheygen/studio-core';
 import { Slider } from '@openheygen/ui-theme';
-import { ChevronDown, Music2, Pause, Play, Plus, TriangleAlert, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, GitBranch, Music2, Pause, Play, Plus, TriangleAlert, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MenuItem } from './menu.tsx';
 import { PROBLEM_LABEL, useEditor, usePlayer } from './context.tsx';
@@ -53,14 +53,23 @@ export function Strip() {
   const { state, project, live, timeline, scene, images, problems, openTool } = useEditor(); const [open, setOpen] = useState(true);
   const lane = useRef<HTMLDivElement>(null);
   useEffect(() => { lane.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [scene.id, open]);
+  const order = new Map(project.scenes.map((s, i) => [s.id, i + 1]));
+  const interactions = (s: typeof scene) => {
+    const details = s.quiz ? ['Quiz'] : [];
+    for (const action of s.interactions ?? []) {
+      const n = order.get(action.target);
+      details.push(action.url !== undefined ? 'Web link' : n ? 'Jump to scene ' + n : 'Missing destination');
+    }
+    return details.join('. ');
+  };
   const lengthOf = (i: number) => (timeline.sceneStarts[i + 1] ?? timeline.duration) - timeline.sceneStarts[i]!;
   return <section className={`ed-strip ${open ? '' : 'shut'}`} aria-label="Scenes">
     <div className="ed-transport"><PlayButton /><Time /><Speed /><Volume />
       <button type="button" className="ed-fold" aria-label={open ? 'Hide the scenes' : 'Show the scenes'} title={open ? 'Hide the scenes' : 'Show the scenes'} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={16} /></button></div>
     {open ? <div className="ed-scenes"><div ref={lane} className="ed-lane">
-      <ol>{project.scenes.map((s, i) => { const found = problems.get(s.id)?.[0]; const seconds = lengthOf(i); const estimated = !live.scenes[i]?.take; const length = `${seconds.toFixed(1)}s`; return <li key={s.id}>
-        <button type="button" className={`ed-tile ${SHAPE[project.aspect]}`} aria-current={s.id === scene.id} aria-label={`Scene ${i + 1}, ${estimated ? 'about ' : ''}${seconds.toFixed(1)} seconds${found ? `. ${found.message}` : ''}`} title={found?.message ?? (estimated ? 'The length is an estimate until this scene is generated.' : undefined)} onClick={() => state.select(s.id)}>
-          <Thumb project={live} index={i} images={images} width={278} /><span className="ed-num">{i + 1}</span>{found ? <span className="ed-warn"><TriangleAlert size={10} /><span>{PROBLEM_LABEL[found.code]}</span></span> : <span className="ed-len">{estimated ? `~${length}` : length}</span>}</button>
+      <ol>{project.scenes.map((s, i) => { const found = problems.get(s.id)?.[0]; const actions = interactions(s); const seconds = lengthOf(i); const estimated = !live.scenes[i]?.take; const length = `${seconds.toFixed(1)}s`; return <li key={s.id}>
+        <button type="button" className={`ed-tile ${SHAPE[project.aspect]}`} aria-current={s.id === scene.id} aria-label={`Scene ${i + 1}, ${estimated ? 'about ' : ''}${seconds.toFixed(1)} seconds${actions ? `. ${actions}` : ''}${found ? `. ${found.message}` : ''}`} title={[actions,found?.message ?? (estimated ? 'The length is an estimate until this scene is generated.' : '')].filter(Boolean).join('. ') || undefined} onClick={() => state.select(s.id)}>
+          <Thumb project={live} index={i} images={images} width={278} /><span className="ed-num">{i + 1}</span>{actions && <span className="ed-flow" aria-hidden="true"><GitBranch size={12}/></span>}{found ? <span className="ed-warn"><TriangleAlert size={10} /><span>{PROBLEM_LABEL[found.code]}</span></span> : <span className="ed-len">{estimated ? `~${length}` : length}</span>}</button>
         {s.id === scene.id ? <Playhead length={seconds} /> : null}</li>; })}</ol>
       {project.music ? <button type="button" className="ed-music" aria-label={`Music: ${project.music.name}`} title={project.music.name} onClick={() => openTool('music')}><span><Music2 size={12} aria-hidden="true" /><span>{project.music.name}</span></span></button> : null}
     </div><button type="button" className="ed-add" aria-label="Add a scene" title="Add a scene" onClick={() => addSceneAfter(state, project.scenes.at(-1)!.id)}><Plus size={24} /></button></div> : null}
