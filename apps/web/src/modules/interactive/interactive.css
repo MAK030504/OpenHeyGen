@@ -5,3 +5,10 @@
 .iv-add { display: grid; justify-items: center; margin-top: 32px; padding: 24px; border: 1px dashed var(--line); border-radius: 16px; background: var(--surface); text-align: center; } .iv-add h2 { font-size: 16px; line-height: 24px; } .iv-add p { margin: 4px 0 16px; color: var(--ink-3); }
 .iv-set > :is(label, h2) { margin-bottom: 8px; } .iv-set > :is(.md-box, .md-switch) { margin-bottom: 20px; } .iv-set ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .iv-set li { display: grid; grid-template-columns: minmax(0, 1fr) 160px 32px; align-items: center; gap: 8px; } .iv-set li .md-drop { height: 38px; } .iv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 @media (max-width: 1240px) { .iv { grid-template-columns: minmax(0, 1fr); } } @media (max-width: 560px) { .iv-video { padding: 16px; } .iv-set .md-switch button { padding: 0 6px; } .iv-set li { grid-template-columns: minmax(0, 1fr) 32px; } .iv-set li .md-drop { grid-row: 2; } }
+.iv-toolbar{flex-wrap:wrap;margin:0 0 18px}
+.iv-player{position:relative;text-align:center;color:#fff;background:#101015;border-radius:16px;padding:0 0 8px}
+.iv-player video{width:100%;max-height:60dvh}
+.iv-player section{position:absolute;inset:auto 0 56px;padding:18px;background:#111216de;overflow:auto;max-height:70%}
+.iv-player section.side{inset:0 auto 56px 0;width:min(50%,340px);max-height:none}
+.iv-player section button{border:none;background:#fff;color:#141418;padding:10px 18px;margin:5px;border-radius:20px}
+.iv-player section :is(button,h2){overflow-wrap:anywhere;max-width:100%}

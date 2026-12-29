@@ -1,10 +1,10 @@
 import type { SceneQuiz } from '@openheygen/contracts';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { CircleHelp, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useEditor } from '../context.tsx';
 import { Thumb } from '../frames.tsx';
-import { branches } from '../interactive.ts';
+import { branches, defaultStyle } from '../interactive.ts';
 import './quiz.css';
 
 export function QuizEditor() {
@@ -48,11 +48,14 @@ export function TryInteractions() {
   const node = graph[current];
   const quiz = node?.quiz;
   const multi = quiz && quiz.answers.filter(a => a.correct).length > 1;
+  const style = node?.style ?? defaultStyle;
+  const [r, g, b] = [1,3,5].map(i => parseInt(style.accent.slice(i, i+2),16)) as [number,number,number];
   const last = current === graph.length - 1;
   return <>
     <Button onClick={() => go(sceneIndex)}>Test interactions</Button>
     {node && index !== null && <Modal title={'Test interactions · Scene ' + (index + 1)} open width={680} onClose={() => go(null)}>
-      <div className="ed-trial">
+      <div className="ed-trial" style={{ fontFamily: style.font, '--choice':style.accent,
+        '--ink': r*.299+g*.587+b*.114 > 145 ? 'black' : 'white' } as CSSProperties}>
         <Thumb project={live} index={index} images={images} width={620}/>
         <p className="small muted">Scene preview · {node.wait ? 'Waits for a click' : 'Continues automatically in the player'}</p>
         {quiz && <>
