@@ -9,6 +9,11 @@ export interface LiveSettings {
   video: boolean;
   faceId: string;
   conversational: boolean;
+  head?: File;
+  photo?: File;
+  camera?: 'head' | 'upper' | 'full';
+  mood?: 'neutral' | 'happy';
+  body?: 'F' | 'M';
 }
 export const blank: LiveSettings = {
   presenter: 'Sage', voice: 'af_heart', greeting: '', notes: '', video: false, faceId: '', conversational: false,
