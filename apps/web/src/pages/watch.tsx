@@ -23,18 +23,8 @@ export default function Watch() {
   const { id, query } = useRoute(); const videos = useCollection('exports'); const video = videos?.find((v) => v.id === id);
   const { store, toast } = useApp(); const project = useProjects()?.find((p) => p.id === video?.projectId); const task = useTask(); const [removed, setRemoved] = useState(false); const [asking, setAsking] = useState(false);
   useEffect(() => { document.title = `${video?.title ?? 'Watch'} - ${BRAND.name}`; }, [video?.title]);
-  // Earlier exports had no retained subtitles. A legacy fallback is tied to its own video ID.
+  // Captions from a newer draft may not match a legacy export. Offer them separately.
   const [frame,setFrame] = useState<{ id:string; ratio:number }>();
-  const [legacy,setLegacy] = useState<{id:string;srt:string;vtt:string}>();
-  useEffect(()=>{
-    if(!video || video.subtitles || !project) return;
-    let live=true;
-    void withCurrentTakes(project).then(p=>{
-      if(live)setLegacy({id:video.id,srt:buildSrt(p),vtt:buildSrt(p,true)});
-    },()=>undefined);
-    return ()=>{live=false;};
-  },[project,video]);
-  const words = video?.subtitles ?? (video?.id===legacy?.id ? legacy : undefined);
   const source = reviews(id ?? ''); const current = source.use();
   const [panel, show] = useState<'comments'|'share'|'stats'|null>(null);
   const [author, name] = useState(''); const [note, write] = useState(''); const [at, seek] = useState(0);
@@ -55,15 +45,18 @@ export default function Watch() {
     seek(v?.currentTime ?? 0); show('comments');
   }
   if (query.has('clip')) return <SharedClip payload={query.get('clip')!} title={query.get('title')?.slice(0,150) || 'Shared video'} type={query.get('type') ?? ''} />;
-  if (!videos || removed) return <div className="pg"><Loading label="Opening the video" /></div>;
+  if (!videos || removed) return <div className="pg"><Loading label={removed ? 'Deleting the video' : 'Opening the video'} /></div>;
   if (!video) return <div className="pg"><EmptyState icon={<Film />} title="This video is not in this browser" action={<a className="btn" href="#/videos">Go to exported videos</a>}>It may have been deleted, or exported on another device.</EmptyState></div>;
   const ratio = frame?.id===video.id ? frame.ratio : 16/9;
   const stats = insights(current.plays, video.durationSec);
   const signs: typeof REACTIONS = extra ? [...REACTIONS, ['Applause','👏'], ['Amazing','🤩'], ['Thinking','🤔']] : REACTIONS;
-  const captions = (ext:'srt'|'vtt'='srt') => {
-    if (!words?.[ext]) return;
-    download(new Blob([words[ext]], { type: ext==='vtt' ? 'text/vtt' : 'application/x-subrip' }), fileName(video.title, ext));
-  };
+  const words = video.subtitles;
+  const captions = (ext:'srt'|'vtt'='srt') => task.run(async ({signal}) => {
+    const text = words?.[ext] ?? (project && buildSrt(await withCurrentTakes(project), ext === 'vtt'));
+    signal.throwIfAborted();
+    if (!text) throw Error('This draft has no timed captions. Open it in Studio and add narration first.');
+    download(new Blob([text], { type: ext==='vtt' ? 'text/vtt' : 'application/x-subrip' }), fileName(words ? video.title : project!.title + ' - draft', ext));
+  });
   const translate = () => task.run(async ({ signal }) => {
     const current = film();
     if (!current?.videoWidth || !current.videoHeight) throw new Error('Wait for the video to load, then try translating again.');
@@ -72,7 +65,18 @@ export default function Watch() {
     signal.throwIfAborted();
     handVideo({ blob, width, height, name: video.title, seconds: video.durationSec, video: true }, undefined, video.subtitles?.srt);
   });
-  const remove = () => task.run(async () => { setRemoved(true); await store.exports.remove(video.id); save(blank()); await removeUnusedAssets(store, [video.assetId]); toast(`Deleted "${video.title}"`); go('videos'); });
+  const remove = () => task.run(async () => {
+    setAsking(false);
+    setRemoved(true);
+    try { await store.exports.remove(video.id); }
+    catch { setRemoved(false); throw Error('The video could not be deleted. Reload and try again.'); }
+    save(blank());
+    try {
+      await removeUnusedAssets(store, [video.assetId]);
+      toast(`Deleted "${video.title}"`);
+    } catch { toast('Video removed from the library. Its file may still take up space in this browser.'); }
+    go('videos');
+  });
   return <div className="wa"><header className="wa-head"><a className="icon-btn" href="#/videos" aria-label="Back to exported videos" title="Back to exported videos"><ArrowLeft size={18} aria-hidden="true" /></a><h1 title={video.title}>{video.title}</h1>
     {project ? <a className="btn" href={`#/studio/${project.id}`}><Pencil size={16} aria-hidden="true" />Edit Video</a> : null}
     <div className="wa-end"><Button disabled={task.busy} onClick={() => void task.run(() => saveVideo(store, video))}>Download</Button><button onClick={() => show('share')} className="btn btn-primary">Share</button>
@@ -80,7 +84,7 @@ export default function Watch() {
         { label: 'Download audio (WAV)', icon: AudioLines, disabled: task.busy, onSelect: () => void task.run(({ signal }) => saveAudio(store, video, signal)) },
         { label: 'Download current frame (PNG)', icon: ImageDown, disabled: task.busy, onSelect: () => void task.run(({ signal }) => saveFrame(film() ?? null, video.title, signal)) },
         ...(project ? [{ label: 'Translate source draft', icon: Languages, onSelect: () => go('translate?project=' + encodeURIComponent(project.id)) }] : []),
-        ...(words?.vtt ? [{label:'Download WebVTT',icon:ClosedCaption,onSelect:()=>captions('vtt')}] : []), ...(project ? [{ label: 'Open project', icon: Clapperboard, onSelect: () => go(`studio/${project.id}`) }] : []), { label: 'Delete for ever', icon: Trash2, danger: true, onSelect: () => setAsking(true) }]} /></div></header>
+        ...(words?.vtt || (!words && project) ? [{label:words ? 'Download WebVTT' : 'Download current draft WebVTT',icon:ClosedCaption,disabled:task.busy,onSelect:()=>void captions('vtt')}] : []), ...(project ? [{ label: 'Open project', icon: Clapperboard, onSelect: () => go(`studio/${project.id}`) }] : []), { label: 'Delete for ever', icon: Trash2, disabled:task.busy, danger: true, onSelect: () => setAsking(true) }]} /></div></header>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <div className="wa-main"><div className="wa-player" ref={player}
       style={{aspectRatio:ratio,maxWidth:ratio<=1 ? 'max(320px,'+(ratio*66)+'svh)' : undefined}}
@@ -92,7 +96,7 @@ export default function Watch() {
       <div className="wa-side"><button onClick={comment}><i><MessageSquareMore size={22} aria-hidden="true" /></i>Comments</button>
         <button type="button" disabled={task.busy} onClick={() => void translate()} title="Translate this saved version"><i><Languages size={22} aria-hidden="true" /></i>Translate</button>
         <button onClick={() => show('stats')}><i><ChartLine size={22} aria-hidden="true" /></i>Insights</button>
-        <button type="button" disabled={!words?.srt} title={words?.srt ? video.subtitles ? 'Download captions saved with this video' : 'Download captions from the current draft' : 'No captions available'} onClick={() => captions()}><i><ClosedCaption size={22} aria-hidden="true" /></i>Captions</button></div>
+        {(words?.srt || (!words && project)) && <button type="button" disabled={task.busy} title={words ? 'Download captions saved with this video' : 'Download captions from the current draft. They may differ from this video.'} onClick={() => void captions()}><i><ClosedCaption size={22} aria-hidden="true" /></i>{words ? 'Captions' : 'Draft captions'}</button>}</div>
       <div className="wa-react" role="group" aria-label="Reactions">{signs.map(([label, sign]) => {
         const count = current.reactions.filter(s => s === sign).length;
         return <button key={label} aria-label={label} title={label + ' · ' + count} onClick={() => save({...current, reactions: [...current.reactions, sign].slice(-5000)})}><span aria-hidden="true">{sign}</span>{count > 0 && <small>{count}</small>}</button>;

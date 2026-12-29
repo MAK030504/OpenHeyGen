@@ -14,7 +14,7 @@ export function RecentCreations() {
   const [videos, setVideos] = useState(false); const [query, setQuery] = useState('');
   const match = (item: { title: string }) => item.title.toLowerCase().includes(query.trim().toLowerCase());
   const drafts = projects.filter(match).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 7);
-  const results = exports.filter(match).slice(0, 8);
+  const results = exports.filter(match).sort((a,b) => b.createdAt - a.createdAt).slice(0, 8);
   return <section className="hm-recent" aria-label={t('Recent creations')}>
     <header><h2>{t('Recent creations')}</h2>
       <div role="group" aria-label={t('Recent creation type')}>{['Projects','Exports'].map((label, i) => <button type="button" key={label} aria-pressed={videos === !!i} onClick={() => setVideos(!!i)}>{t(label)}</button>)}</div>
