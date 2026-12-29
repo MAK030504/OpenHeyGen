@@ -73,6 +73,17 @@ test('drawFrame paints background, avatar, elements, captions, then the AI label
   expect(() => drawFrame(ctx, project, 9, 0, new Map())).not.toThrow();
 });
 
+test.each([['this is it', 'THIS IS IT'], ['iki ağaç', 'İKİ AĞAÇ'], ['straße', 'STRASSE']])('capitals in captions follow the script, not the browser: %s', (script, shown) => {
+  const usual = String.prototype.toLocaleUpperCase;
+  // A browser set to Turkish
+  String.prototype.toLocaleUpperCase = function (locale) { return usual.call(this, locale ?? 'tr'); };
+  try {
+    const project: Project = { ...createProject(), captions: { enabled: true, styleId: 'poster', y: 0.8 }, scenes: [{ ...createScene(), script }] };
+    const { ctx, log } = recorder(); drawFrame(ctx, project, 0, 0.1, new Map());
+    expect(log.filter((l) => l.startsWith('text:') && l !== 'text:AI-generated').map((l) => l.slice(5)).join(' ')).toBe(shown);
+  } finally { String.prototype.toLocaleUpperCase = usual; }
+});
+
 test('timeline adds up and finds clips', () => {
   const segment = (durationSec: number) => ({ audioAssetId: 'a', videoAssetId: null, durationSec });
   const take = { inputHash: '', segments: [segment(2), segment(3)], words: [{ text: 'a', start: 0, end: 1 }, { text: 'b', start: 4, end: 5 }], durationSec: 5, createdAt: 1, talkingPhotoProviderId: null };
