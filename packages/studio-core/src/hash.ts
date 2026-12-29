@@ -20,6 +20,9 @@ export function sceneInputHash(scene: Scene, resolution: '480p' | '720p', talkin
   const voice = scene.audioAssetId
     ? ['recording', scene.audioAssetId]
     : ['speech', spokenText(scene), scene.voice?.providerId ?? null, scene.voice?.voiceId ?? null, scene.voice?.speed ?? null];
+  if (!scene.audioAssetId && (scene.voice?.pitch || scene.voice?.pauseSec)) {
+    voice.push(scene.voice.pitch ?? 0, scene.voice.pauseSec ?? 0);
+  }
   return sha256(JSON.stringify([1, voice, scene.avatarId, scene.motionPrompt.trim(), resolution, talkingPhotoProviderId]));
 }
 
