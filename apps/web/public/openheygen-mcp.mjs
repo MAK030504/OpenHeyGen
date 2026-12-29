@@ -1,8 +1,10 @@
 // OpenHeyGen local MCP server. No network, filesystem access, credentials or rendering.
 // Run with node openheygen-mcp.mjs in an MCP client using stdio.
 import { createInterface } from 'node:readline';
-const tool = {
+import { pathToFileURL } from 'node:url';
+export const tool = {
   name: 'make_storyboard',
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   description:
     'Check a narrated video plan and return the JSON to paste into OpenHeyGen. Provide the full JSON to the user. Does not render or save a file.',
   inputSchema: {
@@ -30,7 +32,7 @@ const tool = {
   },
 };
 const valid = (s, limit) => typeof s === 'string' && s.trim().length && s.length <= limit;
-function storyboard(input) {
+export function storyboard(input) {
   if (
     !valid(input?.title, 120) ||
     !tool.inputSchema.properties.aspect.enum.includes(input.aspect) ||
@@ -44,7 +46,7 @@ function storyboard(input) {
       content: [
         {
           type: 'text',
-          text: 'Supply a short title, supported aspect and 1–60 scenes. Each needs a heading and a script.',
+          text: 'Use a title of 1–120 characters, aspect 16:9, 9:16 or 1:1 and 1–60 scenes. Each needs a heading of 1–100 characters and a script of 1–4000 characters.',
         },
       ],
     };
@@ -56,7 +58,10 @@ function storyboard(input) {
 const send = (id, data) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, ...data }) + '\n');
 const fail = (id, code, message) => send(id, { error: { code, message } });
 let initialized = false;
-for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+// Some Node releases between 22.18 and 24.2 lack import.meta.main.
+const standalone = import.meta.main ?? (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url);
+const versions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+if (standalone) for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
   let req;
   try {
     req = JSON.parse(line);
@@ -74,7 +79,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
     initialized = true;
     send(id, {
       result: {
-        protocolVersion: '2025-06-18',
+        protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
         capabilities: { tools: {} },
         serverInfo: { name: 'openheygen-storyboard', version: '1.0.0' },
       },

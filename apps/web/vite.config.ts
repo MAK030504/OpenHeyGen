@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { zipSync } from 'fflate';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -35,4 +36,30 @@ const notebooks: Plugin = {
 const notebookFiles = ['Studio-Colab.ipynb', 'LICENSE-colab.txt', 'NOTICE-colab.txt'];
 const readNotebook = (name: string) => readFileSync(new URL('../../runtime/' + name, import.meta.url));
 
-export default defineConfig({ base: './', plugins: [react(), cspPlugin, notebooks], server: { host: '127.0.0.1', port: 5183 }, build: { target: 'es2023' } });
+// Keep local config, private credentials and installed modules out of the connector.
+function connectorFiles() {
+  const files:Record<string,Uint8Array> = {
+    LICENSE:readFileSync(new URL('../../LICENSE',import.meta.url)),
+    'openheygen-mcp.mjs':readFileSync(new URL('./public/openheygen-mcp.mjs',import.meta.url)),
+  };
+  for (const file of ['main.mjs','tools.mjs','oauth.mjs','checks.mjs','transport.check.mjs','package.json',
+    'LICENSE-sdk.txt','LICENSE-jose.txt','LICENSE-zod.txt']) {
+    files[file]=readFileSync(new URL('../runner/mcp/'+file,import.meta.url));
+  }
+  return zipSync(files);
+}
+const connector:Plugin = {
+  name:'studio-mcp-connector',
+  configureServer(server) {
+    server.middlewares.use('/studio-mcp.zip',(_req,res)=>{
+      res.setHeader('Content-Type','application/zip');
+      res.setHeader('Content-Disposition','attachment; filename="studio-mcp.zip"');
+      res.end(connectorFiles());
+    });
+  },
+  generateBundle() {
+    this.emitFile({type:'asset',fileName:'studio-mcp.zip',source:connectorFiles()});
+  },
+};
+
+export default defineConfig({ base: './', plugins: [react(), cspPlugin, notebooks, connector], server: { host: '127.0.0.1', port: 5183 }, build: { target: 'es2023' } });
