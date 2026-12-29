@@ -46,5 +46,6 @@ export async function dub(media: Media, cues: Cue[], rendered: AudioBuffer, sign
   return convert(media, {
     width:media.width, height:media.height, replaceAudio:rendered,
     paint:paintTranslation(cues,captionsOn,paintText),
+    paintTimes: captionsOn ? cues.flatMap(cue => [cue.start, cue.end]) : undefined,
   },signal,tick);
 }

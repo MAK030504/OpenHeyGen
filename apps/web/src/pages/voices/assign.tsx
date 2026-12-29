@@ -1,52 +1,61 @@
-import { checkPermission, hasConsent } from '@openheygen/studio-core';
 import { useApp, useCollection } from '../../services.tsx';
 import type { Avatar, Voice, VoiceChoice } from '@openheygen/contracts';
+import { checkPermission, hasConsent } from '@openheygen/studio-core';
 import { useRef, useState } from 'react';
+import { searchPeople } from '../avatars/library.tsx';
 import { voiceChoice } from '../common/sources.tsx';
 import { PlayVoice } from './sample.tsx';
 
-export function AvatarVoices({ voices, provider, onMark, query }: { query: string; voices: Voice[]; provider: string; onMark?: (v: VoiceChoice) => void }) {
+export function AvatarVoices({ voices, provider, query, onMark }: { voices: Voice[]; provider: string; query: string; onMark?: (v: VoiceChoice) => void }) {
   const avatars = useCollection('avatars')?.filter(hasConsent) ?? [];
   const { store, toast } = useApp();
+  const writes = useRef(Promise.resolve());
   const [busy, setBusy] = useState(false);
-  // A preference can blur just before the selector changes. Apply both in order to the latest record.
-  const pending = useRef(Promise.resolve());
-  const save = (avatar: Avatar, fields: Pick<Avatar, 'voice' | 'voiceDescription'>) => {
-    pending.current = pending.current.then(async () => {
+  // Blurring the description and changing the selection can happen in one click.
+  function save(avatar: Avatar, patch: Partial<Pick<Avatar, 'voice' | 'voiceDescription'>>, failed?: () => void) {
+    writes.current = writes.current.then(async () => {
       await checkPermission(store, avatar);
       const current = await store.avatars.get(avatar.id);
-      if (!current || !hasConsent(current) || current.consent.attestedAt !== avatar.consent.attestedAt || current.photoAssetId !== avatar.photoAssetId)
-        throw Error('Permission changed.');
-      await store.avatars.put({ ...current, ...fields });
-    }).catch(() => { toast('Could not save this choice. Check permissions and storage, then try again.'); });
-    return pending.current;
-  };
+      if (!current || !hasConsent(current) || current.photoAssetId !== avatar.photoAssetId ||
+          current.consent.attestedAt !== avatar.consent.attestedAt) {
+        throw Error('The presenter or its permission changed.');
+      }
+      await store.avatars.put({ ...current, ...patch });
+    }).catch(() => {
+      failed?.();
+      toast('Could not save the voice preferences. Check this avatar’s permission and browser storage, then try again.');
+    });
+    return writes.current;
+  }
   if (!avatars.length)
     return (
       <p>
         Save a presenter before assigning a voice. <a href="#/avatars?new=1">Add an avatar</a>
       </p>
     );
-  const shown = avatars.filter(a=>[a.name,a.voice?.name,a.voiceDescription].some(s=>s?.toLowerCase().includes(query.trim().toLowerCase())));
-  if (!shown.length) return <p>No avatars match. Try another name.</p>;
+  const text = query.trim().toLowerCase();
+  const shown = [...new Set([...searchPeople(avatars, query), ...avatars.filter(a => a.voiceDescription?.toLowerCase().includes(text))])];
+  if (!shown.length) return <p>No avatars or assigned voices match this search.</p>;
   return (
     <div className="pg-stack">
-      {shown.map((a) => (
+      {shown.map((a) => {
+        const available = a.voice?.providerId === provider && voices.some(v => v.id === a.voice?.voiceId);
+        return (
         <div key={a.id} className="card pg-panel">
           <label>
             Voice for {a.name}
             <select
               className="input"
-              disabled={busy || !voices.length}
-              value={a.voice?.providerId === provider ? a.voice.voiceId : ''}
+              disabled={busy || (!voices.length && !a.voice)}
+              value={a.voice ? available ? a.voice.voiceId : 'unavailable' : ''}
               onChange={(e) => {
                 const choice = voices.find((v) => v.id === e.target.value);
                 setBusy(true);
-                void save(a, { voice: choice ? voiceChoice(provider, choice) : null })
-                  .finally(() => setBusy(false));
+                void save(a, { voice: choice ? voiceChoice(provider, choice) : null }).finally(() => setBusy(false));
               }}
             >
               <option value="">No assigned voice</option>
+              {a.voice && !available && <option value="unavailable" disabled>{a.voice.name} · unavailable from this source</option>}
               {voices.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
@@ -62,18 +71,20 @@ export function AvatarVoices({ voices, provider, onMark, query }: { query: strin
               defaultValue={a.voiceDescription}
               maxLength={300}
               onBlur={(e) => {
-                const voiceDescription = e.target.value.trim();
-                if (voiceDescription !== (a.voiceDescription ?? '')) void save(a, { voiceDescription });
+                const input = e.currentTarget;
+                const voiceDescription = input.value.trim();
+                if (voiceDescription !== (a.voiceDescription ?? '')) save(a, { voiceDescription }, () => {
+                  if (input.value.trim() === voiceDescription) input.value = a.voiceDescription ?? '';
+                });
               }}
             />
           </label>
           {a.voice ? (
             <div className="pg-row">
-              {a.voice.providerId === provider && voices.some(v=>v.id===a.voice?.voiceId)
-                ? <PlayVoice voice={a.voice} label={`Preview ${a.voice.name}`} />
-                : <a href="#/settings?stage=voice">Reconnect this voice</a>}
+              {available ? <PlayVoice voice={a.voice} label={`Preview ${a.voice.name}`} /> :
+                <a href="#/settings?stage=voice">Check voice source</a>}
               {a.voice.name}
-              {onMark && a.voice.providerId === provider && voices.some(v=>v.id===a.voice?.voiceId) ? (
+              {onMark && available ? (
                 <button type="button" className="btn" onClick={() => onMark(a.voice!)}>
                   Choose
                 </button>
@@ -81,7 +92,7 @@ export function AvatarVoices({ voices, provider, onMark, query }: { query: strin
             </div>
           ) : null}
         </div>
-      ))}
+      );})}
     </div>
   );
 }

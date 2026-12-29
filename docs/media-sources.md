@@ -19,6 +19,8 @@ Seven images made locally in OpenHeyGen on 29 December 2026 supply eight JPEG fi
 
 The picker displays a circular crop, and the confirmation panel shows the whole image. The samples depict fictional people and illustrative objects. Earlier builds used different files whose sources could not be established. Updating this checkout does not change previous releases, projects or exported videos.
 
+The [starter image replacement](https://github.com/imagine-art/OpenHeyGen/commit/c4cb2fcc27a32044a2afb3b7ff915e03f43d25d6) preceded the [refresh of the affected gallery, guide and brand captures](https://github.com/imagine-art/OpenHeyGen/commit/5b7ce01f4343b6b6c62af180f24019f48282fe4e). Those captures can show the ceramics presenter as Jo. The [later portrait update](https://github.com/imagine-art/OpenHeyGen/commit/182ad2d99fefc1e41c8368060e0886f833887c1f) added the separate square portrait recorded above. Both versions use locally generated artwork.
+
 ## Drawings, logos and interface art
 
 | Material | Creator, terms and use |
@@ -27,10 +29,15 @@ The picker displays a circular crop, and the confirmation panel shows the whole 
 | [Header](brand/hero-banner.webp), [feature strip](brand/showcase.webp) and [social card](brand/social-preview.png) | OpenHeyGen layouts rendered in Chrome using the project mark, local fonts and generated showcase images above, Apache-2.0 project artwork |
 | [GitHub icon](../apps/web/public/icons/github.svg) | GitHub Inc., [Primer Octicons](https://github.com/primer/octicons), mark-github-24 version 19.44.0, MIT notice included in the file |
 | Interface symbols and lettering | [Lucide](https://github.com/lucide-icons/lucide) under ISC with the included Feather MIT terms. Albert Sans and Outfit through Fontsource, both SIL Open Font License 1.1. See [packaged notices](../apps/web/public/third-party-notices.txt). |
+| [Timeline](../vendor/freecut/UPSTREAM.md) | FreeCut under MIT, with its own copy of Lucide and the shared Albert Sans font. The [timeline credits](../scripts/timeline-notices.mjs) ship at `timeline/notices.txt`. The editor uses local fonts and omits upstream public assets. |
 | Illustrated presenters, expressions and mouth poses | [DiceBear](https://github.com/dicebear/dicebear) core and Avataaars implementation under MIT. Pablo Stanley’s [Avataaars](https://avataaars.com/) artwork permits personal and commercial use under the separate terms included in the [packaged notices](../apps/web/public/third-party-notices.txt). The browser renders these illustrations from [local settings](../apps/web/src/pages/avatars/illustration.ts). |
 | Card layouts, diagrams, gradients, masks, captions and motion previews | OpenHeyGen code drawing HTML, SVG, CSS and Canvas graphics, Apache-2.0. [App cards](../apps/web/src/pages/apps/art.tsx) can place sections of the five showcase pictures above. |
 
 ## Local demonstration files
+
+The tools include exact copies of the [short narration](../apps/web/public/showcase/speech.wav) and [illustrated postcard](../apps/web/public/showcase/postcard.mp4) shown below. Both are example inputs. They do not depict a customer's work. The postcard uses the same DiceBear and Avataaars credits as the presenter gallery.
+
+The [sound effects library](../apps/web/src/editor/sfx/library.ts) synthesizes five effects from original settings under Apache-2.0. It uses Frank Force's [ZzFX sample generator](https://github.com/KilledByAPixel/ZzFX/blob/7e0cd48da2c1cb6b16b4a7ad7e87bf3f0cf321b8/ZzFX.js) under MIT. The [adapted module](../apps/web/src/editor/sfx/zzfx.js) and the [browser credits](../apps/web/public/third-party-notices.txt) retain the notice. Users supply the rights information for their own uploaded tracks.
 
 Each row names every file in that example, including the screen capture where available. The project supplies the demonstration scripts, text and layouts under Apache-2.0. Each linked run record identifies the model and generated output.
 

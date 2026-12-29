@@ -18,9 +18,11 @@ export function revisePanels(previous: StoryRow[], lines: string[]): StoryRow[] 
 export async function priorTakes(store: StudioStore, rows: StoryRow[], avatarId: string | null,
   voice: VoiceChoice | null, signal: AbortSignal) {
   const found = new Map<string, SceneTake>();
-  if (!avatarId || !voice) return found;
-  const person = await store.avatars.get(avatarId);
-  if (!person || !hasConsent(person)) throw Error('Check permission for the selected avatar before using its recordings.');
+  if (!voice) return found;
+  if (avatarId) {
+    const person = await store.avatars.get(avatarId);
+    if (!person || !hasConsent(person)) throw Error('Check permission for the selected avatar before using its recordings.');
+  }
   const byId = new Map(rows.map(r => [r.id, r]));
   const previous = (await store.projects.list()).filter(p => !p.trashedAt && !p.template)
     .sort((a,b) => b.updatedAt - a.updatedAt);

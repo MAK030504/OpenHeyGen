@@ -31,7 +31,7 @@ export default function LayersPanel() {
   return <><ol ref={list} className="ed-layers">
     {elements.map((e, i) => <Layer key={e.id} element={e} index={i} open={e.id === element?.id} mark={drop?.at === i ? (i > from ? 'above' : 'below') : ''} onGrab={(event) => drag(event, e.id)} />).reverse()}
     {scene.avatarId ? <li className={snap.elementId === AVATAR ? 'on' : ''}><button type="button" className="ed-layer ed-layer-name" title="Select the avatar" onClick={() => state.select(scene.id, AVATAR)}><CircleUserRound size={15} /><span>{avatar?.name ?? 'Avatar'}</span>{photo ? <img src={photo} alt="" /> : null}</button></li> : null}
-    <li><button type="button" className="ed-layer ed-layer-name" title="Change the background" onClick={() => { openTool('avatar'); setTimeout(() => document.getElementById('ed-background')?.scrollIntoView({ block: 'start' }), 60); }}><Wallpaper size={15} /><span>Background</span>{picture ? <img src={picture} alt="" /> : bg.kind === 'color' ? <i style={{ background: bg.color }} /> : null}</button></li>
+    <li><button type="button" className="ed-layer ed-layer-name" title="Change the background" onClick={() => openTool('avatar', 'background')}><Wallpaper size={15} /><span>Background</span>{picture ? <img src={picture} alt="" /> : bg.kind === 'color' ? <i style={{ background: bg.color }} /> : null}</button></li>
   </ol>
     <p className="small muted">{elements.length ? 'The top row is in front. The avatar and background are always behind the others.' : `Scene ${sceneIndex + 1} has no text, shapes or pictures yet. Add some from Elements or Media.`}</p></>;
 }

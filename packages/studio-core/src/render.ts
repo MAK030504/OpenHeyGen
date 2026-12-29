@@ -10,7 +10,7 @@ import { cancellable, throwIfCancelled } from './errors.ts';
 import { isTakeCurrent } from './hash.ts';
 import { FrameVideo, loadImage } from './media.ts';
 import { loadSpeaker, poseAt, type SpeakerFrames } from './speaker.ts';
-import { hasConsent, sceneProblems } from './project.ts';
+import { hasConsent, isSilentScene, sceneProblems } from './project.ts';
 import { buildTimeline, clipIndexAt, speechRanges, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 import { sceneDuration } from './captions.ts';
 import { musicWindow } from './music-window.ts';
@@ -433,8 +433,9 @@ export async function renderProblems(project: Project, store: StudioStore): Prom
   const avatars = await store.avatars.list();
   const recordings = (await Promise.all(project.scenes.map((s) => (s.audioAssetId ? store.assets.get(s.audioAssetId) : undefined)))).filter((a) => a !== undefined);
   const problems = await Promise.all(project.scenes.map(async (scene, i) => {
-    const blocked = sceneProblems(scene, avatars, recordings).find((p) => p.code === 'no-avatar' || p.code === 'no-consent' || p.code === 'no-recording-consent');
+    const blocked = sceneProblems(scene, avatars, recordings).find((p) => p.code === 'no-avatar' || p.code === 'no-consent' || p.code === 'missing-recording' || p.code === 'no-recording-consent');
     if (blocked) return `Scene ${i + 1}: ${blocked.message}`;
+    if (isSilentScene(scene)) return null;
     if (!scene.take?.segments.length) return `Scene ${i + 1} is not generated yet. Generate it, then export.`;
     return await isTakeCurrent(scene) ? null : `Scene ${i + 1} changed after it was generated. Generate it again, then export.`;
   }));

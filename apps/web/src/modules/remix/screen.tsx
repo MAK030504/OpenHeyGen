@@ -26,6 +26,7 @@ import './remix.css';
 const TABS = [{ id: 'restyle', name: 'Restyle', Icon: ImagePlus, text: 'Transform your clip with an art model or a quick filter. Keep the timing and sound.' }, { id: 'recast', name: 'Recast', Icon: Pair, text: 'Put up to three people from your photos in the place of people in the clip.' }] as const;
 const CARDS = [['Impasto oil', 'Anime key drawing', 'Screen print', 'Pencil sketch'], ['Sumi-e ink', 'Neon nightclub', 'Sunny beach'], ['Painted anime', 'Claymation', 'Comic book'], ['Rainy Tokyo', 'Thunderstorm', 'Snow and lights'], ['Synthwave', 'Pencil and marker', 'Forest green paint'], ['Neon arcade', 'Optic white', 'Sand beige', 'Concrete loft']];
 const MOVING = 3; const EVERY = 4000; const MOST = 3;
+const styles = new Fuse(LOOKS, { keys: ['name'], threshold: .32, ignoreLocation: true });
 
 function LookCard({ names, moves, onUse }: { names: string[]; moves: boolean; onUse: (name: string) => void }) {
   const [at, setAt] = useState(0); const [held, setHeld] = useState(false); const still = useMedia('(prefers-reduced-motion: reduce)'); const name = names[at]!; const run = moves && !held && !still;
@@ -38,7 +39,6 @@ function LookCard({ names, moves, onUse }: { names: string[]; moves: boolean; on
 }
 const Step = ({ n, now, children }: { n: number; now?: boolean; children: string }) => <h2 className={`rx-step ${now ? 'rx-now' : ''}`}><i>{n}</i>{children}</h2>;
 
-const filterSearch = new Fuse(LOOKS, { keys: ['name'], threshold: .65 });
 type Saved = { edit: Edit; tab: Tab; blob: Blob; at: number };
 
 export default function RemixScreen() {
@@ -52,7 +52,7 @@ export default function RemixScreen() {
   const file = useFile();
   const original = useUrl(media?.blob);
   const edit = useFaceEdit(), service = usePortraitService(tab === 'recast');
-  const review = useTask(), job = useRender('Restyled video');
+  const review = useTask(), job = useRender('Restyled video', value);
   const [grants, grant] = useState(new Set<Reference>());
   const [sources] = useState(() => new WeakMap<Blob, SourceIds>());
   const [checked, setChecked] = useState<Review>();
@@ -64,7 +64,8 @@ export default function RemixScreen() {
   const result = reviewing ? undefined : restored ?? (tab === 'recast' ? edit.result : job.result);
   const busy = review.busy || edit.busy || job.busy;
   const ready = people.every(p => p.target.trim() && p.portrait && grants.has(p));
-  const selected = prompt.trim() ? filterSearch.search(prompt.trim())[0]?.item : LOOKS.find(l => l.name === style);
+  const matches = prompt.trim() ? styles.search(prompt.trim()).map(hit => hit.item) : LOOKS;
+  const selected = prompt.trim() ? matches[0] : LOOKS.find(l => l.name === style);
   const now = TABS.find(t => t.id === tab)!;
 
   const clearResult = () => {
@@ -201,7 +202,7 @@ export default function RemixScreen() {
       </div>
       <div id="rx-panel" role="tabpanel" aria-labelledby={'rx-' + tab}>
         <p className="rx-text">{now.text}</p>
-        <div className="rx-two">
+        <div className="rx-two" inert={busy && tab === 'restyle'}>
           <div>
             <Step n={1} now>Your clip</Step>
             {file.input}
@@ -241,17 +242,17 @@ export default function RemixScreen() {
                 panel="rx-styles" trigger={<><Shuffle size={16} aria-hidden="true" />Switch style</>}>
                 {close => <>
                   <div className="rx-prompt"><h2>Find a filter</h2><em>{selected?.name ?? 'No match'}</em></div>
-                  <div className="md-box"><textarea aria-label="Find a filter" value={prompt}
-                    onChange={e => patch({ prompt: e.target.value })} placeholder="Try watercolor or neon" /></div>
+                  <input type="search" className="input" aria-label="Search filters" value={prompt}
+                    onChange={e => patch({ prompt: e.target.value }, 'filter-search')} onBlur={edits.finishGesture} placeholder="Try watercolor or neon" />
                   <h2>Styles</h2>
-                  <div className="rx-grid" role="radiogroup" aria-label="Styles">{LOOKS.map(look =>
+                  {matches.length ? <div className="rx-grid" role="radiogroup" aria-label="Styles">{matches.map(look =>
                     <button key={look.name} type="button" role="radio" aria-checked={look === selected}
                       onClick={() => { patch({ style: look.name, prompt: '' }); close(); }}>
                       <LookPic look={look} />
                       {look === selected && <i aria-hidden="true"><Check size={12} strokeWidth={3} /></i>}
                       <b>{look.name}</b>
                     </button>)}
-                  </div>
+                  </div> : <p role="status">No matching filters. Clear your search to see them all.</p>}
                 </>}
               </Float>
             </div>}
@@ -283,11 +284,12 @@ export default function RemixScreen() {
           <div className="rx-later rx-extra">
             <Step n={3}>Extra directions (optional)</Step>
             <div className="md-box">
-              <textarea maxLength={1000} aria-label="Extra directions" value={extra} onChange={e => patch({ extra: e.target.value })}
+              <textarea maxLength={1000} aria-label="Extra directions" disabled={busy} value={extra} onChange={e => patch({ extra: e.target.value })}
                 placeholder="For example, keep the evening sun and the original camera movement" />
             </div>
           </div>
           {service.setup}
+          {service.ready && !edit.ready && <a href="#/settings?stage=image&advanced=1">Connect fal in AI Sources to use paid video editing</a>}
           <p className="mg-hint">Recasting sends your clip and portraits to Kling through fal. It needs a paid fal account. Use a 3–10 second MP4 or MOV at 24–60 frames per second, 720–2160 pixels per side, up to 11 MB with photos.</p>
           <p className="mg-hint">Confirm permission separately for each portrait. Unchecking one stops the edit and hides the result. Already sent or saved copies cannot be recalled.</p>
         </>}
@@ -303,7 +305,7 @@ export default function RemixScreen() {
         <div className="rx-foot">
           <small>{tab === 'recast' ? 'New paid edit · Kling O1' : 'Local WebM · ' + (paint || selected?.name || 'Pick a style')}</small>
           <button type="button" className="md-rim" disabled={!media || busy ||
-            (tab === 'recast' ? !service.ready || !ready : !paint && !selected)} onClick={() => run()}>
+            (tab === 'recast' ? !service.ready || !edit.ready || !ready : !paint && !selected)} onClick={() => run()}>
             <span>Remix</span>
           </button>
         </div>
@@ -325,7 +327,7 @@ export default function RemixScreen() {
     {restored && result && <Output blob={restored} title="Saved remix" />}
     {result && media && <Compare original={original} result={result} seconds={media.seconds} at={at} onSeek={seek} />}
     <h2 className="rx-head">Try a filter</h2>
-    <div className="rx-looks">{CARDS.map((names, i) =>
+    <div className="rx-looks" inert={busy}>{CARDS.map((names, i) =>
       <LookCard key={names[0]} names={names} moves={i < MOVING} onUse={use} />)}</div>
   </AppPage>;
 }

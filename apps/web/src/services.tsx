@@ -4,7 +4,7 @@ import { setPairing } from './lib/media.ts';
 import { portrait, portraitId, portraitInstalled } from './lib/portrait.ts';
 import { localVoice, localVoiceId } from './lib/voice/local.ts';
 /** The only place the page wires modules together: storage, settings, keys, providers and navigation. */
-import { type Asset, type Project, type ProviderAdapter, type Stage } from '@openheygen/contracts';
+import { type Project, type ProviderAdapter, type Stage } from '@openheygen/contracts';
 import { providers as builtInProviders, officialProviderId, loadImagineModels } from '@openheygen/providers';
 import { type BoundProvider, type StudioStore } from '@openheygen/studio-core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -171,15 +171,28 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
 export function useCollection<K extends 'projects' | 'avatars' | 'assets' | 'brandKits' | 'exports'>(name: K): Awaited<ReturnType<StudioStore[K]['list']>> | undefined {
   const { store } = useApp();
   type List = Awaited<ReturnType<StudioStore[K]['list']>>;
-  const [items, setItems] = useState<List>();
+  const [result, setResult] = useState<{ store: StudioStore; name: K; items?: List; error?: Error }>();
   useEffect(() => {
-    let live = true;
-    const load = () => void store[name].list().then((r) => { if (live) setItems(r as List); });
-    load();
-    const off = store.subscribe((c) => { if (c === name) load(); });
-    return () => { live = false; off(); };
+    let revision = 0;
+    const load = async () => {
+      const read = ++revision;
+      try {
+        const items = await store[name].list() as List;
+        if (read === revision) setResult({ store, name, items });
+      } catch {
+        // Let the surrounding page offer Retry instead of loading forever or showing an empty library.
+        const error = new Error('Could not open your saved ' + (name === 'brandKits' ? 'brand systems' : name) +
+          '. Check that this browser allows site storage, then try again.');
+        if (read === revision) setResult({ store, name, error });
+      }
+    };
+    void load();
+    const off = store.subscribe((c) => { if (c === name) void load(); });
+    return () => { revision++; off(); };
   }, [store, name]);
-  return items;
+  if (result?.store !== store || result.name !== name) return;
+  if (result.error) throw result.error;
+  return result.items;
 }
 
 /** Projects that are not in the trash. Use this on every page except the trash itself. */
@@ -188,15 +201,28 @@ export function useProjects(): Project[] | undefined {
   return useMemo(() => all?.filter((p) => !p.trashedAt && !p.template), [all]);
 }
 
-/** Object URL for a stored asset, released automatically. */
-export function useAssetUrl(assetId: string | null | undefined): string | undefined {
+interface AssetState { url?: string; error?: 'missing' | 'unavailable' }
+
+/** Only expose a URL or read failure for the requested asset. Release it on change. */
+export function useAssetState(assetId: string | null | undefined): AssetState {
   const { store } = useApp();
-  const [url, setUrl] = useState<string>();
+  const [result, set] = useState<AssetState & { id: string; store: StudioStore }>();
   useEffect(() => {
+    set(undefined);
+    if (!assetId) return;
     let current: string | undefined; let live = true;
-    setUrl(undefined);
-    if (assetId) void store.assets.get(assetId).then((a: Asset | undefined) => { if (live && a) { current = URL.createObjectURL(a.blob); setUrl(current); } });
+    void store.assets.get(assetId).then(asset => {
+      if (!live) return;
+      if (!asset) { set({ store, id: assetId, error: 'missing' }); return; }
+      current = URL.createObjectURL(asset.blob);
+      set({ store, id: assetId, url: current });
+    }).catch(() => { if (live) set({ store, id: assetId, error: 'unavailable' }); });
     return () => { live = false; if (current) URL.revokeObjectURL(current); };
   }, [store, assetId]);
-  return url;
+  return result && result.store === store && result.id === assetId ? result : {};
+}
+
+/** Object URL for a stored asset, released automatically. */
+export function useAssetUrl(assetId: string | null | undefined): string | undefined {
+  return useAssetState(assetId).url;
 }

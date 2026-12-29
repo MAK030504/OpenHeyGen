@@ -3,7 +3,7 @@ import type { ArtKind } from './art.tsx';
 
 export interface AppItem { title: string; text: string; isNew?: true; /** Nothing = an empty project in the studio. */ href?: string }
 export const apps: Record<ArtKind, AppItem> = {
-  cleanup: {title:'Recording cleanup',text:'Remove pauses, cut retakes and reduce noise in speech.',isNew:true,href:'#/apps/ai-speech-cleanup'},
+  cleanup: {title:'Recording cleanup',text:'Remove pauses, cut retakes and reduce noise in speech.',isNew:true,href:'#/tool/recording-cleanup'},
   creative: { title: 'Creative Studio', text: 'One place to make clips, pictures, voices and music from words.', isNew: true, href: '#/creative' },
   agent: { title: 'Scene planner', text: 'Describe your idea and let an agent plan all the scenes.', href: '#/agent' },
   podcast: { title: 'Video Podcast', text: 'A talk between two avatars, from a topic or script.', isNew: true, href: '#/podcast' },

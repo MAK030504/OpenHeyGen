@@ -2,8 +2,8 @@ import type {Asset} from '@openheygen/contracts';
 import {Button,Notice} from '@openheygen/ui-theme';
 import {ChevronDown,Download,FolderOpen} from 'lucide-react';
 import {useState} from 'react';
-import {videoLayer} from '../../editor/video-layer.ts';
-import {useApp,useAssetUrl,useCollection} from '../../services.tsx';
+import {openShot} from './local-video-result.tsx';
+import {useApp,useAssetState,useCollection} from '../../services.tsx';
 import {fileName} from '../common/format.ts';
 import {draftProject,openNew} from '../common/projects.ts';
 import {useTask} from '../common/use-task.ts';
@@ -11,21 +11,22 @@ import type {Kind} from './models.tsx';
 
 function Result({asset}:{asset:Asset}) {
   const {store}=useApp();
-  const url=useAssetUrl(asset.id);
+  const {url,error}=useAssetState(asset.id);
   const task=useTask();
   const extension=asset.blob.type.split(/[;/]/)[1]?.replace('mpeg','mp3').replace('jpeg','jpg')||'bin';
   const reuse=()=>task.run(async({signal})=>{
+    if(asset.kind==='video') return openShot(store,asset,signal);
     const ratio=(asset.width??1)/(asset.height??1);
     const aspect=asset.creative?.aspect ?? (ratio>1.3?'16:9':ratio<.78?'9:16':'1:1');
     const project=draftProject({aspect,title:asset.name});
     const scene=project.scenes[0]!;
     if(asset.kind==='image') scene.background={kind:'image',assetId:asset.id};
-    else if(asset.kind==='video') scene.elements.push(await videoLayer(store,project,asset.name,asset.blob,asset.id));
     else return;
     signal.throwIfAborted();
     await openNew(store,project);
   });
   return <div className="cr-recent-result">
+    {error && <Notice tone="danger">{error==='missing' ? 'This file was removed. Choose another result.' : 'This file could not be opened. Reload and try again.'}</Notice>}
     {url && <>
       {asset.kind==='image' ? <img alt={asset.name} src={url}/> :
         asset.kind==='video' ? <video src={url} controls playsInline/> : <audio src={url} controls/>}

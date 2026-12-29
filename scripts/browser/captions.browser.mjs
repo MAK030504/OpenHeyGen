@@ -64,7 +64,12 @@ for(const width of [1440,390]){
     await button(page,/Save now/).click();
     await expect(button(page,'Saved in this browser. Save now')).toBeVisible();
     await page.reload();
-    if(phone)await button(page,'Tools').click();
+    if(phone){
+      await expect(button(page,'Canvas')).toHaveAttribute('aria-pressed','true');
+      await button(page,'Tools').click();
+      await expect(burn(page)).not.toBeChecked();
+      await button(page,'Close Captions').click();
+    }
     await button(page,'Captions').click();
     await expect(burn(page)).not.toBeChecked();
     await expect(slider(page,'Safe margin')).toHaveValue('0.2');

@@ -101,7 +101,7 @@ export function MotionDesigner() {
           value={element?.id ?? ''}
           onChange={(e) => state.select(scene.id, e.target.value || null)}
         >
-          <option value="">Avatar</option>
+          {scene.avatarId ? <option value="">Avatar</option> : <option value="" disabled>Choose a layer</option>}
           {scene.elements.map((e) => (
             <option key={e.id} value={e.id}>
               {e.name}
@@ -109,6 +109,11 @@ export function MotionDesigner() {
           ))}
         </select>
       </label>
+      {!element && !scene.avatarId && <div className="ed-row">
+        <Button onClick={()=>openTool('elements')}>Add text or a shape</Button>
+        <Button onClick={()=>openTool('media')}>Add a picture or clip</Button>
+        <Button onClick={()=>openTool('avatar','replace')}>Choose a presenter</Button>
+      </div>}
       <p className="small muted">
         Combine local motion keywords and a duration in seconds. Play the scene to review it.
       </p>
@@ -129,7 +134,7 @@ export function MotionDesigner() {
       )}
       <Button
         variant="primary"
-        disabled={!motion}
+        disabled={!motion || (!element && !scene.avatarId)}
         onClick={() => {
           if (!motion) return;
           if (element) state.updateElement(scene.id, element.id, motion);

@@ -47,33 +47,45 @@ export function highlights(cues: Cue[], notes: string, total: number, max: numbe
   const picks: Cue[] = [];
   for (const cue of best) {
     const duration = Math.min(total, Math.max(minimum, cue.end - cue.start), max);
-    const start = Math.max(0, Math.min(total - duration, cue.start)), end = start + duration;
+    // Exact-length clips leave room for the beat before the matching phrase.
+    const lead = minimum === max ? Math.min(1, Math.max(0,duration - (cue.end - cue.start))) : 0;
+    const start = Math.max(0, Math.min(total - duration, cue.start - lead)), end = start + duration;
     if (end <= start) continue;
     if (!picks.some((p) => p.start < end && p.end > start)) picks.push({ start, end, text: cue.text });
     if (picks.length === 5) break;
   }
   return picks;
 }
-export function paintCaptions(cues: Cue[], style: number, start: number, position = 0.84) {
+export const captionColors = ['#eeeeee', '#7dffc4', '#6feaff', '#ffffff', '#ffd84d'];
+export function paintCaptions(cues: Cue[], style: number, start: number, position = 0.84,
+  options?: { font: string; color: string; scale: number }) {
   return (ctx: CanvasRenderingContext2D, time: number) => {
-    const cue = cues.find((c) => c.start <= start + time && c.end > start + time);
-    if (!cue || style < 1) return;
+    if (style < 1) return;
+    // Different speakers can have simultaneous WebVTT cues. The preview and
+    // export must both show every active line, even when one starts earlier.
+    const text = cues.filter(c=>c.start <= start + time && c.end > start + time).map(c=>c.text).join('\n');
+    if (!text) return;
     const w = ctx.canvas.width, h = ctx.canvas.height;
     ctx.save();
-    let sz = Math.max(1,Math.round(Math.min(w, h) * 0.055));
+    let sz = Math.max(1,Math.round(Math.min(w, h) * 0.055 * (options?.scale ?? 1)));
     let lines: string[];
     do {
-      ctx.font = `800 ${sz}px system-ui`;
-      lines = wrapText(cue.text,w * .84,text=>ctx.measureText(text).width).lines;
+      ctx.font = `800 ${sz}px ${options?.font ?? 'system-ui'}`;
+      lines = wrapText(text,w * .84,text=>ctx.measureText(text).width).lines;
       if (lines.length * sz * 1.25 < h * .86 || sz <= 1) break;
       sz = Math.max(1,sz * .8);
     } while (true);
     const baseline = Math.min(h * .92,Math.max(h*.06 + lines.length*sz*1.25, h*position));
     ctx.textAlign = 'center';
-    ctx.fillStyle = ['', '#eee', '#7dffc4', '#6feaff', '#fff', '#ffd84d'][style]!;
+    ctx.fillStyle = options?.color ?? captionColors[style - 1]!;
     ctx.strokeStyle = style === 4 ? '#bb1420' : '#111';
     ctx.lineWidth = sz * 0.18;
     ctx.lineJoin = 'round';
+    if (style === 2) {
+      ctx.shadowColor = 'rgba(0,0,0,.8)';
+      ctx.shadowBlur = sz * .24;
+      ctx.shadowOffsetY = sz * .12;
+    }
     lines.forEach((l, i) => {
       const y = baseline - (lines.length - i - 1) * sz * 1.25;
       ctx.strokeText(l, w / 2, y, w * 0.88);

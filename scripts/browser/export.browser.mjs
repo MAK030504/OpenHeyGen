@@ -1,3 +1,4 @@
+import { redSquare } from './studio-media.mjs';
 import { button, choosePresenter, createVideo, expect, test } from './fixtures.mjs';
 
 // A fixed duration makes timing reproducible, even on a machine without a microphone.
@@ -18,18 +19,6 @@ function silentWav(seconds) {
   wav.write('data', 36);
   wav.writeUInt32LE(size, 40);
   return { name: 'quiet.wav', mimeType: 'audio/wav', buffer: wav };
-}
-
-async function redSquare(page) {
-  const data = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = 'red';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL().split(',')[1];
-  });
-  return { name: 'marker.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
 }
 
 test('a repeated word keeps its layer after a script edit, reload and local export', async ({ page }) => {
@@ -72,6 +61,8 @@ test('a repeated word keeps its layer after a script edit, reload and local expo
   await expect(start).toHaveAttribute('aria-valuenow', '11');
   await button(page, /Save now/).click();
   await page.reload();
+  await expect(button(page, 'Select marker.png')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Close Layers').click();
   await button(page, 'Layers').click();
   await button(page, 'Select marker.png').click();
   await expect(start).toHaveAttribute('aria-valuenow', '11');

@@ -3,7 +3,7 @@ import { startBrand } from '../brand/policy.ts';
 import { brandFiles } from '../brand/kits.ts';
 import { workflowAssets } from '../workflows/plan.ts';
 import type { Aspect, Project, Scene, VoiceChoice } from '@openheygen/contracts';
-import { createProject, createScene, hasConsent, takeResolution, type StudioStore } from '@openheygen/studio-core';
+import { createProject, createScene, hasConsent, isSilentScene, takeResolution, type StudioStore } from '@openheygen/studio-core';
 import { go } from '../../router.ts';
 import type { Settings } from '../../settings.ts';
 
@@ -75,7 +75,7 @@ export async function takeInputs(scene: Scene): Promise<TakeInputs | null> {
   const resolution = await takeResolution(scene);
   return resolution && { resolution, provider: scene.take.talkingPhotoProviderId ?? '' };
 }
-/** Ready = every scene has a finished take that still matches it, so the project can be exported. */
+/** Explicitly timed scenes need no narration. All others need a current take. */
 export async function isReady(p: Project): Promise<boolean> {
-  return p.scenes.length > 0 && (await Promise.all(p.scenes.map(takeInputs))).every(Boolean);
+  return p.scenes.length > 0 && (await Promise.all(p.scenes.map(s => isSilentScene(s) || takeInputs(s)))).every(Boolean);
 }

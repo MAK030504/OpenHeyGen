@@ -3,14 +3,15 @@ import { ArrowRight, SlidersHorizontal, WandSparkles } from 'lucide-react'
 import { useScore } from './score-job.tsx'
 import { draftProject, openNew } from '../common/projects.ts'
 import { useTabDraft } from '../common/tab-draft.ts'
-import { useApp, useAssetUrl, useCollection } from '../../services.tsx'
-import { useTask } from '../common/use-task.ts'
+import { useApp, useAssetState, useCollection } from '../../services.tsx'
+import { progressText, useTask } from '../common/use-task.ts'
 import { writeDraft } from '../common/draft-text.ts'
 import { Switch } from './drop.tsx'
 
 export function SavedScores() {
   const assets = useCollection('assets')
-  const scores = assets?.filter((a) => a.kind === 'audio' && (a.creative?.kind==='music' || a.name.startsWith('Score · '))) ?? []
+  const scores = assets?.filter((a) => a.kind === 'audio' && (a.creative?.kind==='music' ||
+    (!a.creative && !a.consent && !a.sound && a.blob.type==='audio/mpeg' && a.name.startsWith('Score · ')))) ?? []
   return (
     <section className="cr-made">
       <h2>Generated music</h2>
@@ -23,9 +24,10 @@ export function SavedScores() {
   )
 }
 function Score({ id, name }: { id: string; name: string }) {
-  const url = useAssetUrl(id)
+  const {url, error} = useAssetState(id)
   const {store} = useApp()
   const task = useTask()
+  if (error) return <p role="alert">Could not open {name}. Reload to check your saved files.</p>
   return url ? (
     <div className="pg-row">
       <audio controls preload="metadata" src={url} aria-label={name} style={{maxWidth:'100%'}} />
@@ -68,6 +70,7 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
   const {draft,patch} = useTabDraft('music-controls',defaults,valid)
   const {mode,energy,length,sung,on,step,lyrics} = draft
   const pro = mode === 'Pro'
+  const writer = app.bound('script')
   const hint = 'Soft rain on a tin roof and a slow piano'
   const tempo = draft.tempo || null
   const advance = (step:number)=>patch({step})
@@ -229,16 +232,18 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
         <>
           {sung && !lyrics.trim() && <p className="small muted">Add original lyrics or switch vocals off.</p>}
           {sung && lyrics.length>LYRICS_LIMIT && <p role="alert">Shorten the lyrics to 4,095 characters.</p>}
+          {task.busy && <p role="status">{progressText(task.progress, 'Writing your lyrics…')}</p>}
+          {task.warning && <p role="alert">{task.warning}</p>}
           <div className="cr-tools">
-            {sung && (!app.bound('script')?.adapter.script ? (
+            {sung && (!writer?.adapter.script ? (
               <a href="#/settings?stage=script">Connect a writer for lyrics</a>
             ) : <button
               className="cr-tool"
               disabled={!text.trim() || task.busy || score.busy || score.pending}
               onClick={() =>
-                void task.run(async ({ signal }) => {
+                void task.run(async ({ signal, onProgress }) => {
                   if (lyrics.trim() && !confirm('Replace your current lyrics with a new draft?')) return
-                  const draft = await writeDraft(app, 'Write original lyrics only, no music, under 4,096 characters. ' + text, signal)
+                  const draft = await writeDraft(app, 'Write original lyrics only, no music, under 4,096 characters. ' + text, signal, undefined, onProgress)
                   if (draft.length>LYRICS_LIMIT) throw Error('The writer returned too many lyrics. Ask for a shorter song and try again.')
                   if (draft) edit(draft)
                 })

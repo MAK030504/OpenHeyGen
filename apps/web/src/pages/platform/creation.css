@@ -1,0 +1,77 @@
+.hp-ai-studio .hp-split.hp-studio-example {
+  grid-template-areas: 'copy editor' 'start editor';
+  row-gap: 24px;
+  padding-block: 32px 88px;
+}
+.hp-studio-example .hp-copy {
+  grid-area: copy;
+  align-self: end;
+}
+.hp-ai-studio .hp-studio-example .hp-copy p {
+  max-width: 48ch;
+  margin: 20px 0 0;
+}
+.hp-ai-studio .hp-studio-example .hp-copy p + p {
+  margin-top: 8px;
+  color: #51545b;
+}
+.hp-studio-example .hp-editor {
+  grid-area: editor;
+}
+.hp-studio-example .hp-filmstrip button {
+  width: calc((100% - 16px) / 3);
+}
+.hp-studio-example .hp-filmstrip small {
+  display: block;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.hp-example-options {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid #eee;
+  text-align: left;
+}
+.hp-example-options label {
+  min-width: 0;
+  flex: 1 1 112px;
+  gap: 6px;
+}
+.hp-example-options a {
+  padding-block: 10px;
+  color: #006b8a;
+  font-size: 14px;
+  text-decoration: underline;
+}
+.hp-example-start {
+  grid-area: start;
+  align-self: start;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hp-example-start [role='alert'] {
+  flex-basis: 100%;
+  color: #ad2119;
+}
+@media (max-width: 850px) {
+  .hp-ai-studio .hp-split.hp-studio-example {
+    grid-template-areas: 'copy' 'editor' 'start';
+    row-gap: 18px;
+    padding-block: 20px 48px;
+  }
+  .hp-ai-studio .hp-studio-example .hp-copy nav {
+    margin-bottom: 18px;
+  }
+  .hp-studio-example .hp-editor textarea {
+    font-size: 16px;
+    min-height: 96px;
+  }
+  .hp-example-start button {
+    flex-grow: 1;
+  }
+}

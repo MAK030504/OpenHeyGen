@@ -74,6 +74,8 @@ export function Detail({ term, ref, onChange, onDelete }:Props) {
         }}><Trash2 size={15}/></IconButton>
       </div>
       <div className="gd-word"><b dir="auto">{e.keep ? 'Keep original spelling' : e.text}</b></div>
+      {list.find(x=>localeKey(x.language)===localeKey(e.language))?.id!==e.id &&
+        <p role="status">Only the first rule for this language applies. Change the language or delete the duplicate.</p>}
       {e.ipa && <span>IPA · {e.ipa}</span>}
       {e.recording && <audio controls preload="none" aria-label={'Recording of '+term.text} src={e.recording}/>}
       {(e.ipa || e.recording) && source?.manifest.id!=='browser-voice' && <p className="small muted">

@@ -63,7 +63,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   const free = (v: Voice) => Boolean(v.previewUrl) || cost(v).usd === 0;
   const all = voices ?? []; const key = (v: Voice) => `${id}:${v.id}`;
   const matches = (v: Voice) => { const s = speech(v); return Object.entries(tags).every(([k,x])=>!x||v[k as keyof Voice]===x)&&(!language || s.language === language) && (!accent || s.accent === accent) && (!genders.length || genders.includes(v.gender ?? '')) && (!freeOnly || free(v)) && (!text || [v.name, v.description, v.language, v.gender, v.age, v.style, v.use, s.language, s.accent].some((x) => x?.toLowerCase().includes(text))); };
-  const matched=avatars.find(a=>a.id===match);
+  const matched=tab === 'library' ? avatars.find(a=>a.id===match) : undefined;
   const ranked = useMemo(()=>{
     const terms=matched?.voiceDescription?.split(/[\s,]+/).filter(Boolean)??[];
     if(!terms.length)return all;
@@ -84,13 +84,17 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
     const used = [...projects ?? []].sort((a, b) => b.updatedAt - a.updatedAt).flatMap((p) => p.scenes.flatMap((s) => (s.voice?.providerId === id ? [s.voice.voiceId] : [])));
     return [...new Set(used)].flatMap((v) => voices?.find((x) => x.id === v) ?? []).slice(0, RECENT);
   }, [projects, voices, id]);
-  const paid = all.find((v) => !free(v)); const filters = Object.values(tags).filter(Boolean).length + genders.length + (freeOnly ? 1 : 0);
+  const recentMatches = recent.filter(matches);
+  const needsSpeech = id !== localVoiceId && all.some(v => !v.previewUrl);
+  const filters = Object.values(tags).filter(Boolean).length + genders.length + (freeOnly ? 1 : 0);
   const play = (v: Voice) => void preview.toggle(key(v), async (ctx) => {
     if (stage?.lab?.isRevoked?.(v.id)) throw Error('This voice was withdrawn. Choose another voice.');
     if (id === localVoiceId) return localPreview(v.id);
     if (v.previewUrl) return v.previewUrl;
     if (!source || !stage) throw new Error('Choose a voice source first.');
-    if (!free(v) && !window.confirm(`Create a sample with ${source.adapter.manifest.name}? Estimated cost is ${money(cost(v))}`)) throw new Error('Sample cancelled.');
+    const estimate = cost(v);
+    if ((estimate.usd !== 0 || source.adapter.manifest.location === 'remote') &&
+      !window.confirm(`Send the sample text to ${source.adapter.manifest.name} for speech? Estimated cost is ${money(estimate)}`)) throw new Error('Sample cancelled.');
     return (await stage.speak({ text: SAMPLE, voiceId: v.id, speed: 1 }, { credentials: source.credentials, ...ctx })).audio;
   });
   const use = (v: Voice) => void openNew(store, draftProject({ voice: voiceChoice(id, v) })).catch((e: unknown) => toast(messageOf(e)));
@@ -101,7 +105,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
       <button type="button" className="vo-play" aria-label={busy ? `Cancel sample of ${v.name}` : playing ? `Stop ${v.name}` : free(v) ? `Play ${v.name}` : `Create and play a sample of ${v.name}`} aria-busy={busy} onClick={() => play(v)}>{playing ? <Pause size={14} fill="currentColor" aria-hidden="true" /> : busy ? <i className="pg-spin" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}</button>
       {onMark && !offline ? <button type="button" className="vo-text" aria-pressed={on} onClick={() => onMark({ ...voiceChoice(id, v), ...(marked ? { speed: Math.max(range.min, Math.min(range.max, marked.speed)), volume: marked.volume, pitch: marked.pitch, pauseSec: marked.pauseSec, tuning: id === marked.providerId && source && stage?.tuning?.(source.credentials) ? marked.tuning : undefined } : {}) })}>{name}</button> : <div className="vo-text">{name}</div>}
       {on ? <Check size={16} className="vo-tick" aria-hidden="true" /> : null}
-      <span className={`vo-cost ${free(v) ? 'vo-free' : ''}`} title={v.previewUrl ? 'A ready-made sample' : money(cost(v))}>{free(v) ? 'Free sample' : 'Paid sample'}</span>
+      <span className={`vo-cost ${free(v) ? 'vo-free' : ''}`} title={v.previewUrl ? 'A ready-made sample' : money(cost(v))}>{free(v) ? 'Free sample' : cost(v).usd === null ? 'Cost unknown' : 'Paid sample'}</span>
       {onMark || offline ? null : <button type="button" className="ppl-pill vo-use" aria-label={`Use ${v.name} in a new video`} onClick={() => use(v)}>Use</button>}
       <button type="button" className="vo-like" aria-pressed={kept} aria-label={kept ? `Remove ${v.name} from my voices` : `Keep ${v.name} in my voices`} title={kept ? 'Remove from my voices' : 'Keep in my voices'} onClick={() => like(v)}><Heart size={16} fill={kept ? 'currentColor' : 'none'} aria-hidden="true" /></button>
       <CardMenu name={v.name} className="vo-more" actions={[
@@ -112,7 +116,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
 
   return <div className="vo">
     <div className="ppl-bar"><PillTabs label="Voices" value={tab} onChange={(next) => { setTab(next); setCollection('all'); setQuery(''); setLanguage(''); setAccent(''); setTags({}); setGenders([]); setFreeOnly(false); preview.stop(); }} options={[{ value: 'avatar', label: 'Avatar Voices' }, { value: 'mine', label: 'My Voices' }, { value: 'library', label: 'Library' }]} />
-      <SearchBox label={tab === 'avatar' ? 'Search avatars' : 'Search voices'} value={query} onChange={setQuery} />
+      <SearchBox label={tab === 'avatar' ? 'Search avatars and assigned voices' : 'Search voices'} value={query} onChange={setQuery} />
       <Pop label="New voice" className="ppl-pill" trigger={<><Plus size={16} aria-hidden="true" />New voice</>}>{(close) => <div className="ppl-menu">
         <button type="button" onClick={()=>{preview.stop();close();setLab('local')}}><Mic size={18} aria-hidden="true" />Clone on this computer</button>
         {id !== localVoiceId && <button type="button" onClick={()=>{
@@ -135,18 +139,20 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
       : loading ? <Loading label="Getting the voice list" /> : !voices ? <div><Button onClick={reload}><RefreshCw size={16} />Try again</Button></div>
       : !all.length && id === localVoiceId ? <EmptyState icon={<Mic />} title="Create your first local voice" action={<Button variant="primary" onClick={()=>setLab('local')}>Clone on this computer</Button>}>Use a clear 5–15 second recording to read scripts or convert your speech. Set up the free voice model first.</EmptyState>
       : !all.length ? <EmptyState icon={<AudioLines />} title="This source has no voices" action={<Button onClick={reload}><RefreshCw size={16} />Refresh list</Button>}>Add a voice at {source.adapter.manifest.name}, then refresh the list.</EmptyState> : <>
-        {tab === 'library' ? <section className="vo-top"><header><div><h2>{recent.length ? 'Used before' : 'Top matches'}</h2><p>{recent.length ? 'Voices from your projects, newest first.' : 'Voices you use will be listed here first.'}</p></div>
-          <select style={{maxWidth:'45%'}} aria-label="Match an avatar" className="input" value={match} onChange={e=>setMatch(e.target.value)}><option value="">Match an avatar</option>{avatars.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select><button type="button" className="vo-link" onClick={reload}><RefreshCw size={14} aria-hidden="true" />Refresh</button></header>
-          {matched?<p>Ranked by your voice preferences in Avatar Voices. {matched.voiceDescription||'Add a description there to rank voices.'}</p>:null}
-          {!matched && !text && !filters && !language && !accent && recent.length ? <ul className="vo-list">{recent.map((v) => row(v, 'recent'))}</ul> : null}</section> : null}
+        {tab === 'library' ? <section className="vo-top"><header><div><h2>{matched?.voiceDescription ? 'Voice matches' : !matched && recentMatches.length ? 'Used before' : 'Voice library'}</h2><p>{!matched && recentMatches.length ? 'Voices from your projects, newest first.' : avatars.length ? 'Choose an avatar to sort by its voice preferences.' : 'Pick a voice to hear a sample.'}</p></div>
+          {!!avatars.length && <select style={{maxWidth:'45%'}} aria-label="Match an avatar" className="input" value={match} onChange={e=>setMatch(e.target.value)}><option value="">Match an avatar</option>{avatars.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>}<button type="button" className="vo-link" onClick={reload}><RefreshCw size={14} aria-hidden="true" />Refresh</button></header>
+          {matched?<p>{matched.voiceDescription ? 'Ranked by your preferences · ' + matched.voiceDescription : 'Add a description in Avatar Voices to rank voices.'}</p>:null}
+          {!matched && recentMatches.length ? <ul className="vo-list">{recentMatches.map((v) => row(v, 'recent'))}</ul> : null}</section> : null}
         {tab === 'mine' && <select aria-label="My voice collection" className="input" value={collection} onChange={e => setCollection(e.target.value)}>
           <option value="all">All my voices</option><option value="favorites">Favorites on this device</option>
           {all.some(v=>v.owned) && <option value="owned">Owned by me</option>}
           {all.some(v=>v.saved) && <option value="saved">Saved with provider</option>}
         </select>}
         {preview.loading && <p className="vo-note" role="status">{preview.progress?.note || 'Preparing a sample…'} Press the sample again to cancel.</p>}
-        {!paid && (source.adapter.manifest.location === 'browser' || id === localVoiceId) && <div className="vo-note"><DataNote stage="voice" /></div>}
-        {paid && stage ? <div className="vo-note"><p>Some voices have no ready-made preview. Playing one creates a short sample. Cost per sample: {money(cost(paid)).replace(/\.$/, '')}.</p><DataNote stage="voice" /></div> : null}
+        {(needsSpeech || id === localVoiceId || source.adapter.manifest.location === 'browser') && <div className="vo-note">
+          {needsSpeech && <p>Playing a voice without a preview creates a short sample. You can check any charge before sending the text.</p>}
+          <DataNote stage="voice" />
+        </div>}
         <div className="vo-filters"><span aria-live="polite">{plural(shown.length, 'voice')}</span>
           <Choices label="Language" all="All languages" value={language} options={unique(all.map((v) => speech(v).language))} onChange={(v) => { setLanguage(v); setAccent(''); }} />
           <Choices label="Accent" all="All accents" value={accent} options={unique(all.filter((v) => !language || speech(v).language === language).map((v) => speech(v).accent))} onChange={setAccent} />

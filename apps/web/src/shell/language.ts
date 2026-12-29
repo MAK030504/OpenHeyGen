@@ -39,6 +39,9 @@ const es = {
   'Choose a project to translate.':'Elige un proyecto para traducir.',
   'Video tools':'Herramientas de vídeo','Talking Avatar':'Avatar parlante','Make a clip from a recording':'Crear un clip de una grabación',
   'Photo in motion':'Foto en movimiento','Subtitle editor':'Editor de subtítulos','Scripted scenes':'Escenas con guion',
+  'Animate a scene':'Animar una escena','Generate a video':'Generar un vídeo','Clone your voice':'Clonar tu voz',
+  'Make a voiceover':'Crear una locución','Match lips to speech':'Sincronizar los labios','Replace a face in a clip':'Sustituir un rostro en un clip',
+  'Recent activity':'Actividad reciente','Your saved projects and exports will appear here.':'Aquí aparecerán los proyectos guardados y las exportaciones.',
 
   'Home':'Inicio', 'Avatar':'Avatar', 'Brand':'Marca', 'Apps':'Apps', 'Projects':'Proyectos',
   'Video Agent':'Agente', 'Video agent':'Agente de vídeo','Avatar videos':'Vídeos de avatar','Manage Avatars':'Gestionar avatares',
@@ -78,6 +81,8 @@ const es = {
   'No brand systems yet':'Aún no hay marcas','Skip to content':'Saltar al contenido','Loading':'Cargando',
   'Preferences':'Preferencias','Language':'Idioma','Theme':'Tema','Match device':'Según dispositivo','Light':'Claro','Dark':'Oscuro',
   'For contributors':'Para colaboradores','Mark unfinished parts':'Marcar partes incompletas','About':'Acerca de',
+  'Unfinished controls registered in this version':'Controles incompletos registrados en esta versión',
+  'Could not save this preference. Allow site storage and try again.':'No se guardó tu preferencia. Permite el almacenamiento del sitio y vuelve a intentarlo.',
   'Voice':'Voz','Animation':'Animación','Set up':'Configurar','Add key':'Añadir clave','Sources':'Fuentes','AI sources':'Fuentes de IA',
   'Open menu':'Abrir menú','Close menu':'Cerrar menú','Menu':'Menú','Show menu':'Mostrar menú','Hide menu':'Ocultar menú',
   'Invite people':'Invitar a personas','Make videos from code':'Crear vídeos con código',

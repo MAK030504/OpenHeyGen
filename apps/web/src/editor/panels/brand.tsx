@@ -1,7 +1,6 @@
 import { FRAME_SIZE, type SceneElement } from '@openheygen/contracts';
 import { hasConsent, isGeneratedAsset } from '@openheygen/studio-core';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
 import { useTeam } from '../../pages/team/client.ts';
 import { SceneGlossary } from '../../pages/glossary/scene.tsx';
@@ -14,10 +13,12 @@ import { pictureBox, useEditor, usePanelHead } from '../context.tsx';
 import { Dial, Fold, KitDots } from '../controls.tsx';
 
 export default function BrandPanel() {
-  const { state, scene, element, project, avatars } = useEditor(); const kits = useCollection('brandKits'); const assets = useCollection('assets'); const latest = kits?.find((k) => k.id === project.brandKitId); const kit = project.brandSnapshot ?? latest; const [tab, setTab] = useState<'logos' | 'assets'>('logos');
+  const { state, scene, element, project, avatars, page, openTool } = useEditor(); const kits = useCollection('brandKits'); const assets = useCollection('assets'); const latest = kits?.find((k) => k.id === project.brandKitId); const kit = project.brandSnapshot ?? latest;
   const team = useTeam();
   const rule = brandRule(team,project.id);
   const issue = policyIssue(project,rule);
+  const tab = page === 'assets' ? 'assets' : 'logos';
+  const setTab = (tab: 'assets' | 'logos') => openTool('brand', tab === 'assets' ? tab : null);
   usePanelHead('Brand Element');
   const use = (brandKitId: string | null) => !rule.lock && state.update(p => pinBrand(p,kits?.find(k=>k.id===brandKitId) ?? null));
   const selected = kit ? [kit,...(kits ?? []).filter(k=>k.id!==project.brandKitId)] : kits ?? [];
@@ -50,7 +51,7 @@ export default function BrandPanel() {
     {kit?.motions?.length?<section className="ed-part"><h3>Brand motion</h3>{kit.motions.map(m=><button type="button" key={m.id} className="btn btn-block" onClick={()=>state.addElements(scene.id,layers(kit,m))}>{m.kind} · {m.title}</button>)}</section>:null}
     <div className="ed-foldouts">
       {element ? <Place key={element.id} element={element} /> : null}
-      {element ? <><Fold title="Opacity"><Dial label="Layer opacity" unit="%" max={100} value={100 * (element.opacity ?? 1)} onChange={(v) => state.updateElement(scene.id, element.id, { opacity: v / 100 })} /></Fold>
+      {element ? <><Fold title="Opacity"><Dial label="Layer opacity" unit="%" max={100} value={100 * (element.opacity ?? 1)} onChange={(v) => state.updateElement(scene.id, element.id, { opacity: v / 100 }, { key: 'opacity:' + element.id })} /></Fold>
         <label className="ed-foldout ed-switchrow">Pan &amp; Zoom<input type="checkbox" role="switch" checked={!!element.zoom} onChange={(e) => state.updateElement(scene.id, element.id, { zoom: e.target.checked })} /></label></> : null}
       {!rule.lock && <Fold title="Brand System">{kits?.length ? <div className="ed-cards" role="group" aria-label="Brand system">
         <button type="button" className="ed-kitcard" aria-pressed={!kit} onClick={() => use(null)}><span>No brand system</span></button>
@@ -85,7 +86,7 @@ function Logo({ id, name, onPick }: { id: string; name: string; onPick: () => vo
 /** Told in the pixels of a full HD frame, like the numbers on the canvas. */
 function Place({ element: e }: { element: SceneElement }) {
   const { state, scene, project } = useEditor(); const frame = FRAME_SIZE[project.aspect]; const unit = 1080 / Math.min(frame.width, frame.height); const wide = frame.width * unit; const high = frame.height * unit;
-  const set = (patch: Partial<SceneElement>) => state.updateElement(scene.id, e.id, patch, { key: `place:${e.id}` });
+  const set = (patch: Partial<SceneElement>) => state.updateElement(scene.id, e.id, patch, { key: `place:${e.id}:${Object.keys(patch)[0]}` });
   return <Fold title="Position & Size">
     <Dial label="Left" unit="px" max={Math.round(wide)} value={Math.max(0, e.x * wide)} onChange={(v) => set({ x: v / wide })} /><Dial label="Top" unit="px" max={Math.round(high)} value={Math.max(0, e.y * high)} onChange={(v) => set({ y: v / high })} />
     <Dial label="Width" unit="px" min={20} max={Math.round(wide)} value={e.w * wide} onChange={(v) => set(e.type === 'image' ? { w: v / wide, h: (e.h * v) / (e.w * wide) } : { w: v / wide })} />

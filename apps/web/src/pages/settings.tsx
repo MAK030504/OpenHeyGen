@@ -40,6 +40,8 @@ export default function Settings() {
     </>}
     <LocalUsage/>
     <p><a href="#/account">Account, teams and billing</a></p>
-    <p className="small muted">{officialProvider} makes {BRAND.name}. Other providers own their names and set their own prices. <a href="third-party-notices.txt" target="_blank" rel="noopener">Licences of included software</a></p>
+    <p className="small muted">{officialProvider} makes {BRAND.name}. Other providers own their names and set their own prices. <a href="third-party-notices.txt" target="_blank" rel="noopener">Licences of included software</a> ·{' '}
+      <a href="timeline/notices.txt" target="_blank" rel="noopener">Timeline licences and source code</a>
+    </p>
   </Page>;
 }

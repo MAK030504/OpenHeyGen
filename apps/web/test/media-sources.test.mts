@@ -4,11 +4,19 @@ import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 
 const inventory = readFileSync('docs/media-sources.md', 'utf8');
-const mediaIn = (folder: string) => readdirSync(folder, { recursive: true, encoding:'utf8' })
+const mediaIn = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' })
   .filter((file) => /\.(?:avif|gif|jpe?g|m4a|m4v|mov|mp[34]|ogg|png|svg|wav|web[mp])$/i.test(file))
   .map((file) => join(folder, file));
 const assets = mediaIn('apps/web/public');
 const runs = mediaIn('docs/local-runs');
+
+test('the video and recording offered by the tools match the local generation records', () => {
+  for (const file of ['postcard.mp4', 'speech.wav']) {
+    const record = JSON.parse(readFileSync('docs/local-runs/' + file.split('.')[0] + '.json', 'utf8'));
+    const sample = readFileSync('apps/web/public/showcase/' + file);
+    expect(createHash('sha256').update(sample).digest('hex')).toBe(record.sha256);
+  }
+});
 
 test('bundled assets and demonstration media have working source links', () => {
   const links = new Set(

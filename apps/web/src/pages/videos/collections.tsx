@@ -1,7 +1,7 @@
-import { Button, Modal } from '@openheygen/ui-theme';
+import { Button, Modal, Notice } from '@openheygen/ui-theme';
 import type { ExportedVideo } from '@openheygen/contracts';
-import { useState } from 'react';
-import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
+import { useRef, useState } from 'react';
+import { useApp, useAssetState, useCollection } from '../../services.tsx';
 import { items, line, key, localValue } from '../common/local.ts';
 import { useSavedTrack } from './track.ts';
 import { go } from '../../router.ts';
@@ -38,30 +38,46 @@ export function Collect({ projects = [], videos = [], close }: { projects?: stri
 }
 
 export function CollectionPlayer({ id }: { id: string }) {
+  const { toast } = useApp();
+  const player = useRef<HTMLVideoElement>(null);
   const groups = collections.use();
   const group = groups.find(g => g.id === id);
   const list = useCollection('exports')?.filter(v => group && contains(group,v)).sort((a,b) => a.createdAt-b.createdAt);
   const projects = useCollection('projects');
   const [picked, pick] = useState('');
   const current = list?.find(v => v.id === picked) ?? list?.[0];
-  const url = useAssetUrl(current?.assetId);
+  const { url, error } = useAssetState(current?.assetId);
   const track = useSavedTrack(current?.subtitles?.vtt, current?.subtitles?.linePercent);
   if (!group) return <a href="#/videos">Return to collections</a>;
-  const edit = (next?: Group) => collections.set(groups.flatMap(g => g.id !== id ? g : next ? [next] : []));
+  const edit = (next?: Group) => {
+    try {
+      collections.set(groups.flatMap(g => g.id !== id ? g : next ? [next] : []));
+      if (!next) go('videos');
+    } catch (e) { toast((e as Error).message); }
+  };
+  const play = (videoId: string) => {
+    const film = player.current;
+    if (!film || videoId !== current?.id) { pick(videoId); return; }
+    if (!film.paused) film.pause();
+    else void film.play().catch(reason => {
+      if (reason?.name !== 'AbortError') toast('Playback failed. Open Review and download the video.');
+    });
+  };
   return <section className="ov-stack">
     <div className="pg-row"><a href="#/videos">All videos</a><h2>{group.title}</h2>
-      <Button onClick={() => { if (confirm('Delete this collection? Videos and projects will stay.')) { edit(); go('videos'); } }}>Delete collection</Button>
+      <Button onClick={() => { if (confirm('Delete this collection? Videos and projects will stay.')) edit(); }}>Delete collection</Button>
     </div>
-    {current && url && <video key={current.id} style={{ width: '100%', maxHeight: '55vh', background: 'black' }} aria-label={current.title} src={url} controls playsInline onEnded={() => {
+    {error && <Notice tone="danger">{error === 'missing' ? 'This video file is missing. Choose another video or export the project again.' : 'Could not read this video. Reload and try again.'}</Notice>}
+    {current && url && <video key={current.id} ref={player} style={{ width: '100%', maxHeight: '55vh', background: 'black' }} aria-label={current.title} src={url} controls playsInline onError={()=>toast('Could not play this file. Open Review and download the video.')} onEnded={() => {
       const next = list?.[list.indexOf(current) + 1]; if (next) pick(next.id);
     }} autoPlay={picked === current.id}>
       {track && <track kind="captions" label="Captions" src={track}/>}
     </video>}
     {list?.length === 0 && <p>Export a selected project to play it here.</p>}
     {list?.map(v => <div className="pg-row" key={v.id}>
-      <Button aria-pressed={v.id === current?.id} onClick={() => pick(v.id)}>{v.title}</Button>
+      <Button aria-pressed={v.id === current?.id} disabled={v.id === current?.id && !url} onClick={() => play(v.id)}>{v.title}</Button>
       <a href={'#/watch/' + encodeURIComponent(v.id)}>Review</a>
-      {group.videos.includes(v.id) && <Button onClick={() => edit({ ...group, videos: group.videos.filter(x => x !== v.id) })}>Remove video</Button>}
+      {group.videos.includes(v.id) && <Button onClick={() => edit({ ...group, videos: group.videos.filter(x => x !== v.id) })}>{group.projects.includes(v.projectId) ? 'Keep only through project' : 'Remove video'}</Button>}
     </div>)}
     {group.projects.map(pid => <div className="pg-row" key={pid}>
       <span>{projects?.find(p => p.id === pid)?.title ?? 'Unavailable project'}</span>

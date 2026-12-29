@@ -30,7 +30,7 @@ import { SpeakerControls } from '../voices/tuning.tsx'
 import { money } from '../common/format.ts'
 import { readDocument, writeDraft } from '../common/draft-text.ts'
 import { DataNote, SetupNotice, voiceChoice } from '../common/sources.tsx'
-import { useTask } from '../common/use-task.ts'
+import { progressText, useTask } from '../common/use-task.ts'
 import { CloudUp, Slant } from '../../shell/icons.tsx'
 
 import { Drop, Switch } from './drop.tsx'
@@ -69,7 +69,7 @@ function initial() {
       [0, 1, 2].includes(v.delivery)
     )
       return { ...USUAL, ...v } as typeof USUAL
-  } catch {}
+  } catch { return USUAL }
   return USUAL
 }
 async function videoLength(file: File, signal: AbortSignal) {
@@ -380,6 +380,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
       {task.error ? <p role="alert">{task.error}</p> : null}
       {url && blob ? (
         <div className="pg-row">
+          <span>Last recording</span>
           <audio controls src={url} />
           <a download="voice.wav" href={url}>
             Download WAV
@@ -401,6 +402,8 @@ function Writer({ onText, close }: { onText: (s: string) => void; close: () => v
   const app = useApp(),
     task = useTask()
   const [idea, setIdea] = useKept('voice.idea', '')
+  const source = app.bound('script')
+  if (!source?.adapter.script) return <p>Writing a draft needs a script writer. <a href="#/settings?stage=script">Set up the writer</a></p>
   return (
     <>
       <h2>
@@ -408,19 +411,24 @@ function Writer({ onText, close }: { onText: (s: string) => void; close: () => v
         Script Writer
       </h2>
       <p>Say what it is about. You get a first draft that you can change.</p>
+      <p>{source.adapter.manifest.name} · {source.adapter.manifest.dataSent}</p>
       <textarea
         aria-label="What the script is about"
         placeholder="e.g., Thirty friendly seconds about our new opening hours"
         value={idea}
+        disabled={task.busy}
         onChange={(e) => setIdea(e.target.value)}
       />
-      <button
+      {task.busy ? <>
+        <p role="status">{progressText(task.progress, 'Writing your script…')}</p>
+        <button type="button" className="cr-write" onClick={task.cancel}>Cancel writing</button>
+      </> : <button
         type="button"
         className="cr-write"
         disabled={!idea.trim() || task.busy}
         onClick={() =>
-          void task.run(async ({ signal }) => {
-            const draft = await writeDraft(app, idea, signal)
+          void task.run(async ({ signal, onProgress }) => {
+            const draft = await writeDraft(app, idea, signal, undefined, onProgress)
             if (draft) {
               onText(draft)
               close()
@@ -429,8 +437,9 @@ function Writer({ onText, close }: { onText: (s: string) => void; close: () => v
         }
       >
         Write script
-      </button>
+      </button>}
       {task.error ? <p role="alert">{task.error}</p> : null}
+      {task.warning && <p role="alert">{task.warning}</p>}
     </>
   )
 }

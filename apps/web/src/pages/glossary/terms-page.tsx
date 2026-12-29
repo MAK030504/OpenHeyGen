@@ -48,7 +48,10 @@ export function Terms() {
   const shown = filterTerms(terms, { query, rule, language }); const groups = byLetter(shown); const open = shown.find((t) => t.id === openId) ?? groups[0]?.terms[0];
   const change = (t: Term) => task.run(async () => {
     const now = termStore.get();
-    if (!now.some(x=>x.id===t.id)) throw Error('This term was removed. Add it again to save the rule.');
+    const current = now.find(x=>x.id===t.id);
+    if (!current) throw Error('This term was removed. Add it again to save the rule.');
+    if (JSON.stringify(current) !== JSON.stringify(open))
+      throw Error('This term changed in another tab. Check its current rules before saving.');
     termStore.set(now.map(x=>x.id===t.id ? t : x));
     return true;
   });

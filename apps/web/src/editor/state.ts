@@ -13,6 +13,7 @@ export interface Snapshot {
   project: Project; sceneId: string; elementId: string | null;
   save: SaveStatus; conflict: Conflict | null; canUndo: boolean; canRedo: boolean;
 }
+type HistoryEntry = Pick<Snapshot, 'project' | 'sceneId' | 'elementId'>;
 export interface EditOptions {
   /** Edits in a row with the same key become one undo step. */
   key?: string;
@@ -28,7 +29,7 @@ const closing = new Map<string, Promise<void>>();
 
 /** What the voice and face are made from. A new take belongs to every undo step that shares these. */
 export const takeInputs = (s: Scene, ignoresMotion=false) => JSON.stringify([
-  s.avatarId, ignoresMotion ? '' : s.motionPrompt.trim(),
+  s.avatarId, ignoresMotion || !s.avatarId ? '' : s.motionPrompt.trim(),
   voiceInputs(s),
 ]);
 
@@ -40,7 +41,7 @@ export async function openProject(store: StudioStore, id: string): Promise<Edito
 
 export class EditorState {
   private readonly store: StudioStore;
-  private past: Project[] = []; private future: Project[] = [];
+  private past: HistoryEntry[] = []; private future: HistoryEntry[] = [];
   private lastKey: string | undefined; private lastAt = 0;
   private saved: Project; private base: number;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,7 +65,7 @@ export class EditorState {
     const check = () => void this.enqueue(() => this.check());
     const off = this.store.subscribe((c) => { if (c === 'projects') check(); });
     const hide = () => { if (document.visibilityState === 'hidden') void this.flush(); else check(); };
-    const leave = (e: BeforeUnloadEvent) => { if (this.dirty && !this.snap.conflict) { void this.flush(); e.preventDefault(); } };
+    const leave = (e: BeforeUnloadEvent) => { if (this.dirty) { void this.flush(); e.preventDefault(); } };
     const pagehide = () => void this.flush();
     document.addEventListener('visibilitychange', hide); addEventListener('focus', check);
     addEventListener('beforeunload', leave); addEventListener('pagehide', pagehide);
@@ -83,7 +84,7 @@ export class EditorState {
     if (next === before) return;
     const now = Date.now();
     const merge = key !== undefined && key === this.lastKey && this.past.length > 0 && (hold || now - this.lastAt < MERGE_MS);
-    if (!merge) this.past = [...this.past.slice(1 - HISTORY), before];
+    if (!merge) this.past = [...this.past.slice(1 - HISTORY), this.entry()];
     this.future = []; this.lastKey = key; this.lastAt = now;
     this.commit(next);
   }
@@ -98,10 +99,20 @@ export class EditorState {
     }, options);
   }
   updateElement(sceneId: string, id: string, patch: Partial<SceneElement>, options?: EditOptions): void {
-    this.updateScene(sceneId, (s) => ({ ...s, elements: s.elements.map((e) => (e.id === id ? { ...e, ...patch } as SceneElement : e)) }), options);
+    this.updateScene(sceneId, (s) => {
+      const index = s.elements.findIndex(e => e.id === id);
+      const layer = s.elements[index];
+      if (!layer || Object.entries(patch).every(([k, v]) => Reflect.get(layer, k) === v)) return s;
+      return { ...s, elements: s.elements.with(index, { ...layer, ...patch } as SceneElement) };
+    }, options);
   }
   addElements(sceneId: string, elements: SceneElement[]): void {
-    this.updateScene(sceneId, (s) => ({ ...s, elements: [...s.elements, ...elements] }));
+    this.updateScene(sceneId, (s) => {
+      const clip = elements.find(e => e.type === 'image' && e.video);
+      const duration = clip?.type === 'image' && clip.video ? clip.video.outSec - clip.video.inSec : 0;
+      const auto = duration >= .1 && duration <= 3600 && !s.take && !s.voice && !s.audioAssetId && !s.silentDurationSec;
+      return { ...s, ...(auto && { silentDurationSec: duration }), elements: [...s.elements, ...elements] };
+    });
     if (this.snap.sceneId === sceneId) this.select(sceneId, elements.at(-1)?.id ?? null);
   }
   removeElement(sceneId: string, id: string): void {
@@ -132,16 +143,20 @@ export class EditorState {
     const clip=this.clip;
     const scene=this.snap.project.scenes.find(s=>s.id===sceneId);
     if (!clip || !scene) return false;
-    if (clip.kind==='scene') this.addScene(createScene(clip.scene),sceneId);
+    if (clip.kind==='scene') {
+      this.select(sceneId);
+      this.addScene(createScene(clip.scene),sceneId);
+    }
     else {
       const layer=structuredClone(clip.layer);
       layer.id=crypto.randomUUID();
+      delete layer.compositionId;
       if (clip.script!==scene.script) delete layer.cue;
       if (clip.sceneId===sceneId) {
         layer.x=Math.max(0,Math.min(1-layer.w,layer.x+0.02));
         layer.y=Math.max(0,Math.min(1-layer.h,layer.y+0.02));
       }
-      this.select(sceneId);
+      if (this.snap.sceneId!==sceneId) this.select(sceneId);
       this.addElements(sceneId,[layer]);
     }
     return true;
@@ -176,13 +191,30 @@ export class EditorState {
       scenes[index] = {...scenes[index]!,take};
       return {...p,scenes};
     };
-    this.past = this.past.map(apply); this.future = this.future.map(apply);
+    const updateEntry = (entry: HistoryEntry) => ({ ...entry, project: apply(entry.project) });
+    this.past = this.past.map(updateEntry); this.future = this.future.map(updateEntry);
     // A late result belongs to its own script. Keep an edited scene's newer take intact.
     const next = apply(this.snap.project);
     if (next !== this.snap.project) this.commit(next);
   }
-  undo(): void { const p = this.past.at(-1); if (!p) return; this.past = this.past.slice(0, -1); this.future = [this.snap.project, ...this.future]; this.lastKey = undefined; this.commit(p); }
-  redo(): void { const p = this.future[0]; if (!p) return; this.future = this.future.slice(1); this.past = [...this.past, this.snap.project]; this.lastKey = undefined; this.commit(p); }
+  private entry(): HistoryEntry {
+    const { project, sceneId, elementId } = this.snap;
+    return { project, sceneId, elementId };
+  }
+  undo(): void {
+    const entry = this.past.pop();
+    if (!entry) return;
+    this.future.push(this.entry());
+    this.lastKey = undefined;
+    this.commit(entry.project, entry);
+  }
+  redo(): void {
+    const entry = this.future.pop();
+    if (!entry) return;
+    this.past.push(this.entry());
+    this.lastKey = undefined;
+    this.commit(entry.project, entry);
+  }
 
   select(sceneId: string, elementId: string | null = null): void {
     if (this.snap.sceneId !== sceneId || this.snap.elementId !== elementId) this.set({ sceneId, elementId });
@@ -241,10 +273,10 @@ export class EditorState {
     const previous=this.snap.project.scenes[index-1]?.id;
     const scene = project.scenes.find(s=>s.id===this.snap.sceneId)
       ?? project.scenes.find(s=>s.id===previous) ?? project.scenes[0]!;
-    return { sceneId: scene.id, elementId: this.snap.elementId === AVATAR || scene.elements.some((e) => e.id === this.snap.elementId) ? this.snap.elementId : null };
+    return { sceneId: scene.id, elementId: (this.snap.elementId === AVATAR && scene.avatarId) || scene.elements.some((e) => e.id === this.snap.elementId) ? this.snap.elementId : null };
   }
-  private commit(project: Project): void {
-    this.set({ project, save: project === this.saved ? 'saved' : 'unsaved', ...this.selectionIn(project) });
+  private commit(project: Project, selection = this.selectionIn(project)): void {
+    this.set({ project, save: project === this.saved ? 'saved' : 'unsaved', sceneId: selection.sceneId, elementId: selection.elementId });
     clearTimeout(this.timer); this.timer = setTimeout(() => void this.flush(), SAVE_MS);
   }
   private set(patch: Partial<Snapshot>): void {

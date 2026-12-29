@@ -54,6 +54,13 @@
 .hp-video-agent h1 {
   text-wrap: wrap;
 }
+.hp-video-agent .hp-row { flex-wrap: wrap; }
+.hp-video-agent .pg-choice input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0;
+  padding: 0;
+}
 :is(.hp-video-agent, .hp-video-translate, .hp-pricing)::before {
   content: '';
   position: absolute;

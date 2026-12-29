@@ -4,6 +4,7 @@ import { Button, Notice } from '@openheygen/ui-theme';
 import { useState } from 'react';
 import { download, fileName } from '../../pages/common/format.ts';
 import { useTask } from '../../pages/common/use-task.ts';
+import { checkBrand } from '../../pages/projects/developer/permissions.ts';
 import { useApp } from '../../services.tsx';
 import { useEditor, usePanelHead } from '../context.tsx';
 import { branches, interactivePage } from '../interactive.ts';
@@ -17,7 +18,7 @@ export default function InteractivityPanel() {
   const { store } = useApp();
   const task = useTask();
   const [progress, setProgress] = useState(0);
-  const [appearance, changeTab] = useState(false);
+  const appearance = page === 'appearance';
   const course = project.course ?? {version:'1.2', threshold:80, hosted:false, address:''};
   const {version, threshold, hosted, address} = course;
   const editCourse = (patch: Partial<NonNullable<Project['course']>>) =>
@@ -39,6 +40,7 @@ export default function InteractivityPanel() {
         return;
       }
       setProgress(0);
+      await checkBrand(store, live);
       const { blob, mimeType } = await renderProject({ store, project: live, signal, onProgress: setProgress });
       const media = blob.slice(0, blob.size, mimeType.split(';')[0]);
       const output = kind === 'html'
@@ -54,8 +56,8 @@ export default function InteractivityPanel() {
       <p className="small muted">Test a quiz, offer a link or let viewers choose the next scene.</p>
       <TryInteractions />
       <div role="group" className="ed-row" aria-label="Interaction settings">
-        <Button aria-pressed={!appearance} variant={appearance ? 'quiet' : 'primary'} onClick={() => changeTab(false)}>Content</Button>
-        <Button aria-pressed={appearance} variant={appearance ? 'primary' : 'quiet'} onClick={() => changeTab(true)}>Appearance</Button>
+        <Button aria-pressed={!appearance} variant={appearance ? 'quiet' : 'primary'} onClick={() => openTool('interactivity')}>Content</Button>
+        <Button aria-pressed={appearance} variant={appearance ? 'primary' : 'quiet'} onClick={() => openTool('interactivity','appearance')}>Appearance</Button>
       </div>
       {appearance ? <Appearance/> : <>
       {project.scenes.some(s => s.interactions?.some(a => a.url === undefined)) && <BranchMap/>}
@@ -70,7 +72,7 @@ export default function InteractivityPanel() {
           Button prompt
           <input
             className="input"
-            maxLength={240}
+            maxLength={240} data-doc
             value={actions[0]?.question ?? ''}
             placeholder="What would you like to see?"
             onChange={(e) =>
@@ -88,7 +90,7 @@ export default function InteractivityPanel() {
             Button {i + 1}
             <input
               className="input"
-              maxLength={80}
+              maxLength={80} data-doc
               value={action.label}
               onChange={(e) =>
                 set(
@@ -99,7 +101,7 @@ export default function InteractivityPanel() {
             />
           </label>
           {action.url !== undefined ? <label className="field">Website URL
-            <input type="url" className="input" maxLength={2048} placeholder="https://" value={action.url}
+            <input type="url" className="input" data-doc maxLength={2048} placeholder="https://" value={action.url}
               onChange={e => set(actions.map((a, j) => i === j ? { ...a, url: e.target.value } : a), 'url' + i)} />
           </label> : <label className="field">
             Jump to
@@ -183,7 +185,7 @@ export default function InteractivityPanel() {
             <p className="small muted">Extract the update files to your website. Allow your LMS origin to read them. Replace both files after edits. Students start the new version on their next launch.</p>
             <Button disabled={task.busy} onClick={() => void exportPage('update')}>Download update files</Button>
             <label className="field">Published course address
-              <input className="input" type="url" maxLength={2048} placeholder="https://example.org/course.json" value={address} onChange={e => editCourse({address:e.target.value})}/>
+              <input className="input" type="url" data-doc maxLength={2048} placeholder="https://example.org/course.json" value={address} onChange={e => editCourse({address:e.target.value})}/>
             </label>
             <p className="small muted">Use a public link without a key. Everyone with the package or the project file can see it.</p>
           </>}

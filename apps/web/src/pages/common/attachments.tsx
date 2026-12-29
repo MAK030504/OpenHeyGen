@@ -24,7 +24,9 @@ async function readFile(file: File): Promise<Attachment> {
 }
 
 /** Save only at submission. Until then removing a file or leaving the page writes nothing. */
-export async function openWithFiles(store: StudioStore, draft: Draft & { brandKitId?: string | null }, files: Attachment[], signal: AbortSignal, style?: (project:Project) => void) {
+export async function openWithFiles(store: StudioStore, draft: Draft & { brandKitId?: string | null }, files: Attachment[],
+  signal: AbortSignal, style?: (project: Project) => void,
+  onReady: (store: StudioStore, project: Project) => Promise<void> = openNew) {
   const scripts = [...draft.scripts ?? [], ...files.flatMap((f) => 'scripts' in f ? f.scripts : [])];
   const pictures = files.filter((f) => 'picture' in f);
   while (scripts.length < pictures.length) scripts.push('');
@@ -44,7 +46,7 @@ export async function openWithFiles(store: StudioStore, draft: Draft & { brandKi
     }
     signal.throwIfAborted();
     style?.(project);
-    await openNew(store, project);
+    await onReady(store, project);
   } catch (error) {
     await Promise.allSettled([...saved.values()].map((id) => store.assets.remove(id)));
     throw error;
