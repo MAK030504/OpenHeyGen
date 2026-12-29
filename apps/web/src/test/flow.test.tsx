@@ -202,3 +202,16 @@ test('a pause places the cursor before a new selection can be overwritten by a l
     schedule.mockRestore();
   }
 });
+test('a template layout replaces text and shapes, and keeps the pictures of the scene', async () => {
+  const made = createProject('16:9', 'Layouts');
+  const picture = { id: 'logo', type: 'image' as const, name: 'Logo', assetId: 'a1', x: 0.8, y: 0.05, w: 0.14, h: 0.2, from: 0.5, to: 1 };
+  const old = { id: 'old', type: 'shape' as const, shape: 'rect' as const, name: 'Old block', color: '#000000', x: 0, y: 0, w: 0.5, h: 0.5, from: 0, to: 1 };
+  made.scenes[0]!.elements = [picture, old];
+  await store.projects.put(made);
+  await open(`studio/${made.id}`);
+  await click(await one('#ed-tool-templates'));
+  await click(await named('button', 'Apply Quick update, layout 1'));
+  const elements = await until('the layout saved', async () => { const e = (await project()).scenes[0]!.elements; return e.some((x) => x.id === 'old') ? null : e; });
+  expect(elements.map((e) => e.type)).toEqual(['shape', 'text', 'text', 'image']);
+  expect(elements.at(-1)).toEqual(picture);
+});
