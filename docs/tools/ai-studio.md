@@ -16,7 +16,7 @@ Build a video scene by scene. Choose **Start blank** or edit the sample script a
 
 1. Choose **Generate**, fix missing inputs and review the selected sources, data sent, resolution and estimated costs. [Connect a source](../local-models.md) if one is missing.
 2. Generate the requested scenes. After changing narration, a voice or an avatar, regenerate affected scenes so the video uses the latest takes.
-3. Under **Ready to export**, choose an available format and **Export video**. Formats depend on the browser. Keep the tab visible during the real-time export.
+3. Under **Ready to export**, choose an available format and **Export video**. Formats depend on the browser. Keep the tab visible during export; WebM can be encoded frame by frame where supported, while other formats record in real time.
 4. Select **Download**. If there is space, the browser also saves a copy in **Projects → Exported Videos**.
 
 For a player with choices, follow [Interactivity](interactivity.md). A regular video file plays straight through.

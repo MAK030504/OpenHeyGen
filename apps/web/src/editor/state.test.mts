@@ -1,7 +1,7 @@
 import type { Project, Scene, SceneTake, TextElement } from '@openheygen/contracts';
 import type { StudioStore } from '@openheygen/studio-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { move, resize } from './geometry.ts';
+import { clock, move, resize } from './geometry.ts';
 import { type EditorState, openProject } from './state.ts';
 
 const text = (id: string): TextElement => ({ id, name: id, type: 'text', text: id, color: '#000', size: 40, weight: 600, align: 'left', x: 0, y: 0, w: 0.5, h: 0.1, from: 0, to: 1 });
@@ -121,6 +121,11 @@ describe('saving', () => {
 });
 
 describe('geometry', () => {
+  it('shows the same second as the exported captions after audio resampling', () => {
+    expect(clock(3.999954648)).toBe('0:04');
+    expect(clock(3.999)).toBe('0:03');
+    expect(clock(59.99998)).toBe('1:00');
+  });
   const box = { x: 0.2, y: 0.2, w: 0.4, h: 0.2 };
   it('snaps the middle of a box to the middle of the frame', () => {
     expect(move(box, 0.095, 0, 0.01, 0.01)).toEqual({ box: { ...box, x: 0.3 }, guideX: true, guideY: false });

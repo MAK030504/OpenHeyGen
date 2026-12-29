@@ -19,7 +19,7 @@ Choose **Edit in Studio** on the Talking Avatar page to save the presenter and r
 1. Keep **Still photo** as the motion engine. Under **Avatar → Voice animation**, choose **Gentle** or **Lively** to animate the illustration. Moving the face in a real photo requires a [local plugin](local-models.md#connect-a-voice-or-talking-photo-model) or a [provider](provider-keys.md).
 2. Select **Generate**. Review the scene, source and estimated cost, then choose **Generate 1 scene** if needed. Select **Fix** beside any missing input.
 3. Preview the scene and adjust titles or captions. If you change the narration, generate the updated scene before exporting.
-4. Open **Generate**, choose an available format and select **Export video**. Studio includes an **AI-generated** label by default. Keep the tab visible while Studio records the video in real time. Select **Download** when it finishes.
+4. Open **Generate**, choose an available format and select **Export video**. Studio includes an **AI-generated** label by default. Keep the tab visible while Studio exports the video. WebM can be encoded frame by frame where the browser supports it; other formats record in real time. Select **Download** when it finishes.
 
 ## Save an editable copy
 

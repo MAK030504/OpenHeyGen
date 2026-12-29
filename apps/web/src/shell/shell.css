@@ -97,8 +97,11 @@
 @media (max-width: 1100px) { .sh-app:not([data-page='home'], [data-page='avatar'], [data-page='apps']) .sh-actions { right: 32px; } }
 @media (max-width: 799px) {
   .sh-app, .sh-app.sh-wide { --sh-side: 0px; --sh-actions: 0px; } .sh-body { min-height: 0; }
-  .sh-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; height: 68px; padding: 4px 12px 0; background: var(--bg); }
-  .sh-top > .icon-btn { width: 40px; height: 40px; color: var(--ink-3); box-shadow: var(--float); }
+  .sh-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; height: 68px; padding: 0 12px; background: var(--bg); }
+  .sh-top > .icon-btn { flex: none; width: 44px; height: 44px; color: var(--ink-3); box-shadow: var(--float); }
+  .sh-home { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-inline: auto; border-radius: var(--r-m); }
+  .sh-home:hover { background: var(--surface-2); }
+  .sh-top .sh-sources { flex: none; height: 44px; }
   .sh-drawer { left: 8px; top: 8px; margin: 0; width: 288px; max-width: none; height: calc(100dvh - 16px); max-height: none; border: 1px solid var(--float-line); border-radius: 24px; overflow: hidden; box-shadow: var(--float); } .sh-drawer::backdrop { background: rgb(0 0 0 / .4); }
   .sh-drawer-in { display: flex; height: 100%; } .sh-drawer .sh-rail:has([aria-current]:not([data-section='home'])) { border-color: var(--line-soft); } .sh-drawer .sh-rail > .icon-btn { flex: none; align-self: center; width: 40px; height: 40px; margin: 26px 0 -2px; } .sh-drawer .sh-panel { padding-top: 26px; } .sh-drawer .sh-panel-head { margin-bottom: 2px; }
   .sh-glow i { --size: 640px; --at: 50%; top: calc(236px - var(--size) / 2) !important; background: radial-gradient(42% 36% at 53% 50%, var(--glow-phone), color-mix(in srgb, var(--glow-phone) 60%, transparent) 50%, transparent), radial-gradient(40% 38% at 40% 49%, var(--glow-phone-2), transparent); }

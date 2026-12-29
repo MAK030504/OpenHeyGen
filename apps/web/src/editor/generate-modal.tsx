@@ -1,6 +1,6 @@
 /** Shows what will be made, by whom and for how much, before anything is sent. */
 import { FRAME_SIZE, type ProviderManifest } from '@openheygen/contracts';
-import { canExport, isSilentScene, isTakeCurrent, exportFormats, type ExportFormat } from '@openheygen/studio-core';
+import { canExport, EXPORT_TAB_HINT, isSilentScene, isTakeCurrent, exportFormats, type ExportFormat } from '@openheygen/studio-core';
 import { Button, Chip, Modal, Notice, ProgressBar, Segmented } from '@openheygen/ui-theme';
 import { Check, Download, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -70,7 +70,7 @@ function Content({ generator, onClose }: { generator: Generator; onClose: () => 
   const charging = [...new Set(plans.flatMap((p) => (rows.has(p.scene.id) ? chargedBy(p, face) : [])))];
   const resolutions = usesFace && face && face.adapter.manifest.location !== 'browser' ? face.adapter.talkingPhoto?.resolutions ?? [] : [];
   return <>
-    {canExport() ? null : <Notice tone="warn">This browser cannot record video, so you could not export the result here. Use a current version of Chrome, Edge, Firefox or Safari before you pay for scenes.</Notice>}
+    {canExport() ? null : <Notice tone="warn">This browser cannot record video or export a file. Use a current version of Chrome, Edge, Firefox or Safari before you pay for scenes.</Notice>}
     <p className="muted">{blocked.length ? `${plural(blocked.length, 'scene')} ${blocked.length === 1 ? 'needs' : 'need'} fixing first.` : needed.length ? `${plural(needed.length, 'scene')} to generate. Scenes that are up to date are not made again.` : 'Every scene is up to date.'}</p>
     <ul className="ed-plan">{plans.map((p) => <PlanRow key={p.scene.id} plan={p} status={rows.get(p.scene.id)} busy={generator.busy} onRun={(resend) => void generator.run([p], { fresh: p.state === 'ready', resend })} onFix={(problem) => { onClose(); fix(problem, p.scene.id); }} />)}</ul>
 
@@ -113,7 +113,7 @@ function ExportBox({ generator, ready, outdated }: { generator: Generator; ready
   const {width,height} = FRAME_SIZE[project.aspect];
   return <section className="ed-export">
     <div className="ed-grow"><b>{exporting.kind === 'running' ? 'Exporting' : ready ? 'Ready to export' : 'Not ready to export again'}</b>
-      <p className="small muted">The video is recorded in real time, so this takes about {clock(timeline.duration)}. Keep this tab visible: export pauses while it is hidden.{outdated ? ' Your scenes were made with other settings. You can export them as they are.' : ''}</p></div>
+      <p className="small muted">Video length {clock(timeline.duration)}. {EXPORT_TAB_HINT}{outdated ? ' Your scenes were made with other settings. You can export them as they are.' : ''}</p></div>
     {ready && formats.length>0 && exporting.kind!=='running' && <div className="ed-row">
       <span className="small muted">{width} × {height} px</span>
       {formats.length>1 ? <Segmented label="Video file type" value={format ?? formats[0]!} onChange={choose}
