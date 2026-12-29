@@ -41,6 +41,9 @@
 .sl-fields,.sl-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; min-width:0; }
 .sl-list img { width:48px; height:36px; object-fit:contain; flex:none; }
 .sl-preview { width:100%; height:auto; border-radius:10px; margin-bottom:12px; }
+.sl-recording { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-top:12px; overflow-wrap:anywhere; }
+.sl-recording audio { width:100%; max-width:100%; }
+.sl-recording small { color:var(--ink-2); }
 .sl-fields > div { min-width:0; }
 .sl-fields .sl-resume { margin-block:14px; }
 .sl-panel label.sl-include { display:flex; align-items:center; }

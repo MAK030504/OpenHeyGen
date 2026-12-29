@@ -106,7 +106,10 @@ export default function Slides() {
   };
   const leave = (href:string) => task.run(async ({signal})=>{
     setStatus('Saving your slide review…');
-    if (await keepReview(signal)) location.hash = href;
+    const route = location.hash;
+    const saved = history.saved || await history.save();
+    signal.throwIfAborted();
+    if (saved && location.hash === route) location.hash = href;
   });
   const open = (downloadFile=false) => task.run(async ({signal})=>{
     if (!pending) return;
@@ -129,6 +132,7 @@ export default function Slides() {
         <Button disabled={busy || !history.canUndo} onClick={history.undo}>Undo</Button>
         <Button disabled={busy || !history.canRedo} onClick={history.redo}>Redo</Button>
         <Button disabled={busy || history.saved} onClick={save}>Save slides</Button>
+        <Button disabled={busy} onClick={()=>void leave('#/apps?return=1')}>Save and close</Button>
         <small role="status">{history.saving ? 'Saving…' : history.saved ? 'Saved in this browser.' : 'Save to return to these slides on this device.'}</small>
         <Button disabled={busy} onClick={()=>{
           if (confirm('Remove these slides and the saved slide draft from this browser? Studio projects will stay unchanged.')) void history.clear();

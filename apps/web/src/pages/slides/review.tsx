@@ -14,6 +14,7 @@ import type { Card, Deck } from './outline.ts';
 import type { BrandKit } from '@openheygen/contracts';
 import { SlidePreview } from './preview.tsx';
 import { PresentationOptions } from './settings.tsx';
+import { SlideRecording } from './recording.tsx';
 
 function Thumbnail({card, current}: {card:Card; current:boolean}) {
   const url = useUrl(card.picture);
@@ -44,6 +45,10 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
   const avatars = useCollection('avatars');
   const avatar = avatars?.find(a=>a.id===deck.avatarId && hasConsent(a));
   const voice = deck.voice === undefined ? avatar?.voice : deck.voice;
+  const assets = useCollection('assets');
+  const recordings = assets?.filter(asset => asset.kind === 'audio' && hasConsent(asset)) ?? [];
+  const recorded = slides.some(card => !card.excluded && card.audioAssetId);
+  const missing = slides.findIndex(card => !card.excluded && card.audioAssetId && !recordings.some(a => a.id === card.audioAssetId));
   const kits = useCollection('brandKits');
   const kit = kits?.find(k=>k.id===deck.brandKitId);
   const task = useTask();
@@ -86,7 +91,7 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
   const selected = slides.filter(s=>!s.excluded).length;
   const invalid = slides.findIndex(card=>!card.excluded && !card.page && !card.heading.trim() && (card.body.trim() || !card.picture));
   const oversized = slides.findIndex(card=>!card.excluded && ((!card.page && card.body.length>20_000) || card.script.length>200_000));
-  const blocked = !selected || invalid !== -1 || oversized !== -1 || !title.trim() || (!!deck.brandKitId && !kit) || (!!deck.avatarId && !avatar);
+  const blocked = !selected || invalid !== -1 || missing !== -1 || oversized !== -1 || !title.trim() || (!!deck.brandKitId && !kit) || (!!deck.avatarId && !avatar);
   const warnings = slides.flatMap((card,i)=>card.omissions?.length && !card.excluded ? [`Slide ${i+1} · ${card.omissions.join(', ')}`]:[]);
   return <fieldset disabled={busy||task.busy} className="sl-review" onClick={event=>{
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -133,6 +138,7 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
     {!selected && <p role="alert">Include at least one slide in the video.</p>}
     {!title.trim() && <p role="alert">Add a presentation title.</p>}
     {invalid!==-1 && <p role="alert">Add a heading to slide {invalid+1}.</p>}
+    {assets && missing!==-1 && <p role="alert">The recording on slide {missing+1} is missing or needs permission. Remove it or choose another recording.</p>}
     {oversized!==-1 && <p role="alert">Split slide {oversized+1} into shorter slides. Studio accepts up to 20,000 characters on screen and 200,000 in the narration.</p>}
     <div className="sl-controls">
       <label><input type="checkbox" checked={selected===slides.length} onChange={e=>change({...deck,slides:slides.map(s=>({...s,excluded:!e.target.checked}))})}/> All slides</label>
@@ -163,8 +169,10 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
             {current.page && current.editable && <Button onClick={()=>update({
               ...current.editable, page:false, editable:undefined,
             })}>Restore editable slide</Button>}
-            {voice && <p className="small muted">Generate the voice in Studio. Spoken slides follow the recording length. Slides with no narration stay silent.</p>}
-            {deck.avatarId && !voice && <p className="small muted">The presenter will stay still. Choose a voice for spoken narration.</p>}
+            {voice && !current.audioAssetId && <p className="small muted">Generate the voice in Studio. Spoken slides follow the recording length. Slides with no narration stay silent.</p>}
+            {deck.avatarId && !voice && !current.audioAssetId && <p className="small muted">The presenter will stay still. Choose a voice or add a recording for spoken narration.</p>}
+            <SlideRecording key={index} id={current.audioAssetId} script={current.script} recordings={recordings}
+              change={audioAssetId => update({audioAssetId})}/>
           </div>
           <div className="sl-edit">
             {!current.page && <>
@@ -198,7 +206,7 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
               <DataNote stage="script"/><SetupNotice stage="script" purpose="Drafting narration"/>
               {app.bound('script') && <Button onClick={()=>narrate(narrationSource)}>Draft narration</Button>}
             </details>}
-            {(!voice || !current.script.trim()) && <label>Slide length<select className="input" value={current.seconds ?? ''} onChange={e=>update({seconds:Number(e.target.value)||undefined})}>
+            {!current.audioAssetId && (!voice || !current.script.trim()) && <label>Slide length<select className="input" value={current.seconds ?? ''} onChange={e=>update({seconds:Number(e.target.value)||undefined})}>
               <option value="">Fit the narration</option>{[2,4,6,8,10,15,20,30,45,60].map(sec=><option value={sec} key={sec}>{sec} seconds</option>)}
             </select></label>}
             <label className="sl-include"><input type="checkbox" checked={!current.excluded} onChange={e=>update({excluded:!e.target.checked})}/>Include this slide in the video</label>
@@ -206,7 +214,8 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
         </div>
       </section>
     </div>
-    {!deck.avatarId && !voice && <div className="sl-resume">
+    {recorded && <p>Open Studio to export with your recordings. Each recording replaces the selected voice on its slide.</p>}
+    {!deck.avatarId && !voice && !recorded && <div className="sl-resume">
       <p>Export a silent video {deck.captionStyle==='off'?'without captions':'with the narration shown as captions'}. For spoken narration, choose a voice and open Studio.</p>
       <Button disabled={blocked} onClick={()=>render(false,kit)}>Export WebM</Button>
       <Button disabled={blocked} onClick={()=>render(true,kit)}>Export MP4</Button>

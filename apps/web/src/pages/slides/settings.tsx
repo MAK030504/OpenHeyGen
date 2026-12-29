@@ -50,7 +50,8 @@ export function PresentationOptions({ deck, change, avatar, kits }: {
     {!source && <SetupNotice stage="voice" purpose="Spoken narration" />}
     {voice && source && voice.providerId !== source.adapter.manifest.id &&
       <p role="alert">Choose a voice from your current source to generate narration in Studio.</p>}
-    {voice && deck.avatarId && <SetupNotice stage="talking-photo" purpose="Animating the presenter" />}
+    {(voice || deck.slides.some(card => !card.excluded && card.audioAssetId)) && deck.avatarId &&
+      <SetupNotice stage="talking-photo" purpose="Animating the presenter" />}
     <Modal open={picking} title="Choose a voice for all narrated slides" onClose={() => pick(false)}>
       <DataNote stage="voice" />
       <Suspense fallback={<p role="status">Opening voices…</p>}>

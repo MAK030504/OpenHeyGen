@@ -17,8 +17,9 @@ export function pictureLayer(scene: Scene, slide: Slide, picture?: ImageBitmap, 
 }
 
 export async function renderSlides(deck: Deck, mp4: boolean, signal: AbortSignal, tick: (n: number) => void, kit?: BrandKit) {
-  if (deck.voice || deck.avatarId) throw Error('Open these slides in Studio to export with a voice or presenter.');
   const slides = selectedSlides(deck.slides);
+  if (deck.voice || deck.avatarId || slides.some(slide => slide.audioAssetId))
+    throw Error('Open these slides in Studio to export with narration or a presenter.');
   const project = slideProject(deck.title, slides, kit, undefined, deck);
   if (kit) await prepareBrand(kit);
   const { width, height } = FRAME_SIZE[project.aspect];
