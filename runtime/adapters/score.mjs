@@ -1,5 +1,5 @@
 // Adapter for a user-managed ACE-Step instance. No request can set an origin, path or remote source.
-import { localScore } from './score-process.mjs'
+import { localScore, scoreBusy } from './score-process.mjs'
 
 export const origin = 'http://127.0.0.1:8001'
 const validId = id => typeof id==='string' && /^[a-zA-Z0-9_-]{1,120}$/.test(id)
@@ -71,6 +71,8 @@ export async function runScore(input, env, send = fetch) {
   if (!entry || entry.task_id !== input.requestId || entry.status === 2)
     throw Error('ACE-Step generation failed. Inspect its terminal.')
   if (entry.status === 0) {
+    // query_result_service returns this sentinel when both its cache and store lack the id.
+    if (entry.result==='[]') throw Error('The service has no record of this request. Resume once more or forget it and start a new track.')
     let detail
     try { detail = JSON.parse(entry.result)[0] } catch { /* Queued responses may have no detail. */ }
     const fraction = detail?.progress
@@ -101,4 +103,4 @@ export async function runScore(input, env, send = fetch) {
   if (!size) throw Error('No audio returned. Try collecting this track again.')
   return { data: 'data:audio/mpeg;base64,' + Buffer.concat(chunks,size).toString('base64') }
 }
-export default { id: 'score', contract: 'local-score/1', version: '1.0.0', run: runScore }
+export default { id: 'score', contract: 'local-score/1', version: '1.1.0', run: runScore, busy: scoreBusy }

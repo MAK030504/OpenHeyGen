@@ -58,6 +58,8 @@ export async function stopScore(ticket:ScoreTicket, action: 'cancel'|'release') 
 const phase = (value?:string) => {
   switch (value) {
     case 'loading': return 'Loading the music model'
+    case 'preparing': return 'Preparing your description'
+    case 'decoding': return 'Converting the result to audio'
     case 'queued': return 'Waiting in the music queue'
     case 'saving': return 'Preparing your MP3'
     default: return 'Creating music'
