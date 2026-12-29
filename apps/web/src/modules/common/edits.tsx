@@ -12,25 +12,40 @@ export const clearMediaDrafts = () => clear(drafts);
 
 /** One patch per gesture. Keep blobs by reference until the user explicitly saves. */
 export function useEdits<T extends object>(initial:T) {
-  const [{present:value}, {set, ...controls}] = useUndo(initial);
-  return {value, patch:(fields:Partial<T>)=>set({...value,...fields}), ...controls};
+  const [{present:value}, {set, ...controls}] = useUndo(initial,{useCheckpoints:true});
+  const gesture=useRef('');
+  const finishGesture=()=>{gesture.current='';};
+  return {
+    value, ...controls, finishGesture,
+    patch(fields:Partial<T>,key='') {
+      set({...value,...fields}, !key || gesture.current!==key);
+      gesture.current=key;
+    },
+    undo(){finishGesture();controls.undo();},
+    redo(){finishGesture();controls.redo();},
+    reset(value:T){finishGesture();controls.reset(value);},
+  };
 }
 
 type Controls = Pick<Actions<unknown>,'canUndo'|'canRedo'|'undo'|'redo'>;
-export function EditBar({edits,id,data,disabled,onChange}:{
-  edits:Controls; id?:string; data?:unknown; disabled?:boolean; onChange?:()=>void;
+export function EditBar({edits,id,snapshot,disabled,onChange,onSaving,closeTo}:{
+  edits:Controls; id?:string; snapshot?:()=>unknown; disabled?:boolean; onChange?:()=>void;
+  onSaving?:(saving:boolean)=>void; closeTo?:string;
 }) {
   const {toast}=useApp();
   const [saving,busy]=useState(false);
-  const save=async()=>{
-    if (!id || data===undefined) return;
+  const save=async(close=false)=>{
+    if (!id || !snapshot || saving || disabled) return;
+    const route=location.hash;
     busy(true);
+    onSaving?.(true);
     try {
-      await set(id,data,drafts);
+      await set(id,snapshot(),drafts);
       window.dispatchEvent(new Event('media-draft'));
       toast('Draft saved in this browser.');
+      if (close && closeTo && group.current && location.hash===route) location.hash=closeTo;
     } catch {toast('Could not save the draft. Free up storage and try again.');}
-    finally {busy(false);}
+    finally {busy(false);onSaving?.(false);}
   };
   const group=useRef<HTMLDivElement>(null);
   const keydown=useEffectEvent((event:KeyboardEvent)=>{
@@ -55,9 +70,10 @@ export function EditBar({edits,id,data,disabled,onChange}:{
     return ()=>window.removeEventListener('keydown',keydown,true);
   },[]);
   return <div ref={group} role="group" aria-label="Edit history" style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',marginBlock:12}}>
-    <Button disabled={disabled||!edits.canUndo} onClick={()=>{edits.undo();onChange?.();}}>Undo</Button>
-    <Button disabled={disabled||!edits.canRedo} onClick={()=>{edits.redo();onChange?.();}}>Redo</Button>
-    {id && data!==undefined && <Button disabled={disabled||saving} onClick={()=>void save()}>{saving?'Saving…':'Save draft'}</Button>}
+    <Button disabled={disabled||saving||!edits.canUndo} onClick={()=>{edits.undo();onChange?.();}}>Undo</Button>
+    <Button disabled={disabled||saving||!edits.canRedo} onClick={()=>{edits.redo();onChange?.();}}>Redo</Button>
+    {id && snapshot && <Button disabled={disabled||saving} onClick={()=>void save()}>{saving?'Saving…':'Save draft'}</Button>}
+    {id && snapshot && closeTo && <Button disabled={disabled||saving} onClick={()=>void save(true)}>Save and close</Button>}
     <details><summary>Credits</summary>
       <a href={historyCredit} download="use-undo.LICENSE.txt">use-undo</a> · <a href={storageCredit} download="idb-keyval.LICENSE.txt">idb-keyval</a>
     </details>
