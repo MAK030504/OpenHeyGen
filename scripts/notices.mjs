@@ -58,6 +58,30 @@ for (const [name,notice] of [
   ['CMUdict pronunciation dictionary, Carnegie Mellon University, revision 74790861','cmudict'],
   ['massless by Chuck Crawley (MIT), adapted model download and verification code','massless'],
 ]) parts.push(name+'\n\n'+readFileSync('scripts/licenses/'+notice+'.txt','utf8').replace(/[ \t]+$/gm,'').trim()+'\n');
+
+// These adapters, media and model notices live with the files that use them.
+// Keep their original copies as well as a copy in the credits linked from Settings.
+for (const [name, file] of [
+  ['Live avatar transport and session setup', 'simli-notice.txt'],
+  ['Voice enrollment adapter (MIT), adapted from https://github.com/elevenlabs/elevenlabs-js/tree/cfba5ca6583732b45c6ead07b4ba9496765a53d7/src/api/resources/voices', 'licenses/voice-lab.txt'],
+  ['Speaker detection (MIT), https://huggingface.co/onnx-community/pyannote-segmentation-3.0/tree/733a93b6473d019a773298e08cefa686894b1854', 'pyannote.LICENSE.txt'],
+]) {
+  const terms = readFileSync('apps/web/public/' + file, 'utf8').trim();
+  parts.push(name + '\n\n' + terms + '\n');
+}
+// Minification can strip source comments. Copy just the notice blocks,
+// including the upstream source links and descriptions of local changes.
+for (const [file, pattern] of [
+  ['src/editor/sfx/zzfx.js', /^(?:\/\*![\s\S]*?\*\/\s*){2}/],
+  ['src/editor/course/pipwerks.js', /^\/\*[\s\S]*?\*\//],
+  ['public/icons/github.svg', /^<!--[\s\S]*?-->/],
+]) {
+  const notice = readFileSync('apps/web/' + file, 'utf8').match(pattern)?.[0];
+  if (!notice?.includes('Copyright') || !notice.includes('THE SOFTWARE IS PROVIDED')) {
+    throw Error('Review the embedded notice in ' + file);
+  }
+  parts.push(notice.trim() + '\n');
+}
 // The browser Workers use both the Web package and the shared Tensor APIs.
 // Include the original consolidated notice even though it lists optional builds.
 const commonPackages = Object.entries(lock)
@@ -68,7 +92,10 @@ const source = 'https://github.com/microsoft/onnxruntime/blob/' + revision + '/T
 parts.push([...commonPackages, '', readFileSync('scripts/licenses/onnxruntime.txt', 'utf8').trim(), ''].join('\n'));
 parts.push('Microsoft ONNX Runtime consolidated notices for all builds\n' + source + '\n\n' +
   readFileSync('scripts/licenses/onnxruntime-third-party.txt', 'utf8'));
-const text = `This page includes the following work by other people.\n\n${parts.join(`\n${'-'.repeat(72)}\n\n`)}`;
+const text = `This page includes the following work by other people.
+For the FreeCut editor and Mediabunny sources, see timeline/notices.txt in the site distribution.
+
+${parts.join(`\n${'-'.repeat(72)}\n\n`)}`;
 if (process.argv.includes('--check')) {
   let now = ''; try { now = readFileSync(OUT, 'utf8'); } catch { /* reported below */ }
   if (now !== text) { console.error('Third-party notices are out of date. Run: npm run notices'); process.exit(1); }

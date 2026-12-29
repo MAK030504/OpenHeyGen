@@ -20,21 +20,34 @@ const blueOak = new Map([
 function unbundled(name, { license, version }) {
   if (license === 'BlueOak-1.0.0') return blueOak.has(name) && version === blueOak.get(name);
   if (/^lightningcss(?:-|$)/.test(name)) return license === 'MPL-2.0' && version === '1.33.0';
-  if (/^@img\/sharp-libvips-/.test(name)) return license === 'LGPL-3.0-or-later';
-  if (/^@img\/sharp-win32-/.test(name)) return license === 'Apache-2.0 AND LGPL-3.0-or-later';
-  return name === '@img/sharp-wasm32' && license === 'Apache-2.0 AND LGPL-3.0-or-later AND MIT';
+  if (/^@img\/sharp-libvips-/.test(name)) return version === '1.3.5' && license === 'LGPL-3.0-or-later';
+  if (/^@img\/sharp-win32-/.test(name)) return version === '0.35.6' && license === 'Apache-2.0 AND LGPL-3.0-or-later';
+  return name === '@img/sharp-wasm32' && version === '0.35.6' && license === 'Apache-2.0 AND LGPL-3.0-or-later AND MIT';
 }
 
-// A shared workspace lock includes CLI and server dependencies, optional test
-// peers and two spreadsheet backends used only by their Node entry points.
-function dependencies(packages, roots) {
+// Only the browser-specific entry points skip these Node dependencies.
+const nodeBackends = new Map([
+  ['read-excel-file', ['unzipper-esm']],
+  ['write-excel-file', ['archiver-node']],
+  ['pdfjs-dist', ['@napi-rs/canvas']],
+  ['@huggingface/transformers', ['onnxruntime-node', 'sharp']],
+]);
+function dependencies(packages, roots, browser = false) {
   const seen = new Set(roots);
   for (const path of seen) {
     const pkg = packages[path];
-    if (pkg?.link) seen.add(pkg.resolved);
-    for (const name of Object.keys(pkg?.dependencies ?? {})) {
-      if ((path === 'node_modules/read-excel-file' && name === 'unzipper-esm') ||
-          (path === 'node_modules/write-excel-file' && name === 'archiver-node')) continue;
+    if (!pkg) continue;
+    if (pkg.link) seen.add(pkg.resolved);
+    const parent = path.split('node_modules/').at(-1);
+    // Optional peers such as Vitest are present for development. Traverse
+    // required peers and all locked optional packages, including other CPUs.
+    const names = new Set([
+      ...Object.keys(pkg.dependencies ?? {}),
+      ...Object.keys(pkg.optionalDependencies ?? {}),
+      ...Object.keys(pkg.peerDependencies ?? {}).filter(name => !pkg.peerDependenciesMeta?.[name]?.optional),
+    ]);
+    for (const name of names) {
+      if (browser && nodeBackends.get(parent)?.includes(name)) continue;
       let base = path;
       while (base && !packages[base + '/node_modules/' + name]) {
         base = base.slice(0, Math.max(0, base.lastIndexOf('/node_modules/')));
@@ -48,7 +61,8 @@ function dependencies(packages, roots) {
 export function auditPackages(packages, target, notices = '') {
   const web = target === 'browser';
   const lines = new Set(notices.split('\n'));
-  const browser = web && packages['apps/web'] && dependencies(packages, ['apps/web']);
+  const workerRoots = Object.keys(packages).filter(path => browserWorkers.has(path.split('node_modules/').at(-1)));
+  const browser = web && packages['apps/web'] && dependencies(packages, ['apps/web', ...workerRoots], true);
   const server = browser && dependencies(packages, ['', 'apps/runner']);
   for (const [path, entry] of Object.entries(packages)) {
     if (!path.includes('node_modules/') || entry.link) continue;
@@ -73,8 +87,10 @@ export function auditPackages(packages, target, notices = '') {
 }
 
 // Distribution tests check emitted files as well as the npm metadata above.
-export function excludedModule(source) {
+export function excludedModule(source, { timeline = false } = {}) {
   // PDF.js probes @napi-rs/canvas using a lazy Node-only require. Reject
   // actual imports and file paths without matching the unused probe.
-  return /(?:node_modules\/|(?:import\s*\(?|from)\s*["'])(?:lightningcss|archiver-node|unzipper-esm|mediabunny|guid-typescript|lru-cache|@napi-rs\/canvas)(?:\/|["'])|ort\.(?:webgl|all)\.(?:bundle\.)?(?:min\.)?m?js/.test(source);
+  // Only FreeCut uses unmodified Mediabunny and includes its MPL source offer.
+  if (!timeline && /(?:node_modules\/|(?:import\s*\(?|from)\s*["'])mediabunny(?:\/|["'])/.test(source)) return true;
+  return /(?:node_modules\/|(?:import\s*\(?|from)\s*["'])(?:lightningcss|archiver-node|unzipper-esm|guid-typescript|lru-cache|@napi-rs\/canvas)(?:\/|["'])|ort\.(?:webgl|all)\.(?:bundle\.)?(?:min\.)?m?js/.test(source);
 }

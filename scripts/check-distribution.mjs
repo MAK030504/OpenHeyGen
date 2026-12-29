@@ -30,20 +30,32 @@ const expected = '143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83d
 const original = readFileSync('scripts/licenses/onnxruntime-third-party.txt');
 assert.equal(createHash('sha256').update(original).digest('hex'), expected, 'Unexpected ONNX Runtime consolidated notice.');
 assert(notices.includes(upstream + '\n\n' + original.toString('utf8')), 'Missing ONNX Runtime consolidated notice.');
+assert(notices === readFileSync('apps/web/public/third-party-notices.txt', 'utf8'), 'The shipped credits differ from the reviewed browser notices.');
 auditPackages(lock, 'browser', notices);
 auditPackages(json('runtime/package-lock.json').packages, 'desktop');
 
+const files = readdirSync(dist, { recursive: true }).map(name => name.replaceAll('\\', '/'));
 let speech = false;
 let writing = false;
 const nodeOnly = /libvips|@img\/sharp-|transformers\.node\.[cm]js|node_modules\/sharp\/|["'](?:onnxruntime-node|sharp)(?:\/|["'])/i;
-for (const name of readdirSync(dist, { recursive: true })) {
-  assert(!native.test(name.replaceAll('\\', '/')) && !/\.(?:node|dll|dylib|so)(?:\.\d+)*$/i.test(name), 'Native Node library in the website: ' + name);
+for (const name of files) {
+  assert(!native.test(name) && !/\.(?:node|dll|dylib|so)(?:\.\d+)*$/i.test(name), 'Native Node library in the website: ' + name);
+  assert(!/\.(?:gguf|onnx|safetensors|ckpt|pt|pth)$/i.test(name), 'Unexpected model weights in the website: ' + name);
   if (!/\.m?js$/.test(name)) continue;
   const source = readFileSync(join(dist, name), 'utf8');
   assert(!nodeOnly.test(source), 'Unexpected Node-only import in ' + name);
-  assert(!excludedModule(source), 'Unexpected development or excluded browser dependency in ' + name);
+  const timeline = name.startsWith('timeline/');
+  assert(!excludedModule(source, { timeline }), 'Unexpected development or excluded browser dependency in ' + name);
+  if (timeline) continue;
   if (name.includes('transcribe-worker') && source.includes('whisper-tiny')) speech = true;
   if (name.includes('worker-') && source.includes('SmolLM2-360M')) writing = true;
 }
 assert(speech && writing, 'Expected both the transcription and writing workers in the website.');
+// FreeCut has its own lock and generates its own notices. Its unmodified
+// MPL dependency is allowed only in this separately built editor.
+const timelineNotices = readFileSync(join(dist, 'timeline', 'notices.txt'), 'utf8');
+assert(/\bFreeCut\b/i.test(timelineNotices) && /MIT License/i.test(timelineNotices), 'Missing FreeCut licence.');
+assert(/Mozilla Public License/i.test(timelineNotices) &&
+  /https:\/\/(?:github\.com\/Vanilagy|registry\.npmjs\.org|www\.npmjs\.com\/package)\/mediabunny\b/i.test(timelineNotices),
+  'Missing Mediabunny licence or source link.');
 console.log('Browser distribution verified. Both workers and their credits are present. Node-only Sharp and ONNX dependencies are excluded.');

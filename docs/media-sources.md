@@ -34,6 +34,8 @@ The picker displays a circular crop, and the confirmation panel shows the whole 
 
 The tools include exact copies of the [short narration](../apps/web/public/showcase/speech.wav) and [illustrated postcard](../apps/web/public/showcase/postcard.mp4) shown below. Both are example inputs. They do not depict a customer's work. The postcard uses the same DiceBear and Avataaars credits as the presenter gallery.
 
+The [sound effects library](../apps/web/src/editor/sfx/library.ts) synthesizes five effects from original settings under Apache-2.0. It uses Frank Force's [ZzFX sample generator](https://github.com/KilledByAPixel/ZzFX/blob/7e0cd48da2c1cb6b16b4a7ad7e87bf3f0cf321b8/ZzFX.js) under MIT. The [adapted module](../apps/web/src/editor/sfx/zzfx.js) and the [browser credits](../apps/web/public/third-party-notices.txt) retain the notice. Users supply the rights information for their own uploaded tracks.
+
 Each row names every file in that example, including the screen capture where available. The project supplies the demonstration scripts, text and layouts under Apache-2.0. Each linked run record identifies the model and generated output.
 
 | Files | Origin |
