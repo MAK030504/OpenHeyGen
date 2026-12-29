@@ -117,7 +117,7 @@ export default function Batch() {
       </div>
         <ul>{now.avatars.map((id) => { const a = usable.find((x) => x.id === id); return <li key={id}><span className="bt-photo"><AvatarPhoto assetId={a?.photoAssetId} /></span><b>{a?.name ?? 'Unavailable presenter'}</b>
           <IconButton label={`Remove ${a?.name ?? 'avatar'}`} className="bt-remove" onClick={() => change({ avatars: now.avatars.filter((x) => x !== id) })}><X size={16} /></IconButton>
-          {!now.recording&&<span className="bt-voice"><button type="button" title={assigned(id)?.name} aria-label={`Select a voice for ${a?.name}`} onClick={()=>setSpeaker(id)}><AudioLines size={14}/></button><PlayVoice voice={assigned(id)} onChoose={()=>setSpeaker(id)} label={`Play the voice of ${a?.name}`}/></span>}</li>; })}
+          {!now.recording&&<span className="bt-voice"><button type="button" title={assigned(id)?.name} aria-label={`Select a voice for ${a?.name}`} onClick={()=>setSpeaker(id)}><AudioLines size={14}/></button><PlayVoice readyMade voice={assigned(id)} onChoose={()=>setSpeaker(id)} label={`Play the voice of ${a?.name}`}/></span>}</li>; })}
           <li className="bt-add"><button type="button" onClick={() => setAdding(true)}><span className="bt-photo"><Plus size={20} aria-hidden="true" /></span><b>Add Avatar</b></button></li></ul></div>
     </section>
     <SetupNotice stage="talking-photo" purpose="Rendering videos"/>
