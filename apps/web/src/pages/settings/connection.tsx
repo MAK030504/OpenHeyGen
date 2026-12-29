@@ -8,8 +8,9 @@ import { useTask } from '../common/use-task.ts';
 
 const CHECK_MS = 30_000;
 /** Key fields come from the source's own description, so a new source needs no changes here. */
-export function Connection({ provider }: { provider: ProviderAdapter }) {
-  const app = useApp(); const { id, name, credentials: fields, keyUrl, docsUrl } = provider.manifest;
+export function Connection({ provider, fields: visible }: { provider: ProviderAdapter; fields?: string[] }) {
+  const app = useApp(); const { id, name, credentials, keyUrl, docsUrl } = provider.manifest;
+  const fields = visible ? credentials.filter(f=>visible.includes(f.key)) : credentials;
   const [values, setValues] = useState(() => loadCredentials(id)); const [remember, setRemember] = useState(() => isRemembered(id));
   const [result, setResult] = useState<CheckResult | null>(null); const task = useTask();
   const missing = fields.filter((f) => f.required && !values[f.key]?.trim() && !f.defaultValue);
@@ -25,7 +26,10 @@ export function Connection({ provider }: { provider: ProviderAdapter }) {
       <small className="muted">{remember ? `Saved in this browser until you delete it. Anyone using this browser, and any other page on ${location.host}, could read it.` : 'Off: this lasts until you close the tab. If your browser reopens closed tabs, it can come back with them.'}</small></span></label> : null}
     <div className="pg-row"><Button onClick={test} disabled={task.busy || missing.length > 0}>{task.busy ? 'Testing...' : 'Test connection'}</Button>
       {keyUrl ? <a href={keyUrl} target="_blank" rel="noopener noreferrer">Get a key</a> : null}{docsUrl ? <a href={docsUrl} target="_blank" rel="noopener noreferrer">Read the guide</a> : null}
-      {Object.values(values).some(Boolean) ? <Button variant="quiet" onClick={() => change({}, false)}>Forget what I entered</Button> : null}
+      {fields.some(f=>values[f.key]) ? <Button variant="quiet" onClick={() => {
+        if (!visible) return change({}, false);
+        change(Object.fromEntries(Object.entries(values).filter(([key])=>!visible.includes(key))));
+      }}>Forget what I entered</Button> : null}
       {missing.length ? <span className="small muted">Fill in {missing.map((f) => f.label).join(' and ')} first.</span> : null}</div>
     <div aria-live="polite">{result ? <Notice tone={result.ok ? 'info' : 'danger'} icon={result.ok ? <CircleCheck size={17} className="pg-ok" /> : <CircleX size={17} />}>{result.message}</Notice> : task.error ? <Notice tone="danger" icon={<CircleX size={17} />}>{task.error}</Notice> : null}</div>
   </div>;
