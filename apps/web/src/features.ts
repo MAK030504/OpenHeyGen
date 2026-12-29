@@ -1,10 +1,10 @@
 /** Page registry. Adding a page = one file in pages/ and one line here. */
-import { Aperture, AudioLines, Workflow, Blocks, Brush, CircleUserRound, Files, Film, Folder, House, IdCard, ImageUpscale, Languages, MousePointerClick, PencilRuler, Play, Podcast, Presentation, Scissors, Shuffle, SquarePlay, SwatchBook, Trash2, WandSparkles, type LucideIcon } from 'lucide-react';
+import { Aperture, AudioLines, Workflow, Blocks, Brush, Calculator, CircleUserRound, Files, Film, Folder, House, IdCard, ImageUpscale, Languages, MousePointerClick, PencilRuler, Play, Podcast, Presentation, Scissors, Shuffle, Sparkles, SquarePlay, SwatchBook, Trash2, WandSparkles, type LucideIcon } from 'lucide-react';
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import { Home, Joined, Layout, Reader } from './shell/icons.tsx';
 
 /** The icon rail. A section with a title opens a second panel that lists its pages. Home always shows the creation panel on desktop when expanded. */
-export type SectionId = 'home' | 'avatar' | 'brand' | 'apps' | 'projects';
+export type SectionId = 'home' | 'avatar' | 'brand' | 'apps' | 'projects' | 'rates';
 export interface Section { id: SectionId; label: string; icon: LucideIcon; /** Drawn a little thinner than the others. */ thin?: true; /** Where its rail button leads. */ page: string; title?: string; /** The title in the drawer of a phone. */ phoneTitle?: string; group: 'main' | 'work' }
 export const sections: Section[] = [
   { id: 'home', label: 'Home', icon: House, page: 'home', group: 'main' },
@@ -12,6 +12,7 @@ export const sections: Section[] = [
   { id: 'brand', label: 'Brand', icon: SwatchBook, thin: true, page: 'brand', title: 'Brand', group: 'main' },
   { id: 'apps', label: 'Apps', icon: PencilRuler, page: 'apps', title: 'Apps', group: 'main' },
   { id: 'projects', label: 'Projects', icon: Folder, page: 'projects', title: 'Projects', group: 'work' },
+  { id: 'rates', label: 'Rates', icon: Calculator, page: 'rates', phoneTitle: 'Rates', group: 'work' },
 ];
 
 export interface Feature { page: string; label: string; icon: LucideIcon; section: SectionId; /** false = reached from elsewhere, not listed in the panel. */ listed: boolean; /** Its name in the drawer of a phone, where it is listed too. */ phone?: string; /** The listed page it belongs to, when that is not the first of its section. Empty = none, so no row is marked. */ under?: string; Page: LazyExoticComponent<ComponentType> }
@@ -24,6 +25,8 @@ export const features: Feature[] = [
   { page: 'templates', label: 'Brand Templates', icon: Layout, section: 'brand', listed: true, Page: lazy(() => import('./pages/templates.tsx')) },
   { page: 'glossary', label: 'Brand Glossary', icon: Reader, section: 'brand', listed: true, Page: lazy(() => import('./pages/glossary.tsx')) },
   { page: 'apps', label: 'Home', icon: Home, section: 'apps', listed: true, Page: lazy(() => import('./pages/apps.tsx')) },
+  { page: 'imagine', label: 'Model studio', icon: Sparkles, section: 'apps', listed: true, Page: lazy(() => import('./modules/imagine/page.tsx').then(({ ImaginePage }) => ({ default: ImaginePage }))) },
+  { page: 'rates', label: 'Models and rates', icon: Calculator, section: 'rates', listed: true, Page: lazy(() => import('./modules/rates/page.tsx')) },
   { page: 'workflows', label: 'Workflows', icon: Workflow, section: 'apps', listed: true, Page: lazy(() => import('./pages/workflows.tsx')) },
   { page: 'mcp', label: 'Agent tools', icon: Blocks, section: 'apps', listed: true, Page: lazy(() => import('./pages/platform/computer.tsx')) },
   { page: 'account', label: 'Your account', icon: CircleUserRound, section: 'projects', listed: true, Page: lazy(() => import('./pages/account.tsx')) },

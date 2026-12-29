@@ -6,6 +6,7 @@ export const Language = createContext<Locale>('en');
 const i18n = createInstance();
 const es = {
   'Back to Apps':'Volver a las apps',
+  'Rates':'Tarifas', 'Models and rates':'Modelos y tarifas', 'Model studio':'Estudio de modelos',
   'Your account':'Tu cuenta','Team and billing':'Equipo y facturación','Agent tools':'Herramientas de agentes',
   'Create and edit narrated videos from your script, slides or photos.':'Crea y edita vídeos narrados con tu guion, diapositivas o fotos.',
   'Recording cleanup':'Limpiar grabación','Scene planner':'Guion gráfico','Narrated slides':'Diapositivas narradas',

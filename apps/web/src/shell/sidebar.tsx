@@ -20,7 +20,7 @@ function Rail({ page, section, settled, phone = false, onNavigate, top, unfold, 
   const current = phone && page === 'agent' ? 'brand' : phone && section === 'brand' ? undefined : section;
   return <div className="sh-rail"><MarkColours />{top}
     <nav aria-label={t('Main')}>{unfold}<ul>{shown.map((s, i) => <li key={s.id} className={i && s.group !== shown[i - 1]!.group ? 'sh-apart' : undefined}>
-      <a className="sh-tile" data-section={s.id} href={`#/${s.page}`} aria-current={s.id !== current ? undefined : s.page === page ? 'page' : 'true'} onClick={s.id === 'home' || s.page === 'agent' ? onNavigate : undefined}><i>{s.id === 'home' ? <Mark size={28} /> : <s.icon size={24} strokeWidth={s.thin ? 1.85 : 2} aria-hidden="true" />}</i>{t(s.label)}</a></li>)}</ul></nav>{low}
+      <a className="sh-tile" data-section={s.id} href={`#/${s.page}`} aria-current={s.id !== current ? undefined : s.page === page ? 'page' : 'true'} onClick={!s.title || s.page === 'agent' ? onNavigate : undefined}><i>{s.id === 'home' ? <Mark size={28} /> : <s.icon size={24} strokeWidth={s.thin ? 1.85 : 2} aria-hidden="true" />}</i>{t(s.label)}</a></li>)}</ul></nav>{low}
     <div className="sh-foot">{!phone && <QuickFind/>}{settled && !phone ? <>
       <a href="#/projects?code=1" className="icon-btn" aria-label={t('Make videos from code')}><CodeXml size={22} aria-hidden="true" /></a>
       <a href="#/projects?invite=1" className="icon-btn" aria-label={t('Invite people')}><UserRoundPlus size={21} aria-hidden="true" /></a></> : null}
