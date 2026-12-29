@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import type { Asset } from '@openheygen/contracts'
-import { hasConsent } from '@openheygen/studio-core'
+import { permitted } from '@openheygen/studio-core'
 import { Button, Notice } from '@openheygen/ui-theme'
 import {
   Crop,
@@ -19,7 +19,8 @@ import { useApp, useCollection } from '../../services.tsx'
 import { progressText, useTask } from '../common/use-task.ts'
 import { cleanPicture } from '../common/photo.ts'
 import { runMedia } from '../../lib/media.ts'
-import { exampleMotion, readExamplePhoto, saveShot, ShotResult } from './local-video-result.tsx'
+import { readExamplePhoto, saveShot, ShotResult } from './local-video-result.tsx'
+import { useMotionInput, type PhotoEdits } from './motion-input.ts'
 
 const shapes = { '16:9': RectangleHorizontal, '9:16': RectangleVertical, '1:1': Square }
 function Choice({
@@ -71,6 +72,8 @@ export function VideoCard({
   onModel,
   requireImage = false,
   onBusy,
+  selectedPicture,
+  edits,
 }: {
   id: string
   text: string
@@ -79,52 +82,38 @@ export function VideoCard({
   onModel: (n: number) => void
   requireImage?: boolean
   onBusy?: (busy: boolean) => void
+  selectedPicture?: Asset
+  edits?: PhotoEdits
 }) {
   const app = useApp(),
     task = useTask(),
     upload = useRef<HTMLInputElement>(null)
-  const [resolution, size] = useState('720p'),
-    [duration, length] = useState('5s'),
-    [ratio, shape] = useState('16:9')
-  const [reference, ref] = useState(''),
-    [rights, approve] = useState(false)
+  const [options, setOptions] = useState({ resolution: '720p', duration: '5s', ratio: '16:9' })
+  const { resolution, duration, ratio } = edits?.value ?? options
+  const { frame: reference, preview, choose, prepare, rights, approve } = useMotionInput(edits, onText)
   const [video, save] = useState<Asset>(),
     [link, saveLink] = useState<string>()
-  const [sourceId, setSourceId] = useState<string>()
   const runner = app.providers.find(p => p.imageRunner?.provider === 'fal')
   const credentials = app.credentialsFor(runner?.manifest.id ?? '')
   const ready = !!credentials.token && credentials.enabled === 'yes'
   useEffect(() => { onBusy?.(task.busy) }, [task.busy, onBusy])
   useEffect(() => {
-    if (!model) { ref(''); approve(false); setSourceId(undefined) }
+    if (!model && reference) choose()
   }, [model])
   const images = useCollection('assets')?.filter((asset) => asset.kind === 'image') ?? []
   const avatars = useCollection('avatars')
   const useImage = (asset?: Blob, id?: string) =>
     task.run(async ({ signal }) => {
       const image = await cleanPicture(asset ?? await readExamplePhoto(signal), { maxSide: 1600 })
-      const data = await new Promise<string>((yes, no) => {
-        const r = new FileReader()
-        r.onload = () => yes(String(r.result))
-        r.onerror = () => no(Error('Could not read picture.'))
-        r.readAsDataURL(image)
-      })
       signal.throwIfAborted()
-      if (data.length > 15 * 1024 * 1024) throw Error('Choose a smaller picture.')
-      ref(data)
-      setSourceId(id)
-      if (!asset) onText(exampleMotion)
-      approve(false)
-      onModel(1)
+      choose({ blob: image, sourceId: id, preparedForLocal: false }, !asset)
+      if (!model) onModel(1)
     })
   const generate = () =>
     task.run(async ({ signal, onProgress }) => {
       const prompt = text.trim()
       if (!ready) throw Error('Connect your fal account to the desktop studio first.')
-      if (model && (!reference || !rights)) throw Error('Add your first frame and confirm rights first.')
-      if (model && sourceId && (!await app.store.assets.get(sourceId) ||
-          (await app.store.avatars.list()).some(a => a.photoAssetId === sourceId && !hasConsent(a))))
-        throw Error('The saved photo or permission changed. Choose an approved first frame.')
+      const source = model ? await prepare(app.store, false, signal) : undefined
       save(undefined)
       saveLink(undefined)
       const { url } = await runMedia(
@@ -134,7 +123,7 @@ export function VideoCard({
           ratio,
           resolution: model && resolution === '480p' ? '580p' : resolution,
           frames: 16 * parseInt(duration, 10) + 1,
-          ...(model ? { source: reference } : {}),
+          ...(source ? { source } : {}),
         },
         signal,
         (note) => onProgress({ phase: 'running', note }),
@@ -199,7 +188,7 @@ export function VideoCard({
               />
               {avatars?.map((a) => {
                 const image = images.find((asset) => asset.id === a.photoAssetId)
-                return hasConsent(a) && image ? (
+                return permitted(a, 'share') && image ? (
                   <Item
                     key={a.id}
                     name={a.name}
@@ -225,6 +214,7 @@ export function VideoCard({
             </div>
           )}
         </Drop>
+        {selectedPicture && <Button onClick={() => void useImage(selectedPicture.blob, selectedPicture.id)}>Use selected picture</Button>}
         {requireImage && !reference && <Button onClick={() => void useImage()}>Use example photo</Button>}
         {model && reference ? (
           <>
@@ -232,14 +222,12 @@ export function VideoCard({
               width="64"
               height="54"
               style={{ objectFit: 'cover', borderRadius: 10 }}
-              src={reference}
+              src={preview || undefined}
               alt="First frame"
             />
             <button
               onClick={() => {
-                ref('')
-                approve(false)
-                setSourceId(undefined)
+                choose()
                 if (!requireImage) onModel(0)
               }}
             >
@@ -248,7 +236,7 @@ export function VideoCard({
           </>
         ) : null}
       </div>
-      {model && reference ? (
+      {model && reference && !edits?.blocked ? (
         <label>
           <input type="checkbox" disabled={task.busy} checked={rights} onChange={(e) => approve(e.target.checked)} /> I own this
           image or have permission to animate and upload it, including consent from everyone shown.
@@ -270,21 +258,21 @@ export function VideoCard({
           icon={Hourglass}
           value={duration}
           options={['3s', '5s', '8s', '10s']}
-          set={length}
+          set={duration => edits ? edits.patch({ duration }) : setOptions({ ...options, duration })}
         />
         <Choice
           name="Resolution"
           icon={WandSparkles}
           value={model && resolution === '480p' ? '580p' : resolution}
           options={model ? ['580p', '720p'] : ['480p', '580p', '720p']}
-          set={size}
+          set={resolution => edits ? edits.patch({ resolution }) : setOptions({ ...options, resolution })}
         />
         <Choice
           name="Shape"
           icon={shapes[ratio as keyof typeof shapes]}
           value={ratio}
           options={Object.keys(shapes)}
-          set={shape}
+          set={ratio => edits ? edits.patch({ ratio: ratio as keyof typeof shapes }) : setOptions({ ...options, ratio })}
         />
         </fieldset>
         <span className="cr-choice" title="Wan 2.2 produces silent video">
