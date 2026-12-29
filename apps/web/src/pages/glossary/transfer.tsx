@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../services.tsx';
 import { download, plural } from '../common/format.ts';
 import { messageOf, useTask } from '../common/use-task.ts';
-import { fields, keys, matchHeaders, readSheet, sheetTerms, spreadsheet, type Sheet } from './sheet.ts';
+import { fields, keys, matchHeaders, readSheet, SheetErrors, sheetTerms, spreadsheet, type Sheet } from './sheet.ts';
 import { exportTerms, MAX_GLOSSARY_BYTES, mergeTerms, parseTerms, termStore, type Term } from './terms.ts';
 
 interface Pending { name:string; sheet?:Sheet; backup?:Term[] }
@@ -13,6 +13,7 @@ export function useTransfer(run: (work: () => Promise<void>) => unknown) {
   return {
     save: () => choose(true),
     template: () => void run(async ()=>download(await spreadsheet(),'glossary-example.xlsx')),
+    csvTemplate: () => void run(async ()=>download(await spreadsheet(undefined,'csv'),'glossary-example.csv')),
     load: (file: File | undefined) => { if (file) void run(async () => {
       if (file.size > MAX_GLOSSARY_BYTES) throw new Error('This file is over 5 MB. Split it into smaller files first.');
       review(/\.json$/i.test(file.name) ? {name:file.name,backup:parseTerms(await file.text(),true)} :
@@ -27,6 +28,12 @@ export function useTransfer(run: (work: () => Promise<void>) => unknown) {
 
 function Export({close}:{close:()=>void}) {
   const task = useTask();
+  const save = (format:'xlsx'|'csv') => void task.run(async ({signal})=>{
+    const blob = await spreadsheet(termStore.get(),format);
+    signal.throwIfAborted();
+    download(blob,'glossary.'+format);
+    close();
+  });
   return <Modal open title="Export glossary" onClose={close} width={460}>
     <div className="pg-stack">
       <p>Save a full backup to move your rules and voice recordings to another device.</p>
@@ -35,12 +42,9 @@ function Export({close}:{close:()=>void}) {
         close();
       }}>Download JSON backup</Button>
       <p>Use a spreadsheet to edit terms, pronunciations and translations. Recordings stay in the JSON backup.</p>
-      <Button disabled={task.busy} onClick={()=>void task.run(async ({signal})=>{
-        const blob = await spreadsheet(termStore.get());
-        signal.throwIfAborted();
-        download(blob,'glossary.xlsx');
-        close();
-      })}>Download Excel spreadsheet</Button>
+      <Button disabled={task.busy} onClick={()=>save('xlsx')}>Download Excel spreadsheet</Button>
+      <Button disabled={task.busy} onClick={()=>save('csv')}>Download CSV</Button>
+      {task.busy && <span role="status">Preparing your spreadsheet…</span>}
       {task.error && <Notice tone="danger">{task.error}</Notice>}
     </div>
   </Modal>;
@@ -57,16 +61,21 @@ function Review({pending,close}:{pending:Pending;close:()=>void}) {
   const result = useMemo(()=>{
     try {
       const incoming = sheet ? sheetTerms(sheet,mapping) : backup!;
-      return {plan:mergeTerms(terms,incoming)};
-    } catch (e) { return {error:messageOf(e)}; }
+      const paused = incoming.flatMap(t=>t.sourceRow && t.keep && t.translate.length ? [t.sourceRow] : []);
+      return {plan:mergeTerms(terms,incoming), paused};
+    } catch (e) {
+      if (e instanceof SheetErrors) return {issues:e.issues};
+      return {error:messageOf(e)};
+    }
   },[terms,sheet,backup,mapping]);
   const plan = result.plan;
-  const summary = plan && [plural(plan.added,'new term'),plan.updated+' updated',plan.skipped+' unchanged'].join(' · ');
+  const summary = plan && [plural(plan.added,'new term'),plan.updated+' updated',plan.skipped+' unchanged',
+    plural(plan.addedRules,'rule')+' added',plural(plan.skippedRules,'rule')+' skipped'].join(' · ');
   return <Modal open title="Review glossary import" onClose={close} width={580}>
     <div className="pg-stack gd-review">
       <p>{pending.name}</p>
       {sheet && <>
-        <p>Match the columns on the first sheet. Use one row per language. Leave the language blank for a pronunciation that works everywhere.</p>
+        <p>Match the columns and use one row per rule. Leave the language blank to apply a rule everywhere. To keep the original spelling for one language, choose Yes under Do not translate and leave the translation blank.</p>
         <div className="gd-map">{keys.map(k=><label key={k} className="field">
           {fields[k]}{k==='term'?' (required)':''}
           <select className="input" value={mapping[k]} onChange={e=>{set({...mapping,[k]:Number(e.target.value)});fail('');}}>
@@ -76,12 +85,23 @@ function Review({pending,close}:{pending:Pending;close:()=>void}) {
         </label>)}</div>
       </>}
       {result.error && <Notice tone="warn">{result.error}</Notice>}
+      {result.issues && <>
+        <Notice tone="warn">Fix the marked rows and choose the file again. No terms have been saved.</Notice>
+        <details open>
+          <summary>{plural(result.issues.length,'problem')}</summary>
+          <p style={{whiteSpace:'pre-line'}}>{result.issues.join('\n')}</p>
+        </details>
+      </>}
       {plan && <>
         <b role="status">{summary}</b>
+        {!!result.paused?.length && <details open>
+          <summary>{plural(result.paused.length,'row')} with paused translations</summary>
+          <Notice tone="warn">A translation with Yes under Do not translate pauses translations for the term in every language.
+            Check {result.paused.length===1?'row':'rows'} {result.paused.join(', ')} before importing.</Notice>
+        </details>}
         {!!plan.conflicts.length && <details open>
           <summary>{plural(plan.conflicts.length,'conflict')} · Existing rules take priority</summary>
-          <ul>{plan.conflicts.slice(0,20).map((s,i)=><li key={i}>{s}</li>)}</ul>
-          {plan.conflicts.length>20 && <p>Showing the first 20 conflicts. Cancel and revise your file to change which rules are imported.</p>}
+          <p style={{whiteSpace:'pre-line'}}>{plan.conflicts.join('\n')}</p>
         </details>}
         {hasAudio && <label className="pg-check">
           <input type="checkbox" checked={consent} onChange={e=>confirm(e.target.checked)}/>
