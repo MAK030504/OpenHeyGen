@@ -103,15 +103,31 @@ export function spokenLines(words: Spoken[], seconds: number): CaptionLine[] {
 export function wordBeats(line: CaptionLine): Cue[] {
   if (line.words?.length) {
     const words = line.words;
-    return words.map((word, i) => ({
+    const beats = words.map((word, i) => ({
       text: word.text, start: i ? Math.max(line.start, word.start) : line.start,
       end: Math.min(line.end, words[i + 1]?.start ?? line.end),
-    })).filter((word) => word.end > word.start);
+    }));
+    // Colliding speech timestamps must not make the first or last word disappear.
+    if (beats.every(word => Math.round(word.end * 1000) > Math.round(word.start * 1000))) return beats;
   }
   const speaker = line.text.match(/^Speaker \d+ · /)?.[0] ?? '';
   const words = line.text.slice(speaker.length).trim().split(/\s+/);
   const at = (i: number) => line.start + (line.end - line.start) * i / words.length;
   return words.map((text, i) => ({ text: speaker + text, start: at(i), end: at(i + 1) }));
+}
+
+/** A still frame can span many words. Include the end too, so text disappears in silent gaps. */
+export function captionFrames(rows: CaptionLine[], wordMode: boolean) {
+  const times: number[] = [];
+  for (const [index,line] of rows.entries()) {
+    const beats = wordMode ? wordBeats(line) : [line];
+    for (const beat of beats) {
+      if (Math.round(beat.end * 1000) <= Math.round(beat.start * 1000))
+        throw Error('Give caption ' + (index + 1) + ' more time or turn off one word at a time.');
+      times.push(beat.start,beat.end);
+    }
+  }
+  return times;
 }
 
 export function linePaint(rows: CaptionLine[], look: Look) {

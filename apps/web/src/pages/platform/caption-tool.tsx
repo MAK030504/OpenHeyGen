@@ -13,7 +13,7 @@ import { download, fileName } from '../common/format.ts';
 import { useTask } from '../common/use-task.ts';
 import { Heading } from './tools.tsx';
 import { CaptionTranscription } from './caption-transcribe.tsx';
-import { captionIssue, captionSize, fonts, importCaptions, linePaint, newCaptions, savedLook,
+import { captionFrames, captionIssue, captionSize, fonts, importCaptions, linePaint, newCaptions, savedLook,
   type CaptionSession, type CaptionLine } from './caption-track.ts';
 import './caption-tool.css';
 
@@ -21,17 +21,20 @@ export { captionIssue };
 
 export function CaptionTool() {
   const draft = useToolDraft('captions', newCaptions(null));
-  const media = draft.value.media;
+  const [choosing,choose] = useState(false);
+  const media = choosing ? null : draft.value.media;
   const url = useUrl(media?.blob);
-  const open = (media: Media, rows?: CaptionLine[]) =>
-    (draft.canUndo || draft.canRedo ? draft.set : draft.replace)(newCaptions(media, rows));
+  const open = (media: Media, rows?: CaptionLine[]) => {
+    (draft.value.media || draft.canUndo || draft.canRedo ? draft.set : draft.replace)(newCaptions(media, rows));
+    choose(false);
+  };
   const f = useVideoInput(open);
   if (!draft.ready || (media && !url)) return <p role="status">Opening captions…</p>;
   return (
     <>
       {f.input}
       {media ? (
-        <CaptionEditor key={url} media={media} url={url} draft={draft} />
+        <CaptionEditor key={url} media={media} url={url} draft={draft} changeVideo={()=>choose(true)} />
       ) : (
         <section className="hp-split ht-split">
           <Heading title="Add captions to a video">
@@ -43,6 +46,7 @@ export function CaptionTool() {
               <b>Upload a video</b>MP4, MOV or WebM up to 512 MB
             </button>
             <Button onClick={f.library}>Choose from library</Button>
+            {choosing && <Button onClick={()=>choose(false)}>Keep current video</Button>}
             <Example load={async (blob, name) => {
               const clip = await inspect(blob, name);
               open(clip, [
@@ -54,14 +58,16 @@ export function CaptionTool() {
               Download SRT or WebVTT, or burn captions directly into an MP4 or WebM. Automatic transcription needs a
               model download.
             </small>
-            {(draft.canUndo || draft.canRedo || draft.error) && <DraftBar draft={draft}/>}
+            {!choosing && (draft.canUndo || draft.canRedo || draft.error) && <DraftBar draft={draft}/>}
           </div>
         </section>
       )}
     </>
   );
 }
-function CaptionEditor({ media, url, draft }: { media: Media; url: string; draft: MediaDraft<CaptionSession> }) {
+function CaptionEditor({ media, url, draft, changeVideo }: {
+  media: Media; url: string; draft: MediaDraft<CaptionSession>; changeVideo: () => void;
+}) {
   const { rows, look, muted, native, aspect } = draft.value;
   const { style, height } = look;
   const [now, seek] = useState(draft.value.now),
@@ -77,10 +83,24 @@ function CaptionEditor({ media, url, draft }: { media: Media; url: string; draft
   const locked = job.busy || importTask.busy || transcription.busy || draft.saving;
   const size = captionSize(media, aspect);
   const paint = useMemo(() => linePaint(rows, look), [rows, look]);
-  const snapshot = (): CaptionSession => ({
-    ...draft.value, now: video.current?.currentTime ?? now, scroll: list.current?.scrollTop ?? 0,
-  });
-  useLayoutEffect(() => { if (list.current) list.current.scrollTop = draft.value.scroll; }, []);
+  const snapshot = (current = draft.value): CaptionSession => {
+    const time = video.current?.readyState ? video.current.currentTime : now;
+    const scroll = list.current?.scrollTop ?? 0;
+    return time === current.now && scroll === current.scroll
+      ? current : {...current,now:time,scroll};
+  };
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = draft.value.scroll;
+  }, [draft.value.scroll]);
+  useLayoutEffect(() => {
+    const el = video.current;
+    if (!el?.readyState) return;
+    if (el.volume !== draft.value.volume) el.volume = draft.value.volume;
+    if (el.paused && !el.seeking && Math.abs(el.currentTime - draft.value.now) > .0005) {
+      el.currentTime = draft.value.now;
+      seek(draft.value.now);
+    }
+  }, [draft.value.now,draft.value.volume]);
   const player = (patch: Partial<Pick<CaptionSession, 'native' | 'muted' | 'volume' | 'customize' | 'language'>>) =>
     draft.replace(current => ({ ...current, ...patch }));
   const rememberTime = (time: number) => {
@@ -91,6 +111,7 @@ function CaptionEditor({ media, url, draft }: { media: Media; url: string; draft
   const update = (patch: Partial<CaptionSession>, key = '') => {
     const commit = key && key === group.current && !draft.canRedo && !draft.saved ? draft.replace : draft.set;
     group.current = key;
+    if (commit === draft.set) draft.replace(snapshot);
     commit(current => ({ ...current, ...patch }));
   };
   const set = (rows: CaptionLine[]) => update({ rows });
@@ -169,7 +190,7 @@ function CaptionEditor({ media, url, draft }: { media: Media; url: string; draft
         )}
         <div className="ht-actions">
           <Button onClick={() => player({native: !native})}>{native ? 'Caption controls' : 'Browser controls'}</Button>
-          <Button disabled={locked} onClick={() => draft.set(newCaptions(null))}>
+          <Button disabled={locked} onClick={() => { draft.replace(snapshot()); changeVideo(); }}>
             Change video
           </Button>
           <Button disabled={locked} onClick={async () => {
@@ -344,7 +365,7 @@ function CaptionEditor({ media, url, draft }: { media: Media; url: string; draft
                 key={String(mp4)}
                 onClick={() =>
                   void job.render((signal, tick) =>
-                    convert(media, { ...size, mp4, paint }, signal, tick),
+                    convert(media, { ...size, mp4, paint, paintTimes:captionFrames(rows,look.wordMode) }, signal, tick),
                   )
                 }
               >
