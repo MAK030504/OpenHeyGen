@@ -22,7 +22,7 @@ export async function toBase64(blob: Blob): Promise<string[]> {
   return parts;
 }
 /** A project can outlive a picture or avatar it used. Leave those out so the file opens cleanly. Its folder and the trash belong to this browser. */
-function withoutMissing({ folderId: _folder, trashedAt: _trashed, ...p }: Project, has: (id: string) => boolean, avatarIds: Set<string>): Project {
+export function withoutMissing({ folderId: _folder, trashedAt: _trashed, ...p }: Project, has: (id: string) => boolean, avatarIds: Set<string>): Project {
   return { ...p, brandKitId: null, music: p.music && has(p.music.assetId) ? p.music : null, scenes: p.scenes.map((s) => ({
     ...s, avatarId: s.avatarId && avatarIds.has(s.avatarId) ? s.avatarId : null, audioAssetId: s.audioAssetId && has(s.audioAssetId) ? s.audioAssetId : null,
     background: s.background.kind === 'image' && !has(s.background.assetId) ? { kind: 'color', color: '#ffffff' } : s.background,
