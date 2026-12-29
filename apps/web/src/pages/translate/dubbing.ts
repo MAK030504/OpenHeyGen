@@ -2,6 +2,7 @@ import type { VoiceChoice, VoiceRequest } from '@openheygen/contracts';
 import type { Cue } from '../../modules/clipping/segments.ts';
 
 export interface DubCue extends Cue {
+  speaker?: string;
   voice?: VoiceChoice;
   recording?: File;
 }
@@ -24,7 +25,7 @@ export function divide(rows: DubCue[], index: number): DubCue[] {
 
 export function combine(rows: DubCue[], index: number): DubCue[] {
   const cue = rows[index], next = rows[index + 1];
-  if (!cue || !next || cue.recording || next.recording || cue.end > next.start) return rows;
+  if (!cue || !next || cue.recording || next.recording || cue.end > next.start || cue.speaker !== next.speaker) return rows;
   return [
     ...rows.slice(0, index),
     { ...cue, end: next.end, text: (cue.text + ' ' + next.text).trim() },
