@@ -40,9 +40,9 @@ export function withArtwork(deck: Deck, pages: Slide[]): Deck {
     editable: card.editable ?? {picture: card.page ? undefined : card.picture, omissions: card.omissions},
   })};
 }
-export function importSlide({text, ...source}: Slide): Card {
+export function importSlide({text, hidden, ...source}: Slide): Card {
   const [first = '', ...lines] = text.trim().split(/\r?\n/);
-  return {...source, heading:first.slice(0,100), body:[first.slice(100),...lines].filter(Boolean).join('\n')};
+  return {...source, heading:first.slice(0,100), body:[first.slice(100),...lines].filter(Boolean).join('\n'), ...(hidden && {excluded:true})};
 }
 export function studioSlide({heading, body, editable, notes, sourceIndex, excluded, ...source}: Card): Slide {
   return {...source, text: source.page ? '' : [heading.trim(), body.trim()].filter(Boolean).join('\n')};
