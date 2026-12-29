@@ -113,6 +113,35 @@ assert.ok((await readFile(file('jpg'))).length>1000);
 assert.deepEqual(report.steps,voice?['Title card','Make speech','Level speech','Presenter video']:workflow?['Pixel art','Color filter','Pixel enlargement']:[]);
 if(voice){
   assert.ok(report.width>=640 && report.height>=360 && report.duration>1 && bytes.length>20000);
+  const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome'});
+  try {
+    const page=await browser.newPage();
+    const signal=await page.evaluate(async ({base64,ext})=>{
+      const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+      const blob=new Blob([bytes],{type:'video/'+ext});
+      const audio=await new OfflineAudioContext(1,48000,48000).decodeAudioData(bytes.buffer);
+      const samples=audio.getChannelData(0);
+      let power=0;
+      for(const sample of samples) power+=sample*sample;
+      const video=document.createElement('video');
+      video.src=URL.createObjectURL(blob);
+      await new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error('Invalid video.'));});
+      const canvas=document.createElement('canvas');
+      canvas.width=1280; canvas.height=720;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      const frames=[];
+      for(const position of [.05,.10,.22,.47,.49,.58,.73,.90]) {
+        await new Promise(resolve=>{video.onseeked=resolve;video.currentTime=video.duration*position;});
+        ctx.drawImage(video,0,0,1280,720);
+        frames.push(ctx.getImageData(800,144,440,368).data);
+      }
+      const changed=frames.slice(1).map(frame=>frame.reduce((n,value,i)=>n+(Math.abs(value-frames[0][i])>28?1:0),0));
+      return {duration:audio.duration,rms:Math.sqrt(power/samples.length),changed};
+    },{base64:bytes.toString('base64'),ext:report.ext});
+    console.log('Decoded tracks',signal);
+    assert.ok(signal.rms>.001 && Math.abs(signal.duration-report.duration)<.5,'Expected audible speech of the same length as the video.');
+    assert.ok(Math.max(...signal.changed)>40,'Expected movement in the presenter area.');
+  }finally{await browser.close();}
   assert.ok(report.ext==='mp4'?bytes.toString('ascii',4,8)==='ftyp':bytes.toString('hex',0,4)==='1a45dfa3');
 }else{
   assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a');

@@ -22,3 +22,11 @@ PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/workflows.brow
 ```
 
 The editor reuses OpenHeyGen's React controls and Studio store. Rendering uses the Studio compositor, browser recording, and its existing illustrated avatar module. Image resizing uses [Pica](https://github.com/nodeca/pica) under MIT. The model adapters remain separate from the editor and runner.
+
+## Local examples
+
+The [Pixel sticker run](local-runs/workflow.jpg) made a new 16 × 16 sprite, applied a filter and downloaded a [512 × 512 PNG](local-runs/workflow.png). Its [run record](local-runs/workflow.json) lists the three installed files read by Chrome.
+
+The [Narrated postcard run](local-runs/postcard.jpg) generated new English speech with Kokoro-82M, adjusted its level, and rendered an illustrated presenter to a [5.37 second MP4](local-runs/postcard.mp4). Chrome opened the saved result after a reload and opened the linked project in Studio. The [run record](local-runs/postcard.json) includes the model, sample text, file digest and elapsed time. Presenter animation follows audio volume. The voice comes from a model, while the video uses local browser composition.
+
+Use `node scripts/prove-browser-model.mjs workflow` and `node scripts/prove-browser-model.mjs postcard` to verify the examples offline. The postcard check decodes speech and compares frames in the presenter region. Both commands support an explicit `--record` with shared files available and the production app built.
