@@ -33,7 +33,8 @@ export function useSceneAudio(scene: Scene): { upload(): void; record(): void; d
   const { store, toast } = useApp(); const { state } = useEditor(); const [recording, setRecording] = useState(false); const [ready, setReady] = useState<{ name: string; blob: Blob } | null>(null); const input = useRef<HTMLInputElement>(null);
   const attach = async (consent: Consent) => {
     if (!ready) return;
-    const asset = await store.addAsset({ kind: 'audio', ...ready }); await store.assets.put({ ...asset, consent: await bindConsent(consent,asset.blob) });
+    // The recording goes with the project, even after its scene lets go of it.
+    const asset = await store.addAsset({ kind: 'audio', ...ready }); await store.assets.put({ ...asset, consent: await bindConsent(consent,asset.blob), ownerId: state.getSnapshot().project.id });
     state.updateScene(scene.id, { audioAssetId: asset.id }); setReady(null);
   };
   return { upload: () => input.current?.click(), record: () => setRecording(true), dialogs: <>
@@ -58,7 +59,7 @@ export function RecordingPill({ scene }: { scene: Scene }) {
     await checkPermission(store,original,'derive');
     const asset = await store.addAsset({kind:'audio',blob,name});
     try {
-      await store.assets.put({...asset,consent:await bindConsent({...original.consent!,derivedFrom:original.id},blob)});
+      await store.assets.put({...asset,ownerId:state.getSnapshot().project.id,consent:await bindConsent({...original.consent!,derivedFrom:original.id},blob)});
       if (!valid()) throw Error('The source recording changed. Reopen Recording cleanup.');
       state.updateScene(scene.id,{audioAssetId:asset.id});
       clean(null);
