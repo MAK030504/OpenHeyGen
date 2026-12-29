@@ -8,6 +8,7 @@ import { progressText, useTask } from '../../pages/common/use-task.ts';
 import { useApp, useAssetUrl } from '../../services.tsx';
 import { Zigzag } from '../../shell/icons.tsx';
 import { AudioLines, ImageMinus, PencilRuler } from 'lucide-react';
+import { Keyframes } from './keyframes.tsx';
 import { MotionDesigner, VoiceDirector } from './directions.tsx';
 import { VideoGenerator, ImageEditor, Cutout } from './studio-media.tsx';
 import { pictureBox, useEditor, usePanelHead } from '../context.tsx';
@@ -17,6 +18,7 @@ const TOOLS = [
   { id: 'script', name: 'Script Writer', about: 'Describe an idea, or change the words of this scene', icon: PencilLine, Tool: ScriptTool },
   { id: 'image', name: 'Image Generator', about: 'Describe a picture for the background or the scene', icon: ImagePlus, Tool: ImageTool },
   { id: 'motion', name: 'Motion Designer', about: 'Direct the entrance and exit of a layer', icon: Zigzag, Tool: MotionDesigner },
+  { id: 'keyframes', name: 'Keyframes', about: 'Move, resize and fade a layer over time', icon: Zigzag, Tool: Keyframes },
   { id: 'video', name: 'Video Generator', about: 'Create a clip from text or a picture', icon: SquarePlay, Tool: VideoGenerator },
   { id: 'voice', name: 'Voice director', about: 'Set pace and volume with keywords', icon: AudioLines, Tool: VoiceDirector },
   { id: 'edit', name: 'AI Edit', about: 'Rework an image with a local checkpoint', icon: PencilRuler, Tool: ImageEditor },
