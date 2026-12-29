@@ -4,7 +4,8 @@ import { pairedRequest } from '../../lib/media.ts';
 
 type Session = { session_token: string; iceServers: RTCIceServer[] };
 export interface VideoSession {
-  speak(audio: Blob, signal: AbortSignal, onSpeech: () => void): Promise<void>;
+  speak(audio: Blob, signal: AbortSignal, onSpeech: () => void, text: string): Promise<void>;
+  capture?(): MediaStream;
   close(): void;
 }
 
