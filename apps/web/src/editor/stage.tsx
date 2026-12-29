@@ -34,6 +34,8 @@ export function Stage() {
   // While playing, the preview paints and the time here stays put, so this does not render on every frame.
   const time = usePlayer(player, (s) => (s.playing ? -1 : s.time));
 
+  // Tool and mobile view changes resize the grid in this commit. Measure before
+  // the next key press or pointer event, even if resize notifications are delayed.
   useLayoutEffect(() => {
     const el = area.current; if (!el) return;
     // The outer size, so scroll bars that come and go do not change it.
@@ -41,7 +43,7 @@ export function Stage() {
       // In steps of 5%, so that the number in the corner is a round one. A small window uses all the room it has.
       const zoomed = Math.floor(room.width / full.width / FIT_STEP + 0.001) * FIT_STEP; setFitted(zoomed < MIN_ZOOM ? room : { width: Math.round(full.width * zoomed), height: Math.round(full.height * zoomed) }); setTall(el.offsetHeight); };
     measure(); const watch = new ResizeObserver(measure); watch.observe(el); return () => watch.disconnect();
-  }, [frame.width, frame.height]);
+  }, [frame.width, frame.height, ed.tool, ed.view]);
   // Zooming keeps the same point in the middle.
   useLayoutEffect(() => {
     const el = area.current; if (!el) return; if (zoom === null) centre.current = { x: 0.5, y: 0.5 };
