@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
+import { Jobs } from '../src/jobs.mjs';
 import { isAlive, join, MP4, plugin, PNG, sleep, start, tempDir, until, WAV } from '../support/harness.mjs';
 
 const b64 = (b) => `Buffer.from('${b.toString('base64')}','base64')`;
@@ -154,4 +155,35 @@ test('closing removes every temporary file', async (t) => {
   const before = mine(); const { id } = (await s.animate()).json;
   await until(async () => (await s.status(id)).status === 'running'); await sleep(50);
   await s.runner.close(); assert.equal(mine(), before - 1);
+});
+
+// A provider may resolve while an abort is being handled, for example when its last operation finishes
+// just after the timeout. The queue must not publish that late result or leave the job running forever.
+test('a provider that resolves after its deadline leaves a failed job and removes its files', async (t) => {
+  const jobs = new Jobs(); await jobs.open(); t.after(() => jobs.close());
+  const plugin = { gpu: false, stage: 'talking-photo', limits: { timeoutSec: 0.05 } };
+  let dir;
+  const id = jobs.start(plugin, async (at) => {
+    dir = at.dir;
+    if (!at.signal.aborted) await new Promise((resolve) => at.signal.addEventListener('abort', resolve, { once: true }));
+    assert.ok(at.signal.aborted);
+    return { path: join(dir, 'late.mp4'), mime: 'video/mp4' };
+  });
+  const failed = await until(() => jobs.get(id).status === 'failed' && jobs.get(id), 2000);
+  assert.match(failed.error, /0\.05 second limit/);
+  assert.equal(failed.result, null);
+  await until(() => !existsSync(dir));
+});
+
+test('a timed-out short job cannot deliver a result even if the provider resolves', async (t) => {
+  const jobs = new Jobs(); await jobs.open(); t.after(() => jobs.close());
+  const plugin = { gpu: false, stage: 'voice', limits: { timeoutSec: 0.05 } };
+  let sent = false; let dir;
+  await assert.rejects(jobs.now(plugin, async (at) => {
+    dir = at.dir;
+    if (!at.signal.aborted) await new Promise((resolve) => at.signal.addEventListener('abort', resolve, { once: true }));
+    return { path: join(dir, 'late.wav'), mime: 'audio/wav' };
+  }, new AbortController().signal, () => { sent = true; }), /0\.05 second limit/);
+  assert.equal(sent, false);
+  assert.ok(!existsSync(dir));
 });
