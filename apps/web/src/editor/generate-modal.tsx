@@ -9,7 +9,7 @@ import { useLicences } from '../pages/common/sources.tsx';
 import { messageOf } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
 import { useEditor } from './context.tsx';
-import { chargedBy, costLabel, describeCost, planScenes, totalCost, type RowStatus, type ScenePlan } from './generate.ts';
+import { chargedBy, costLabel, describeCost, planScenes, stopsExport, totalCost, type RowStatus, type ScenePlan } from './generate.ts';
 import { AiLabelSwitch } from './controls.tsx';
 import type { Generator } from './generator.tsx';
 import { clock } from './geometry.ts';
@@ -20,15 +20,19 @@ export function GenerateModal({ open, onClose, generator }: { open: boolean; onC
 
 function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: string | null } {
   const { project, avatars, assets, resolution, face, voiceFor } = useEditor(); const { settings } = useApp();
-  const [result, setResult] = useState<{ plans: ScenePlan[] | null; exportable: boolean; error: string | null }>({ plans: null, exportable: false, error: null });
+  // Never offer the previous version's Generate or Export buttons while checking edited inputs.
+  const version = useMemo(()=>({}),[project, avatars, assets, resolution, settings, face?.adapter]);
+  const [result, setResult] = useState<{ version: object; plans: ScenePlan[] | null; exportable: boolean; error: string | null }>();
   useEffect(() => {
+    if (!assets) return;
     let live = true;
-    Promise.all([planScenes({ project, avatars, assets, resolution, face, voiceFor }), Promise.all(project.scenes.map(isTakeCurrent))])
-      .then(([plans, current]) => { if (live) setResult({ plans, exportable: current.every(Boolean), error: null }); }, (e: unknown) => { if (live) setResult({ plans: null, exportable: false, error: messageOf(e) }); });
+    const inventory = new Map(assets.map(a=>[a.id,a]));
+    Promise.all([planScenes({ project, avatars, assets, inventory, resolution, face, voiceFor }), Promise.all(project.scenes.map(isTakeCurrent))])
+      .then(([plans, current]) => { if (live) setResult({ version, plans, exportable: current.every(Boolean) && plans.every(p=>!p.repair && !stopsExport(p.problems)), error: null }); }, (e: unknown) => { if (live) setResult({ version, plans: null, exportable: false, error: messageOf(e) }); });
     return () => { live = false; };
     // voiceFor and face are new on every render. The settings they come from are not.
-  }, [project, avatars, assets, resolution, settings, face?.adapter]);
-  return result;
+  }, [version]);
+  return result?.version === version ? result : { plans: null, exportable:false, error:null };
 }
 
 function Content({ generator, onClose }: { generator: Generator; onClose: () => void }) {
@@ -77,11 +81,12 @@ function PlanRow({ plan, status, busy, onRun, onFix }: { plan: ScenePlan; status
     <div className="ed-grow">
       <p className="ed-clip">{words || (scene.audioAssetId ? 'Recording' : 'No script yet')}</p>
       {running ? <><p className="small muted" role="status">{running.step}</p><ProgressBar value={running.fraction ?? 0} label={`Scene ${index + 1} progress`} /></> : null}
+      {plan.repair && !running && !problems.length ? <p className="small ed-problem">Part of the saved take is missing. Generate this scene to recover it.</p> : null}
       {failed ? <p className="small ed-bad" role="alert">{failed.message}</p> : null}
       {cancelled ? <p className="small ed-problem" role="status">{cancelled.message}</p> : null}
       {problems.map((p) => <p key={p.code} className="small ed-problem"><TriangleAlert size={13} /><span>{p.message}</span><button type="button" onClick={() => onFix(p)}>Fix</button></p>)}
     </div>
-    {running ? null : failed && !busy ? <Button onClick={() => onRun(failed.unconfirmed ?? false)}><RotateCcw size={14} />{failed.unconfirmed ? 'Send again' : 'Retry'} ({costLabel(estimate).toLowerCase()})</Button>
+    {running ? null : failed && !busy && state!=='blocked' ? <Button onClick={() => onRun(failed.unconfirmed ?? false)}><RotateCcw size={14} />{failed.unconfirmed ? 'Send again' : 'Retry'} ({costLabel(estimate).toLowerCase()})</Button>
       : state === 'ready' ? <span className="ed-row"><Chip tone="ok"><Check size={12} />Up to date</Chip>{estimate && !busy ? <Button aria-label={`Make scene ${index + 1} again`} title="Replaces the voice and face with a new version" onClick={() => onRun(false)}><RotateCcw size={14} />Make again ({costLabel(estimate).toLowerCase()})</Button> : null}</span> : state === 'blocked' ? <Chip tone="warn">Needs fixing</Chip>
       : status?.kind === 'waiting' ? <Chip>Waiting</Chip> : <span className="small muted">{status?.kind === 'stopped' ? 'Not started. ' : ''}{costLabel(estimate)}</span>}
   </li>;

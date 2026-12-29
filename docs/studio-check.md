@@ -118,3 +118,24 @@ npm run test -- packages/studio-core/test/compose.test.ts packages/studio-core/t
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/captions.browser.mjs --workers=1
 ```
+
+## Review and resume scene generation
+
+The [public Studio overview](https://help.heygen.com/en/articles/11049655-overview-our-new-ai-studio) shows the top-right generation action above the scene canvas. We compared it with both sizes in Chrome. The public screenshot does not show the private queue. Our review dialog keeps scene order, shows the cost before any request and moves each status below the words on narrow screens. The completed dialog keeps the AI label and export action visible.
+
+| Screen | 1440 × 860 | 390 × 860 |
+| --- | --- | --- |
+| Generating three scenes | [Desktop](screens/studio-generation-progress-1440.jpg) | [Phone](screens/studio-generation-progress-390.jpg) |
+| Ready to export | [Desktop](screens/studio-generation-ready-1440.jpg) | [Phone](screens/studio-generation-ready-390.jpg) |
+
+1. Open **Generate** to review sources, permissions and estimates. A missing original picture or recording now blocks the affected scene and offers a repair. Missing generated media makes a take eligible for regeneration.
+2. Cancel during a scene and reopen the project. Completed takes persist. Select **Generate** again to prepare the unfinished scenes. A failed item has its own **Retry** action. A late result for an earlier script is kept with the matching undo step.
+3. If a remote source returned a job ticket, retrying collects the original request. An uncertain paid submission requires explicit review before resending. The tests use local provider doubles for those cases. No paid calls or account sign-ins were made.
+
+Chrome prepared three takes from the existing [local recording](local-runs/speech.wav). The test delays the second WAV decode or injects a read error, then verifies cancellation, reload, retry and preservation of prior timestamps. It also removes media and permission records in the temporary browser database and checks that export is blocked. This exercises scene preparation, without another model run.
+
+```sh
+npm run test -- apps/web/src/editor/generate.test.ts apps/web/src/editor/state.test.mts apps/web/src/test/flow.test.tsx packages/studio-core/test/generate.test.ts packages/studio-core/test/paid-work.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/generation.browser.mjs --workers=1
+```

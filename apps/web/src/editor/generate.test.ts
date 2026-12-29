@@ -121,3 +121,19 @@ describe('runScenes', () => {
     expect(r.kinds).toEqual(['done', 'cancelled', 'stopped']); expect(r.rows['2']).toMatchObject({ message: expect.stringMatching(/^Cancelled. v may still charge/) as string }); expect(r.takes).toEqual(['1']);
   });
 });
+
+it('distinguishes a lost input from a missing generated file in a complete inventory',async()=>{
+  const done=scene('Saved.');
+  done.take=take(await sceneInputHash(done,'720p','f'));
+  done.take.segments=[{audioAssetId:'words',videoAssetId:'clip',durationSec:1}];
+  const inventory=new Map([['p',{kind:'image'}],['words',{kind:'audio'}],['clip',{kind:'video'}]]);
+  const plan=async()=> (await planScenes(input([done],{inventory})))[0];
+  expect(await plan()).toMatchObject({state:'ready'});
+  inventory.delete('clip');
+  expect(await plan()).toMatchObject({state:'needed',repair:true});
+  inventory.delete('p');
+  expect(await plan()).toMatchObject({state:'blocked',problems:[{code:'no-avatar'}]});
+  inventory.set('p',{kind:'image'});
+  const rec={...done,audioAssetId:'absent'};
+  expect((await planScenes(input([rec],{inventory})))[0]).toMatchObject({state:'blocked',problems:[{code:'missing-recording'}]});
+});

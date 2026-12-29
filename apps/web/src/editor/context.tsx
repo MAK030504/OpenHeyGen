@@ -42,7 +42,7 @@ export function findProblems(project: Project, avatars: Avatar[] | undefined, vo
   return new Map(avatars ? project.scenes.map((s) => [s.id, problemsFor(s, avatars, voiceFor(s), face, assets)]) : []);
 }
 export const PROBLEM_LABEL: Record<SceneProblem['code'], string> = {
-  'no-avatar': 'No avatar', 'no-consent': 'No permission', 'no-recording-consent': 'Confirm the recording', 'no-script': 'No script', 'no-voice': 'No voice', 'no-voice-provider': 'No voice source', 'no-animation-provider': 'No photo source',
+  'no-avatar': 'No avatar', 'no-consent': 'No permission', 'missing-recording': 'Missing recording', 'no-recording-consent': 'Confirm the recording', 'no-script': 'No script', 'no-voice': 'No voice', 'no-voice-provider': 'No voice source', 'no-animation-provider': 'No photo source',
 };
 
 /** A box as tall as the picture needs at this width, both as fractions of the frame. */
