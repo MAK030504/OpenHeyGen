@@ -1,6 +1,6 @@
-import type { Aspect, Consent, AvatarLayout } from '@openheygen/contracts';
+import type { Aspect, Asset, Consent, AvatarLayout } from '@openheygen/contracts';
 import { saveIllustration } from '../avatars/illustration.ts';
-import { bindConsent, poseAt, type SpeakerFrames, type StudioStore } from '@openheygen/studio-core';
+import { bindConsent, checkPermission, poseAt, type SpeakerFrames, type StudioStore } from '@openheygen/studio-core';
 import { movie } from '../../modules/common/convert.ts';
 import type { Media } from '../../modules/common/files.tsx';
 import { cleanPicture } from '../common/photo.ts';
@@ -8,6 +8,7 @@ import { draftProject, openNew } from '../common/projects.ts';
 import { applyStyle } from '../agent/style.ts';
 
 export type Recording = { file: File; buffer: AudioBuffer; peaks: number[] };
+export type AudioSource = Pick<Asset, 'id' | 'createdAt' | 'consent'>;
 export const movements = ['Still', 'Push in', 'Pull back', 'Pan right'];
 export interface VideoOptions {
   aspect: Aspect;
@@ -15,17 +16,21 @@ export interface VideoOptions {
   motion: string;
   seconds: number;
   recording?: Recording;
+  audioSource?: AudioSource;
   picture?: Media;
   waveform: boolean;
   speaker?: { name: string; frames: SpeakerFrames; motion: NonNullable<AvatarLayout['speechMotion']> };
   consent: Consent | null;
 }
-export function waveform(samples: Float32Array, count = 80) {
+export function waveform(samples: Float32Array, count = 80, otherChannels: Float32Array[] = []) {
   let loudest = 0;
+  const channels = [samples, ...otherChannels];
   const bars = Array.from({ length: count }, (_, i) => {
     let peak = 0;
-    for (let j = Math.floor((i * samples.length) / count); j < Math.floor(((i + 1) * samples.length) / count); j++)
-      peak = Math.max(peak, Math.abs(samples[j]!));
+    const end = Math.floor(((i + 1) * samples.length) / count);
+    for (const channel of channels)
+      for (let j = Math.floor((i * samples.length) / count); j < end; j++)
+        peak = Math.max(peak, Math.abs(channel[j]!));
     loudest = Math.max(loudest, peak);
     return peak;
   });
@@ -37,7 +42,15 @@ export async function recordingFrom(file: File) {
     throw Error('Cannot read this recording. Try WAV, MP3 or M4A.');
   });
   if (!buffer.duration || buffer.duration > 600) throw Error('Choose a recording up to ten minutes.');
-  return { file, buffer, peaks: waveform(buffer.getChannelData(0)) };
+  const rest = Array.from({ length: buffer.numberOfChannels - 1 }, (_, i) => buffer.getChannelData(i + 1));
+  return { file, buffer, peaks: waveform(buffer.getChannelData(0), 80, rest) };
+}
+/** Keep permission tied to the original recording when reopening a draft or handing it to Studio. */
+export async function checkAudioSource(store: StudioStore, source: AudioSource) {
+  const asset = await store.assets.get(source.id);
+  if (asset?.kind !== 'audio' || asset.createdAt !== source.createdAt || asset.consent?.attestedAt !== source.consent?.attestedAt)
+    throw Error('The recording or its permission changed. Choose the recording again from Media.');
+  if (asset.consent) await checkPermission(store, asset);
 }
 export function path(w: number, h: number, pw: number, ph: number, move: string, t: number) {
   const zoom = move === 'Push in' ? t : move === 'Pull back' ? 1 - t : move === 'Pan right' ? 1 : 0;
@@ -50,7 +63,12 @@ export function dimensions(aspect: Aspect) {
 export function drawFrame(ctx: CanvasRenderingContext2D, v: VideoOptions, t: number, picture?: ImageBitmap) {
   const { width: w, height: h } = ctx.canvas;
   ctx.save();
-  if (picture) ctx.drawImage(picture, ...path(w, h, picture.width, picture.height, v.motion, t));
+  if (picture) {
+    // Transparent pixels must not reveal the previous frame as the picture moves.
+    ctx.fillStyle = '#0c4358';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(picture, ...path(w, h, picture.width, picture.height, v.motion, t));
+  }
   else {
     const fill = ctx.createLinearGradient(0, 0, w, h);
     fill.addColorStop(0, '#032731');
@@ -125,6 +143,7 @@ export async function renderQuick(v: VideoOptions, mp4: boolean, signal: AbortSi
 }
 export async function editSources(store: StudioStore, v: VideoOptions, signal: AbortSignal) {
   check(v);
+  if (v.audioSource) await checkAudioSource(store, v.audioSource);
   const title = v.title.trim() || v.picture?.name || v.recording!.file.name;
   const project = draftProject({ title, aspect: v.aspect });
   const scene = project.scenes[0]!;
@@ -138,14 +157,20 @@ export async function editSources(store: StudioStore, v: VideoOptions, signal: A
       created.push(asset.id);
       scene.background = { kind: 'image', assetId: asset.id };
     } else scene.background = { kind: 'color', color: '#0c4358' };
-    if (v.title.trim()) applyStyle(project, { intro: 'Quiet frame' }, false);
+    if (v.title.trim()) {
+      applyStyle(project, { intro: 'Quiet frame' }, false);
+      const heading = scene.elements.find(element => element.type === 'text');
+      if (heading) heading.text = v.title.trim();
+    }
     if (v.speaker) {
       scene.avatarId = await saveIllustration(store, v.speaker.name, signal, true);
       scene.layout = { ...scene.layout, speechMotion: v.speaker.motion, mode: 'circle', scale: 1.2, y: v.title.trim() ? .4 : .5 };
       const heading = scene.elements.find(element => element.type === 'text');
       if (heading) { heading.y = .77; heading.h = .15; }
     }
-    if (v.recording && v.consent) {
+    if (v.audioSource?.consent) {
+      scene.audioAssetId = v.audioSource.id;
+    } else if (v.recording && v.consent) {
       signal.throwIfAborted();
       const asset = await store.addAsset({ kind: 'audio', blob: v.recording.file, name: v.recording.file.name });
       created.push(asset.id);
