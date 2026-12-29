@@ -1,4 +1,4 @@
-import {hasConsent} from '@openheygen/studio-core';
+import {checkPermission} from '@openheygen/studio-core';
 import { Button, Slider, Notice } from '@openheygen/ui-theme';
 import { useEffect, useId, useState } from 'react';
 import { LocalVideo } from '../../pages/creative/local-video.tsx';
@@ -7,6 +7,7 @@ import '../../pages/creative/creative.css';
 import { runMedia } from '../../lib/media.ts';
 import { useApp, useAssetUrl } from '../../services.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
+import { saveLook } from '../../pages/avatars/appearance.ts';
 import {LocalCutout} from './cutout.tsx';
 import {Fold} from '../controls.tsx';
 import { useEditor } from '../context.tsx';
@@ -79,10 +80,12 @@ function StudioMedia({ mode,onBusy }: { mode: 'video' | 'edit' | 'remove'; onBus
     task.run(async (ctx) => {
       setStatus('Preparing…');
       setLink('');
-      if(avatar&&!hasConsent(avatar))throw new Error('Confirm photo permission in Avatars first.');
-      if (video && animate && (!id || approved !== id ||
-          (await store.avatars.list()).some(a=>a.photoAssetId===id && !hasConsent(a))))
+      if (video && animate && (!id || approved !== id))
         throw Error('Confirm permission to animate the selected picture.');
+      if (id && (!video || animate)) {
+        const people = avatar ? [avatar] : (await store.avatars.list()).filter(a=>a.photoAssetId===id);
+        for (const person of people) await checkPermission(store,person,'derive');
+      }
       const source = id && (!video || animate) ? await store.assets.get(id) : null;
       if ((!video || animate) && !source) throw new Error('Select a picture first.');
       const image = source ? await dataUrl(source.blob) : '';
@@ -120,17 +123,18 @@ function StudioMedia({ mode,onBusy }: { mode: 'video' | 'edit' | 'remove'; onBus
       } else {
         const check = await createImageBitmap(blob);
         check.close();
-        const asset = await store.addAsset({ kind: 'image', name: edit ? 'Edited picture' : 'Cutout', blob });
-        if (layer) state.updateElement(scene.id, layer.id, { assetId: asset.id });
-        else if (avatar) {
-          const copy = {
-            ...avatar,
-            id: crypto.randomUUID(),
-            name: avatar.name + ' · Cutout',
-            photoAssetId: asset.id,
-            createdAt: Date.now(),
-          };
-          await store.avatars.put(copy);
+        if (layer) {
+          const asset = await store.addAsset({ kind: 'image', name: edit ? 'Edited picture' : 'Cutout', blob });
+          ctx.signal.throwIfAborted();
+          const current = state.getSnapshot().project.scenes.find(s=>s.id===scene.id)?.elements.find(e=>e.id===layer.id);
+          if (current?.type!=='image' || current.assetId!==id || current.clipAssetId)
+            throw Error('The original layer changed. Your result is in Media. Choose it there to add it.');
+          state.updateElement(scene.id, layer.id, { assetId: asset.id });
+        } else if (avatar) {
+          const copy = await saveLook(store,avatar,avatar.name.slice(0,70)+' · Cutout',blob);
+          ctx.signal.throwIfAborted();
+          if (state.getSnapshot().project.scenes.find(s=>s.id===scene.id)?.avatarId!==avatar.id)
+            throw Error('The presenter changed. Your cutout is saved in Avatars.');
           state.updateScene(scene.id, { avatarId: copy.id });
         }
       }

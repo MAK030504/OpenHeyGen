@@ -159,7 +159,9 @@ function Workspace({ state, position }: { state: EditorState; position: Position
       // Keep browser shortcuts for text, fields, menus and selected page content.
       if (!typing && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.repeat
         && target.closest('.ed-tile,.ed-box,.ed-more') && !target.closest('[popover]') && !window.getSelection()?.toString()) {
-        const {sceneId,elementId,clipKind}=state.getSnapshot();
+        const {sceneId:selectedId,elementId,clipKind}=state.getSnapshot();
+        // Tab can move focus to a different scene without changing the playhead.
+        const sceneId=target.closest<HTMLElement>('[data-scene-id]')?.dataset.sceneId ?? selectedId;
         const layer=target.closest('.ed-box') ? elementId??undefined : undefined;
         if (key==='c' && state.copy(sceneId,layer)) {
           e.preventDefault();toast(layer?'Layer copied in Studio.':'Scene copied in Studio.');return;
