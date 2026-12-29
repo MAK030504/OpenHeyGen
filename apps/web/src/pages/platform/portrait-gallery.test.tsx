@@ -44,7 +44,7 @@ test('an illustration starts a real multi-scene draft and a withdrawn permission
     expect(project!.scenes.every(scene => scene.avatarId === avatar!.id && scene.layout.speechMotion === 'lively')).toBe(true);
     await act(async () => store.avatars.put({...avatar!, consent: {...avatar!.consent, attestedAt: 0}}));
     await wait(() => button('Open in Studio').disabled);
-    expect(document.querySelector('[href="#/platform/identity-vault"]')).toBeTruthy();
+    expect(document.querySelector('[href="#/platform/permissions"]')).toBeTruthy();
   } finally {
     await act(async () => root.unmount());
   }
