@@ -14,7 +14,7 @@ const route=workflow?'#/workflows':'#/creative/image?mode=pixel';
 const folder=new URL('../docs/local-runs/',import.meta.url);
 const file=extension=>new URL(variant+'.'+extension,folder);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-const sources=voice?['cmudict.dict','voices/af_heart.bin','onnx/model_q8f16.onnx'].map(path=>'/__models/kokoro/'+path)
+const sources=voice?['cmudict.dict','voices/af_heart.bin','onnx/model_quantized.onnx'].map(path=>'/__models/kokoro/'+path)
   : ['vocab.json','palette.bin','model.onnx'].map(path=>'/__models/mini-pixel-art/'+path);
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
 

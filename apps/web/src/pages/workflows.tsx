@@ -142,7 +142,7 @@ export default function Workflows() {
       <p role="status">{error?'Unsaved changes':plan.serial?'Saved in this browser':'Template · Edit or save to keep a copy'} · {completed} of {steps.length} complete{active>=0?' · Running step '+(active+1):''}</p>
     </div>
     {error?<Notice tone="danger">{error} <button type="button" onClick={()=>select(plan.id)}>Reopen saved version</button></Notice>:null}
-    <p className="wf-note">Steps run on this device. {steps.some(s=>s.kind==='pixel')?'Pixel art may download 36 MB on first use. ':''}{steps.some(s=>s.kind==='speech')?'English speech may download 91 MB on first use. ':''}
+    <p className="wf-note">Steps run on this device. {steps.some(s=>s.kind==='pixel')?'Pixel art may download 36 MB on first use. ':''}{steps.some(s=>s.kind==='speech')?'English speech may download 97 MB on first use. ':''}
       {steps.some(s=>s.kind==='video')?'Keep this tab visible while exporting. ':''}
       {steps.some(s=>s.kind==='image'||s.kind==='edit')?<a href="#/settings?stage=image">Set up local images in AI Sources</a>:null}
     </p>

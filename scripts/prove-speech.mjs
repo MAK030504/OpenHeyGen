@@ -9,7 +9,7 @@ const licence = 'Apache-2.0';
 const text = 'This is our English voice. You can turn these words into a short video.';
 const folder = new URL('../docs/local-runs/', import.meta.url);
 const file = name => new URL(name, folder);
-const sources=['cmudict.dict','voices/af_heart.bin','onnx/model_q8f16.onnx'].map(path=>'/__models/kokoro/'+path);
+const sources=['cmudict.dict','voices/af_heart.bin','onnx/model_quantized.onnx'].map(path=>'/__models/kokoro/'+path);
 const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
 function audioInfo(bytes) {
   assert.equal(bytes.toString('ascii',0,4),'RIFF');
