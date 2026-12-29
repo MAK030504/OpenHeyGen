@@ -5,10 +5,12 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Halo } from '../modules/common/parts.tsx'
 import { AppPage } from '../modules/frame.tsx'
 import { go, useRoute } from '../router.ts'
-import { modelLabel } from '../lib/device.ts'
+import { ImageSources } from './creative/image-sources.tsx'
 import { useApp } from '../services.tsx'
 import { ImageCard } from './creative/image.tsx'
 
+import { useTabDraft } from './common/tab-draft.ts'
+import { RecentResults } from './creative/results.tsx'
 import { Kept } from './creative/kept.ts'
 import { ModelPicker, type Kind } from './creative/models.tsx'
 import { MusicCard, SavedScores } from './creative/music.tsx'
@@ -21,18 +23,18 @@ const KINDS: Array<{ id: Kind; label: string; ideas: Array<[name: string, text: 
     label: 'Video',
     ideas: [
       [
-        'Multi-Scene Cut',
-        'Three short scenes that follow one object through a day: morning, noon and night.',
+        'One day in miniature',
+        'A small glass sundial casts a moving shadow as morning light gives way to dusk.',
       ],
       [
-        'UGC-Style Ad',
-        'Filmed by hand at a kitchen table: a person opens a box, smiles and shows what is inside.',
+        'Kitchen unboxing',
+        'A hand lifts the lid from a small cardboard box on a sunlit kitchen table and reveals two blue cups.',
       ],
       [
-        'Dynamic Camera Move',
+        'Beyond the pines',
         'The camera glides over a pine forest and rises until the sea comes into view.',
       ],
-      ['Multi-Character Scene', 'Two paper puppets meet on a small stage and wave to each other.'],
+      ['Paper stage', 'Two paper puppets meet on a small stage and wave to each other.'],
     ],
   },
   { id: 'image', label: 'Image', ideas: [] },
@@ -59,12 +61,16 @@ const KINDS: Array<{ id: Kind; label: string; ideas: Array<[name: string, text: 
   },
   { id: 'music', label: 'Music', ideas: [] },
 ]
+const localChoice={pixel:false}
+const emptyTexts = { video:'', image:'', voice:'', music:'' }
+const validTexts = (t:typeof emptyTexts)=> t.image.length<=2000 && t.video.length<=2000 && t.voice.length<=200000 && t.music.length<=200000
 export default function CreativeStudio() {
   const image = useApp().bound('image'),
     voice = useApp().bound('voice')
   const route = useRoute()
   const wanted = route.id
-  const [pixel, setPixel] = useState(route.query.get('mode') === 'pixel')
+  const {draft:choice,patch:pick} = useTabDraft('creative-choice',localChoice,undefined,route.query.get('mode')==='pixel'?{pixel:true}:undefined)
+  const pixel = choice.pixel
   const sprite = pixel || !image
   const at = Math.max(
     0,
@@ -73,11 +79,11 @@ export default function CreativeStudio() {
   const { id: kind, ideas } = KINDS[at]!
   const field = useId()
   const tabs = useRef<HTMLDivElement>(null)
-  const [texts, setTexts] = useState<Record<Kind, string>>({ video: '', image: '', voice: '', music: '' })
+  const {draft:texts,patch:write} = useTabDraft('creative',emptyTexts,validTexts)
   const [models, setModels] = useState<Record<Kind, number>>({ video: 0, image: 0, voice: 0, music: 0 })
   const [kept] = useState(() => new Map<string, unknown>())
   const text = texts[kind]
-  const setText = (t: string) => setTexts((all) => ({ ...all, [kind]: t }))
+  const setText = (t: string) => write({[kind]:t})
   const props = { id: field, text, onText: setText }
   const keys = (e: KeyboardEvent) => {
     const to = { ArrowRight: (at + 1) % 4, ArrowLeft: (at + 3) % 4, Home: 0, End: 3 }[e.key]
@@ -113,11 +119,7 @@ export default function CreativeStudio() {
               {voice?.adapter.manifest.name ?? 'Set up a voice source'}
             </a>
           ) : kind === 'image' ? (
-            <a className="cr-model" href="#/settings?stage=image">
-              {sprite ? 'Mini Pixel Art · Free' : image?.adapter.imageRunner && !image.adapter.imageRunner.keyVariable && image.credentials.model
-                ? modelLabel(image.credentials.model)
-                : image?.adapter.manifest.name ?? 'Set up an image source'}
-            </a>
+            <ImageSources pixel={sprite} onPixel={pixel=>pick({pixel})}/>
           ) : kind === 'music' ? (
             <a
               className="cr-model"
@@ -139,19 +141,20 @@ export default function CreativeStudio() {
         <div id={`${field}-panel`} role="tabpanel" aria-labelledby={`${field}-${kind}`} className="cr-panel">
           <div hidden={kind !== 'image'}>
               <ImageCard
+                active={kind==='image'}
                 id={field + '-picture'}
                 pixel={sprite}
-                onPixel={setPixel}
+                onPixel={pixel=>pick({pixel})}
                 text={texts.image}
-                onText={(value) => setTexts((all) => ({ ...all, image: value }))}
+                onText={(image) => write({image})}
               />
           </div>
           <div hidden={kind !== 'video'}>
             {models.video===0?<LocalVideo active={kind==='video'} id={field+'-shot'} text={texts.video}
-              onText={video=>setTexts(t=>({...t,video}))}/>:<VideoCard
+              onText={video=>write({video})}/>:<VideoCard
               id={field + '-shot'}
               text={texts.video}
-              onText={(video) => setTexts((t) => ({ ...t, video }))}
+              onText={(video) => write({video})}
               model={models.video-1}
               onModel={(video) => setModels((m) => ({ ...m, video:video+1 }))}
             />}
@@ -166,7 +169,7 @@ export default function CreativeStudio() {
                   type="button"
                   onClick={() => {
                     setText(idea)
-                    document.getElementById(kind === 'video' ? field + '-shot' : field)?.focus()
+                    document.getElementById(kind === 'video' ? field + '-shot' : kind === 'image' ? field + '-picture' : field)?.focus()
                   }}
                 >
                   {name}
@@ -179,7 +182,8 @@ export default function CreativeStudio() {
               ) : null}
             </div>
           ) : null}
-          {kind === 'music' ? <SavedScores /> : null}
+          {text && <div className="cr-draft"><span>Draft text stays in this tab</span><button type="button" onClick={()=>setText('')}>Clear text</button></div>}
+          {kind === 'music' ? <SavedScores /> : <RecentResults key={kind} kind={kind} />}
         </div>
       </Kept>
     </AppPage>

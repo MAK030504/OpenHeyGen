@@ -126,7 +126,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
       }
       const wav = encodeWav({ ...audio, samples })
       save(wav)
-      await app.store.addAsset({ kind: 'audio', name: 'Voice · ' + text.slice(0, 50), blob: wav })
+      await app.store.addAsset({ kind: 'audio', name: 'Voice · ' + text.slice(0, 50), blob: wav, creative:{kind:'voice'} })
       app.toast('Saved voice to Media')
     })
   const [part, setPart] = useKept<'settings' | 'compare' | null>('voice.part', null)

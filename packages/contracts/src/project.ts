@@ -134,6 +134,8 @@ export interface Project {
 
 export type AssetKind = 'image' | 'audio' | 'video';
 export interface Asset { id: string; kind: AssetKind; name: string; blob: Blob; durationSec?: number; width?: number; height?: number; createdAt: number;
+  /** Result category for the Creative Studio history. Excludes source references and private prompts. */
+  creative?: { kind: 'image' | 'voice' | 'music' | 'video'; aspect?: Aspect };
   /** Whose voice a recording is. A recording cannot be used without it. */
   consent?: Consent;
   /** The project a generated file was made for, so it can be deleted with it. */
