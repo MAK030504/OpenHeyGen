@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { access, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
+import { access, link, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -72,15 +72,33 @@ function inside(dir, file) {
   return path && !isAbsolute(path) && !path.startsWith('..')
 }
 
+async function verified(file, sha, signal) {
+  const digest = createHash('sha256')
+  try {
+    for await (const part of createReadStream(file,{signal})) digest.update(part)
+    return digest.digest('hex') === sha
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    return false
+  }
+}
+
 async function downloadFile(dir, url, file, sha, signal, progress) {
   if (!inside(dir,file) || !/^https:\/\//.test(url) || !/^[0-9a-f]{64}$/.test(sha))
     throw Error('The model download is missing its address or verification code. Update the runner.')
   await mkdir(dirname(file), {recursive:true})
-  const digest = createHash('sha256')
-  try {
-    for await (const chunk of createReadStream(file,{signal})) digest.update(chunk)
-    if (digest.digest('hex') === sha) return file
-  } catch (error) { if (error.code !== 'ENOENT') throw error }
+  // Two tools can depend on the same immutable weights. Link by verified content,
+  // without granting either project access to the other's working directory.
+  const cache = join(dirname(dir),'.weights',sha)
+  await mkdir(dirname(cache),{recursive:true,mode:0o700})
+  if (await verified(file,sha,signal)) {
+    await link(file,cache).catch(()=>{})
+    return file
+  }
+  if (await verified(cache,sha,signal)) {
+    await rm(file,{force:true})
+    if (await link(cache,file).then(()=>true,()=>false)) return file
+  } else await rm(cache,{force:true})
   const part = file + '.partial'
   try {
     const response = await fetch(url,{signal, headers:{'accept-encoding':'identity'}})
@@ -104,6 +122,7 @@ async function downloadFile(dir, url, file, sha, signal, progress) {
     if (hash.digest('hex') !== sha) throw Error('The download failed verification. Retry setup to get a fresh copy.')
     signal.throwIfAborted()
     await rename(part,file)
+    await link(file,cache).catch(()=>{})
     return file
   } finally { await rm(part,{force:true}) }
 }
