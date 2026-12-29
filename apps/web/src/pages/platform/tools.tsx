@@ -362,7 +362,9 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
     signal.throwIfAborted();
     if (await draft.save({ ...copy, motionAssetId: id })) {
       signal.throwIfAborted();
-      go('tool/image-to-video?motion=generated&picture=' + encodeURIComponent(id));
+      const query = new URLSearchParams({motion: 'generated', picture: id, aspect});
+      if (!sound) query.set('seconds', String(seconds));
+      go('tool/image-to-video?' + query);
     }
   });
   const audioPicker = (
@@ -456,7 +458,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
       </div>
       {picture && !audioFirst && <div className="ht-motion-link">
         <Button onClick={() => void continueWithModel()}>Save draft and try generated motion</Button>
-        <small>Saves the photo in Media. A video model can animate it after you review the settings.</small>
+        <small>Saves the photo in Media. The model makes a silent clip. Your title and recording stay in this draft.</small>
       </div>}
     </>
   );
