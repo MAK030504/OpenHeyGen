@@ -8,7 +8,7 @@ import { useToolDraft } from '../common/tool-draft.ts';
 import { useApp } from '../../services.tsx';
 import { useTask } from '../common/use-task.ts';
 import { transcribeWords } from '../common/transcribe.ts';
-import { readTimed } from '../translate/timed.ts';
+import { importCaptions } from '../platform/caption-track.ts';
 import { processAudio, processVideo, readSource } from './media.ts';
 import { safePauses, speechReview } from './review.ts';
 import { keepRanges, pauses, RATE, type Cut } from './speech.ts';
@@ -156,7 +156,7 @@ function Edit({source,draft,apply,back}:{source:Source;draft:MediaDraft<Edits>;a
   };
   const findWords = (file?:File) => void task.run(async ({signal}) => {
     if (file && (file.size > 1024 ** 2 || !/\.(vtt|srt)$/i.test(file.name))) throw Error('Choose timed SRT or VTT captions under 1 MB.');
-    const rows = file ? readTimed(await file.text(), file.name,media.seconds)
+    const rows = file ? importCaptions(await file.text(), file.name,media.seconds)
       : (await transcribeWords(media,signal,show)).flatMap(({text,timestamp:[start,end]})=>
         start!==null && end!==null ? [{text,start,end}] : []);
     signal.throwIfAborted();
@@ -214,7 +214,7 @@ function Edit({source,draft,apply,back}:{source:Source;draft:MediaDraft<Edits>;a
           <div className="sc-cuts" ref={list}>
             {review.map((cut,i) => <div key={cutId(cut)+i}>
               <label><input type="checkbox" checked={!ignored.has(cutId(cut))} onChange={()=>choose(cut)}/>{cut.label}</label>
-              <button type="button" onClick={()=>jump(Math.max(0,cut.start-.25))} title="Seek to this cut">{time(cut.start)} – {time(cut.end)}</button>
+              <button type="button" onClick={()=>jump(cut.start)} title="Seek to this cut">{time(cut.start)} – {time(cut.end)}</button>
             </div>)}
             {!review.length && <small>No pauses or filler words marked. Adjust the threshold or cut a retake below.</small>}
           </div>
