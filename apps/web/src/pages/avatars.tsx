@@ -7,7 +7,7 @@ import { Favorite, searchPeople, useFavorites } from './avatars/library.tsx';
 import { VoiceDialog } from './voices/dialog.tsx';
 import { Chip, EmptyState, Modal, Notice } from '@openheygen/ui-theme';
 import { Camera, ArrowLeft, Clapperboard, LayoutGrid, List as ListIcon, SlidersHorizontal, ImagePlus, Pencil, Plus, ScanFace, Shirt, ShieldCheck, Sparkles, Trash2, Video } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useCollection, useProjects } from '../services.tsx';
 import { PublicAvatars } from './avatars/public.tsx';
@@ -41,6 +41,7 @@ function Create(rest: { startsVideo: boolean; begin: 'first' | 'generate' | 'fra
   useTitle('New avatar');
   return <div className="mk-page"><a className="mk-leave" href="#/avatars"><ArrowLeft size={16} aria-hidden="true" />Back to avatars</a><h1 className="sr-only">New avatar</h1><CreateAvatar withScript {...rest} /></div>;
 }
+const CompareLooks = lazy(() => import('./avatars/compare-looks.tsx'));
 function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a: Avatar) => Promise<void>; offerUndo: ReturnType<typeof useUndo>['offer'] }) {
   const { store } = useApp(); const projects = useProjects(); const [look,setLook]=useState<Avatar|null>(null);
   const { id, query: params } = useRoute();
@@ -48,6 +49,7 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
   const tab = id ? 'mine' : requested === 'how' ? 'how' : requested === 'public' || (!avatars.length && !requested) ? 'public' : 'mine';
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'Grid' | 'List'>('Grid');
+  const [comparing, compare] = useState(false);
   const [editing, setEditing] = useState<Avatar | null>(null);
   const selected = avatars.find(a => a.id === id);
   const [voiceFor, setVoiceFor] = useState<Avatar | null>(null);
@@ -85,9 +87,15 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
     offerUndo({ label: `Deleted "${a.name}"${uses ? `. ${plural(uses, 'project')} used it and will need another avatar` : ''}`, key: a.id, undo: () => store.avatars.put(a), finish: () => removeUnusedAssets(store, [a.photoAssetId]) });
   });
   return <Sheet title={selected ? selected.name : 'Avatars'} intro={selected ? 'Switch looks, refine the portrait or start a video.' : 'Choose a presenter to start a new video.'}>
+    {selected && comparing && <Suspense fallback={<p role="status">Opening comparison…</p>}>
+      <CompareLooks key={selected.id} selected={selected} group={shown} close={() => compare(false)}
+        edit={a => { compare(false); setEditing(a); }}/>
+    </Suspense>}
     {review && <Permissions close={() => setReview(false)} />}
     {selected ? <div className="ppl-details">
       <a href="#/avatars" className="ppl-pill"><ArrowLeft size={16} /> All avatars</a>
+      {hasConsent(selected) && shown.some(a => a.id !== selected.id && hasConsent(a)) &&
+        <button className="ppl-pill" onClick={() => compare(true)}>Compare looks</button>}
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setEditing(selected) : setConfirming(selected)}><SlidersHorizontal size={15}/>Edit appearance</button>
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setLook(selected) : setConfirming(selected)}><Plus size={15}/>Add a look</button>
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setVoiceFor(selected) : setConfirming(selected)}><AudioLines size={15}/>Default voice{selected.voice && ' · ' + selected.voice.name}</button>
