@@ -38,7 +38,7 @@
 .sh-me { display: grid; place-items: center; width: 32px; height: 32px; margin-top: 8px; padding: 0; border: 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
 @media (max-height: 719px) { .sh-foot { gap: 4px; padding-bottom: 14px; } }
 
-.sh-panel { flex: none; width: 208px; padding: 16px 16px 24px; overflow-y: auto; scrollbar-width: thin; transition: opacity 250ms var(--ease), visibility 250ms; animation: fade 150ms; } .sh-panel[inert] { opacity: 0; visibility: hidden; }
+.sh-panel { flex: none; width: 208px; padding: 16px 16px 24px; overflow-y: auto; scrollbar-width: thin; transition: opacity 250ms var(--ease); animation: fade 150ms; } .sh-panel[inert] { opacity: 0; visibility: hidden; transition: opacity 250ms var(--ease), visibility 250ms; }
 .sh-panel-head { display: flex; align-items: center; justify-content: space-between; height: 32px; margin-bottom: 8px; padding-left: 8px; } .sh-panel-head h2 { font: 600 14px/20px var(--font); letter-spacing: 0; color: var(--ink-3); } .sh-panel-head .icon-btn { width: 32px; height: 32px; color: var(--ink-3); } .sh-panel-head .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
 .sh-panel nav > ul { display: grid; gap: 2px; }
 .sh-link { display: flex; align-items: center; gap: 16px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font-size: 12px; font-weight: 600; line-height: 16px; text-align: left; text-decoration: none; transition: background-color 150ms var(--ease), color 150ms var(--ease); } .sh-link svg { flex: none; color: var(--ink-2); } .sh-link[aria-current] svg { color: inherit; } .sh-link :is(.lucide-house-smile, .lucide-swatch-book) { stroke-width: 1.85; } .sh-link .lucide-audio-lines { stroke-width: 1.75; } .sh-link span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -112,3 +112,8 @@
 .sh-answer { padding: 0 20px; display: grid; align-content: start; overflow: auto; gap: 12px; overflow-wrap: anywhere; white-space: pre-line; }
 
 .sh-top .sr-only:focus {position:fixed;left:9px;top:9px;z-index:1000;clip-path:none;width:auto;height:auto;padding:12px 14px;background:var(--surface);color:var(--ink);border-radius:10px}
+
+/* Even a 0.01ms transition delays inherited visibility and prevents focus on the expanded panel. */
+@media (prefers-reduced-motion: reduce) {
+  .sh-panel, .sh-panel *, .sh-unfold, .sh-unfold * { transition: none !important; }
+}

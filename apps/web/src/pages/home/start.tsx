@@ -19,7 +19,8 @@ const CARDS: Array<{ title: [string, string]; link: string; href: string; art: A
 export function StartHome() {
   return <div className="hm-start">
     <h1>Start with your words</h1><p className="hm-line">{BRAND.name} turns a script into a video with your avatar.</p>
-    <Composer /><RecentCreations />
+    <Composer />
     <ul className="hm-grid">{CARDS.map(({ title, link, href, art }) => <li key={href}><a className="hm-art" data-ink={inkOf(art)} href={href}><Art kind={art} /><b>{title[0]}<br />{title[1]}</b><span>{link}<ArrowRight size={16} aria-hidden="true" /></span></a></li>)}</ul>
+    <RecentCreations />
   </div>;
 }

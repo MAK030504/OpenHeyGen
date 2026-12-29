@@ -98,6 +98,13 @@ for(const width of widths) test('home chooses avatar, voice and brand, saves fil
   const recent=page.getByRole('region',{name:'Recent creations'});
   const work=recent.locator('a[href="#/studio/'+id+'"]').first();
   await expect(work).toBeVisible();
+  if(width===1440){
+    const order=await page.evaluate(()=>['.hm-box','.hm-grid','.hm-recent'].map(s=>document.querySelector(s).getBoundingClientRect().y));
+    expect(order[0]).toBeLessThan(order[1]);expect(order[1]).toBeLessThan(order[2]);
+    await expect(page.locator('.sh-panel .sh-recent')).toHaveCount(1);
+    await expect(page.locator('.sh-panel .sh-quick')).toHaveCount(0);
+    expect(await page.locator('.hm-grid').evaluate(el=>el.clientWidth)).toBe(912);
+  }
   await screenshot(page,'home-returning',width);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await button(recent,'Exports').click();

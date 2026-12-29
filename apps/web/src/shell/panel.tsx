@@ -31,7 +31,7 @@ function Recent({ start, onNavigate }: { start: ReactNode; onNavigate?: () => vo
   const { openCreate } = useFrame(); const projects = useProjects();
   const recent = [...projects ?? []].sort((a, b) => b.updatedAt - a.updatedAt);
   return <>{start ?? <button type="button" className="sh-link sh-new" aria-haspopup="dialog" onClick={(e) => { const at = e.currentTarget; onNavigate?.(); openCreate(at); }}><Home size={18} aria-hidden="true" /><span>Create New</span></button>}
-    {start ? null : <ul className="sh-quick"><li><a className="sh-link" href="#/agent"><WandSparkles size={16} />Video Agent</a></li><li><a className="sh-link" href="#/creative/image"><Image size={16} />Creative Studio</a></li><li><a className="sh-link" href="#/translate"><Languages size={16} />Translate</a></li></ul>}
+    {start || recent.length ? null : <ul className="sh-quick"><li><a className="sh-link" href="#/agent"><WandSparkles size={16} />Video Agent</a></li><li><a className="sh-link" href="#/creative/image"><Image size={16} />Creative Studio</a></li><li><a className="sh-link" href="#/translate"><Languages size={16} />Translate</a></li></ul>}
     {groupByDate(recent.slice(0, LONGEST)).map(({ title, items }) => <section key={title} className="sh-group"><h3>{title}</h3><ul>{items.map((p) => <li key={p.id}><a className="sh-recent" href={`#/studio/${p.id}`} title={p.title} onClick={onNavigate}><b>{p.title}</b><small>{relativeTime(p.updatedAt)}</small></a></li>)}</ul></section>)}
     {recent.length > LONGEST ? <a className="sh-link sh-system" href="#/projects" onClick={onNavigate}>All Projects</a> : null}</>;
 }
