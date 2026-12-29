@@ -20,10 +20,11 @@ const png=(image:HTMLCanvasElement)=>new Promise<Blob>((resolve,reject)=>
 export async function makeEdit(
   original:Blob, prompt:string, strength:number, region:Region, pixel:boolean, source:BoundProvider|null,
   signal:AbortSignal, progress:(note:string)=>void,
+  options: { protect?:boolean; editor?:(image:string,prompt:string,signal:AbortSignal,progress:(note:string)=>void)=>Promise<Blob> } = {},
 ) {
   if(!prompt.trim()) throw Error('Describe the result you want.');
   if(pixel && prompt.trim().split(/\s+/).length>12) throw Error('Describe the object in up to 12 English words.');
-  if(!pixel && !canEdit(source)) throw Error('Choose a local image model in AI Sources.');
+  if(!pixel && !options.editor && !canEdit(source)) throw Error('Choose a local image model in AI Sources.');
   const picture=await createImageBitmap(original);
   try {
     const {width,height}=picture;
@@ -40,11 +41,11 @@ export async function makeEdit(
     if(!pixel){ctx.fillStyle='#888';ctx.fillRect(0,0,side,side);}
     ctx.drawImage(picture,src.x,src.y,src.w,src.h);
     signal.throwIfAborted();
-    progress('Editing on this device…');
+    progress(options.editor ? 'Preparing portrait…' : 'Editing on this device…');
     const edited=pixel ? await makeSprite({
       prompt,signal,reference:{rgba:ctx.getImageData(0,0,16,16).data,strength,region},
       onProgress:(percent,note)=>progress(note+' · '+percent+'%'),
-    }) : (await source!.adapter.image!.edit!(
+    }) : options.editor ? await options.editor(await dataUrl(await png(reference)),prompt,signal,progress) : (await source!.adapter.image!.edit!(
       {prompt,aspect:'1:1',strength,image:await dataUrl(await png(reference))},
       {credentials:source!.credentials,signal},
     )).image;
@@ -54,9 +55,10 @@ export async function makeEdit(
       const sheet=canvas(width,height),g=sheet.getContext('2d')!;
       g.drawImage(picture,0,0);
       g.beginPath();
+      if (options.protect) g.rect(0,0,width,height);
       g.rect(x,y,w,h);
-      g.clip();
-      g.clearRect(x,y,w,h);
+      g.clip('evenodd');
+      g.clearRect(0,0,width,height);
       g.imageSmoothingEnabled=!pixel;
       const sx=result.width/side,sy=result.height/side;
       g.drawImage(result,src.x*sx,src.y*sy,src.w*sx,src.h*sy,0,0,width,height);
