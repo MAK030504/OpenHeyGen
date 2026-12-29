@@ -8,6 +8,8 @@ import { AudioLines, Cable, Check, ChevronDown, Clapperboard, Copy, Heart, Mic, 
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, useProjects } from '../../services.tsx';
 import { VoiceLabDialog,type LabMode } from './lab.tsx';
+import { localPreview, localVoiceId, watchLocalWithdrawals } from '../../lib/voice/local.ts';
+import { ModuleSetup } from '../../lib/local-module.tsx';
 import { Pop } from '../avatars/pop.tsx';
 import { PillTabs } from '../avatars/sheet.tsx';
 import { CardMenu } from '../common/card-menu.tsx';
@@ -24,7 +26,7 @@ const PAGE = 60; const RECENT = 3; const SAMPLE = 'Hello. This is how I sound wh
 type Tab = 'avatar' | 'mine' | 'library';
 /** Voices of the chosen source. With onMark a row can be selected, without it a row starts a new video. */
 export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; onMark?: (v: VoiceChoice) => void }) {
-  const { store, toast } = useApp(); const [lab,setLab]=useState<LabMode|null>(null); const projects = useProjects();
+  const { store, toast, settings, updateSettings } = useApp(); const [lab,setLab]=useState<LabMode|null>(null); const projects = useProjects();
   const { source, voices, loading, error, reload: refreshList } = useVoices();
   const preview = usePreview();
   const reload = () => { preview.clear(); refreshList(); };
@@ -46,6 +48,13 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
     };
   }, []);
   useEffect(() => { preview.clear(); }, [preview.clear, id]);
+  useEffect(() => {
+    if (id !== localVoiceId) return;
+    return watchLocalWithdrawals(() => {
+      preview.clear();
+      refreshList();
+    });
+  }, [id, preview.clear, refreshList]);
   const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }) ?? { usd: null, note: 'not known' };
   const free = (v: Voice) => Boolean(v.previewUrl) || cost(v).usd === 0;
   const all = voices ?? []; const key = (v: Voice) => `${id}:${v.id}`;
@@ -73,6 +82,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   }, [projects, voices, id]);
   const paid = all.find((v) => !free(v)); const filters = Object.values(tags).filter(Boolean).length + genders.length + (freeOnly ? 1 : 0);
   const play = (v: Voice) => void preview.toggle(key(v), async (ctx) => {
+    if (id === localVoiceId) return localPreview(v.id);
     if (v.previewUrl) return v.previewUrl;
     if (!source || !stage) throw new Error('Choose a voice source first.');
     if (!free(v) && !window.confirm(`Create a sample with ${source.adapter.manifest.name}? Estimated cost is ${money(cost(v))}`)) throw new Error('Sample cancelled.');
@@ -84,7 +94,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
     const name = <><span className="vo-name"><b>{v.name}</b>{s.accent ? <em>{s.accent}</em> : null}</span><small title={details}>{details}</small></>;
     return <li key={`${where}:${v.id}`} className={on ? 'vo-on' : undefined}>
       <button type="button" className="vo-play" aria-label={busy ? `Cancel sample of ${v.name}` : playing ? `Stop ${v.name}` : free(v) ? `Play ${v.name}` : `Create and play a sample of ${v.name}`} aria-busy={busy} onClick={() => play(v)}>{playing ? <Pause size={14} fill="currentColor" aria-hidden="true" /> : busy ? <i className="pg-spin" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}</button>
-      {onMark ? <button type="button" className="vo-text" aria-pressed={on} onClick={() => onMark({ ...voiceChoice(id, v), ...(marked ? { speed: Math.max(stage?.speed?.min ?? .5, Math.min(stage?.speed?.max ?? 2, marked.speed)), volume: marked.volume, pitch: marked.pitch, pauseSec: marked.pauseSec } : {}) })}>{name}</button> : <div className="vo-text">{name}</div>}
+      {onMark ? <button type="button" className="vo-text" aria-pressed={on} onClick={() => onMark({ ...voiceChoice(id, v), ...(marked ? { speed: Math.max(stage?.speed?.min ?? .5, Math.min(stage?.speed?.max ?? 2, marked.speed)), volume: marked.volume, pitch: marked.pitch, pauseSec: marked.pauseSec, tuning: id === marked.providerId && source && stage?.tuning?.(source.credentials) ? marked.tuning : undefined } : {}) })}>{name}</button> : <div className="vo-text">{name}</div>}
       {on ? <Check size={16} className="vo-tick" aria-hidden="true" /> : null}
       <span className={`vo-cost ${free(v) ? 'vo-free' : ''}`} title={v.previewUrl ? 'A ready-made sample' : money(cost(v))}>{free(v) ? 'Free sample' : 'Paid sample'}</span>
       {onMark ? null : <button type="button" className="ppl-pill vo-use" aria-label={`Use ${v.name} in a new video`} onClick={() => use(v)}>Use</button>}
@@ -100,15 +110,25 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
       <SearchBox label={tab === 'avatar' ? 'Search avatars' : 'Search voices'} value={query} onChange={setQuery} />
       <Pop label="New voice" className="ppl-pill" trigger={<><Plus size={16} aria-hidden="true" />New voice</>}>{(close) => <div className="ppl-menu">
         {!stage?.lab && <a href="#/settings?stage=voice">Connect a voice creation source</a>}
-        <button type="button" onClick={()=>{close();setLab('clone')}}><Copy size={18} aria-hidden="true" />Clone a voice</button><button type="button" onClick={()=>{close();setLab('design')}}><WandSparkles size={18} aria-hidden="true" />Design a voice</button>
+        <button type="button" onClick={()=>{close();setLab('local')}}><Mic size={18} aria-hidden="true" />Clone on this computer</button>
+        {id !== localVoiceId && <button type="button" onClick={()=>{
+          close(); setTab('mine'); setCollection('owned'); setQuery('');
+          setLanguage(''); setAccent(''); setTags({}); setGenders([]); setFreeOnly(false);
+          updateSettings({sources:{...settings.sources,voice:localVoiceId}});
+        }}><AudioLines size={18} aria-hidden="true" />Switch to my local voices</button>}
+        {id !== localVoiceId && <><button type="button" onClick={()=>{close();setLab('clone')}}><Copy size={18} aria-hidden="true" />Clone a voice</button><button type="button" onClick={()=>{close();setLab('design')}}><WandSparkles size={18} aria-hidden="true" />Design a voice</button></>}
+        {id === localVoiceId && <a href="#/settings?stage=voice">Connect a provider for voice design or training</a>}
         <a href="#/settings?stage=voice"><Cable size={18} aria-hidden="true" />Connect a source</a></div>}</Pop></div>
      {lab&&<VoiceLabDialog mode={lab} close={()=>setLab(null)} reload={reload}/>}
+    {!lab && id === localVoiceId && all.length > 0 && <ModuleSetup id={localVoiceId}/>}
     <SetupNotice stage="voice"  purpose="Listing voices" />
     {error ? <Notice tone="danger">{error} <a href="#/settings?stage=voice">Check AI sources</a></Notice> : null}
     {preview.error ? <Notice tone="danger">{preview.error}</Notice> : null}
     {tab === 'avatar' ? <AvatarVoices query={query} voices={all} provider={id} onMark={onMark}/>
       : !source ? <EmptyState icon={<AudioLines />} title="No voices to show yet" action={<a className="btn btn-primary" href="#/settings?stage=voice">Set up a voice source</a>}>Voices come from a program on your computer or from a service where you have an account. Pick one, test the connection, then come back.</EmptyState>
-      : loading ? <Loading label="Getting the voice list" /> : !voices ? <div><Button onClick={reload}><RefreshCw size={16} />Try again</Button></div> : !all.length ? <EmptyState icon={<AudioLines />} title="This source has no voices" action={<Button onClick={reload}><RefreshCw size={16} />Refresh list</Button>}>Add a voice at {source.adapter.manifest.name}, then refresh the list.</EmptyState> : <>
+      : loading ? <Loading label="Getting the voice list" /> : !voices ? <div><Button onClick={reload}><RefreshCw size={16} />Try again</Button></div>
+      : !all.length && id === localVoiceId ? <EmptyState icon={<Mic />} title="Create your first local voice" action={<Button variant="primary" onClick={()=>setLab('local')}>Clone on this computer</Button>}>Use a clear 5–15 second recording to read scripts or convert your speech. Set up the free voice model first.</EmptyState>
+      : !all.length ? <EmptyState icon={<AudioLines />} title="This source has no voices" action={<Button onClick={reload}><RefreshCw size={16} />Refresh list</Button>}>Add a voice at {source.adapter.manifest.name}, then refresh the list.</EmptyState> : <>
         {tab === 'library' ? <section className="vo-top"><header><div><h2>{recent.length ? 'Used before' : 'Top matches'}</h2><p>{recent.length ? 'Voices from your projects, newest first.' : 'Voices you use will be listed here first.'}</p></div>
           <select style={{maxWidth:'45%'}} aria-label="Match an avatar" className="input" value={match} onChange={e=>setMatch(e.target.value)}><option value="">Match an avatar</option>{avatars.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select><button type="button" className="vo-link" onClick={reload}><RefreshCw size={14} aria-hidden="true" />Refresh</button></header>
           {matched?<p>Ranked by your voice preferences in Avatar Voices. {matched.voiceDescription||'Add a description there to rank voices.'}</p>:null}
@@ -119,7 +139,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
           {all.some(v=>v.saved) && <option value="saved">Saved with provider</option>}
         </select>}
         {preview.loading && <p className="vo-note" role="status">{preview.progress?.note || 'Preparing a sample…'} Press the sample again to cancel.</p>}
-        {!paid && source.adapter.manifest.location === 'browser' && <div className="vo-note"><DataNote stage="voice" /></div>}
+        {!paid && (source.adapter.manifest.location === 'browser' || id === localVoiceId) && <div className="vo-note"><DataNote stage="voice" /></div>}
         {paid && stage ? <div className="vo-note"><p>Some voices have no ready-made preview. Playing one creates a short sample. Cost per sample: {money(cost(paid)).replace(/\.$/, '')}.</p><DataNote stage="voice" /></div> : null}
         <div className="vo-filters"><span aria-live="polite">{plural(shown.length, 'voice')}</span>
           <Choices label="Language" all="All languages" value={language} options={unique(all.map((v) => speech(v).language))} onChange={(v) => { setLanguage(v); setAccent(''); }} />
