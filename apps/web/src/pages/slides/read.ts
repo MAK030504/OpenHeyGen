@@ -4,6 +4,8 @@ import { cleanPicture } from '../common/photo.ts';
 export interface Slide {
   text: string;
   script: string;
+  /** A recording follows its slide through reordering and review snapshots. */
+  audioAssetId?: string;
   picture?: Blob;
   page?: boolean;
   seconds?: number;

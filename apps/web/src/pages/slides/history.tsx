@@ -13,7 +13,8 @@ export function restoreReview(content: unknown): { deck: Deck; index: number } {
   if (!deck || typeof deck.title!=='string' || !Array.isArray(deck.slides) ||
       !deck.slides.length || deck.slides.length > maximum ||
       deck.slides.some(s => !s || typeof s.script!=='string' || typeof s.heading!=='string' ||
-        typeof s.body!=='string' || (s.picture && !(s.picture instanceof Blob)) || (s.page && !s.picture) ||
+        typeof s.body!=='string' || (s.audioAssetId !== undefined && typeof s.audioAssetId !== 'string') ||
+        (s.picture && !(s.picture instanceof Blob)) || (s.page && !s.picture) ||
         (s.editable?.picture && !(s.editable.picture instanceof Blob)))) {
     throw Error('This saved copy could not be opened. Try another copy or import the original presentation.');
   }
