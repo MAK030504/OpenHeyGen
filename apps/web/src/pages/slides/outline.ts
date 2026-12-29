@@ -3,13 +3,33 @@ import { readDocument } from '../common/draft-text.ts';
 import { titleFrom } from '../common/script-text.ts';
 import { maximum, type Slide } from './read.ts';
 
-export type Card = Omit<Slide, 'text'> & { heading: string; body: string };
-export type Deck = { title: string; slides: Card[] };
+export type Card = Omit<Slide, 'text'> & { heading: string; body: string; excluded?: boolean; sourceIndex?: number; notes?: string };
+export type Deck = { title: string; slides: Card[]; sourceCount?: number; theme?: Slide['theme']; brandKitId?: string; avatarId?: string; font?: string };
 const blocks = (text: string) => text.trim().replace(/\r\n?/g, '\n').split(/\n\s*\n/).filter(Boolean);
 
 export function deck(slides: Card[], title?: string): Deck {
   if (!slides.length || slides.length > maximum) throw Error('Keep the presentation between 1 and 80 slides.');
   return { title: title?.trim() || titleFrom(slides[0]!.heading), slides };
+}
+export function uploaded(slides: Slide[], fileName: string): Deck {
+  const result = deck(slides.map(importSlide),fileName.replace(/\.[^.]+$/,''));
+  if (!/\.pptx$/i.test(fileName)) return result;
+  result.theme = slides[0]?.theme;
+  result.sourceCount = slides.length;
+  result.slides.forEach((card,i) => {
+    card.sourceIndex = i;
+    card.notes = card.script;
+  });
+  return result;
+}
+/** Match on original indices, including when a slide has been reordered or duplicated. */
+export function withArtwork(deck: Deck, pages: Slide[]): Deck {
+  if (pages.length !== deck.sourceCount || pages.some(p=>!p.page || !p.picture)) {
+    throw Error('Choose a PDF of the same presentation with all '+deck.sourceCount+' pages in original order.');
+  }
+  return {...deck,slides:deck.slides.map(card=>card.sourceIndex===undefined?card:{
+    ...card,page:true,picture:pages[card.sourceIndex]!.picture,omissions:undefined,
+  })};
 }
 export function importSlide({text, ...source}: Slide): Card {
   const [first = '', ...lines] = text.trim().split(/\r?\n/);
