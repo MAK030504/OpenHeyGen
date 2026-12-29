@@ -54,3 +54,7 @@ body:has(.ag) { background: light-dark(#fdfdfd, var(--bg)); }
   .ag-options { margin:8px 14px; gap:4px; }
   .ag-options > :is(a,.ag-pill) { font-size:12px; padding:0 9px; }
 }
+
+.ag-help { max-width:640px; margin: 12px auto 20px; text-align:center; color:var(--ink-2); }
+.ag-plan input[type=file] { max-width:100%; }
+.ag-plan .field { margin-block:8px; }
