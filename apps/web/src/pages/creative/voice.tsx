@@ -16,8 +16,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VoiceChoice } from '@openheygen/contracts'
 import { voiceSpeedRange } from '@openheygen/studio-core'
 import { insertPause } from '../../editor/words.ts'
-import { localVoiceId } from '../../lib/voice/local.ts'
+import { localLanguages, localVoiceId } from '../../lib/voice/local.ts'
 import { directionIssue, narration, voiceSourceKey, type NarrationCache } from '../../lib/voice/narrate.ts'
+import { watchVoiceWithdrawals } from '../../lib/voice/withdrawal.ts'
 import { EditBar, OpenEdit } from '../../modules/common/edits.tsx'
 import useUndo from '../../modules/common/vendor/use-undo.ts'
 import { pronunciations } from '../glossary/apply.ts'
@@ -37,11 +38,13 @@ import { useKept } from './kept.ts'
 
 const USUAL = { speed: 1, volume: 1, enhance: false, delivery: 0, pitch: 0, pauseSec: 0 }
 const DRAFT = 'creative-voice'
+const languageNames = new Intl.DisplayNames('en', { type: 'language' })
 type Controls = {
   voice: VoiceChoice | null
   levels: typeof USUAL
   target: number
   language: string
+  scriptLanguage?: string
   compare: VoiceChoice[] | null
   takes: number
 }
@@ -109,12 +112,13 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
     levels: initial(), target: 0, language: '', compare: null, takes: 1,
   })
   const [{ past, present, future }, history] = useUndo({ ...kept, text })
-  const { voice, levels, target, language, compare, takes } = present
+  const { voice, levels, target, language, scriptLanguage, compare, takes } = present
+  const spokenLanguage = current?.manifest.id === localVoiceId ? scriptLanguage : undefined
   // The page also writes the script when someone clicks an example or clears the tab.
   useEffect(() => {
     if (present.text !== text) history.set({ ...present, text })
   }, [present, text, history.set])
-  useEffect(() => { keep({ voice, levels, target, language, compare, takes }) }, [voice, levels, target, language, compare, takes, keep])
+  useEffect(() => { keep({ voice, levels, target, language, scriptLanguage, compare, takes }) }, [voice, levels, target, language, scriptLanguage, compare, takes, keep])
   const edits = {
     ...history,
     undo: () => { if (past.length) onText(past.at(-1)!.text); history.undo() },
@@ -125,6 +129,24 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
   const adapt = (target: number) => patch({ target })
   const [choosing, choose] = useState(false)
   const [result, save] = useKept<Result | null>('voice.result', null)
+  const [previewBusy, setPreviewBusy] = useState(false)
+  useEffect(() => {
+    if (!current?.voice?.lab?.isRevoked) return
+    const provider = current.manifest.id
+    return watchVoiceWithdrawals(provider, removed => {
+      const matches = (v: VoiceChoice | null) => v?.providerId === provider && v.voiceId === removed
+      const selected = matches(present.voice)
+      if (!selected && !present.compare?.some(matches)) return
+      if (selected) {
+        task.cancel()
+        cache.key = ''
+        cache.parts = []
+        save(null)
+        app.toast('This voice was withdrawn. Choose a new speaker.')
+      }
+      history.set({ ...present, voice: selected ? null : present.voice, compare: present.compare?.filter(v => !matches(v)) ?? null })
+    })
+  }, [current, present, cache, save, task.cancel, history.set, app.toast])
   const [url, show] = useState('')
   const clip = useRef<HTMLInputElement>(null)
   const script = useRef<HTMLTextAreaElement>(null)
@@ -148,8 +170,12 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
   const languages = useMemo(() => [...new Set(terms.flatMap(term => term.say.map(entry => entry.language)).filter(Boolean))].sort(), [terms])
   const pronounce = useMemo(() => pronunciations(terms, language), [terms, language])
   const words = pronounce(text)
-  const key = JSON.stringify([sourceKey, words, directed, levels.enhance, target])
+  const key = JSON.stringify([sourceKey, words, directed, levels.enhance, target, ...(spokenLanguage ? [spokenLanguage] : [])])
   const blob = result?.key === key ? result.blob : null
+  // A full preview can supply the very same paid take for the export, even after a local pitch or timing edit.
+  const previewText = words.trim().slice(0, 175)
+  const fullPreview = !!previewText && previewText === words.trim()
+  useEffect(() => () => task.cancel(), [key, task.cancel])
   useEffect(() => {
     if (!blob) return
     const src = URL.createObjectURL(blob)
@@ -169,7 +195,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
       ctx.signal.throwIfAborted()
       // A deliberate second take requests new speech. Reuse the last recording for local adjustments.
       const next = blob ? { key: '', parts: [] } : cache
-      const { count, estimate, make } = narration(stage, directed, words, next)
+      const { count, estimate, make } = narration(stage, directed, words, next, spokenLanguage)
       if (!count && !next.parts.length) throw Error('Enter words before adding a pause.')
       if (
         count &&
@@ -190,10 +216,12 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
     <div className={`cr-card cr-voice ${part ? 'cr-open' : ''}`}>
       <p>Turn your script into a voiceover you can download or use in a video.</p>
       <SetupNotice stage="voice" purpose="Making a voiceover" />
-      {current?.manifest.id === localVoiceId && <a href="#/voices">Set up or manage local voices</a>}
+      {app.settings.sources.voice === localVoiceId && <a href="#/voices">Set up or manage local voices</a>}
       <div className="cr-adds">
         <div className="cr-who">
-          <PlayVoice label="Preview voice" voice={directed} text={words.trim().slice(0, 175) || undefined} enhance={levels.enhance} onChoose={() => choose(true)} />
+          <PlayVoice label="Preview voice" voice={directed} text={previewText || undefined} enhance={levels.enhance} onChoose={() => choose(true)}
+            language={spokenLanguage} rendered={blob} target={fullPreview ? target : 0} cache={fullPreview ? cache : undefined}
+            disabled={task.busy} onBusy={setPreviewBusy} />
           <button type="button" onClick={() => choose(true)}>
             <b>{directed?.name ?? 'Pick a voice'}</b>
           </button>
@@ -251,6 +279,13 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
           save(result)
         }} />
       </div>
+      {current?.manifest.id === localVoiceId && <label className="pg-row">
+        Script language
+        <select className="input" value={spokenLanguage ?? ''} onChange={e => patch({scriptLanguage:e.target.value})}>
+          <option value="">Use the saved voice language</option>
+          {localLanguages.map(code => <option key={code} value={code}>{languageNames.of(code)}</option>)}
+        </select>
+      </label>}
       {languages.length > 0 && <label className="pg-row">
         Pronunciation rules
         <select className="input" value={language} onChange={e => patch({ language: e.target.value })}>
@@ -327,7 +362,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
         </button>
         <button
           className="cr-go"
-          disabled={(!text.trim() || !current?.voice || !!issue) && !task.busy}
+          disabled={(!text.trim() || !current?.voice || !!issue || previewBusy) && !task.busy}
           onClick={task.busy ? task.cancel : () => void generate()}
         >
           {task.busy ? 'Cancel' : directed ? blob ? 'Generate again' : 'Generate' : 'Pick a voice'}
@@ -338,6 +373,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
       {issue && <p role="alert">{issue}</p>}
       {voice && !withdrawn && !directed && <p role="status">Choose a voice from this source or <a href="#/settings?stage=voice">reconnect {voice.name}</a>.</p>}
       {target > 0 && <p className="small muted">The clip can be half to twice the spoken length after pauses. Pitch stays as selected.</p>}
+      {target > 0 && !fullPreview && !blob && <p className="small muted">The preview plays an excerpt. Generate the full script to hear it fit the clip.</p>}
       {words !== text && <details><summary>How the script will sound</summary>{words}</details>}
       {task.warning && <p role="alert">{task.warning}</p>}
       {task.busy && <p role="status">{task.progress?.note || 'Preparing narration…'}</p>}
@@ -356,7 +392,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
           {voice && directed && <SpeakerControls source={source} value={voice.tuning} change={tuning => setVoice({ ...voice, tuning })} />}
         </>
       ) : part === 'compare' ? (
-        <Compare text={words} voice={directed} levels={levels} compare={compare} takes={takes} patch={patch} />
+        <Compare text={words} voice={directed} levels={levels} compare={compare} takes={takes} patch={patch} language={spokenLanguage} />
       ) : null}
     </div>
   )
@@ -579,6 +615,7 @@ function VoiceSettings({ set, change, range, speed, part, setPart }: {
 }
 function Compare({
   levels,
+  language,
   voice,
   compare,
   takes,
@@ -586,6 +623,7 @@ function Compare({
   text,
 }: {
   levels: typeof USUAL
+  language?: string
   voice: VoiceChoice | null
   compare: VoiceChoice[] | null
   takes: number
@@ -624,6 +662,7 @@ function Compare({
               <PlayVoice
                 label={'Preview ' + v.name + ' at ' + speed + 'x'}
                 text={excerpt}
+                language={language}
                 voice={{ ...v, tuning: voice?.tuning, speed, volume: levels.volume, pitch: levels.pitch, pauseSec: levels.pauseSec }}
                 enhance={levels.enhance}
               />

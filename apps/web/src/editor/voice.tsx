@@ -9,6 +9,7 @@ import { SearchBox } from '../pages/common/ui.tsx';
 import { messageOf, progressText, useTask } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
 import { localPreview, localVoiceId } from '../lib/voice/local.ts';
+import { watchVoiceWithdrawals } from '../lib/voice/withdrawal.ts';
 import { directionIssue, narration, voiceSourceKey } from '../lib/voice/narrate.ts';
 import { SpeakerControls } from '../pages/voices/tuning.tsx';
 import { useEditor } from './context.tsx';
@@ -39,6 +40,15 @@ export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { s
   const playback = `${useId()}:${scene.id}:${key}:${voice.volume}`;
   const playing = usePlaying(playback); const { run, busy, error, cancel, progress, warning } = useTask();
   useEffect(() => () => { cancel(); stopSoundFor(playback); }, [playback, cancel]);
+  useEffect(() => {
+    if (!stage?.lab?.isRevoked) return;
+    return watchVoiceWithdrawals(voice.providerId, id => {
+      if (id !== voice.voiceId) return;
+      samples.delete(key);
+      cancel();
+      stopSoundFor(playback);
+    });
+  }, [stage, voice.providerId, voice.voiceId, key, playback, cancel]);
   if (!stage || !source || directionIssue(source, voice)) return null;
   const { name, location } = source.adapter.manifest; const { estimate: cost, make: speak } = narration(stage, voice, text);
   const play = (blob: Blob) => {
@@ -57,7 +67,7 @@ export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { s
   if (saved || playing) return <button type="button" className={className} aria-label={playing ? 'Stop the sample' : `Play a sample of ${voice.name}`} title={playing ? 'Stop' : 'Play the sample again. No extra cost.'} onClick={() => (playing ? stopSound() : saved && void play(saved))}>{playing ? <Pause size={size} /> : <Play size={size} />}</button>;
   return <Popover label={`Hear a sample of ${voice.name}`} title={`Hear this script in ${voice.name}. ${free ? 'Free.' : `Cost: ${describeEstimate(cost)}.`}`} className={className} width={250} trigger={<Play size={size} />}>
     {(close) => <div className="ed-form">
-      {location === 'browser'
+      {location === 'browser' || source.adapter.manifest.id === localVoiceId
         ? <p className="small">{name} reads up to {text.length} characters for free. {source.adapter.manifest.dataSent}</p>
         : <p className="small">Sends {text.length} characters to {name}. Cost: {describeEstimate(cost)}. {cost.usd === null ? cost.note : ''}</p>}
       {busy ? <p role="status" className="small">{progressText(progress, 'Preparing your sample…')}</p> : null}
@@ -109,6 +119,9 @@ export function VoicePicker({ value, onPick }: { value: VoiceChoice | null; onPi
   const { source, voices, loading, error, reload } = useVoices();
   const [query, setQuery] = useState(''); const [limit, setLimit] = useState(30);
   useEffect(() => setLimit(30), [query]);
+  useEffect(() => {
+    if (source?.adapter.voice?.lab?.isRevoked) return watchVoiceWithdrawals(source.adapter.manifest.id, reload);
+  }, [source?.adapter, reload]);
   if (!source) return <SetupNotice stage="voice" purpose="Choosing a voice" />;
   const id = source.adapter.manifest.id; const range = voiceSpeedRange(source); const licences = voices ? source.adapter.notices?.() ?? [] : []; const q = query.trim().toLowerCase();
   const shown = voices?.filter((v) => !q || [v.name, v.language, v.gender, v.description].some((x) => x?.toLowerCase().includes(q))) ?? [];

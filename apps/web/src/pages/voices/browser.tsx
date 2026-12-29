@@ -1,5 +1,5 @@
 import Fuse from 'fuse.js';
-import { hasConsent } from '@openheygen/studio-core';
+import { hasConsent, voiceSpeedRange } from '@openheygen/studio-core';
 import { AvatarVoices } from './assign.tsx';
 import { useCollection } from '../../services.tsx';
 import type { Voice, VoiceChoice } from '@openheygen/contracts';
@@ -31,6 +31,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   // A saved sample can still be played or withdrawn without a paired computer.
   const { source, voices, loading, error, reload: refreshList } = useVoices(true);
   const offline = settings.sources.voice === localVoiceId && !bound('voice');
+  const range = voiceSpeedRange(source);
   const preview = usePreview();
   const reload = () => { preview.clear(); refreshList(); };
   const [tab, setTab] = useState<Tab>('library'); const [query, setQuery] = useState(''); const [language, setLanguage] = useState(''); const [accent, setAccent] = useState('');
@@ -98,7 +99,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
     const name = <><span className="vo-name"><b>{v.name}</b>{s.accent ? <em>{s.accent}</em> : null}</span><small title={details}>{details}</small></>;
     return <li key={`${where}:${v.id}`} className={on ? 'vo-on' : undefined}>
       <button type="button" className="vo-play" aria-label={busy ? `Cancel sample of ${v.name}` : playing ? `Stop ${v.name}` : free(v) ? `Play ${v.name}` : `Create and play a sample of ${v.name}`} aria-busy={busy} onClick={() => play(v)}>{playing ? <Pause size={14} fill="currentColor" aria-hidden="true" /> : busy ? <i className="pg-spin" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}</button>
-      {onMark && !offline ? <button type="button" className="vo-text" aria-pressed={on} onClick={() => onMark({ ...voiceChoice(id, v), ...(marked ? { speed: Math.max(stage?.speed?.min ?? .5, Math.min(stage?.speed?.max ?? 2, marked.speed)), volume: marked.volume, pitch: marked.pitch, pauseSec: marked.pauseSec, tuning: id === marked.providerId && source && stage?.tuning?.(source.credentials) ? marked.tuning : undefined } : {}) })}>{name}</button> : <div className="vo-text">{name}</div>}
+      {onMark && !offline ? <button type="button" className="vo-text" aria-pressed={on} onClick={() => onMark({ ...voiceChoice(id, v), ...(marked ? { speed: Math.max(range.min, Math.min(range.max, marked.speed)), volume: marked.volume, pitch: marked.pitch, pauseSec: marked.pauseSec, tuning: id === marked.providerId && source && stage?.tuning?.(source.credentials) ? marked.tuning : undefined } : {}) })}>{name}</button> : <div className="vo-text">{name}</div>}
       {on ? <Check size={16} className="vo-tick" aria-hidden="true" /> : null}
       <span className={`vo-cost ${free(v) ? 'vo-free' : ''}`} title={v.previewUrl ? 'A ready-made sample' : money(cost(v))}>{free(v) ? 'Free sample' : 'Paid sample'}</span>
       {onMark || offline ? null : <button type="button" className="ppl-pill vo-use" aria-label={`Use ${v.name} in a new video`} onClick={() => use(v)}>Use</button>}
