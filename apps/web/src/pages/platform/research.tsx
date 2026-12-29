@@ -17,7 +17,7 @@ const articles = [
     name: 'Avatars',
     title: 'What changes when you create a look?',
     image: 'avatar-presenter',
-    href: '#/platform/identity-vault',
+    href: '#/platform/permissions',
     action: 'Check portrait permissions',
     text: 'Framing and color adjustments run on pixels in the browser. Each saved look uses a new photo and keeps a separate permission record, so older scenes still refer to their original portrait.',
   },

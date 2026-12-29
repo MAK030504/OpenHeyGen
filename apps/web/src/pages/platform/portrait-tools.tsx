@@ -79,7 +79,7 @@ export function PortraitGallery() {
             </button>
           </div>
         </div>
-        {person && !hasConsent(person) && <a href="#/platform/identity-vault">Review portrait permission</a>}
+        {person && !hasConsent(person) && <a href="#/platform/permissions">Review portrait permission</a>}
         {task.error && <Notice tone="danger">{task.error}</Notice>}
         <small>Animating a photo needs a <a href="#/settings?stage=talking-photo">speech animation model</a>. Illustrations can move to the sound of a recording in this browser.</small>
       </div>
