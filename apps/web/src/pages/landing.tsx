@@ -135,6 +135,7 @@ export default function Landing({screen}:{screen?:Screen}) {
 
               <a className="hg-nav-btn" href="#/tool">Video tools</a>
               <a className="hg-nav-btn" href="#/projects">My projects</a>
+              <a className="hg-nav-btn" href="#/rates">Rates</a>
             </nav>
             <div className="hg-nav-actions">
               <a className="hg-lang" href="#/platform/video-translate"><Globe size={15} aria-hidden="true" />Translate</a>
@@ -289,6 +290,7 @@ export default function Landing({screen}:{screen?:Screen}) {
               <a href="#/mcp">MCP</a><a href="#/tool/ai-voice-generator">Make a voiceover</a>
               <a href="#/platform/permissions">Portrait permissions</a><a href="#/slides">Narrated slides</a>
               <a href="#/podcast">Video Podcast</a><a href="#/interactive">Viewer choices</a>
+              <a href="#/rates">Rates</a>
             </div>
             {BRAND.repoUrl ? <a className="hg-btn-soft" href={BRAND.repoUrl} target="_blank" rel="noreferrer">View on GitHub</a> : null}
           </div> : null}
@@ -302,7 +304,7 @@ export default function Landing({screen}:{screen?:Screen}) {
 
       <section className="hg-hero">
         <h1>Write a line. <span>Watch a scene take shape.</span></h1>
-        <p className="hg-hero-sub">Make and download a video from a script, pictures or a recording in this browser.</p>
+        <p className="hg-hero-sub">Make and download a video from a script, pictures or a recording in this browser. Free and open source.</p>
         <nav className="hg-quick-start" aria-label="Start a video">
           <a href="#/tool/text-to-video">Try a first project</a>
           <a href="#/tool/image-to-video">Animate a photo</a>
@@ -407,6 +409,14 @@ export default function Landing({screen}:{screen?:Screen}) {
       </div>
     </div>
 
+      <section className="hg-open">
+        <h2>Free and open source</h2>
+        <div>
+          <article><h3>Free to use</h3><p>The studio costs nothing. You only pay when you choose an online model, at the price that service lists.</p><a href="#/rates">Compare rates</a></article>
+          <article><h3>Open code</h3><p>Read the code, change it or run your own copy. {BRAND.name} is published under the Apache 2.0 license.</p><a href={repoHref()} target="_blank" rel="noreferrer">View on GitHub</a></article>
+          <article><h3>Built together</h3><p>Found a problem or have an idea? Tell us, or send the change yourself.</p><a href={repoHref('/blob/main/CONTRIBUTING.md')} target="_blank" rel="noreferrer">How to contribute</a></article>
+        </div>
+      </section>
     </>}
     <footer className="hg-footer">
       <div className="hg-footer-in">
