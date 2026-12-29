@@ -1,6 +1,7 @@
 import { ProviderError, type ProviderAdapter, type RunContext, type Voice, type VoiceLab } from '@openheygen/contracts';
 import { decodeAudio, encodeWav } from '@openheygen/studio-core';
 import { createStore, del, get, set, values } from 'idb-keyval';
+import { announceWithdrawal, watchVoiceWithdrawals, withdrawalKey } from './withdrawal.ts';
 
 export const localVoiceId = 'chatterbox';
 export const localLanguages = 'ar zh da nl en fi fr de el he hi it ko ms no pl pt ru es sw sv tr'.split(' ');
@@ -16,21 +17,7 @@ interface Profile extends Delivery {
 // Project exports carry a voice ID only. Samples are separate from transferable media.
 const profiles = createStore('ov-local-voices', 'profiles');
 const withdrawn = new Set<string>();
-const key = (id: string) => 'ov.withdrawn.' + localVoiceId + '.' + id;
-const withdrawalEvent = 'ov-local-voice-withdrawn';
-export function watchLocalWithdrawals(onWithdraw: (id: string) => void) {
-  const fromHere = (event: Event) => onWithdraw((event as CustomEvent<string>).detail);
-  const fromOtherTab = (event: StorageEvent) => {
-    const prefix = key('');
-    if (event.key?.startsWith(prefix) && event.newValue === '1') onWithdraw(event.key.slice(prefix.length));
-  };
-  window.addEventListener('storage', fromOtherTab);
-  window.addEventListener(withdrawalEvent, fromHere);
-  return () => {
-    window.removeEventListener('storage', fromOtherTab);
-    window.removeEventListener(withdrawalEvent, fromHere);
-  };
-}
+const key = (id: string) => withdrawalKey(localVoiceId, id);
 function isRevoked(id: string) {
   if (withdrawn.has(id)) return true;
   try { return localStorage.getItem(key(id)) === '1'; } catch { return false; }
@@ -69,7 +56,7 @@ function languageFor(request: string) {
 
 async function generate(reference: Blob, request: { text: string } & Delivery | { recording: Blob }, ctx: RunContext, id?: string) {
   const cancel = new AbortController();
-  const unwatch = watchLocalWithdrawals(removed => { if (id === removed) cancel.abort(); });
+  const unwatch = watchVoiceWithdrawals(localVoiceId, removed => { if (id === removed) cancel.abort(); });
   const signal = AbortSignal.any([ctx.signal, cancel.signal]);
   try {
     if (id && isRevoked(id)) throw Error('Your voice was withdrawn. Choose another voice.');
@@ -183,7 +170,7 @@ export const localVoice: ProviderAdapter = {
         await del(id, profiles);
         withdrawn.add(id);
         try { localStorage.setItem(key(id), '1'); } catch { /* The sample has already been deleted. */ }
-        window.dispatchEvent(new CustomEvent(withdrawalEvent, { detail: id }));
+        announceWithdrawal(localVoiceId, id);
       },
     },
   },

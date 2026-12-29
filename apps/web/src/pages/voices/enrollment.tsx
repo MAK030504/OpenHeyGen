@@ -14,8 +14,9 @@ const states: Record<VoiceEnrollment['training'], string> = {
   delayed: 'Training delayed', failed: 'Training failed', fine_tuned: 'Training complete', unknown: 'Check training in your account',
 };
 
-export function Enrollment({ source, api, initialId, reload }: {
+export function Enrollment({ source, api, initialId, reload, onBusy, onCreate }: {
   source: BoundProvider; api: ProfessionalVoices; initialId?: string; reload: () => void;
+  onBusy: (busy:boolean) => void; onCreate: (id:string, name:string) => void;
 }) {
   const [id, setId] = useState(initialId);
   const [profile, setProfile] = useState<VoiceEnrollment>();
@@ -31,6 +32,8 @@ export function Enrollment({ source, api, initialId, reload }: {
   const playback = useUrl(reading);
   const capture = useCapture('microphone');
   const task = useTask();
+  useEffect(() => { onBusy(task.busy || capture.busy); }, [onBusy, task.busy, capture.busy]);
+  useEffect(() => () => onBusy(false), [onBusy]);
   const [notice, setNotice] = useState('');
   const running = profile && ['queued','fine_tuning','delayed'].includes(profile.training);
   const requireConfirm = (action: string) =>
@@ -45,6 +48,11 @@ export function Enrollment({ source, api, initialId, reload }: {
   const refresh = async (voice: string, ctx: RunContext) => {
     const latest = await api.inspect(voice, ctx);
     ctx.signal.throwIfAborted();
+    if (profile && (profile.samples.length !== latest.samples.length ||
+      profile.samples.some((sample, i) => sample.id !== latest.samples[i]?.id))) {
+      confirmTraining(false);
+      resetReading();
+    }
     setProfile(latest);
   };
   const load = () => { if (id) void action('Checking your voice…', ctx => refresh(id, ctx)); };
@@ -75,6 +83,7 @@ export function Enrollment({ source, api, initialId, reload }: {
       const created = await api.create({name, language, confirmedOwnVoice:own},ctx);
       ctx.signal.throwIfAborted();
       setId(created);
+      onCreate(created, name.trim());
       confirmOwn(false);
       reload();
     });
@@ -112,10 +121,10 @@ export function Enrollment({ source, api, initialId, reload }: {
     <p>Train your own voice from clear solo recordings. This requires an eligible paid account and a live verification reading.</p>
     {!id ? <>
       <label className="field">Voice name
-        <input className="input" value={name} onChange={e=>rename(e.target.value)} maxLength={80} disabled={task.busy} placeholder="My narration voice"/>
+        <input className="input" value={name} onChange={e=>{rename(e.target.value);confirmOwn(false);}} maxLength={80} disabled={task.busy} placeholder="My narration voice"/>
       </label>
       <label className="field">Recording language
-        <select className="input" value={language} disabled={task.busy} onChange={e=>setLanguage(e.target.value)}>
+        <select className="input" value={language} disabled={task.busy} onChange={e=>{setLanguage(e.target.value);confirmOwn(false);}}>
           {languages.map(code=><option key={code} value={code}>{labels.of(code)}</option>)}
         </select>
       </label>
@@ -143,11 +152,12 @@ export function Enrollment({ source, api, initialId, reload }: {
         {!running && <>
           <label className="field">Add solo recordings
             <input type="file" className="input" accept="audio/*" multiple disabled={task.busy || capture.busy} onChange={e=>{
-              setFiles(Array.from(e.target.files ?? [])); confirmOwn(false); e.target.value='';
+              setFiles(Array.from(e.target.files ?? [])); confirmOwn(false); confirmTraining(false); e.target.value='';
             }}/>
           </label>
           {!!files.length && <>
-            <p>{files.map(file=>file.name).join(', ')}</p>
+            <p style={{overflowWrap:'anywhere'}}>{files.map(file=>file.name).join(', ')}</p>
+            <Button disabled={task.busy} onClick={()=>{setFiles([]);confirmOwn(false);}}>Clear selection</Button>
             <label className="pg-choice"><input type="checkbox" disabled={task.busy} checked={own} onChange={e=>confirmOwn(e.target.checked)}/>
               I recorded these files. They contain only my voice. I agree to storing them with this voice provider.
             </label>
@@ -178,7 +188,7 @@ export function Enrollment({ source, api, initialId, reload }: {
               </>}
             </>}
           </>}
-          {profile.canTrain && profile.samples.length > 0 && <>
+          {profile.canTrain && profile.samples.length > 0 && !files.length && <>
             <label className="pg-choice"><input type="checkbox" checked={training} disabled={task.busy} onChange={e=>confirmTraining(e.target.checked)}/>
               I authorize training a reusable copy of my voice using these recordings.
             </label>

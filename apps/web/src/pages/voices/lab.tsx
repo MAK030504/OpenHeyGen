@@ -4,7 +4,8 @@ import { Button, Modal, Notice } from '@openheygen/ui-theme';
 import { useEffect, useState } from 'react';
 import { useCapture } from '../../editor/capture.ts';
 import { ModuleSetup } from '../../lib/local-module.tsx';
-import { createLocalVoice, localExample, localLanguages, localVoice, localVoiceId, watchLocalWithdrawals } from '../../lib/voice/local.ts';
+import { createLocalVoice, localExample, localLanguages, localVoice, localVoiceId } from '../../lib/voice/local.ts';
+import { announceWithdrawal, watchVoiceWithdrawals } from '../../lib/voice/withdrawal.ts';
 import { useApp } from '../../services.tsx';
 import { useUrl } from '../../modules/common/files.tsx';
 import { progressText, useTask } from '../common/use-task.ts';
@@ -42,6 +43,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
   const [language, setLanguage] = useState(voice?.language ?? 'en');
   const [expression, setExpression] = useState(.5);
   const [guidance, setGuidance] = useState(.5);
+  const [enrolling, setEnrolling] = useState(false);
   const capture = useCapture('microphone');
   const enroll = lab?.professional && (mode === 'clone' || (voice?.owned && voice.professional));
   const tools: Tool[] = mode === 'design' ? ['design'] : !voice ? ['instant'] : local ? ['speak','convert'] : ['convert'];
@@ -62,26 +64,44 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
   const [notice, showNotice] = useState('');
   const [retryClear, setRetryClear] = useState(false);
   const current = adjusted || audio;
+  const provider = source?.adapter.manifest.id;
   useEffect(() => {
-    if (!local || !voice) return;
-    return watchLocalWithdrawals(id => {
+    if (!provider || !voice) return;
+    return watchVoiceWithdrawals(provider, id => {
       if (id !== voice.id) return;
-      setFile(undefined); setAudio(undefined); fit(undefined); save(undefined);
+      if (tool !== 'withdraw') task.cancel();
+      capture.discard();
+      setFile(undefined); setGrant(false); setAudio(undefined); fit(undefined); save(undefined);
       setDone('Voice withdrawn. Choose a replacement in any affected drafts.');
     });
-  }, [local, voice]);
+  }, [provider, voice, tool, task.cancel, capture.discard]);
   useEffect(() => {
-    if (capture.active && capture.seconds >= (tool === 'instant' ? 14 : 29)) capture.finish();
-  }, [capture.active, capture.seconds, capture.finish, tool]);
+    if (local && capture.active && capture.seconds >= (tool === 'instant' ? 14 : 29)) capture.finish();
+  }, [local, capture.active, capture.seconds, capture.finish, tool]);
   const change = (next:Tool) => {
     task.cancel(); setFile(undefined); setGrant(false); setLive(false); setAudio(undefined); fit(undefined);
+    if (tool === 'withdraw') setReady(false);
     showNotice(''); select(next);
   };
   const resetOutput = () => { setAudio(undefined); fit(undefined); save(undefined); showNotice(''); };
   const record = async () => {
     setFile(undefined); setGrant(false); resetOutput(); task.cancel();
     const result = await capture.record();
-    if (result) setFile(new File([result.blob], 'microphone', {type:result.blob.type}));
+    if (!result) return;
+    if (local) {
+      setFile(new File([result.blob], 'microphone', {type:result.blob.type}));
+      return;
+    }
+    await task.run(async ({signal, onProgress}) => {
+      onProgress({phase:'running', note:'Preparing the recording in this browser…'});
+      const audio = await decodeAudio(result.blob).catch(() => {
+        throw Error('Could not read your microphone recording. Try again or choose an audio file.');
+      });
+      signal.throwIfAborted();
+      const wav = encodeWav(audio);
+      if (wav.size > 25*1024*1024) throw Error('The recording is larger than 25 MB. Try a shorter take.');
+      setFile(new File([wav], 'microphone.wav', {type:wav.type}));
+    });
   };
   const disconnect = () => {
     if (!source || !window.confirm('Remove the saved key for ' + source.adapter.manifest.name +
@@ -105,18 +125,20 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
       setRetryClear(true);
       setDone('Voice withdrawn. Some local drafts still need updating.');
     }
-    if (!local) reload();
   };
   const withdraw = () => task.run(async ctx=>{
     if (!lab?.revoke || !voice?.owned || !source) return;
     if (!window.confirm('Permanently delete ' + voice.name + (local ? ' and its sample from this browser' : ' from your provider account') + ' and remove its assignments and generated takes from local drafts?')) return;
     ctx.onProgress({phase:'running',note:'Withdrawing this voice…'});
     await lab.revoke(voice.id,{...ctx,credentials:source.credentials});
+    if (!local) announceWithdrawal(source.adapter.manifest.id, voice.id);
     await finishWithdrawal();
   });
   const run = (previewId?: string) => task.run(async ctx => {
     if (!source || !lab || !grant || (local && !readyHere)) return;
-    const what = tool === 'design' ? 'the voice description' : tool === 'stream' ? 'the script' : 'your recording';
+    const what = previewId ? 'the selected preview, voice name and description' :
+      tool === 'design' ? 'the voice description' : tool === 'stream' ? 'the script' :
+        tool === 'instant' ? 'the name and your recording' : 'your recording';
     if (!local && !window.confirm('Send ' + what + ' to ' + source.adapter.manifest.name +
       '? This action may cost credits.' + (tool === 'instant' || previewId ? ' It creates a voice in your provider account.' : ''))) return;
     resetOutput();
@@ -211,9 +233,10 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
           </>}
         </> : <p className="small muted">Uses {source.adapter.manifest.name} after confirmation. Your plan may charge for requests, even if you stop waiting. <a href="#/settings?stage=voice">Voice settings</a></p>}
         {tools.length > 1 && <div className="pg-row" role="group" aria-label="Voice tools">
-          {tools.map(t=><Button key={t} aria-pressed={tool === t} disabled={task.busy || capture.busy} onClick={()=>{if(tool !== t) change(t);}}>{titles[t]}</Button>)}
+          {tools.map(t=><Button key={t} aria-pressed={tool === t} disabled={task.busy || capture.busy || enrolling} onClick={()=>{if(tool !== t) change(t);}}>{titles[t]}</Button>)}
         </div>}
-        {tool === 'professional' && lab.professional ? <Enrollment source={source} api={lab.professional} initialId={voice?.id} reload={reload}/>
+        {tool === 'professional' && lab.professional ? <Enrollment source={source} api={lab.professional} initialId={voice?.id} reload={reload}
+          onBusy={setEnrolling} onCreate={(id, name) => setCreated({id, name, owned:true, professional:true})}/>
         : tool === 'withdraw' ? <>
           <p>Delete {local ? 'the saved voice, sample and preview from this browser' : 'this voice from the provider'} and clear its favorites, default assignments and generated takes in drafts on this device. Existing recordings, exports and downloaded copies remain.</p>
           <Button disabled={task.busy} onClick={withdraw}>Withdraw voice permanently</Button>
@@ -246,11 +269,16 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
             <input type="checkbox" disabled={task.busy} checked={grant} onChange={e=>setGrant(e.target.checked)}/>
             I agree to use my saved voice for this script.
           </label> : tool === 'design' ? <>
+            <p>Describe a new speaker, listen to the previews and save the one you like.</p>
             <label className="field">Describe an original voice in 20–1,000 characters
               <textarea className="input" value={description} maxLength={1000} disabled={task.busy}
                 placeholder="An expressive narrator with a warm, resonant tone and measured pace"
                 onChange={e=>{patch({description:e.target.value});setSamples([]);setGrant(false);}}/>
             </label>
+            <Button disabled={task.busy} onClick={()=>{
+              patch({description:'A warm storyteller with a mellow, resonant tone who pauses gently after each sentence.'});
+              setSamples([]); setGrant(false);
+            }}>Use example description</Button>
             <label className="pg-choice"><input type="checkbox" disabled={task.busy} checked={grant} onChange={e=>setGrant(e.target.checked)}/>
               This is an original voice. I have permission to create and use it.
             </label>
@@ -259,19 +287,21 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
               <textarea className="input" maxLength={5000} value={text} disabled={task.busy} placeholder="The first apple trees have started to bloom."
                 onChange={e=>{patch({text:e.target.value});setGrant(false);resetOutput();}}/>
             </label>
+            <Button disabled={task.busy} onClick={()=>{patch({text:localExample});setGrant(false);resetOutput();}}>Use example script</Button>
             <label className="pg-choice"><input type="checkbox" disabled={task.busy} checked={grant} onChange={e=>setGrant(e.target.checked)}/>
               I have permission to use this voice for these words.
             </label>
           </> : <>
-            {local && <>
-              <p className="small">{tool === 'instant' ? 'Record 5–15 seconds of your voice in a quiet place. Read the example aloud or use your own words.' : 'Use a recording of your voice between 1 and 30 seconds long.'}</p>
-              {capture.busy ? <div className="pg-row">
-                <span role="status">{capture.active ? 'Recording · ' + capture.seconds + ' s' : 'Opening microphone…'}</span>
-                <Button disabled={!capture.active} onClick={capture.finish}>Finish recording</Button>
-                <Button onClick={capture.discard}>Discard</Button>
-              </div> : <Button disabled={task.busy} onClick={record}>Record my voice</Button>}
-              {capture.error && !file && <Notice tone="danger">{capture.error}</Notice>}
-            </>}
+            <p className="small">{local
+              ? tool === 'instant' ? 'Record 5–15 seconds of your voice in a quiet place. Read the example aloud or use your own words.' : 'Use a recording of your voice between 1 and 30 seconds long.'
+              : tool === 'instant' ? 'Record yourself in a quiet place to create a reusable copy of your voice.' : 'Record the words and delivery you want to hear in this voice.'}</p>
+            {tool === 'instant' && <blockquote>{local && text.trim() ? text : localExample}</blockquote>}
+            {capture.busy ? <div className="pg-row">
+              <span role="status">{capture.active ? 'Recording · ' + capture.seconds + ' s' : 'Opening microphone…'}</span>
+              <Button disabled={!capture.active} onClick={capture.finish}>Finish recording</Button>
+              <Button onClick={capture.discard}>Discard</Button>
+            </div> : <Button disabled={task.busy} onClick={record}>Record my voice</Button>}
+            {capture.error && !file && <Notice tone="danger">{capture.error}</Notice>}
             <label className="field">Choose your own recording, up to 25 MB
               <input className="input" type="file" accept="audio/*" disabled={task.busy || capture.busy} onChange={e=>{
                 const chosen = e.target.files?.[0]; setGrant(false); resetOutput(); task.cancel();
@@ -322,7 +352,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
         {notice && <p role="status">{notice}</p>}
         {task.error && <Notice tone="danger">{task.error}{!local && ' Check your account before sending another request.'}</Notice>}
         {source.adapter.manifest.credentials.some(field=>field.secret && field.required) &&
-          <Button variant="quiet" disabled={task.busy} onClick={disconnect}>Disconnect {source.adapter.manifest.name}</Button>}
+          <Button variant="quiet" disabled={task.busy || capture.busy || enrolling} onClick={disconnect}>Disconnect {source.adapter.manifest.name}</Button>}
       </>}
     </div>
   </Modal>;
