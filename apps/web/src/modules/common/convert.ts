@@ -15,6 +15,8 @@ export interface Params {
   position?: {x:number; y:number};
   mp4?: boolean;
   paint?: Paint;
+  /** Overlay changes in seconds on the same clock as paint, for variable-rate exports. */
+  paintTimes?: readonly number[];
   replaceAudio?: AudioBuffer;
 }
 export function dimensions(m: Pick<Media, 'width' | 'height'>, size: string) {
@@ -60,6 +62,24 @@ export async function enlarge(m: Media, size: string, index: number, sharp: numb
   signal.throwIfAborted();
   return resize.toBlob(target, 'image/png');
 }
+function withPaintTimes(frames: number[] | undefined, events: readonly number[], total: number, slow: number) {
+  // WebM uses millisecond ticks. When a cue and a frame share a tick, sample at the cue boundary.
+  const times = new Map<number,number>();
+  if (frames) {
+    for (const t of frames) times.set(Math.round(t*1000), t);
+  } else {
+    for (let i=0; i<total*30/slow; i++) {
+      const t = i*slow/30;
+      times.set(Math.round(t*1000), t);
+    }
+  }
+  for (const event of events) {
+    const t = event*slow, ms = Math.round(t*1000);
+    if (t >= 0 && ms < Math.round(total*1000)) times.set(ms,t);
+  }
+  return [...times.values()].sort((a,b)=>a-b);
+}
+
 export async function convert(media: Media, p: Params, signal: AbortSignal, progress: (n: number) => void) {
   const { width, height, slow = 1, start = 0, end = media.seconds } = p;
   if (width * height > 3840 * 2160) throw Error('Choose 4K or smaller for video.');
@@ -70,8 +90,9 @@ export async function convert(media: Media, p: Params, signal: AbortSignal, prog
     throw Error('This browser cannot apply video filters. Try a recent Chrome or export without a filter.');
   const {frames, audio: original, audioStart} = await inputTracks(media, signal, slow === 1 && !p.replaceAudio);
   const audio = p.replaceAudio ?? (original && cutSound(original,audioStart,start,end));
-  const times = p.rate ? undefined : trimTimes(frames,start,end,slow);
   const total = (end-start)*slow;
+  let times = p.rate ? undefined : trimTimes(frames,start,end,slow);
+  if (!p.rate && p.paintTimes?.length) times = withPaintTimes(times,p.paintTimes,total,slow);
   const scale = Math.max(width/media.width,height/media.height);
   const w=media.width*scale, h=media.height*scale;
   // An explicit rate describes the exported video. Slow motion changes the
