@@ -33,7 +33,8 @@ export async function enlarge(m: Media, size: string, index: number, sharp: numb
   source.getContext('2d')!.drawImage(image, 0, 0);
   image.close();
   signal.throwIfAborted();
-  const resize = pica();
+  // Pica's generated worker can hang under the production browser policy. Keep the WASM and JS backends.
+  const resize = pica({ features: ['wasm', 'js'] });
   await resize.resize(source, target, {
     filter: index === 0 ? 'lanczos3' : index === 1 ? 'hamming' : 'mks2013',
     unsharpAmount: (sharp - 1) * 40,

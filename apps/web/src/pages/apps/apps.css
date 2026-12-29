@@ -36,3 +36,6 @@
   .ap .ap-group h3 { white-space: normal; }
   .ap .ap-art { contain: paint; }
 }
+
+.ap-workflows { display:inline-flex; margin-top:12px; align-items:center; gap:6px; text-decoration:none; color:var(--ink-2); font-weight:600; }
+.ap-workflows:hover { color:var(--ink); text-decoration:underline; }
