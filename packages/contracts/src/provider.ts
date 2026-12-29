@@ -66,7 +66,10 @@ export interface CheckResult { ok: boolean; message: string }
 export interface Voice {
   /** Explicit provider flags only. A shared voice may be saved without being owned. */
   owned?: boolean; saved?: boolean; accent?: string; professional?: boolean;
-  age?: string; style?: string; use?: string; id: string; name: string; language?: string; gender?: string; description?: string; previewUrl?: string }
+  id: string; name: string; language?: string; gender?: string; description?: string; previewUrl?: string;
+  /** How old it sounds, how it sounds, and what it suits, in the source's own words. Absent when the source does not say. */
+  age?: string; style?: string; use?: string;
+}
 export interface WordTiming { text: string; start: number; end: number }
 export interface VoiceRequest { tuning?: VoiceTuning; text: string; voiceId: string; /** 0.5 to 2, 1 is normal */ speed: number; language?: string }
 export interface VoiceResult { audio: Blob; words?: WordTiming[] }
