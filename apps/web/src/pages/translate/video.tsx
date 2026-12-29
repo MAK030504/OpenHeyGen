@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { useApp } from '../../services.tsx';
 import { useFile, type Media } from '../../modules/common/files.tsx';
 import { ExampleFile } from '../../modules/common/example-file.tsx';
 import { EditBar, OpenEdit, useEdits } from '../../modules/common/edits.tsx';
-import type { DubCue, DubOptions } from './dubbing.ts';
+import { voiceSample, type DubCue, type DubOptions } from './dubbing.ts';
 import { SourceTiming } from './source.tsx';
 import { ModelStorage } from './model-storage.tsx';
 import { Visuals } from './visuals.tsx';
@@ -18,7 +18,8 @@ import type { SpeechPart } from '../common/transcribe.ts';
 import { TranscribeButton } from '../common/transcribe-button.tsx';
 import { canTranslateHere, copyForLanguage, localMessage, planReview, translateText } from './text.ts';
 
-type Transcript = { words:SpeechPart[]; language:string };
+const LocalDubbing = lazy(() => import('./local-dubbing.tsx'));
+type Transcript = { words:SpeechPart[]; language:string; aligned?:boolean };
 interface VideoDraft {
   cues: DubCue[];
   results: Record<string,DubCue[]>;
@@ -28,8 +29,25 @@ interface VideoDraft {
   transcript?: Transcript;
 }
 interface LanguageSettings {original:string; languages:string[]}
-interface Saved extends LanguageSettings {media: Media; draft: VideoDraft; time:number}
+interface Saved extends LanguageSettings {media: Media; draft: VideoDraft; time:number; dubbingOpen?:boolean}
 const empty = (cues:DubCue[]=[]):VideoDraft=>({cues,results:{},options:{},active:'',transcript:undefined});
+
+function reopen(draft: VideoDraft): VideoDraft {
+  const results = draft.results ?? {};
+  const options = draft.options ?? {};
+  // Early drafts used source row numbers. Resolve them before another edit can move the rows.
+  for (const {samples} of Object.values(options)) {
+    if (!samples) continue;
+    for (const [name, value] of Object.entries(samples)) {
+      if (typeof value !== 'number') continue;
+      const source = draft.cues[value];
+      if (source) samples[name] = voiceSample(source);
+      else delete samples[name];
+    }
+  }
+  const active = Object.hasOwn(results, draft.active) && Array.isArray(results[draft.active]) ? draft.active : '';
+  return {...draft, results, options, active};
+}
 
 export function useVideoTranslation(original:string, languages:string[], restore:(settings:LanguageSettings)=>void,
   initial?:Media, subtitles?:string) {
@@ -43,16 +61,31 @@ export function useVideoTranslation(original:string, languages:string[], restore
   const {cues,results,options,active,transcript} = edits.value;
   const [transcribing,processing] = useState(false);
   const [dubbing,setDubbing] = useState(false);
+  const [recording,setRecording] = useState(false);
+  const [dubbingOpen,showDubbing] = useState(false);
   const [drawing,setDrawing] = useState(false);
-  const busy = transcribing || task.busy || dubbing || drawing;
+  const busy = transcribing || task.busy || dubbing || drawing || recording;
   const titles = edits.value.titles ?? {};
   const target = active || (languages.length===1 ? languages[0]! : '');
   const regions = Object.hasOwn(titles,target) ? titles[target]! : undefined;
   const paintText = useMemo(()=>regions?.length ? paintRegions(regions) : undefined,[regions]);
   const video = useRef<HTMLVideoElement>(null);
+  const sampleEnd = useRef<number | undefined>(undefined);
+  const opening = useRef<Saved | undefined>(undefined);
   const resume = useRef(0);
   const rows = active ? results[active]! : cues;
   const media = f.media;
+  // A rejected video must never leave the saved voices attached to the next upload.
+  useLayoutEffect(() => {
+    const saved = opening.current;
+    if (!media || !saved) return;
+    opening.current = undefined;
+    if (media.blob !== saved.media.blob) return;
+    resume.current = Math.max(0, Math.min(media.seconds, saved.time || 0));
+    edits.reset(saved.draft);
+    showDubbing(saved.dubbingOpen ?? false);
+    restore({original:saved.original,languages:saved.languages});
+  }, [media]);
   const from = original || transcript?.language || '';
   const pending = languages.filter(language=>!Object.hasOwn(results,language));
   const targets = pending.length ? pending : languages;
@@ -96,6 +129,9 @@ export function useVideoTranslation(original:string, languages:string[], restore
   const remove = () => {
     task.cancel();
     edits.reset(empty());
+    showDubbing(false);
+    opening.current=undefined;
+    sampleEnd.current=undefined;
     resume.current=0;
     f.reset();
   };
@@ -111,12 +147,20 @@ export function useVideoTranslation(original:string, languages:string[], restore
       } else if (!cues.length || confirm('Replace all existing cues and recordings with the new script?')) edits.patch(empty(list));
     });
   const edit = (list:DubCue[]) => edits.patch(active ? {results:{...results,[active]:list}} : {cues:list});
+  const setOptions = (value:DubOptions) => edits.patch({options:{...options,[active]:value}});
+  const seek = (seconds:number, end?:number) => {
+    const player = video.current;
+    if (!player) return;
+    sampleEnd.current=end;
+    player.currentTime=seconds;
+    if (end !== undefined) void player.play().catch(error => {
+      if (error.name !== 'AbortError') task.fail('The sample could not play. Check the sound in the original video.');
+    });
+  };
   const open = <OpenEdit<Saved> id="translation" disabled={busy} load={async saved=>{
     if (!saved?.draft || !Array.isArray(saved.draft.cues) || !Array.isArray(saved.languages) || !(saved.media?.blob instanceof Blob))
       throw Error('Could not read the saved video.');
-    resume.current = saved.time || 0;
-    edits.reset(saved.draft);
-    restore({original:saved.original,languages:saved.languages});
+    opening.current = {...saved, draft:reopen(saved.draft)};
     await f.load(saved.media.blob,saved.media.name);
   }} />;
   const work = <>
@@ -133,15 +177,19 @@ export function useVideoTranslation(original:string, languages:string[], restore
       </div>
       <SourceTiming media={media} />
       <video controls playsInline src={f.url || undefined} ref={video}
+        onPause={()=>{sampleEnd.current=undefined;}}
+        onTimeUpdate={e=>{
+          if (sampleEnd.current !== undefined && e.currentTarget.currentTime >= sampleEnd.current) e.currentTarget.pause();
+        }}
         onLoadedMetadata={e=>{if (resume.current) e.currentTarget.currentTime=resume.current; resume.current=0;}}
         style={{width:'100%',maxHeight:360,background:'#111',borderRadius:12}} />
       <div>
         <EditBar edits={edits} id="translation" disabled={busy}
-          data={{media,draft:edits.value,original,languages,get time(){return video.current?.currentTime ?? 0;}}} />
+          data={{media,draft:edits.value,original,languages,dubbingOpen,get time(){return video.current?.currentTime ?? 0;}}} />
         <p className="small muted">Save one draft here, including the source, translations and recordings. This replaces the previous saved draft in this browser.</p>
       </div>
       <Visuals key={target} video={video} media={media} regions={regions ?? []} paint={paintText} from={from} target={target}
-        onEdit={value=>edits.patch({titles:{...titles,[target]:value}})} disabled={transcribing||task.busy||dubbing}
+        onEdit={value=>edits.patch({titles:{...titles,[target]:value}})} disabled={transcribing||task.busy||dubbing||recording}
         onBusy={setDrawing} />
       <div className="pg-row">
         <label className="btn pg-file">
@@ -153,17 +201,26 @@ export function useVideoTranslation(original:string, languages:string[], restore
               e.target.value='';
             }} />
         </label>
-        <TranscribeButton media={media} onCues={list=>edits.patch(empty(list))} disabled={task.busy||dubbing||drawing} language={original}
+        <TranscribeButton media={media} onCues={list=>edits.patch(empty(list))} disabled={task.busy||dubbing||drawing||recording} language={original}
           onBusy={processing} onWords={(words,language,list)=>edits.patch({...empty(list),transcript:{words,language}})} />
       </div>
       <p className="small muted">Automatic transcription runs on this device. Whisper Tiny downloads 44 MB on first use.
         Choose the original language above or let Whisper detect it.</p>
       <ModelStorage busy={busy} />
+      <details className="tr-visuals" open={dubbingOpen} onToggle={e=>showDubbing(e.currentTarget.open)}>
+        <summary>Dub with original voices on your computer{recording && !dubbingOpen && ' · Working · Open to cancel'}</summary>
+        {(dubbingOpen || recording) && <Suspense fallback={<p role="status">Opening dubbing…</p>}>
+          <LocalDubbing media={media} source={cues} rows={rows} original={original} target={active}
+            options={options[active]} setOptions={setOptions} edit={edit} seek={seek} onBusy={setRecording}
+            disabled={transcribing || task.busy || drawing || dubbing}
+            transcript={(words,language,list,aligned)=>edits.patch({...empty(list),transcript:{words,language,aligned}})} />
+        </Suspense>}
+      </details>
       {transcript && <details className="tr-words">
-        <summary>{transcript.language} · {transcript.words.length} word timings</summary>
+        <summary>{transcript.language} · {transcript.words.length} word timings{transcript.aligned && ' · refined'}</summary>
         <p className="small muted">Original transcript. Select a word to check its timing in the video.</p>
         {transcript.words.map(({text,timestamp:[start,end]},i)=>
-          <Button key={i} disabled={start===null} onClick={()=>{if(video.current && start!==null) video.current.currentTime=start;}}>
+          <Button key={i} disabled={start===null} onClick={()=>{if(start!==null) seek(start);}}>
             {text.trim()} <small>{start?.toFixed(2) ?? '…'}–{end?.toFixed(2) ?? '…'} s</small>
           </Button>)}
       </details>}
@@ -208,10 +265,10 @@ export function useVideoTranslation(original:string, languages:string[], restore
             <span className="small muted">Lock the exact text and timing from SRT or WebVTT.</span>
           </div>}
           {Object.keys(results).length > 0 && <p className="small muted">Each language has independent cues. A new source script clears all languages.</p>}
-          <Proofread key={active} rows={rows} media={media} language={active || from} disabled={transcribing || task.busy || drawing}
+          <Proofread key={active} rows={rows} media={media} language={active || from} disabled={transcribing || task.busy || drawing || recording}
             paintText={paintText}
-            options={options[active]} setOptions={value=>edits.patch({options:{...options,[active]:value}})} onBusy={setDubbing}
-            edit={edit} seek={seconds=>{if (video.current) video.current.currentTime=seconds;}} />
+            options={options[active]} setOptions={setOptions} onBusy={setDubbing}
+            edit={edit} seek={seek} />
         </>
       ) : null}
     </section>

@@ -57,6 +57,11 @@ def align_english(audio, words):
     from masis_dub.turns import Turns
 
     nltk.data.path[:] = [str(ROOT / 'nltk')]
+    # Missing sentence data would otherwise trigger a download during inference.
+    try:
+        nltk.data.load('tokenizers/punkt_tab/english.pickle')
+    except (LookupError, OSError):
+        fail('The timing tools are incomplete. Open Advanced setup and reinstall dubbing.')
     parts = cut_lines(segments(words, Turns()))
     for part in parts:
         part['end'] = min(part['end'], len(audio) / RATE)
@@ -73,7 +78,10 @@ def align_english(audio, words):
     refined = result['word_segments']
     if [r['word'] for r in refined] != [w for _, _, w in words]:
         return words, False
-    return [(r.get('start', a), r.get('end', b), w) for r, (a, b, w) in zip(refined, words)], True
+    timed = [(r.get('start', a), r.get('end', b), w) for r, (a, b, w) in zip(refined, words)]
+    if any(not 0 <= a < b <= len(audio) / RATE + .001 for a, b, _ in timed):
+        return words, False
+    return timed, True
 
 
 def transcribe(audio, request):
@@ -108,7 +116,7 @@ def speak(audio, request):
     from masis_dub.voices.qwen3 import Qwen3Model
 
     lang = request.get('language')
-    if request.get('consent') is not True or not Qwen3Model.supports(lang):
+    if request.get('consent') is not True or not isinstance(lang, str) or not Qwen3Model.supports(lang):
         fail('Choose a supported language and confirm permission for each speaker.')
     refs, takes = request.get('references'), request.get('lines')
     if not isinstance(refs, list) or not isinstance(takes, list) or not 1 <= len(refs) <= len(takes) <= 200:
@@ -116,17 +124,24 @@ def speak(audio, request):
     lines = []
     seen = set()
     for i, row in enumerate(refs + takes):
-        a, b, text = row['start'], row['end'], row['text']
-        if not (0 <= a < b <= len(audio) / RATE + .15 and isinstance(text, str) and 0 < len(text.strip()) <= 500):
+        if not isinstance(row, dict):
+            fail('Check the selected samples and lines, then try again.')
+        a, b, text = row.get('start'), row.get('end'), row.get('text')
+        if not (type(a) in (float, int) and type(b) in (float, int) and
+                0 <= a < b <= len(audio) / RATE + .15 and isinstance(text, str) and text.strip() and len(text) <= 500):
             fail('Check for missing text, lines longer than 500 characters or times outside the video.')
         line = {'id': i, 'a': a, 'b': min(b, len(audio) / RATE), 'text': text}
-        if a >= line['b']:
+        if int(a * RATE) >= int(line['b'] * RATE):
             fail('A cue begins after the audio ends. Check the cue times.')
         if i < len(refs):
-            if not MIN_REF <= line['b'] - a <= MAX_LINE or np.max(np.abs(audio[int(a * RATE):int(line['b'] * RATE)])) < .001:
+            if not MIN_REF - 1e-6 <= line['b'] - a <= MAX_LINE + 1e-6 or np.max(np.abs(audio[int(a * RATE):int(line['b'] * RATE)])) < .001:
                 fail('Choose a clear original voice sample between 1.2 and 12 seconds long.')
+            # The pinned Voice.prompt adds 50 ms before and 80 ms after a line.
+            # Keep that padding inside the excerpt the user actually selected.
+            line['a'] += .05
+            line['b'] -= .08
         else:
-            ref, index = row['reference'], row['index']
+            ref, index = row.get('reference'), row.get('index')
             if type(ref) is not int or not 0 <= ref < len(refs) or type(index) is not int or not 0 <= index < 200 or index in seen:
                 fail('Check the selected speaker for each cue.')
             seen.add(index)
@@ -142,7 +157,10 @@ def speak(audio, request):
             number = line['index'] + 1
             stage(f"Speaking line {n} of {len(takes)} · cue {number}")
             samples, _, speed = voice_line(voice, line, lines, audio, RATE, lang, OUT_RATE)
-            if speed > 2:
+            # Masis allows spill into a pause. The editor fits that remainder
+            # back into the cue, so enforce the speed limit across both steps.
+            fit = max(1., len(samples) / (OUT_RATE * (line['b'] - line['a'])))
+            if speed * fit > 2:
                 fail(f'Cue {number} needs more than double speed. Shorten the line or extend its time.')
             peak = np.max(np.abs(samples)) if samples.size else 0
             if not np.isfinite(peak) or peak < .0001:
