@@ -10,6 +10,7 @@ export function ImageRunnerConnection({ provider, runner }: { provider: Provider
   const app = useApp(); const id = provider.manifest.id; const saved = app.credentialsFor(id);
   const [token, setToken] = useState(saved.token ?? '');
   const [status, setStatus] = useState<ImageRunnerStatus>();
+  const [requested, setRequested] = useState('');
   const task = useTask();
   const local = !runner.keyVariable; const recommendation = status?.recommendation;
   const ready = app.isReady(provider);
@@ -23,14 +24,17 @@ export function ImageRunnerConnection({ provider, runner }: { provider: Provider
       const ctx = { credentials: { token,origin:saved.origin! }, signal };
       if (install && recommendation) {
         await runner.install(recommendation.id, accepted, ctx);
+        setRequested(recommendation.name);
       }
       const s = await runner.status(ctx);
       if (signal.aborted) return;
       setStatus(s);
       const suggested = installed(s);
       const current = saved.model && s.models.includes(saved.model) ? saved.model : '';
-      const downloaded = install || status?.installing;
-      activate(s, (downloaded && suggested) || current || suggested);
+      const target = install ? recommendation?.name : requested;
+      if (!s.installing) setRequested('');
+      const downloaded = target && !s.error && s.models.includes(target) ? target : '';
+      activate(s, downloaded || current || suggested);
     });
   }
 
@@ -44,7 +48,7 @@ export function ImageRunnerConnection({ provider, runner }: { provider: Provider
   }, [status, task.busy, task.error]);
 
   function forget() {
-    task.cancel(); setToken(''); setStatus(undefined); app.setCredentials(id, {}, false);
+    task.cancel(); setToken(''); setStatus(undefined); setRequested(''); app.setCredentials(id, {}, false);
   }
   return <div className="pg-stack pg-runner">
     <p className="small">{local ? <>Start ComfyUI. Set <code>COMFYUI_DIR</code> to its folder before downloading a model.</> :
