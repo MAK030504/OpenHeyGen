@@ -31,7 +31,14 @@ export function Terms() {
   const [openId, setOpenId] = useState<string | null>(null); const [adding, setAdding] = useState(false); const detail = useRef<HTMLElement>(null);
   useEffect(() => { document.title = `Brand Glossary terms - ${BRAND.name}`; scrollTo(0, 0); }, []);
   const shown = filterTerms(terms, { query, rule, language }); const groups = byLetter(shown); const open = shown.find((t) => t.id === openId) ?? groups[0]?.terms[0];
-  const change = (t: Term) => task.run(async () => termStore.set(termStore.get().map((x) => (x.id === t.id ? t : x))));
+  const change = (t: Term) => task.run(async () => {
+    const latest = termStore.get();
+    const current = latest.find(item => item.id === t.id);
+    if (!current || JSON.stringify(current) !== JSON.stringify(open))
+      throw Error('This term changed in another tab. Check its current rules before saving.');
+    termStore.set(latest.map(item => item.id === t.id ? t : item));
+    return true;
+  });
   const remove = (t: Term) => task.run(async () => { const before = termStore.get(); termStore.set(before.filter((x) => x.id !== t.id)); undo.offer({ label: `Deleted "${t.text}"`, key: t.id, undo: async () => termStore.set([...termStore.get().filter((x) => x.id !== t.id), t]) }); });
   // On a phone the open term is under the list, so it has to be brought into view.
   const show = (id: string) => { setOpenId(id); if (matchMedia('(max-width: 1099px)').matches) setTimeout(() => detail.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })); };
@@ -44,7 +51,7 @@ export function Terms() {
     {task.error ? <div className="gt-note"><Notice tone="danger">{task.error}</Notice></div> : null}
     {!open ? <div className="gt-note"><EmptyState icon={<BookA />} title={terms.length ? 'No terms match' : 'No terms yet'}>{terms.length ? 'Try a different word or filter.' : 'Add a name or a word that should always be said or translated the same way.'}</EmptyState></div>
       : <div className="gt-main"><div className="gt-list">{groups.map((g) => <section key={g.letter} aria-label={g.letter}><h2>{g.letter}</h2><ul>{g.terms.map((t) => <li key={t.id}><button type="button" data-key={t.id} aria-current={t === open ? 'true' : undefined} onClick={() => show(t.id)}><b>{t.text}</b><span>{summary(t)}</span></button></li>)}</ul></section>)}</div>
-        <Detail key={open.id} ref={detail} term={open} onChange={(t) => void change(t)} onDelete={() => void remove(open)} /></div>}
+        <Detail key={open.id} ref={detail} term={open} onChange={change} onDelete={() => void remove(open)} /></div>}
     <Modal title="New term" open={adding} onClose={() => setAdding(false)} width={440}><NewTerm onDone={(t) => { setAdding(false); setQuery(''); setRule(''); setLanguage(''); setOpenId(t.id); }} /></Modal>
     {undo.bar}
   </div>;
