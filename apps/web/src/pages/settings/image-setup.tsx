@@ -145,6 +145,7 @@ export function ImageSetup({first=false,advanced}:{first?:boolean; advanced:()=>
       {manual && <Button onClick={advanced}>More options and paid services</Button>}
     </>)}
     {manual && !device && <Button onClick={advanced}>More options and paid services</Button>}
+    {(!first || manual || showDetails) && !device?.installing && <a className="qs-next" href="#/creative/image?mode=pixel">Make pixel art in this browser · 36 MB<ArrowRight size={16}/></a>}
     {!first && source && !device?.installing && <a className="qs-next" href="#/creative/image">Create an image<ArrowRight size={16}/></a>}
   </section>;
 }
