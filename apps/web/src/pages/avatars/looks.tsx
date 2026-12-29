@@ -1,4 +1,4 @@
-import type { Avatar, Aspect } from '@openheygen/contracts';
+import type { Avatar, Aspect, VoiceChoice } from '@openheygen/contracts';
 import { checkPermission, hasConsent, permitted } from '@openheygen/studio-core';
 import { Button, Modal, Notice, Slider } from '@openheygen/ui-theme';
 import { useState, useRef, useEffect } from 'react';
@@ -25,11 +25,13 @@ export function VideoPortrait({ onFrame }: { onFrame: (b: Blob) => void }) {
     [url],
   );
   const capture = () =>
-    task.run(async () => {
+    task.run(async ({signal}) => {
       const el = video.current;
       if (!el || !el.videoWidth || el.seeking) throw Error('Wait for the video to finish seeking.');
       el.pause();
-      onFrame(await portraitFrame(el));
+      const frame = await portraitFrame(el);
+      signal.throwIfAborted();
+      onFrame(frame);
     });
   return (
     <>
@@ -40,6 +42,7 @@ export function VideoPortrait({ onFrame }: { onFrame: (b: Blob) => void }) {
           className="input"
           accept="video/*"
           onChange={(e) => {
+            task.cancel();
             const file = e.target.files?.[0];
             setReady(false);
             setUrl(file ? URL.createObjectURL(file) : '');
@@ -58,7 +61,7 @@ export function VideoPortrait({ onFrame }: { onFrame: (b: Blob) => void }) {
           controls
           playsInline
           onLoadedData={() => setReady(true)}
-          onError={() => task.fail('This clip cannot be decoded in your browser.')}
+          onError={() => { setReady(false); task.fail('This clip cannot be decoded in your browser. Try an MP4 clip.'); }}
         />
       )}
       <Button disabled={!ready || task.busy} variant="primary" onClick={capture}>
@@ -81,6 +84,7 @@ export function AvatarLook({
   const app = useApp();
   const source = app.bound('image');
   const task = useTask();
+  const saving = useTask();
   const [name, setName] = useState(avatar.name + ' · New look');
   const [prompt, setPrompt] = useState('');
   const [strength, setStrength] = useState(0.35);
@@ -91,7 +95,7 @@ export function AvatarLook({
   const [url, setUrl] = useState('');
   useEffect(() => {
     setApproved(false);
-    if (!photo) return;
+    if (!photo) { setUrl(''); return; }
     const src = URL.createObjectURL(photo);
     setUrl(src);
     return () => URL.revokeObjectURL(src);
@@ -103,6 +107,8 @@ export function AvatarLook({
       const asset = await app.store.assets.get(avatar.photoAssetId);
       if (!asset) throw Error('Missing original portrait.');
       await checkPermission(app.store, avatar, 'derive');
+      ctx.signal.throwIfAborted();
+      setPhoto(undefined);
       const { image } = await source.adapter.image.edit(
         {
           prompt: 'Portrait of the same subject, preserve facial features. ' + prompt,
@@ -112,11 +118,13 @@ export function AvatarLook({
         },
         { ...ctx, credentials: source.credentials },
       );
-      setPhoto(await cleanPicture(image, { minSide: 256 }));
+      const result = await cleanPicture(image, { minSide: 256 });
+      ctx.signal.throwIfAborted();
+      setPhoto(result);
     });
   const save = () =>
-    task.run(async () => {
-      if (!photo || !approved || !hasConsent(avatar) || !name.trim()) return;
+    saving.run(async () => {
+      if (!photo || !approved || !hasConsent(avatar) || !name.trim()) throw Error('Check the new photo, name and permission first.');
       const next = await saveLook(app.store, avatar, name, photo);
       onSaved?.(next);
       close();
@@ -127,7 +135,7 @@ export function AvatarLook({
       {!hasConsent(avatar) ? (
         <Notice tone="warn">Confirm permission in Avatars first.</Notice>
       ) : (
-        <div style={{ display: 'grid', gap: 14 }}>
+        <div style={{ display: 'grid', gap: 14 }} inert={saving.busy}>
           <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
             {original && (
               <img style={{ width: '44%', height: 166, objectFit: 'contain' }} src={original} alt="Original portrait" />
@@ -145,16 +153,21 @@ export function AvatarLook({
               }}
             />
           ) : (
-            <>
+            <div style={{ display: 'grid', gap: 14 }} inert={task.busy}>
               <label className="field">
                 Another photo of the same person
                 <input
                   className="input"
                   type="file"
+                  disabled={task.busy}
                   accept={PICTURE_TYPES.join(',')}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) void task.run(async () => setPhoto(await cleanPicture(file, { minSide: 256 })));
+                    e.target.value = '';
+                    if (file) {
+                      setPhoto(undefined);
+                      void task.run(() => cleanPicture(file, { minSide: 256 })).then(value => { if (value) setPhoto(value); });
+                    }
                   }}
                 />
               </label>
@@ -205,10 +218,11 @@ export function AvatarLook({
                   </Button>
                 </>
               )}
-            </>
+            </div>
           )}
           {task.busy && <Button onClick={task.cancel}>Cancel</Button>}
-          {task.error && <Notice tone="danger">{task.error}</Notice>}
+          {task.busy && task.progress?.note && <p role="status">{task.progress.note}</p>}
+          {(task.error || saving.error) && <Notice tone="danger">{task.error || saving.error}</Notice>}
         </div>
       )}
     </Modal>
@@ -219,11 +233,13 @@ export function MotionShot({
   avatar,
   aspect,
   script,
+  voice,
   close,
 }: {
   avatar: Avatar | null;
   aspect: Aspect;
   script: string;
+  voice: VoiceChoice | null;
   close: () => void;
 }) {
   const app = useApp();
@@ -257,7 +273,7 @@ export function MotionShot({
         aspect,
         title: avatar.name + ' · Motion shot',
         avatarId: avatar.id,
-        voice: script.trim() ? avatar.voice : null,
+        voice: script.trim() ? voice : null,
         scripts: [script],
       });
       const layer = await videoLayer(store, project, clip.name, clip.blob);

@@ -33,14 +33,21 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
   const [url, setUrl] = useState<string>();
   useEffect(() => { if (!photo) return setUrl(undefined); const u = URL.createObjectURL(photo); setUrl(u); return () => URL.revokeObjectURL(u); }, [photo]);
   const making = useTask(); const saving = useTask();
+  const [saved, setSaved] = useState<Avatar>();
   const image = app.bound('image'); const face = sourceState(app, 'talking-photo');
 
   // A new photo is a new person, so it needs a new confirmation.
   const accept = (b: Blob | undefined, generated: boolean) => { if (b) { setPhoto(b); setMade(generated); setConsent(NO_CONSENT); setStep('who'); } };
-  const upload = (picked: File | undefined) => { if (picked) void making.run(() => cleanPicture(picked, { minSide: MIN_SIDE })).then((b) => accept(b, false)); };
+  const upload = (picked: File | undefined) => {
+    if (!picked || saving.busy) return;
+    setConsent(NO_CONSENT);
+    void making.run(() => cleanPicture(picked, { minSide: MIN_SIDE })).then((b) => accept(b, false));
+  };
   const generate = () => making.run(async (ctx) => {
     const stage = image?.adapter.image;
     if (!image || !stage) throw new Error('Choose an image source in AI sources first.');
+    if (image.adapter.manifest.location === 'remote' &&
+        !confirm(`Send your description to ${image.adapter.manifest.name} to generate a portrait? Estimated cost ${money(stage.estimate())}`)) return;
     const result = await stage.create({ prompt: `Photo portrait of a fictional adult who does not exist. Head and shoulders, facing the camera, mouth closed, even light, plain background. ${prompt.trim()}`, aspect: '1:1' }, { credentials: image.credentials, ...ctx });
     return cleanPicture(result.image);
   }).then((b) => accept(b, true));
@@ -52,14 +59,27 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
     const avatar: Avatar = { id: crypto.randomUUID(), name: name.trim(), photoAssetId: asset.id, voice, consent: consentRecord, createdAt: Date.now() };
     try { await app.store.avatars.put(avatar); }
     catch (error) { await app.store.assets.remove(asset.id); throw error; }
-    await onSaved(avatar, { script: script.trim(), voice });
+    try { await onSaved(avatar, { script: script.trim(), voice }); }
+    catch (error) { setSaved(avatar); throw error; }
   });
   const missing = !photo ? 'Add a photo to continue.' : !name.trim() ? 'Give the avatar a name.' : !consent.basis ? 'Say who is in the photo.' : !consent.ticked ? 'Tick the box to confirm.' : null;
   const next = () => { if (photo) setStep('who'); else file.current?.click(); };
   const back = () => { making.cancel(); setStep('first'); };
   const trouble = <>{making.error ? <Notice tone="danger">{making.error}</Notice> : null}{making.warning ? <Notice tone="warn">{making.warning}</Notice> : null}</>;
 
-  return <div className="mk"><form className="mk-in" onSubmit={(e) => { e.preventDefault(); if (step === 'who' ? !missing : step === 'first') { if (step === 'who') void save(); else next(); } }}>
+  if (saved) return <div className="pg-stack">
+    <p>{saved.name} was saved. The next step could not open.</p>
+    {saving.error && <Notice tone="danger">{saving.error}</Notice>}
+    <Button disabled={saving.busy} onClick={() => void saving.run(async () => {
+      const current = await app.store.avatars.get(saved.id);
+      if (!current || current.consent.attestedAt !== saved.consent.attestedAt || current.photoAssetId !== saved.photoAssetId)
+        throw Error('The avatar changed. Open it in Avatars to review permission.');
+      await onSaved(current, { script: script.trim(), voice });
+    })}>Try again</Button>
+    <a href={'#/avatars/' + encodeURIComponent(saved.id)}>Open saved avatar</a>
+  </div>;
+
+  return <div className="mk"><form className="mk-in" inert={saving.busy} onSubmit={(e) => { e.preventDefault(); if (!making.busy && !saving.busy && (step === 'who' ? !missing : step === 'first')) { if (step === 'who') void save(); else next(); } }}>
     <label className={`mk-pic ${over ? 'mk-over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files[0]); }}>
       {url ? <img src={url} alt={made ? 'Generated person' : 'Your photo'} /> : <PhotoScene />}
       <span className="mk-hint"><b>{making.busy ? 'Preparing the photo...' : photo ? 'Choose a different photo' : 'Choose a photo, or drop one here'}</b>{url ? null : <small>JPEG, PNG or WebP, up to 20 MB. Location and camera details are removed.</small>}</span>
@@ -70,7 +90,6 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
       <div className={`mk-card mk-${step}`}>
         {step === 'first' ? <>{withScript ? <label className="mk-script"><span>Your script</span><textarea maxLength={MAX_SCRIPT} value={script} onChange={(e) => setScript(e.target.value)} placeholder="Write the first words of your video..." /></label>
           : <div className="mk-script"><span>Photos that work well</span><ul><li>One person, looking at the camera.</li><li>Head and shoulders in view, mouth closed.</li><li>Even light, with nothing over the mouth.</li><li>At least 512 pixels on each side.</li></ul></div>}
-          {trouble}
           {withScript ? <div className="mk-under"><button type="button" onClick={() => setScript(SAMPLE)}><PenLine size={14} aria-hidden="true" />Sample script</button><small aria-label={`${script.length} of ${MAX_SCRIPT} characters`}>{script.length}/{MAX_SCRIPT}</small></div> : null}
           <div className="mk-chips">
             {withScript ? <div><span>Voice</span><button type="button" className="mk-chip" aria-haspopup="dialog" aria-label={voice ? `Voice: ${voice.name}` : 'Choose a voice'} onClick={() => setChoosing(true)}><AudioLines size={14} aria-hidden="true" /><b>{voice?.name ?? 'Any voice'}</b></button></div> : null}
@@ -83,16 +102,17 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
         {step === 'camera' && <CameraPortrait onFrame={(blob)=>accept(blob,false)}/>}
         {step === 'frame' && <VideoPortrait onFrame={(blob)=>accept(blob,false)}/>}
         {step === 'generate' ? <><SetupNotice stage="image" purpose="Generating a person" />
-          {image ? <><Field label="Describe a made-up person" help="Do not name or describe a real person."><textarea className="input" rows={3} maxLength={1000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A friendly science teacher in her fifties, green cardigan" /></Field>
-            <p className="small muted" aria-live="polite">{making.busy ? progressText(making.progress, 'Working...') : `Cost: ${money(image.adapter.image?.estimate() ?? { usd: null, note: 'not known' })}`}</p><DataNote stage="image" /></> : null}{trouble}</> : null}
-        {step === 'who' ? <>{trouble}<Field label="Name"><input className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          {image ? <><Field label="Describe a made-up person" help="Do not name or describe a real person."><textarea className="input" rows={3} disabled={making.busy} maxLength={1000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A friendly science teacher in her fifties, green cardigan" /></Field>
+            <p className="small muted" aria-live="polite">{making.busy ? progressText(making.progress, 'Working...') : `Cost: ${money(image.adapter.image?.estimate() ?? { usd: null, note: 'not known' })}`}</p><DataNote stage="image" /></> : null}</> : null}
+        {step === 'who' ? <><Field label="Name"><input className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <ConsentFields key={String(made)} value={consent} onChange={setConsent} {...(made ? { only: 'synthetic' as const } : {})} />
           {face.kind !== 'none' ? <p className="small muted">Saving keeps the photo in this browser. What {face.provider.manifest.name} is sent when you create a video: {face.provider.manifest.dataSent}</p> : null}
           {made ? <button type="button" className="mk-back" onClick={() => setStep('generate')}><UserRound size={14} aria-hidden="true" />Generate another person</button> : null}</> : null}
       </div>
+      {trouble}
       {saving.error ? <Notice tone="danger">{saving.error}</Notice> : null}
-      {step === 'first' ? <button type="submit" className="mk-go" disabled={!photo && !script.trim()}>{photo ? 'Continue' : 'Create my avatar'}</button>
+      {step === 'first' ? <button type="submit" className="mk-go" disabled={making.busy}>{photo ? 'Continue' : 'Choose a photo'}</button>
         : step === 'frame' || step === 'camera' ? null : step === 'generate' ? making.busy ? <Button className="mk-go mk-plain" onClick={making.cancel}>Cancel</Button> : <button type="button" className="mk-go" disabled={!image || !prompt.trim()} onClick={() => void generate()}>Generate picture</button>
-          : <><button type="submit" className="mk-go" disabled={Boolean(missing) || saving.busy}>{startsVideo || script.trim() || voice ? 'Save and start a video' : 'Save avatar'}</button>{missing ? <p className="mk-missing">{missing}</p> : null}</>}</div>
+          : <><button type="submit" className="mk-go" disabled={Boolean(missing) || saving.busy || making.busy}>{startsVideo || script.trim() || voice ? 'Save and start a video' : 'Save avatar'}</button>{missing ? <p className="mk-missing">{missing}</p> : null}</>}</div>
   </form>{withScript ? <VoiceDialog open={choosing} value={voice} onClose={() => setChoosing(false)} onPick={(v) => { setVoice(v); setChoosing(false); }} /> : null}</div>;
 }

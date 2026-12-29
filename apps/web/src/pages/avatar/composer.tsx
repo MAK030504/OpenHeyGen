@@ -1,5 +1,5 @@
 import type { Aspect, AvatarLayout, VoiceChoice } from '@openheygen/contracts';
-import { hasConsent } from '@openheygen/studio-core';
+import { checkPermission, hasConsent } from '@openheygen/studio-core';
 import { Notice } from '@openheygen/ui-theme';
 import { ArrowUp, ChevronDown, Gem, Hourglass, KeyRound, PenLine, Smartphone, Sparkles, Zap } from 'lucide-react';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
@@ -40,7 +40,7 @@ export function Composer() {
   const [seconds, setSeconds] = useState(0); const [write, setWrite] = useState(false); const [open, setOpen] = useState<AvatarWindow | null>(null);
   const task = useTask();
   const narration=useNarration(task.busy);
-  const attachments = useAttachments(task.busy, () => setWrite(false));
+  const attachments = useAttachments(task.busy, () => { setAudio(false); setWrite(false); });
   const usable = avatars?.filter(hasConsent) ?? [];
   const avatar = (picked === undefined ? [...usable].sort((a, b) => b.createdAt - a.createdAt)[0] : usable.find((a) => a.id === picked)) ?? null;
   const illustrated=avatar?illustration(avatar):undefined;
@@ -57,6 +57,7 @@ export function Composer() {
         const current=await store.avatars.get(avatar.id);
         if (!current || !hasConsent(current) || current.photoAssetId!==avatar.photoAssetId ||
           current.consent.attestedAt!==avatar.consent.attestedAt) throw Error('The presenter or permission changed. Choose the presenter again.');
+        await checkPermission(store, current);
       }
       const recording=audio ? await narration.save(ctx.signal) : undefined;
       try {
@@ -87,7 +88,7 @@ export function Composer() {
     : drafting ? [Sparkles, `${state.provider.manifest.name} writes the draft`, 'Change'] : [PenLine, 'Your words are used as written', 'Sources'];
   return <>
     <form className="av-card" onSubmit={(e) => { e.preventDefault(); if (!empty && !attachments.busy && !task.busy) void start(); }}>
-      <div className="av-create">
+      <div className="av-create" inert={task.busy}>
         <div className="av-editor">
           <div className="av-modes" role="group" aria-label="Narration source">
             <button type="button" aria-pressed={!audio} disabled={task.busy} onClick={()=>setAudio(false)}>Script</button>
@@ -97,9 +98,9 @@ export function Composer() {
       <label className="av-label" htmlFor={id}>{audio?'Optional caption text':drafting ? 'Describe the video' : 'Write what to say'}</label>
       <textarea id={id} rows={1} maxLength={20_000} value={audio?captions:text} onChange={e=>patch(audio?{captions:e.target.value}:{text:e.target.value})} placeholder={audio?'Write the words in your recording for captions.':drafting ? 'e.g., A short and friendly welcome for new people, with one clear next step...' : 'e.g., Welcome to our new team! A blank line starts the next scene of your video...'}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-      {!audio && attachments.picker}
+      {attachments.picker}
       <div className="av-selection">
-        <AvatarTiles onMedia={()=>{setAudio(false);attachments.choose();}} chosen={avatar} onOpen={setOpen} onRemove={() => setPicked(null)} />
+        <AvatarTiles onMedia={attachments.choose} chosen={avatar} onOpen={setOpen} onRemove={() => setPicked(null)} />
         {!audio && <button type="button" disabled={task.busy} className="av-choice" onClick={()=>chooseVoice(true)}>
           Voice · {voice?.name??'Pick a voice'} <ChevronDown size={14}/></button>}
         {illustrated && <label>Voice animation <select className="input" aria-label="Voice animation" value={animation}
@@ -114,9 +115,9 @@ export function Composer() {
         <Starters chosen={illustrated} locked={task.busy} choose={setPicked} more={()=>setOpen('pick')}/>
       </div>
       {!audio && <p className="av-next">Generate an editable project, then review the scenes and create your takes in Studio.</p>}
-      <div className="av-bar"><div className="av-options">
+      <div className="av-bar"><div className="av-options" inert={task.busy}>
         <Pick label={`Video shape: ${shape.name}`} className="av-choice" width={128} place="above" trigger={<Trigger icon={<shape.icon size={18} aria-hidden="true" />} />}>{(close) => SHAPES.map(({ value, name, icon: Icon }) => <Row key={value} icon={<Icon size={16} aria-hidden="true" />} title={name} on={value === aspect} onClick={() => { patch({aspect:value}); close(); }} />)}</Pick>
-        <Pick label={`Animation resolution: ${settings.resolution}`} className="av-choice av-res" width={128} place="above" trigger={<Trigger text={settings.resolution} />}>{(close) => RESOLUTIONS.map((r) => <Row key={r} title={r} on={r === settings.resolution} hint={still ? 'Only for faces that move' : undefined} disabled={face?.talkingPhoto?.resolutions.includes(r) === false} onClick={() => { app.updateSettings({ resolution: r }); close(); }} />)}</Pick>
+        {!still && face?.talkingPhoto && <Pick label={`Animation resolution: ${settings.resolution}`} className="av-choice av-res" width={128} place="above" trigger={<Trigger text={settings.resolution} />}>{(close) => RESOLUTIONS.map((r) => <Row key={r} title={r} on={r === settings.resolution} disabled={!face.talkingPhoto?.resolutions.includes(r)} onClick={() => { app.updateSettings({ resolution: r }); close(); }} />)}</Pick>}
         {!audio && <Pick label="Kind of shot: fast" className="av-choice av-fast" width={272} place="above" trigger={<Trigger icon={<Zap size={16} aria-hidden="true" />} text="Fast" />}>{(close) => <>
           <Row icon={<Zap size={16} aria-hidden="true" />} title="Fast" text="Prepare an editable scene in Studio" on onClick={close} /><Row icon={<Gem size={16} aria-hidden="true" />} title="Motion shot" text={avatar ? 'Animate a portrait with a paid fal account' : 'Choose a portrait first · paid fal account'} onClick={() => { close(); if (avatar) setShot(true); else setOpen('pick'); }} /></>}</Pick>}
         {!audio && <Pick label={`Length: ${drafting && seconds ? inWords(seconds) : 'auto'}`} className="av-choice av-long" width={242} place="over" look="av-length" trigger={<Trigger icon={<Hourglass size={16} aria-hidden="true" />} text={drafting && seconds ? inWords(seconds) : 'Auto'} />}>{() => <Length value={drafting ? seconds : 0} locked={!drafting} onChange={setSeconds} />}</Pick>}
@@ -127,10 +128,11 @@ export function Composer() {
         <span data-tip={empty ? audio?'Choose and confirm a recording first':'Add some words or a file first' : undefined}><button type="submit" className="av-go" disabled={empty || attachments.busy || task.busy}><b>{audio?'Open in Studio':drafting?'Write scenes':'Generate'}</b><ArrowUp size={16} aria-hidden="true" /></button></span></div></div>
     </form>
     {choosing && <VoiceDialog open value={voice} onClose={()=>chooseVoice(false)} onPick={v=>{selectSpeaker(v);chooseVoice(false);}}/>}
-    {shot&&<MotionShot key={avatar?.photoAssetId} avatar={avatar} aspect={aspect} script={text} close={()=>setShot(false)}/>}
+    {shot&&<MotionShot key={avatar?.photoAssetId} avatar={avatar} aspect={aspect} script={text} voice={voice} close={()=>setShot(false)}/>}
     <AvatarWindows avatars={avatars} chosen={avatar} open={open} onOpen={setOpen} onPick={setPicked} />
     <p className="av-help"><span>Need pictures or clips?</span><a href="#/creative">Go to Creative Studio</a></p>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
+    {task.warning && <Notice tone="warn">{task.warning}</Notice>}
     {drafting ? <DataNote stage="script" /> : null}
   </>;
 }

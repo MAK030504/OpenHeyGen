@@ -13,7 +13,7 @@ type Subject = Avatar | Asset;
 export function ReviewSharing({ avatar }: { avatar: Avatar }) {
   const [open, show] = useState(false);
   return <div>
-    <p>Uploading this portrait requires permission to share it.</p>
+    <p>Review permission before sharing this portrait.</p>
     <Button onClick={() => show(true)}>Review permission for {avatar.name}</Button>
     {open && <Modal open title="Portrait permission" onClose={() => show(false)}>
       <Review item={avatar} back={() => show(false)} />
