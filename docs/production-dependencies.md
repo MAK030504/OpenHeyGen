@@ -6,6 +6,8 @@ The writing and transcription workers import the pinned [Transformers.js](https:
 
 The browser still ships Transformers code, so the [attribution list](../apps/web/public/third-party-notices.txt) includes its Apache-2.0 terms and the ONNX Runtime MIT notice. [DiceBear](https://github.com/dicebear/dicebear) marks Avataaars as having separate terms for code and artwork. Its packaged licence identifies MIT for code and permits personal and commercial use of Pablo Stanley’s artwork. Both notices are retained.
 
+The credits include both locked ONNX Runtime Common versions. The [Microsoft consolidated notices](https://github.com/microsoft/onnxruntime/blob/8d85527a010e294a26b274749f74294b2a32cec5/ThirdPartyNotices.txt) also describe libraries available in optional builds. Their inclusion in the notice does not imply that every listed component ships in the website. The build compares the [original notice](../scripts/licenses/onnxruntime-third-party.txt) with its SHA-256 digest and checks the exact text and source URL in the shipped credits. Review this file again whenever the ONNX Runtime Web revision changes.
+
 ## Repeat the checks
 
 1. In a clean checkout run `npm ci` followed by `npm run build`. The build runs `node scripts/check-distribution.mjs`. It checks the production lock entries, rejects native Node files and Sharp imports in the site, and looks for the writing and transcription workers and their notices.

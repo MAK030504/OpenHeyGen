@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -26,6 +27,17 @@ assert(notices.includes(transformers + ' ' + version + ' (Apache-2.0)'), 'Missin
 assert(notices.includes('Free for personal and commercial use (https://avataaars.com/)'), 'Missing Avataaars design terms.');
 assert(notices.includes('Florian Körner') && /# Code[\s\S]{0,120}MIT License/.test(notices), 'Missing DiceBear source licence.');
 assert(notices.includes('Microsoft Corporation') && notices.includes('onnxruntime-web'), 'Missing ONNX Runtime notice.');
+
+for (const [name, entry] of Object.entries(lock)) {
+  if (!name.endsWith('/onnxruntime-common')) continue;
+  assert(entry.license === 'MIT' && notices.includes('onnxruntime-common ' + entry.version + ' (MIT)'), 'Missing ONNX Runtime Common notice.');
+}
+const revision = '8d85527a010e294a26b274749f74294b2a32cec5';
+const upstream = 'https://github.com/microsoft/onnxruntime/blob/' + revision + '/ThirdPartyNotices.txt';
+const expected = '143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3';
+const original = readFileSync('scripts/licenses/onnxruntime-third-party.txt');
+assert.equal(createHash('sha256').update(original).digest('hex'), expected, 'Unexpected ONNX Runtime consolidated notice.');
+assert(notices.includes(upstream + '\n\n' + original.toString('utf8')), 'Missing ONNX Runtime consolidated notice.');
 
 let speech = false;
 let writing = false;

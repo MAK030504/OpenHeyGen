@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, copyFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -28,6 +28,12 @@ test('the scan rejects native files, Node imports, missing workers and lost noti
     writeFileSync(join(dir, 'asset.js'), 'import "' + specifier + '";');
     assert.throws(() => check(dir), /Unexpected Node-only import/);
   }
+  const notices = join(dir, 'third-party-notices.txt');
+  const original = readFileSync(notices, 'utf8');
+  writeFileSync(notices, original.replaceAll('onnxruntime-common ', ''));
+  assert.throws(() => check(dir), /Missing ONNX Runtime Common notice/);
+  writeFileSync(notices, original.replace('THIRD PARTY SOFTWARE NOTICES AND INFORMATION', ''));
+  assert.throws(() => check(dir), /Missing ONNX Runtime consolidated notice/);
   writeFileSync(join(dir, 'third-party-notices.txt'), '');
   assert.throws(() => check(dir), /Missing browser Transformers notice/);
 });
