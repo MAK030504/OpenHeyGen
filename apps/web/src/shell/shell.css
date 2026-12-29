@@ -117,3 +117,16 @@
 @media (prefers-reduced-motion: reduce) {
   .sh-panel, .sh-panel *, .sh-unfold, .sh-unfold * { transition: none !important; }
 }
+
+.sh-language { justify-content:space-between; }
+.sh-language select { max-width:145px; }
+:lang(es) .sh-tile { text-align:center; overflow-wrap:anywhere; }
+:lang(es) .sh-source kbd { display:none; }
+:lang(es) .sh-tile[data-section='home'][aria-current] { color:var(--ink); }
+.sh-rail .sh-tile { text-align:center; }
+.sh-menu .sh-language { min-height:44px; }
+@media (max-width:799px) {
+  .sh-drawer .sh-source { min-height:44px; }
+  .sh-drawer .sh-menu { left:8px; bottom:8px; max-height:calc(100dvh - 16px); }
+  .sh-top .icon-btn, .sh-rail .sh-me { min-width:44px; min-height:44px; }
+}

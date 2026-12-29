@@ -1,4 +1,4 @@
-import { BRAND } from '@openheygen/ui-theme';
+import { useT } from '../../shell/language.ts';
 import { ArrowRight } from 'lucide-react';
 import { Art, inkOf, type ArtKind } from './art.tsx';
 import { RecentCreations } from './recent.tsx';
@@ -17,10 +17,11 @@ const CARDS: Array<{ title: [string, string]; link: string; href: string; art: A
 ];
 /** Home for people who have made something: write first, then ideas. */
 export function StartHome() {
+  const t = useT();
   return <div className="hm-start">
-    <h1>Start with your words</h1><p className="hm-line">{BRAND.name} turns a script into a video with your avatar.</p>
+    <h1>{t('Start with your words')}</h1><p className="hm-line">{t('Create and edit narrated videos from your script, slides or photos.')}</p>
     <Composer />
-    <ul className="hm-grid">{CARDS.map(({ title, link, href, art }) => <li key={href}><a className="hm-art" data-ink={inkOf(art)} href={href}><Art kind={art} /><b>{title[0]}<br />{title[1]}</b><span>{link}<ArrowRight size={16} aria-hidden="true" /></span></a></li>)}</ul>
+    <ul className="hm-grid">{CARDS.map(({ title, link, href, art }) => <li key={href}><a className="hm-art" data-ink={inkOf(art)} href={href}><Art kind={art} /><b>{t(title[0])}<br />{t(title[1])}</b><span>{t(link)}<ArrowRight size={16} aria-hidden="true" /></span></a></li>)}</ul>
     <RecentCreations />
   </div>;
 }

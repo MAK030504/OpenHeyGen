@@ -1,3 +1,4 @@
+import { useT } from '../shell/language.ts';
 import { BRAND, Notice } from '@openheygen/ui-theme';
 import { Languages, LayoutGrid, ScrollText, WandSparkles } from 'lucide-react';
 import { useEffect } from 'react';
@@ -29,15 +30,17 @@ export default function Home() {
 }
 /** Until there is an avatar, a voice and a video. */
 function FirstHome() {
+  const t = useT();
   const { store } = useApp(); const task = useTask();
   return <div className="hm hm-dashboard">
-    <h1>What should happen in the first scene?</h1>
+    <h1>{t('What should happen in the first scene?')}</h1>
+    <p>{t('Create and edit narrated videos from your script, slides or photos.')}</p>
     <Composer initialMode="agent" />
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <RecentCreations />
     <Steps busy={task.busy} onCreate={() => void task.run(() => openNew(store, draftProject({})))} />
-    <section><header className="hm-plain"><h2><LayoutGrid size={18} aria-hidden="true" />Apps</h2></header>
-      <ul className="hm-apps">{APPS.map(({ label, text, href, Icon }) => <li key={label}><a href={href}><i><Icon size={24} aria-hidden="true" /></i><span><b>{label}</b><small><span>{text}</span></small></span></a></li>)}</ul>
-      <a className="hm-all" href="#/apps">See all apps</a></section>
+    <section><header className="hm-plain"><h2><LayoutGrid size={18} aria-hidden="true" />{t('Apps')}</h2></header>
+      <ul className="hm-apps">{APPS.map(({ label, text, href, Icon }) => <li key={label}><a href={href}><i><Icon size={24} aria-hidden="true" /></i><span><b>{t(label)}</b><small><span>{t(text)}</span></small></span></a></li>)}</ul>
+      <a className="hm-all" href="#/apps">{t('See all apps')}</a></section>
   </div>;
 }

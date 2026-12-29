@@ -1,9 +1,11 @@
+import { useT } from '../../shell/language.ts';
 import { ArrowRight, AudioLines, Check, CircleUserRound, LockKeyhole, Video, type LucideIcon } from 'lucide-react';
 import { useProgress } from './progress.ts';
 
 interface Step { title: string; short: string; hint: string; icon: LucideIcon; done: boolean; /** Where it is done. Without one it starts a video. */ href?: string; /** Where the result is, once done. */ result: { label: string; href: string }; /** Why it cannot be done yet. */ locked?: string | false }
 /** The way to a first video. The next step to do is the wide card. */
 export function Steps({ busy, onCreate }: { busy: boolean; onCreate: () => void }) {
+  const t = useT();
   const progress = useProgress();
   if (!progress) return <div className="hm-steps hm-wait" aria-hidden="true" />;
   const steps: Step[] = [
@@ -12,15 +14,15 @@ export function Steps({ busy, onCreate }: { busy: boolean; onCreate: () => void 
     { title: 'Open your first scene', short: 'New video', hint: 'Starts from a script', icon: Video, done: progress.video, result: { label: 'Projects', href: '#/projects' }, locked: !progress.avatar && 'Add an avatar first, then make a video' },
   ];
   const next = steps.findIndex((s) => !s.done);
-  return <ol className="hm-steps" aria-label="Steps to your first video" data-next={next + 1}>{steps.map((s, i) => i === next ? <li key={s.title} className="hm-wide" aria-current="step">
+  return <ol className="hm-steps" aria-label={t('Steps to your first video')} data-next={next + 1}>{steps.map((s, i) => i === next ? <li key={s.title} className="hm-wide" aria-current="step">
     <Petals /><span className="hm-emblem" aria-hidden="true"><s.icon size={96} strokeWidth={1.7} /><s.icon size={96} strokeWidth={1.1} /></span>
-    <div><p>Step {i + 1}</p><h2>{s.title}</h2><span className="hm-hint">{s.hint}</span></div>
-    {s.href ? <a className="hm-glass" href={s.href}>Continue</a> : <button type="button" className="hm-glass" disabled={busy} onClick={onCreate}>Continue</button>}
-  </li> : <li key={s.title} className="hm-step">{i === 1 ? <Listen /> : <s.icon className="hm-ghost" size={80} aria-hidden="true" />}<p>Step {i + 1}{s.done ? <span className="sr-only"> (done)</span> : null}</p>
-    {s.done ? <a className="hm-do" href={s.result.href}>{s.result.label}<Check size={14} aria-hidden="true" /></a>
-      : s.locked ? <span className="hm-do hm-locked" data-tip={s.locked}>{s.short}<LockKeyhole size={14} aria-hidden="true" /><span className="sr-only">. {s.locked}</span></span>
-        : s.href ? <a className="hm-do" href={s.href}>{s.short}<ArrowRight size={14} aria-hidden="true" /></a>
-          : <button type="button" className="hm-do" disabled={busy} onClick={onCreate}>{s.short}<ArrowRight size={14} aria-hidden="true" /></button>}
+    <div><p>{t('Step')} {i + 1}</p><h2>{t(s.title)}</h2><span className="hm-hint">{t(s.hint)}</span></div>
+    {s.href ? <a className="hm-glass" href={s.href}>{t('Continue')}</a> : <button type="button" className="hm-glass" disabled={busy} onClick={onCreate}>{t('Continue')}</button>}
+  </li> : <li key={s.title} className="hm-step">{i === 1 ? <Listen /> : <s.icon className="hm-ghost" size={80} aria-hidden="true" />}<p>{t('Step')} {i + 1}{s.done ? <span className="sr-only"> ({t('done')})</span> : null}</p>
+    {s.done ? <a className="hm-do" href={s.result.href}>{t(s.result.label)}<Check size={14} aria-hidden="true" /></a>
+      : s.locked ? <span className="hm-do hm-locked" data-tip={t(s.locked)}>{t(s.short)}<LockKeyhole size={14} aria-hidden="true" /><span className="sr-only">. {t(s.locked)}</span></span>
+        : s.href ? <a className="hm-do" href={s.href}>{t(s.short)}<ArrowRight size={14} aria-hidden="true" /></a>
+          : <button type="button" className="hm-do" disabled={busy} onClick={onCreate}>{t(s.short)}<ArrowRight size={14} aria-hidden="true" /></button>}
   </li>)}</ol>;
 }
 /** Five blades around a middle, like a lens closing, thick enough to have a lit edge. They turn, tilt and drift behind the button, each at its own pace. */

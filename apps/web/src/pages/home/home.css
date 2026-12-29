@@ -105,7 +105,7 @@
 @media (max-width: 1179px) { .hm-recent .hm-cards { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .hm-phone .hm-recent { padding: 12px; margin: 22px 0; }
 .hm-phone .hm-recent header { height: auto; margin: 0 0 12px; gap: 8px; }
-.hm-phone .hm-recent label { display: none; }
+.hm-phone .hm-recent label { display:flex; max-width:100%; }
 .hm-phone .hm-recent header h2 { width: 100%; }
 .hm-phone .hm-recent .hm-card { min-height: 115px; }
 .hm-phone .hm-new span { font-size: 11px; }
@@ -117,3 +117,8 @@
 .hm-phone-compose .hm-tools { gap:8px; }
 .hm-phone-compose textarea { font-size:16px; }
 .hm-phone-compose .hm-pills { list-style:none; padding:0; gap:6px; }
+
+.hm-phone-intro { margin:0 0 16px; max-width:44ch; font-size:16px; line-height:1.45; }
+.hm-phone .hm-two :is(a,button) { height:auto; min-height:102px; overflow-wrap:anywhere; }
+.hm-phone .hm-recent header { flex-wrap:wrap; }
+.hm-phone .hm-recent header input { min-width:0; }
