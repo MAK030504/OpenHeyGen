@@ -48,6 +48,7 @@ function Translator({
     original: '',
     revision: 0,
     includeLayers: false,
+    excluded: [] as string[],
     results: [] as Result[],
     transcript: '',
     music: true,
@@ -58,6 +59,7 @@ function Translator({
     'translate.' + projectId,
     initial,
     (d) =>
+      d.excluded.every(id=>typeof id==='string') &&
       d.languages.every((l) => typeof l === 'string' && l.trim()) &&
       d.results.every(
         (r) =>
@@ -97,7 +99,7 @@ function Translator({
         scenes: project.scenes.map((s, i) => ({ ...s, script: paragraphs[i] ?? s.script })),
       }
     : undefined;
-  const lines = copy ? translationLines(copy, includeLayers) : [];
+  const lines = copy ? translationLines(copy, includeLayers, draft.excluded) : [];
   const count = new Set(lines.map((l) => l.scene)).size;
   const hasLayers = project?.scenes.some((s) => s.elements.some((el) => el.type === 'text' && el.text.trim()));
   const selected = results.filter((r) => languages.includes(r.language));
@@ -260,6 +262,16 @@ function Translator({
                 Include on-screen text
               </label>
             ) : null}
+            {hasLayers && includeLayers && <fieldset className="tr-layer-choices" disabled={task.busy||!!results.length}>
+              <legend>Choose text to translate</legend>
+              {project.scenes.flatMap((scene,i)=>scene.elements.map(el=>el.type==='text' && el.text.trim() ?
+                <label className="pg-check" key={el.id}>
+                  <input type="checkbox" checked={!draft.excluded?.includes(el.id)} onChange={e=>patch({
+                    excluded:e.target.checked ? draft.excluded.filter(id=>id!==el.id) : [...draft.excluded,el.id]
+                  })}/>
+                  <span>Scene {i+1} · {el.name||'Text'} · {el.text}</span>
+                </label> : null))}
+            </fieldset>}
             <div className="tr-end">
               <button type="button" disabled={task.busy} onClick={() => showAdvanced(true)} className="btn btn-quiet">
                 <SlidersHorizontal size={16} aria-hidden="true" />
@@ -332,7 +344,7 @@ function Translator({
               <Button onClick={() => setChoosing(true)}>Select an existing project</Button>
             </div>
           </section>
-          <div className="pg-row"><Button disabled={video.busy} onClick={()=>void video.example()}>Try a seaside video</Button>
+          <div className="pg-row" inert={video.busy}>{video.example}
             <small className="muted">Example · English to Spanish · 5 seconds</small></div>
           <div className="tr-or">OR</div>
           <button type="button" onClick={video.link} className="tr-field tr-link">
