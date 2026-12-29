@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
 import type { useToolDraft } from '../../pages/common/tool-draft.ts';
 import { useTask } from '../../pages/common/use-task.ts';
-import { useFile, type Media } from './files.tsx';
+import { useFile, videos, type Media } from './files.tsx';
 
 export type MediaDraft<T> = ReturnType<typeof useToolDraft<T>>;
 
@@ -49,8 +49,8 @@ export function DraftBar<T>({ draft, locked, snapshot, embedded }: {
 }
 
 /** Only a verified selection enters the document. Undo and reload can restore a different Blob. */
-export function useVideoInput(onSelect: (media: Media) => void) {
-  const picker = useFile();
+export function useVideoInput(onSelect: (media: Media) => void, accept = videos) {
+  const picker = useFile(accept);
   const select = useEffectEvent((media: Media) => {
     onSelect(media);
     picker.reset();
