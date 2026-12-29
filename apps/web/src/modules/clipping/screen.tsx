@@ -6,6 +6,7 @@ import { inspect, useUrl, type Media } from '../common/files.tsx';
 import { Example, useVideoInput } from '../common/media-draft.tsx';
 import { OpenEdit, useEdits } from '../common/edits.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
+import { publicFile } from '../../pages/common/public-file.ts';
 import { RATE } from '../../pages/cleanup/speech.ts';
 import { captionColors, paintCaptions } from './segments.ts';
 import { frame, lengths, limit, minimum, shapes, styles } from './clip.ts';
@@ -144,13 +145,9 @@ export default function ClippingScreen() {
   });
   const fetchClip = () => reader.run(async({signal})=>{
     if (!URL.canParse(link) || !/^https:\/\//i.test(link.trim())) throw Error('Use a direct HTTPS link to a video file.');
-    const address = new URL(link);
-    if (address.username || address.password) throw Error('Use a video link without account information.');
-    const response = await fetch(address,{signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'})
-      .catch(()=>{throw Error('This link cannot be read here. Download the video and choose the file instead.');});
-    if (!response.ok || Number(response.headers.get('content-length'))>512*1024**2)
-      throw Error('No readable video under 512 MB at this address.');
-    const media = await inspect(await response.blob(),address.hostname);
+    const blob = await publicFile(link,512,signal);
+    signal.throwIfAborted();
+    const media = await inspect(blob,new URL(link).hostname);
     signal.throwIfAborted();
     open(media);
   });
