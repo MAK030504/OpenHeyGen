@@ -1,4 +1,5 @@
 import Papa from 'papaparse';
+import type { SheetData } from 'read-excel-file/browser';
 import { paragraphs, titleFrom } from '../../pages/common/script-text.ts';
 
 export const starterCSV = Papa.unparse([
@@ -26,9 +27,40 @@ export function readSheet(text: string) {
       rows.push(row);
     },
   });
+  return columns(rows);
+}
+
+export async function importSpreadsheet(file: File, signal: AbortSignal) {
+  if (/\.csv$/i.test(file.name)) return readSheet(await file.text());
+  if (!/\.xlsx$/i.test(file.name)) throw Error('Choose a CSV or Excel (.xlsx) spreadsheet.');
+  const [{ readSheet: firstSheet }, { unzipSync }] = await Promise.all([
+    import('read-excel-file/browser'), import('fflate'),
+  ]);
+  signal.throwIfAborted();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let expanded = 0;
+  let rows: SheetData;
+  // Check the archive directory without inflating the workbook twice.
+  try {
+    unzipSync(bytes, { filter(entry) {
+      expanded += entry.originalSize;
+      if (expanded > 16 * 1024 ** 2) throw Error();
+      return false;
+    } });
+    rows = await firstSheet(bytes, 1);
+  } catch {
+    throw Error('Could not read this workbook. Save the script sheet as CSV and import it again.');
+  }
+  signal.throwIfAborted();
+  return columns(rows.map(row => row.map(cell =>
+    cell instanceof Date ? cell.toISOString().slice(0, 10) : String(cell ?? ''),
+  )).filter(row => row.some(cell => cell.trim())));
+}
+
+function columns(rows: string[][]) {
   const [head = [], ...data] = rows;
   const headers = head.map(name => name.trim());
-  if (!data.length) throw Error('Use a header row followed by 1 to 100 entries.');
+  if (!data.length || data.length > 100) throw Error('Use a header row followed by 1 to 100 entries.');
   if (headers.some(name => !name) || new Set(headers.map(name => name.toLowerCase())).size !== headers.length)
     throw Error('Give every column a different name in the first row.');
   const mismatch = data.findIndex(row => row.length !== headers.length);
