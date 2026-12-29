@@ -38,7 +38,7 @@
 
 **In the browser** — Open [Talking Avatar](https://imagine-art.github.io/OpenHeyGen/#/tool/talking-avatar), pick an illustrated presenter and record a voiceover. Confirm permission to use the voice, preview the clip and export it. [Follow the first video guide](docs/getting-started.md).
 
-**On your computer** — [Download the ZIP](https://github.com/imagine-art/OpenHeyGen/releases/latest) for your system, extract it and open **Start OpenHeyGen**. Choose **Continue without a model** to edit immediately.
+**On your computer** — [Download the ZIP](https://github.com/imagine-art/OpenHeyGen/releases/latest) for your system, extract it and open **Start OpenHeyGen**. Keep the launcher window open while you edit.
 
 **From source** — Use Node.js 22.24 and npm. Open the local URL printed by Vite.
 
@@ -60,7 +60,7 @@ npm run dev
 
 ### Use your own provider account
 
-For images, open **Start with provider** in the desktop package, choose a service and enter your key at the masked prompt. Keep the launcher open while you work. [Provider setup guide](docs/provider-keys.md#use-your-own-provider-account)
+For images, [set up the launcher from source](docs/local-models.md#run-the-latest-launcher-from-source) and start it with `node runtime/launch.mjs --with-provider`. Choose a service and enter your key at the masked prompt. See the [provider setup guide](docs/provider-keys.md#use-your-own-provider-account) for details.
 
 Local generation uses your hardware. Paid services receive the inputs for their step and may charge your account. Check [ImagineArt rates](https://platform.imagine.art/pricing) or your provider's current prices. For talking photos, use the [animation cost estimator](docs/tools/cost-estimator.md) to compare clip lengths and resolutions.
 
