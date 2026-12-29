@@ -97,9 +97,10 @@ test('sample images use the recorded model and bundled narration and video match
     assert(image.model && image.prompt, image.path);
     assert.equal(digest(image.path), image.sha256, image.path);
   }
-  for (const name of ['speech.wav', 'postcard.mp4']) {
-    assert.equal(digest('apps/web/public/showcase/' + name), digest('docs/local-runs/' + name));
-  }
+  assert.equal(digest('apps/web/public/showcase/speech.wav'), digest('docs/local-runs/speech.wav'));
+  const clip = json('docs/showcase-video.json');
+  assert(clip.model && clip.prompt && clip.picture.prompt && clip.voice.text, clip.path);
+  assert.equal(digest(clip.path), clip.sha256, clip.path);
 });
 
 test('the optional notebook identifies restricted choices separately from the default and retains workflow terms', () => {

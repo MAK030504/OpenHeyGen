@@ -76,11 +76,11 @@ export function Example({ audio = false, load }: {
   const task = useTask();
   return <>
     <Button disabled={task.busy} onClick={() => void task.run(async ({signal}) => {
-      const res = await fetch(audio ? './showcase/speech.wav' : './showcase/postcard.mp4', {signal});
+      const res = await fetch(audio ? './showcase/speech.wav' : './showcase/seaside.mp4', {signal});
       if (!res.ok) throw Error('The example could not load. Try again or choose your own file.');
       const blob = await res.blob();
       signal.throwIfAborted();
-      await load(blob, audio ? 'Example narration.wav' : 'Example postcard.mp4');
+      await load(blob, audio ? 'Example narration.wav' : 'Example presenter.mp4');
     })}>{task.busy ? 'Opening…' : audio ? 'Try an example recording' : 'Try an example video'}</Button>
     {task.error && <Notice tone="danger">{task.error}</Notice>}
   </>;

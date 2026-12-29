@@ -10,11 +10,14 @@ const mediaIn = (folder: string) => readdirSync(folder, { recursive: true, encod
 const assets = mediaIn('apps/web/public');
 const runs = mediaIn('docs/local-runs');
 
-test('the video and recording offered by the tools match the local generation records', () => {
-  for (const file of ['postcard.mp4', 'speech.wav']) {
-    const record = JSON.parse(readFileSync('docs/local-runs/' + file.split('.')[0] + '.json', 'utf8'));
-    const sample = readFileSync('apps/web/public/showcase/' + file);
-    expect(createHash('sha256').update(sample).digest('hex')).toBe(record.sha256);
+test('the video and recording offered by the tools match their generation records', () => {
+  for (const [file, source] of [
+    ['apps/web/public/showcase/seaside.mp4', 'docs/showcase-video.json'],
+    ['apps/web/public/showcase/speech.wav', 'docs/local-runs/speech.json'],
+    ['docs/local-runs/postcard.mp4', 'docs/local-runs/postcard.json'],
+  ] as const) {
+    const record = JSON.parse(readFileSync(source, 'utf8'));
+    expect(createHash('sha256').update(readFileSync(file)).digest('hex'), file).toBe(record.sha256);
   }
 });
 

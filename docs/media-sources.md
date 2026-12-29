@@ -55,7 +55,7 @@ Some captures of single tools can still show the earlier sample pictures, which 
 
 ## Local demonstration files
 
-The tools include exact copies of the [short narration](../apps/web/public/showcase/speech.wav) and [illustrated postcard](../apps/web/public/showcase/postcard.mp4) shown below. Both are example inputs. They do not depict a customer's work. The postcard uses the same DiceBear and Avataaars credits as the presenter gallery.
+The tools offer two example inputs: an exact copy of the [short narration](../apps/web/public/showcase/speech.wav) shown below and a [presenter video](../apps/web/public/showcase/seaside.mp4). We made the picture with ImagineArt 2.0 from our own prompt, then ImagineArt Frame 1.0 animated it to the narration of the postcard below. The presenter does not exist and the clip is not a customer's work. [The record](showcase-video.json) keeps the prompts and checksum.
 
 The [sound effects library](../apps/web/src/editor/sfx/library.ts) synthesizes five effects from original settings under Apache-2.0. It uses Frank Force's [ZzFX sample generator](https://github.com/KilledByAPixel/ZzFX/blob/7e0cd48da2c1cb6b16b4a7ad7e87bf3f0cf321b8/ZzFX.js) under MIT. The [adapted module](../apps/web/src/editor/sfx/zzfx.js) and the [browser credits](../apps/web/public/third-party-notices.txt) retain the notice. Users supply the rights information for their own uploaded tracks.
 

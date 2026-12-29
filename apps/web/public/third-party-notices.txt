@@ -3,11 +3,11 @@ For the FreeCut editor and Mediabunny sources, see timeline/notices.txt in the s
 
 Example images, speech and video
 
-The showcase images and presenter portraits were made by the project with
-ImagineArt from its own prompts. Mina reuses the office presenter. The people are
-fictional. Kokoro-82M supplied the sample narration and postcard voice. The
-postcard uses the DiceBear and Avataaars illustration credits below. The project
-supplies the scripts, compositions and artwork under Apache-2.0. Component terms
+The showcase images, presenter portraits and presenter video were made by the
+project with ImagineArt from its own prompts. Mina reuses the office presenter.
+The people are fictional. Kokoro-82M supplied the sample narration, also heard in
+the presenter video. The project supplies the scripts, compositions and artwork
+under Apache-2.0. Component terms
 and notices remain with their respective authors.
 
 Optional model downloads

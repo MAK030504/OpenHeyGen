@@ -1,7 +1,7 @@
 import { importCaptions } from '../platform/caption-track.ts';
 import type { DubCue } from './dubbing.ts';
 
-/** Our narrated example uses the script recorded in docs/local-runs/postcard.json. */
+/** The example presenter speaks the script recorded in docs/showcase-video.json. */
 export function postcardScript(seconds: number): DubCue[] {
   return [{ start: 0, end: Math.floor(seconds * 1000) / 1000,
     text: 'Take a quiet moment. Listen to the waves, and breathe in the fresh sea air.' }];

@@ -1,0 +1,20 @@
+{
+  "path": "apps/web/public/showcase/seaside.mp4",
+  "model": "ImagineArt Frame 1.0",
+  "prompt": "She talks calmly and warmly to the camera with small natural head movements and blinks. Behind her the waves keep rolling and the red boat rocks gently. Wind moves her hair. Fixed camera.",
+  "picture": {
+    "model": "ImagineArt 2.0",
+    "prompt": "Waist-up film still of a woman in her fifties with short windblown grey hair and a thick mustard yellow fisherman sweater, standing at the end of an old wooden jetty, facing the camera with a calm half smile, mouth closed. Behind her a green sea with long rolling waves and white foam, a small red rowing boat tied to a post, low morning sun from the left, a little sea mist. Her face is sharp and fully visible in the right half of the frame, open sea on the left. 35mm photograph, natural skin texture, soft film grain, true colours. No text, no logo."
+  },
+  "voice": {
+    "model": "Kokoro-82M",
+    "voice": "af_heart",
+    "text": "Take a quiet moment. Listen to the waves, and breathe in the fresh sea air.",
+    "source": "docs/local-runs/postcard.mp4"
+  },
+  "width": 1280,
+  "height": 720,
+  "seconds": 5.38,
+  "bytes": 1509350,
+  "sha256": "e66bf016fd63b8a7bab91dfeac4dcfadb3e9f1d6647b0db678ad823ac1747d2d"
+}

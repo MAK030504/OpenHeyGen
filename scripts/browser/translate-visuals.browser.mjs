@@ -47,7 +47,7 @@ test('translated picture text changes only the selected pixels and ships the exa
   const event=page.waitForEvent('download');
   await button(page,'Download player ZIP').click();
   const files=unzipSync(await readFile(await (await event).path()));
-  expect(Buffer.from(files['video.mp4']).equals(await readFile('docs/local-runs/postcard.mp4'))).toBe(true);
+  expect(Buffer.from(files['video.mp4']).equals(await readFile('apps/web/public/showcase/seaside.mp4'))).toBe(true);
   expect(Buffer.from(files['label-0.png']).toString('ascii',1,4)).toBe('PNG');
   expect(strFromU8(files['index.html'])).toContain('label-0.png');
   expect(strFromU8(files['index.html'])).toContain('src="video.mp4"');

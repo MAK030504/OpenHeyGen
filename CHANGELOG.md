@@ -6,6 +6,7 @@
 
 ### New presenters and pictures
 
+- **Try an example video** now opens a photo presenter who speaks, in place of the drawn postcard. We made it with ImagineArt; [the record](docs/showcase-video.json) has the prompts.
 - Choose from 15 photo presenters beside the 12 illustrated ones. The people do not exist. Filter the library by photos or illustrations.
 - App covers, tool cards and the README have new pictures. We made them with ImagineArt from our own prompts, which are in [the record](docs/showcase-images.json). The pictures are AVIF files, checked to look the same as the originals, and the README header is a smooth animation at a fraction of its earlier size.
 
