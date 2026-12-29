@@ -28,6 +28,7 @@ export default function UpscaleScreen() {
  });
   return <AppPage title="Upscale Images and Videos" className="md"><p className="md-sub">Give your pictures and videos a finer, larger look.</p><Halo y={344} />
     <section className="md-cardglass up-card" aria-label="Upscale">
+      <div className="pg-row"><a href="#/imagine?kind=enhance">Enhance a photo online</a><a href="#/imagine?kind=upscale">Upscale video online</a><a href="#/rates">Compare rates</a></div>
       {f.input}
       {f.media?<div {...f.drop}><div className="pg-row">{f.media.name} · {f.media.width} × {f.media.height}<button className="md-btn" onClick={f.reset}>Replace</button></div>{f.media.video?<video className="mg-preview" src={f.url} controls/>:<img className="mg-preview" src={f.url} alt="Original"/>}</div>:<div className="up-drop" {...f.drop}><CloudUp size={32} aria-hidden="true" /><button onClick={f.choose} className="up-add">Choose a picture or clip to improve</button><p>Old family photos, soft phone clips and small web pictures</p><button onClick={f.library} className="md-glass up-library"><Image size={16} aria-hidden="true" />Choose from library</button></div>}
       <div className="up-foot">
