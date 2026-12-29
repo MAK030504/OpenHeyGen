@@ -33,7 +33,7 @@ test('makes a talking photo, one job at a time, in order', async (t) => {
   const folder = join(lines(log)[0].split(' ').slice(2).join(' '), '..');
   assert.ok(existsSync(folder));
   assert.equal((await s.call('DELETE', `/v1/jobs/${ids[0]}`)).status, 204);
-  assert.ok(!existsSync(folder)); assert.equal((await s.call('GET', `/v1/jobs/${ids[0]}`)).status, 404);
+  await until(() => !existsSync(folder)); assert.equal((await s.call('GET', `/v1/jobs/${ids[0]}`)).status, 404);
 });
 
 test('cancel stops the program and its helpers, removes files and frees the queue', { skip: process.platform === 'win32' }, async (t) => {
@@ -189,6 +189,7 @@ test('a timed-out short job cannot deliver a result even if the provider resolve
   assert.equal(sent, false);
   assert.ok(!existsSync(dir));
 });
+
 test('closing the terminal window stops the program and removes its files', { skip: process.platform === 'win32' }, async (t) => {
   const root = await tempDir(t); const log = join(root, 'log'); const plugins = join(root, 'plugins'); const home = join(root, 'home');
   const p = await plugin(plugins, { id: 'photo', stage: 'talking-photo' }, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(log)}, process.pid + ' ' + process.argv[2]); setInterval(() => {}, 1000);`);
@@ -221,4 +222,18 @@ test('a line break in the motion prompt counts as one character', async (t) => {
   await until(async () => (await s.status(reply.json.id)).status === 'done');
   assert.equal(readFileSync(log, 'utf8'), prompt);
   assert.equal((await s.animate({ prompt: `${prompt}c` })).status, 400);
+});
+
+test('deleting a finished job waits until active result reads finish', async (t) => {
+  const root = await tempDir(t); const log = join(root, 'log');
+  const s = await start(t, { plugins: [await plugin(root, { id: 'photo', stage: 'talking-photo' }, slow(log, 50))] });
+  const { id } = (await s.animate()).json;
+  await until(async () => (await s.status(id)).status === 'done');
+  const job = s.runner.jobs.get(id);
+  const release = s.runner.jobs.hold(job);
+  assert.equal((await s.call('DELETE', `/v1/jobs/${id}`)).status, 204);
+  assert.equal((await s.call('GET', `/v1/jobs/${id}`)).status, 404);
+  assert.ok(existsSync(job.dir));
+  release();
+  await until(() => !existsSync(job.dir));
 });

@@ -129,7 +129,8 @@ export function createRunner({ token, version, webRoot, home, allowOrigins = [],
     if (req.method !== 'GET') throw bad('This address does not accept that kind of request.', 405, 'method');
     if (!wantsResult) return json(res, 200, { status: job.status, error: job.error, progress: job.progress, note: job.status === 'running' ? job.note : undefined });
     if (job.status !== 'done') throw bad(job.error ?? 'The result is not ready yet.', 409, 'not-ready');
-    await sendFile(res, job.result);
+    const release = jobs.hold(job);
+    try { await sendFile(res, job.result); } finally { release(); }
   }
 
   async function handle(req, res) {
