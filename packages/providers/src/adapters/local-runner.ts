@@ -16,7 +16,7 @@ function connect(ctx: RunContext): Client {
   });
 }
 
-interface Capabilities { voice: boolean; talkingPhoto: boolean; /** Licence limits of the installed models. */ notices: string[] }
+interface Capabilities { voice: boolean; talkingPhoto: boolean; requiresPermission: boolean; /** Licence limits of the installed models. */ notices: string[] }
 /** Until the runner says otherwise. Its models decide the real limits, so prepare() and each call to it refresh these. */
 const limits = { maxChars: 1000, minSeconds: 1, maxSeconds: 30 };
 let licences: string[] = [];
@@ -26,7 +26,9 @@ async function capabilities(c: Client): Promise<Capabilities> {
   limits.maxChars = num('voice.maxChars', limits.maxChars) || limits.maxChars;
   limits.minSeconds = num('talkingPhoto.minSeconds', limits.minSeconds);
   limits.maxSeconds = num('talkingPhoto.maxSeconds', limits.maxSeconds) || limits.maxSeconds;
-  return { voice: at(reply, 'voice.available') === true, talkingPhoto: at(reply, 'talkingPhoto.available') === true, notices: licences = ['voice.notice', 'talkingPhoto.notice'].flatMap((p) => textAt(reply, p) ?? []).map(c.clean) };
+  return { voice: at(reply, 'voice.available') === true, talkingPhoto: at(reply, 'talkingPhoto.available') === true,
+    requiresPermission: at(reply, 'talkingPhoto.requiresPermission') === true,
+    notices: licences = ['voice.notice', 'talkingPhoto.notice'].flatMap((p) => textAt(reply, p) ?? []).map(c.clean) };
 }
 
 const voice: VoiceStage = {
@@ -58,13 +60,20 @@ const talkingPhoto: TalkingPhotoStage = {
   resolutions: ['480p', '720p'],
   async animate(req, ctx) {
     const c = connect(ctx);
-    if (!(await capabilities(c)).talkingPhoto) throw c.fail('unsupported', 'Your local runner has no talking photo model yet. Follow its setup guide to add one.');
+    const caps = await capabilities(c);
+    if (!caps.talkingPhoto) throw c.fail('unsupported', 'Your local runner has no talking photo model yet. Follow its setup guide to add one.');
+    if (caps.requiresPermission && req.permitted !== true)
+      throw c.fail('invalid-input', 'Confirm permission for the portrait and recording before animating this scene.');
     if (req.durationSec < limits.minSeconds || req.durationSec > limits.maxSeconds)
       throw c.fail('invalid-input', `Your local runner makes ${limits.minSeconds} to ${limits.maxSeconds} seconds at a time, and this part is ${req.durationSec.toFixed(1)}. Try again: longer scenes will be split to fit.`);
     const form = new FormData();
     const add = (field: string, file: Blob, type: string) => form.append(field, file, `${field}.${mimeOf(file, type).split('/')[1]?.replace(/\W.*/, '') || 'bin'}`);
     add('photo', req.photo, 'image/jpeg'); add('audio', req.audio, 'audio/wav');
     form.append('resolution', req.resolution); form.append('prompt', req.motionPrompt?.trim() ?? '');
+    if (caps.requiresPermission) {
+      form.append('permitted', String(req.permitted));
+      form.append('durationSec', String(req.durationSec));
+    }
     ctx.onProgress?.({ phase: 'uploading' });
     const start = async () => {
       const id = c.need(await c.postForm('/v1/talking-photo', form), 'id');
@@ -87,7 +96,8 @@ const talkingPhoto: TalkingPhotoStage = {
             const said = textAt(reply, 'error.message') ?? textAt(reply, 'error');
             throw c.fail('unknown', `The local runner could not make this video. ${said ? `It said: ${c.clean(said)}` : 'Look at its window for the reason.'}`);
           }
-          ctx.onProgress?.({ phase: status === 'running' ? 'running' : 'queued' });
+          const note = textAt(reply, 'note');
+          ctx.onProgress?.({ phase: status === 'running' ? 'running' : 'queued', ...(note ? { note: c.clean(note) } : {}) });
           return undefined;
         },
       });

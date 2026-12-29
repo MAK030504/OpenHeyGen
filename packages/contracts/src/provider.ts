@@ -71,7 +71,11 @@ export interface WordTiming { text: string; start: number; end: number }
 export interface VoiceRequest { tuning?: VoiceTuning; text: string; voiceId: string; /** 0.5 to 2, 1 is normal */ speed: number; language?: string }
 export interface VoiceResult { audio: Blob; words?: WordTiming[] }
 
-export interface TalkingPhotoRequest { photo: Blob; audio: Blob; durationSec: number; resolution: '480p' | '720p'; motionPrompt?: string }
+export interface TalkingPhotoRequest {
+  photo: Blob; audio: Blob; durationSec: number; resolution: '480p' | '720p'; motionPrompt?: string;
+  /** Set only after checking the current portrait and any uploaded recording for this take. */
+  permitted?: boolean;
+}
 export interface TalkingPhotoResult { video: Blob }
 
 export interface VoicePreview { id: string; audio: Blob }

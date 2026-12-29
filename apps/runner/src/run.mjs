@@ -1,7 +1,7 @@
 /** Runs one plugin. Knows nothing about jobs, queues or HTTP routes. */
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { open, readFile, writeFile } from 'node:fs/promises';
+import { open, readFile, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { Transform } from 'node:stream';
@@ -35,7 +35,7 @@ function kill(child, signal) {
   try { process.kill(-child.pid, signal); } catch { /* already gone */ }
 }
 
-export function runCommand(run, values, { cwd, signal, capture = false }) {
+export function runCommand(run, values, { cwd, signal, capture = false, progress }) {
   signal.throwIfAborted();
   const command = run.command === 'node' ? process.execPath : /^\.\.?[\\/]/.test(run.command) ? resolve(values.pluginDir, run.command) : run.command;
   const env = Object.fromEntries([...ENV, ...(run.passEnv ?? [])].filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
@@ -44,11 +44,17 @@ export function runCommand(run, values, { cwd, signal, capture = false }) {
   Object.assign(env, { TMPDIR: cwd, TEMP: cwd, TMP: cwd });
   return new Promise((done, fail) => {
     const child = spawn(command, buildArgs(run.args, values), {
-      cwd, env, shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', capture ? 'pipe' : 'ignore', 'ignore'],
+      cwd, env, shell: false, windowsHide: true, detached: process.platform !== 'win32',
+      stdio: ['ignore', capture ? 'pipe' : 'ignore', 'ignore', ...(run.progress ? ['ipc'] : [])],
+    });
+    // Only forward explicitly reported steps. Never expose stdout or stderr as progress.
+    if (run.progress) child.on('message', note => {
+      if (!signal.aborted && typeof note === 'string' && note.length <= 400 && !/[\x00-\x1f]/.test(note)) progress?.(note);
     });
     let printed = ''; let force;
     child.stdout?.setEncoding('utf8').on('data', (d) => { if (printed.length < 1_000_000) printed += d; });
-    const stop = () => { kill(child, 'SIGTERM'); force = setTimeout(() => kill(child, 'SIGKILL'), 3000); };
+    // Give the module time to stop its own Python and FFmpeg process groups.
+    const stop = () => { kill(child, 'SIGTERM'); force = setTimeout(() => kill(child, 'SIGKILL'), run.progress ? 6000 : 3000); };
     signal.addEventListener('abort', stop, { once: true });
     const settle = (fn) => { clearTimeout(force); signal.removeEventListener('abort', stop); fn(); };
     child.on('error', () => settle(() => fail(new RunnerError(502, 'plugin-failed', `Could not start ${run.command}. Check that it is installed and that the path in plugin.json is right.`))));
@@ -88,14 +94,24 @@ async function runHttp(plugin, values, { signal, output }) {
 }
 
 /** Runs the plugin in dir and returns {path, mime} of what it made. */
-export async function runPlugin(plugin, input, { dir, signal }) {
+export async function runPlugin(plugin, input, { dir, signal, progress }) {
   const kind = plugin.stage === 'voice' ? 'audio' : 'video';
   const output = join(dir, kind === 'audio' ? 'output.wav' : 'output.mp4');
   const values = { ...input, output, pluginDir: plugin.dir };
   if (plugin.run.type === 'http') await runHttp(plugin, values, { signal, output });
   else {
     if (input.text !== undefined) await writeFile(values.textFile = join(dir, 'text.txt'), input.text, { mode: 0o600 });
-    await runCommand(plugin.run, values, { cwd: dir, signal });
+    if (plugin.requiresPermission) {
+      const { permitted, durationSec, resolution, prompt: motionPrompt } = input;
+      if (permitted !== true) throw new RunnerError(400, 'invalid-input', 'Confirm permission for the portrait and recording first.');
+      await writeFile(values.animationFile = join(dir, 'animation.json'),
+        JSON.stringify({ permitted, durationSec, resolution, motionPrompt }), { mode: 0o600 });
+    }
+    try { await runCommand(plugin.run, values, { cwd: dir, signal, progress }); }
+    finally {
+      if (plugin.requiresPermission) await Promise.all([input.photo, input.audio, values.animationFile]
+        .filter(file => dirname(file) === dir).map(file => rm(file, { force: true })));
+    }
   }
   const head = Buffer.alloc(16);
   try { const f = await open(output); try { await f.read(head, 0, 16, 0); } finally { await f.close(); } }
