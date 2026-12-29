@@ -33,3 +33,24 @@ body:has(.ag) { background: light-dark(#fdfdfd, var(--bg)); }
 .ag-chat { max-height: 230px; overflow: auto; display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ag-chat b { margin-inline-end: 10px; }
 .ag-tiles button[aria-pressed=true] { outline: 3px solid #00c4ff; outline-offset: 2px; }
+
+.ag-history { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px; margin:20px auto; }
+.ag-history > small, .ag-history-list small { color:var(--ink-2); }
+.ag-history-list article { display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-top:1px solid var(--line); padding:12px 0; }
+.ag-history-list article > div { flex:1 1 160px; min-width:0; display:grid; gap:6px; overflow-wrap:anywhere; }
+.ag-history-list { max-height:55dvh; overflow:auto; margin-top:16px; }
+@media (max-width:799px) {
+  .ag .ag-history { margin:0 auto 8px; }
+  .ag .ag-history small { flex-basis:100%; text-align:center; }
+  .ag .ag-card textarea { flex-basis:175px; }
+  .ag .ag-below { margin-top:12px; }
+}
+
+.ag-options { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 18px; }
+.ag-options > :is(a,.ag-pill) { max-width:155px; height:34px; padding:0 12px; font:600 13px/32px var(--font); color:var(--ink); border-radius:24px; background:var(--surface-2); border:1px solid var(--line-soft); text-decoration:none; }
+.ag-options > :is(a,.ag-pill):hover { background:var(--row); }
+.ag-plan { scroll-margin-top:80px; }
+@media (max-width:799px) {
+  .ag-options { margin:8px 14px; gap:4px; }
+  .ag-options > :is(a,.ag-pill) { font-size:12px; padding:0 9px; }
+}

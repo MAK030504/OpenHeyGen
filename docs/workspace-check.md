@@ -49,3 +49,26 @@ The same guide shows Home, avatars, brands, tools and projects in the rail. Its 
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/navigation.browser.mjs --workers=1
 ```
+
+## Video Agent
+
+The [public planning guide](https://help.heygen.com/en/articles/12402907-how-to-get-started-with-video-agent) shows the brief and the options for continuing it. We compared its two illustrations side by side with Chrome at both sizes. The guide shows a desktop dialog. The planner here is a separate workspace, so you can edit the storyboard and conversation on the same page. The screenshots use this studio’s own media and text.
+
+| State | 1440 | 390 |
+| --- | --- | --- |
+| Brief and options | [Desktop](screens/agent-start-1440.jpg) | [Phone](screens/agent-start-390.jpg) |
+| Restored scenes | [Desktop](screens/agent-board-1440.jpg) | [Phone](screens/agent-board-390.jpg) |
+
+* The guide keeps the brief and presenter controls together. Inspiration used to push the entire composer below the fold on a phone. The phone now starts with the script, presenter, voice, shape and submission controls. It opens style options below them. Desktop keeps the inspiration column and its expand control.
+* Brand and attachments previously required side menus. They now sit together with writing instructions. Instructions are only used by a selected writer. They stay out of a word-for-word script.
+* A tab reload could restore text alone and lose media. **Save draft** now stores an independent copy with the script, conversation, attached documents and pictures, scene art and selected settings on this device. Browser storage can be cleared. Without an explicit save, the active tab still keeps only a text draft. **Saved drafts** restores or deletes a saved copy. Opening a draft replaces the current unsaved edits. Opening a storyboard in Studio creates a new project every time.
+* **Chat** asks for the intended audience. You can revise one scene without a writer by typing its number followed by a colon and the replacement line. **New chat** clears the previous files and undo history. Check the saved drafts before changing conversations.
+* Reference analysis uses six sampled frames from up to the first 12 seconds of a browser-decodable clip, up to 250 MB. It measures shape, runtime, average color and broad motion. The source video stays out of the saved draft and Studio project. Chrome read the locally produced [postcard](local-runs/postcard.mp4), then verified the color and shape on the saved scene.
+
+The tests check script and picture retention, instructions, undo, ordering, chat revisions, independent Studio copies, deletion, and an upgrade from the earlier browser database format. They do not establish real writer or illustration inference.
+
+```sh
+npm run test -- apps/web/src/test/landing-agent.test.tsx apps/web/src/pages/agent/style.test.ts packages/studio-core/test/store.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/agent.browser.mjs --workers=1
+```

@@ -95,5 +95,6 @@ export function useAttachments(disabled: boolean, onAttach: () => void, note='Sc
     {task.busy ? <small role="status">Reading files…</small> : null}
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
   </>;
-  return { files, error:task.error, attached: files.length > 0, busy, picker, add, choose: (kind?:'assets'|'documents'|unknown) => {if(input.current){input.current.accept=kind==='assets'?PICTURE_TYPES.join(','):kind==='documents'?'.txt,.md,.vtt,.srt,.markdown':formats;input.current.click()}} };
+  const replace = (items:Attachment[])=>{ task.cancel();setFiles(items); };
+  return { files, replace, error:task.error, attached: files.length > 0, busy, picker, add, choose: (kind?:'assets'|'documents'|unknown) => {if(input.current){input.current.accept=kind==='assets'?PICTURE_TYPES.join(','):kind==='documents'?'.txt,.md,.vtt,.srt,.markdown':formats;input.current.click()}} };
 }

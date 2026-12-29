@@ -9,7 +9,11 @@ export interface Collection<T extends { id: string }> {
   put(value: T): Promise<void>;
   remove(id: string): Promise<void>;
 }
+export interface StoredBoard {
+  id: string; title: string; createdAt: number; content: unknown;
+}
 export interface StudioStore {
+  storyboards: Collection<StoredBoard>;
   projects: Collection<Project>; avatars: Collection<Avatar>; assets: Collection<Asset>;
   brandKits: Collection<BrandKit>; exports: Collection<ExportedVideo>;
   /** Paid work that was sent and not collected yet. */

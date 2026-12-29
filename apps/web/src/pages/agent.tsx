@@ -6,10 +6,12 @@ import { ArrowDown, ArrowRight, ArrowUp, Expand, Plus, Shrink, Trash2 } from 'lu
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppPage } from '../modules/frame.tsx';
 import { useApp, useCollection } from '../services.tsx';
+import { PHONE, useMedia } from '../shell/use-media.ts';
 import { Glow } from '../shell/glow.tsx';
 import { forgetBrief, planScenes, waitingBrief, type PlanRequest } from './agent/brief.ts';
+import { BoardHistory, type Storyboard } from './agent/history.tsx';
 import { Look } from './agent/look.tsx';
-import { AvatarPart, FilmSwitch, ModePart, MorePart, ShapePart, VoicePart, WriterPart } from './agent/parts.tsx';
+import { AvatarPart, BriefOptions, FilmSwitch, ModePart, MorePart, ShapePart, VoicePart, WriterPart } from './agent/parts.tsx';
 import { splitPanel } from './common/storyboard.ts';
 import { useTabDraft } from './common/tab-draft.ts';
 import { Rows } from './agent/rows.tsx';
@@ -45,17 +47,19 @@ export default function VideoAgent() {
       (r.heading===undefined||(typeof r.heading==='string'&&r.heading.length<=100))&&
       (r.example===undefined||!!showcase(r.example))&&!('picture' in r)),
     given?{...incoming,text:given.text,aspect:given.aspect??'',localOnly:given.localOnly??false,avatar:given.avatarId??'',seconds:given.seconds??60}:undefined);
-  const [sample] = useState(() => showcase(given?.showcase ?? draft.scenes.find(r => r.example)?.example));
+  const [sample,setSample] = useState(() => showcase(given?.showcase ?? draft.scenes.find(r => r.example)?.example));
   const [localOnly, setLocalOnly] = useState(draft.localOnly);
   const configured = app.bound('script'); const source = localOnly ? null : configured;
   const writes = Boolean(source?.adapter.script);
   const [text, setText] = useState(draft.text); const [choices, setChoices] = useState<Omit<PlanRequest, 'text'>>({ style: 'explainer', seconds: draft.seconds }); const [aspect, setAspect] = useState<Aspect | null>((draft.aspect||null) as Aspect|null);
   const [avatarId, setAvatarId] = useState<string|null>(draft.avatar||null); const [voice, setVoice] = useState<VoiceChoice | null>(given?.voice ?? null); const [kitId, setKitId] = useState(given?.brandKitId ?? null);
+  const [instructions,instruct]=useState('');
   const [chat, mode] = useState(false);
   const [history, messages] = useState<string[]>([]);
   const [look, style] = useState<Style>({clip:given?.reference});
   const patch = (value:Style) => style(prev=>({...prev,...value}));
-  const [plan, setPlan] = useState<Row[] | null>(draft.scenes.length?draft.scenes:null); const [title, setTitle] = useState(draft.title); const [wide, setWide] = useState(false); const [film, setFilm] = useState(false); const field = useRef<HTMLTextAreaElement>(null);
+  const phone=useMedia(PHONE);
+  const [plan, setPlan] = useState<Row[] | null>(draft.scenes.length?draft.scenes:null); const [title, setTitle] = useState(draft.title); const [wide, setWide] = useState(phone); const [film, setFilm] = useState(false); const field = useRef<HTMLTextAreaElement>(null);
   // What gets the focus once the list has changed, so that the keyboard does not lose its place.
   const next = useRef<string | null>(null);
   useEffect(() => { const e = next.current && document.getElementById(next.current); next.current = null; if (e) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); } }, [plan]);
@@ -75,13 +79,23 @@ export default function VideoAgent() {
   };
 
   const files=useAttachments(task.busy,()=>setPlan(null),'Documents join the brief. Images stay in this browser.', given?.files);
-  const [restoreWarning]=useState(!given&&draft.missingMedia);
+  const [restoreWarning,warn]=useState(!given&&draft.missingMedia);
+  const board:Storyboard={version:1,text,title,instructions,avatarId,voice,kitId,aspect,choices,localOnly,chat,messages:history,look,film,rows:plan??[],files:files.files};
+  const restore=(saved:Storyboard)=>{
+    task.cancel();
+    setSample(showcase(saved.rows.find(r=>r.example)?.example));
+    setText(saved.text);setTitle(saved.title);instruct(saved.instructions);setAvatarId(saved.avatarId);setVoice(saved.voice);setKitId(saved.kitId);
+    setAspect(saved.aspect);setChoices(saved.choices);setLocalOnly(saved.localOnly);
+    mode(saved.chat);messages(saved.messages);style(saved.look);setFilm(saved.film);
+    remember([]);setPlan(saved.rows.length?saved.rows:null);files.replace(saved.files);warn(false);
+  };
   useLayoutEffect(()=>{
     saveBoard({text,title,aspect:aspect??'',avatar:avatarId??'',seconds:choices.seconds,localOnly,
       scenes:plan?.map(({id,text,heading,example})=>({id,text,heading,example}))??[],missingMedia:files.attached||!!plan?.some(r=>r.picture)});
   },[text,title,aspect,avatarId,choices.seconds,localOnly,plan,files.attached]);
   const link=()=>{const address=prompt('HTTPS address of a public TXT or Markdown document you can use. Your browser will request this file directly.');if(address)void task.run(async({signal})=>files.add([await readLink(address,signal)]))};
   const brief=[text,...files.files.flatMap(f=>'scripts'in f?f.scripts:[])].join('\n\n').trim();
+  const forWriter=(brief:string)=>writes && instructions ? brief+'\n\nWriting instructions: '+instructions : brief;
   const writerPermission = () => !source || source.adapter.manifest.location === 'browser' ||
     confirm('Send your text, attached documents and any conversation or storyboard being revised to ' + source.adapter.manifest.name + '? ' +
       source.adapter.manifest.dataSent + ' The price is unknown. You may be charged.');
@@ -116,7 +130,7 @@ export default function VideoAgent() {
       return;
     }
     if (!writerPermission()) return;
-    const scenes = await planScenes({ text:request, ...choices }, source, ctx);
+    const scenes = await planScenes({ text:forWriter(request), ...choices }, source, ctx);
     if (!ctx.signal.aborted) {
       if (!plan || !chat) setTitle(titleFrom(chat ? history[0] ?? brief : brief));
       change(scenes.map((s,i)=>({...row(s), picture:chat ? plan?.[i]?.picture : undefined})), 'ag-plan');
@@ -128,7 +142,7 @@ export default function VideoAgent() {
   });
   const write = (idea: string) => task.run(async (ctx) => {
     if (!writerPermission()) return;
-    const scenes = await planScenes({ text: idea, ...choices }, source, ctx);
+    const scenes = await planScenes({ text:forWriter(idea), ...choices }, source, ctx);
     if (!ctx.signal.aborted) { setText(scenes.join('\n\n')); field.current?.focus(); }
   });
   const illustrate = (rows:Row[]) => task.run(async ({signal})=>{
@@ -162,22 +176,26 @@ export default function VideoAgent() {
   const seconds = Math.round(plan?.reduce((n, r) => n + (r.text.trim() ? estimateSpeechSeconds(r.text, voice?.speed) : 0), 0) ?? 0);
 
   const filmSwitch = <FilmSwitch on={film} onChange={setFilm} />;
+  const inspiration=wide ? null : <Look look={look} patch={patch} follow={clip=>{
+      patch({clip}); setAspect(clip.aspect); setChoices(c=>({...c,seconds:clip.seconds}));
+    }} {...choices} onChange={(patch) => setChoices((c) => ({ ...c, ...patch }))} writes={writes} kits={kits} kit={kit} onKit={setKitId} />;
   return <AppPage title="What will your next video be about?" name="Video Agent" className="ag">
     <Glow area="near" />
-    <div className="ag-cards">{wide ? null : <Look look={look} patch={patch} follow={clip=>{
-      patch({clip}); setAspect(clip.aspect); setChoices(c=>({...c,seconds:clip.seconds}));
-    }} {...choices} onChange={(patch) => setChoices((c) => ({ ...c, ...patch }))} writes={writes} kits={kits} kit={kit} onKit={setKitId} />}
+    <div className="ag-cards">{!phone && inspiration}
       <section className={`ag-card ${wide ? 'ag-wide' : ''}`} aria-label="Your video"><i className="ag-edge" aria-hidden="true" />
         <header><h2>Avatar and References</h2><button type="button" className="ag-expand" aria-pressed={wide} aria-label={wide ? 'Show inspiration' : 'Hide inspiration'} title={wide ? 'Show inspiration' : 'Hide inspiration'} onClick={() => setWide(!wide)}>{wide ? <Shrink size={16} aria-hidden="true" /> : <Expand size={16} aria-hidden="true" />}</button>
           <div className="ag-tray"><AvatarPart avatars={avatars} value={avatar} onChange={setAvatarId} /><VoicePart value={voice} onChange={setVoice} /><ShapePart value={aspect} onChange={setAspect} />{wide ? filmSwitch : null}</div><MorePart attach={files.choose} link={link}>{wide ? null : filmSwitch}</MorePart></header>
         <form onSubmit={(e) => { e.preventDefault(); if (brief && !files.busy) void make(); }}>
           <textarea ref={field} aria-label="Your idea or script" maxLength={20_000} placeholder="Write down your idea or paste a script." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
+          <BriefOptions kits={kits} kit={kit} onKit={setKitId} notes={instructions} onNotes={instruct} attach={()=>files.choose()} count={files.files.length} writes={writes} disabled={task.busy||files.busy}/>
           <footer><WriterPart writes={writes} busy={task.busy} onWrite={(idea) => void write(idea)} /><ModePart chat={chat} choose={mode} /><button type="submit" className="ag-go" title="Makes a storyboard first" disabled={!brief || files.busy || (chat && !!history.length && !text.trim())}><i className="ag-edge" aria-hidden="true" />{chat?'Send message':'Generate video'}<ArrowRight size={16} aria-hidden="true" /></button></footer></form></section></div>
     <div className="ag-below">{files.picker}
+    {phone && <><Button onClick={()=>setWide(!wide)} aria-expanded={!wide}>{wide?'Add inspiration and set the style':'Close style options'}</Button>{inspiration}</>}
+    <BoardHistory board={board} restore={restore} disabled={task.busy||files.busy}/>
     {chat && <section className="ag-chat" aria-label="Conversation">
       {history.map((message,i)=><p key={i}><b>{i%2?'Agent':'You'}</b> {message}</p>)}
       {!history.length && <p>Describe your video. I’ll ask about your audience before writing.</p>}
-      <Button disabled={task.busy} onClick={()=>{messages([]);setPlan(null);setText('');}}>New chat</Button>
+      <Button disabled={task.busy} onClick={()=>{messages([]);setPlan(null);setText('');setTitle('');instruct('');files.replace([]);remember([]);warn(false);setSample(undefined);}}>New chat</Button>
     </section>}
     {(look.clip || look.intro || look.captions) && <p>{[look.intro,look.captions,look.clip?.color].filter(Boolean).join(' · ')} <Button onClick={()=>style({})}>Clear style</Button></p>}
     {task.busy ? <div className="ag-busy"><span role="status">{progressText(task.progress, 'Working on it')}</span><Button variant="quiet" onClick={task.cancel}>Cancel</Button></div> : null}
@@ -186,7 +204,7 @@ export default function VideoAgent() {
       : sample && brief===sample.prompt && !files.attached ? <p className="small muted">Your example includes editable narration, titles and pictures. Review the storyboard below or replace the brief with your own script.</p>
       : <p className="small muted">Without a script source your own words become the scenes, and nothing is sent. <a href="#/settings?stage=script">Choose a script source</a></p>}
       {plan ? <p className="small muted">Making it again replaces the storyboard below, including your changes.</p> : null}</div>
-    {restoreWarning&&<Notice tone="warn">Only the text was restored. Reattach your files and review the storyboard before opening Studio.</Notice>}
+    {restoreWarning&&<Notice tone="warn">Only the text was restored. Open a saved draft or reattach your files before opening Studio.</Notice>}
     {plan ? <section className="ag-plan" aria-labelledby="ag-plan">
       <header><h2 id="ag-plan" tabIndex={-1}>Storyboard</h2><Button disabled={!past.length||task.busy} onClick={()=>{setPlan(past.at(-1)!); remember(past.slice(0,-1));}}>Undo scene change</Button><span>{plural(plan.length, 'scene')}{seconds ? `, about ${plural(seconds, 'second')}` : ''}</span></header>
       <label className="field"><span>Title</span><input className="input" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -197,7 +215,7 @@ export default function VideoAgent() {
         <IconButton label={`Move scene ${i + 1} up`} disabled={!i} onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden="true" /></IconButton><IconButton label={`Move scene ${i + 1} down`} disabled={i === plan.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden="true" /></IconButton>
         <IconButton label={`Remove scene ${i + 1}`} disabled={plan.length === 1} onClick={() => change(plan.filter((x) => x !== r), (plan[i + 1] ?? plan[i - 1])!.id)}><Trash2 size={16} aria-hidden="true" /></IconButton></div>
         {(r.picture || r.example) && <>{r.picture ? <Preview picture={r.picture}/> : <img width={130} src={showcase(r.example)?.image} alt="Example background"/>}
-          <Button disabled={task.busy} onClick={()=>setPlan(plan.map(v=>v===r?{...v,picture:undefined,example:undefined}:v))}>Remove picture</Button></>}
+          <Button disabled={task.busy} onClick={()=>change(plan.map(v=>v===r?{...v,picture:undefined,example:undefined}:v),r.id)}>Remove picture</Button></>}
         {r.heading!==undefined && <label className="field"><span>Scene title</span><input className="input" maxLength={100} value={r.heading} onChange={e=>setPlan(plan.map(v=>v===r?{...v,heading:e.target.value}:v))}/></label>}
         <Button disabled={task.busy || !r.text.trim()} onClick={()=>void illustrate([r])}>{r.picture||r.example?'Replace picture':'Illustrate scene'}</Button>
         <textarea id={r.id} className="input" rows={3} maxLength={20_000} aria-label={`Script of scene ${i + 1}`} value={r.text} onChange={(e) => setPlan(plan.map((x) => (x === r ? { ...r, text: e.target.value } : x)))} /></li>)}</ol>

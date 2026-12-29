@@ -1,5 +1,6 @@
 /** The choices around the idea: who speaks, in which shape, and small windows for more. */
-import type { Aspect, Avatar, VoiceChoice } from '@openheygen/contracts';
+import { Button, Modal } from '@openheygen/ui-theme';
+import type { Aspect, Avatar, BrandKit, VoiceChoice } from '@openheygen/contracts';
 import { ArrowUpRight, AudioLines, BookA, BookOpen, Check, ChevronDown, FolderOpen, Plus, Smartphone, Sparkles, Square, TextAlignStart, WandSparkles } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Lying, Screen, Somebody } from '../../shell/icons.tsx';
@@ -44,4 +45,28 @@ export function WriterPart({ writes, busy, onWrite }: { writes: boolean; busy: b
   return <Drop label="Script Writer" className="ag-pill" align="start" above gap={10} box width={400} panel="ag-writer" trigger={<><Sparkles size={16} fill="currentColor" aria-hidden="true" />Script Writer</>}>{(close) => <><label htmlFor="ag-idea">Describe your script</label>
     <textarea id="ag-idea" placeholder="A tour of our new workshop in five short scenes, for people who visit us the first time" value={idea} onChange={(e) => setIdea(e.target.value)} />
     {writes ? <button type="button" disabled={!idea.trim() || busy} onClick={() => { close(); onWrite(idea); }}>Generate</button> : <a href="#/settings?stage=script">Choose a script source first</a>}</>}</Drop>;
+}
+
+
+export function BriefOptions({kits,kit,onKit,notes,onNotes,attach,count,writes,disabled}:{
+  kits:BrandKit[];kit?:BrandKit;onKit:(id:string|null)=>void;
+  notes:string;onNotes:(text:string)=>void;attach:()=>void;count:number;writes:boolean;disabled:boolean;
+}) {
+  const [show,open]=useState(false);
+  const [draft,edit]=useState('');
+  return <div className="ag-options">
+    {!!kits.length && <select className="ag-pill" aria-label="Brand system" value={kit?.id??''} disabled={disabled} onChange={e=>onKit(e.target.value || null)}>
+      <option value="">{kits.length?'No brand':'Brand'}</option>
+      {kits.map(b=><option value={b.id} key={b.id}>{b.name}</option>)}
+    </select>}
+    {!kits.length && <a href="#/brand">Add brand</a>}
+    <button type="button" className="ag-pill" disabled={disabled} onClick={()=>{edit(notes);open(true);}}>{notes?'Edit instructions':'Instructions'}</button>
+    <button type="button" className="ag-pill" disabled={disabled} onClick={attach}>Attach files{count?' ('+count+')':''}</button>
+    <Modal title="Writing instructions" open={show} onClose={()=>open(false)}>
+      <p>Tell the writer how the words should sound. Instructions stay separate from the narration.</p>
+      {!writes && <p>Select a writer in <a href="#/settings?stage=script">AI Sources</a> and turn off exact wording to apply instructions.</p>}
+      <textarea className="input" data-focus="" rows={5} maxLength={1000} aria-label="Writing instructions" value={draft} onChange={e=>edit(e.target.value)} />
+      <Button variant="primary" type="button" onClick={()=>{onNotes(draft.trim());open(false);}}>Save instructions</Button>
+    </Modal>
+  </div>;
 }
