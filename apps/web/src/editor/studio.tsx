@@ -3,7 +3,7 @@ import type { Scene } from '@openheygen/contracts';
 import { BRAND, Button, EmptyState, Notice } from '@openheygen/ui-theme';
 import { buildTimeline } from '@openheygen/studio-core';
 import { ArrowLeft, FileQuestion, Trash2, TriangleAlert, X } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Loading } from '../pages/common/ui.tsx';
 import { duplicateProject, openNew, patchProjects } from '../pages/common/projects.ts';
 import { messageOf } from '../pages/common/use-task.ts';
@@ -20,10 +20,12 @@ import { Stage } from './stage.tsx';
 import { openProject, type EditorState } from './state.ts';
 import { Strip } from './strip.tsx';
 import { tools, type ToolId } from './tools.ts';
+import { draftLease } from '../pages/team/client.ts';
 import { TopBar } from './topbar.tsx';
 import './editor.css';
 
 const BUSY = 'Work is still running. Wait for it to finish, or cancel it first.';
+const TeamSync = lazy(()=>import('../pages/team/sync.tsx').then(module=>({default:module.TeamSync})));
 type Opened = { kind: 'loading' } | { kind: 'missing' } | { kind: 'trashed'; title: string } | { kind: 'failed'; message: string } | { kind: 'open'; state: EditorState };
 
 export default function Studio() {
@@ -52,6 +54,7 @@ export default function Studio() {
 function Workspace({ state }: { state: EditorState }) {
   const app = useApp(); const { store, toast } = app;
   const snap = useSyncExternalStore(state.subscribe, state.getSnapshot); const { project } = snap;
+  const shared = useMemo(()=>!!draftLease(project.id),[project.id]);
   const avatarList = useCollection('avatars'); const avatars = useMemo(() => avatarList ?? [], [avatarList]); const assets = useCollection('assets'); const kits = useCollection('brandKits');
   const [{ tool, page }, setPanel] = useState<{ tool: ToolId | null; page: string | null }>({ tool: null, page: null }); const [head, setHead] = useState<ReactNode>(null); const [view, setView] = useState<View>('script'); const [generating, setGenerating] = useState(false);
   const live = useLiveProject(project); const images = useFrameImages(store, live, avatars);
@@ -138,6 +141,7 @@ function Workspace({ state }: { state: EditorState }) {
 
   return <EditorContext value={editor}><div className="ed" data-view={view} onClickCapture={(e) => { if ((generator.busy || unsaved) && (e.target as HTMLElement).closest('a[href^="#/"]')) { e.preventDefault(); toast(generator.busy ? BUSY : 'Your latest changes are not saved yet. Save them first, or leave with the arrow at the top.'); } }}>
     <TopBar generator={generator} onGenerate={() => setGenerating(true)} />
+    {shared && <Suspense fallback={<Loading label="Opening team controls"/>}><TeamSync busy={generator.busy} /></Suspense>}
     {snap.conflict ? <ConflictBar /> : null}
     <nav className="ed-views" aria-label="Studio sections">{([['script', 'Script'], ['canvas', 'Canvas'], ['tools', 'Tools']] as const).map(([v, label]) =>
       <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); if (v === 'tools' && !tool) setPanel({ tool: 'avatar', page: null }); }}>{label}</button>)}</nav>
