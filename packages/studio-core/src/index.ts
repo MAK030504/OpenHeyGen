@@ -2,7 +2,7 @@ export type * from './api.ts';
 export { poseAt, setSpeakerSource, type SpeakerFrames } from './speaker.ts';
 export {prepareBrand,brandFont,loadBrand,registerFont} from './brand-fonts.ts';
 export { openStore, type DbMigration } from './store.ts';
-export { createProject, createScene, hasConsent, migrateProject, sceneProblems } from './project.ts';
+export { createProject, createScene, hasConsent, isSilentScene, migrateProject, sceneProblems } from './project.ts';
 export { setPronouncer, spokenText, isTakeCurrent, sceneInputHash, seenBySource, takeResolution } from './hash.ts';
 export { chunkScript, estimateSpeechSeconds } from './speech.ts';
 export { decodeAudio, encodeWav, padAudio, splitAudio, type DecodeAudio, type DecodedAudio } from './audio.ts';

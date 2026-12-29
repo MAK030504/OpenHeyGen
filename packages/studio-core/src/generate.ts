@@ -5,7 +5,7 @@ import { decodeAudio as browserDecode, encodeWav, padAudio, splitAudio, type Dec
 import { estimateWords, placeWords } from './captions.ts';
 import { cancellable, SceneProblemError, throwIfCancelled } from './errors.ts';
 import { hashBlob, sceneInputHash, seenBySource, sha256, spokenText } from './hash.ts';
-import { hasConsent, sceneProblems } from './project.ts';
+import { hasConsent, isSilentScene, sceneProblems } from './project.ts';
 import { chunkScript, estimateSpeechSeconds } from './speech.ts';
 
 export interface GenerateExtras {
@@ -38,20 +38,22 @@ const scriptParts = (scene: Scene, voice: VoiceStage, stage: TalkingPhotoStage |
 
 export function generationProblems(scene: Scene, avatars: Avatar[], voice: BoundProvider | null, talkingPhoto: BoundProvider): SceneProblem[] {
   const problems = sceneProblems(scene, avatars);
+  if (isSilentScene(scene)) return problems;
   if (!scene.audioAssetId) {
     if (!voice?.adapter.voice) problems.push({ code: 'no-voice-provider', message: 'Choose a voice source in AI sources.' });
     else if (scene.voice && scene.voice.providerId !== voice.adapter.manifest.id) {
       problems.push({ code: 'no-voice-provider', message: `The voice ${scene.voice.name} is not from ${voice.adapter.manifest.name}. Choose another voice, or change the voice source.` });
     }
   }
-  if (talkingPhoto.adapter.manifest.location !== 'browser' && !talkingPhoto.adapter.talkingPhoto) {
+  if (scene.avatarId && talkingPhoto.adapter.manifest.location !== 'browser' && !talkingPhoto.adapter.talkingPhoto) {
     problems.push({ code: 'no-animation-provider', message: `${talkingPhoto.adapter.manifest.name} cannot animate photos. Choose another source in AI sources.` });
   }
   return problems;
 }
 
 export function estimateScene(scene: Scene, voice: BoundProvider | null, talkingPhoto: BoundProvider, resolution: '480p' | '720p', recordingSec?: number): Estimate {
-  const stage = animationStage(talkingPhoto);
+  if (isSilentScene(scene)) return { usd: 0, note: 'No narration to generate.' };
+  const stage = scene.avatarId ? animationStage(talkingPhoto) : null;
   if (scene.audioAssetId) {
     if (!stage) return { usd: 0, note: 'No AI service is used.' };
     if (recordingSec && Number.isFinite(recordingSec)) return stage.estimate({ durationSec: Math.max(stage.minSeconds, recordingSec), resolution });
@@ -76,17 +78,19 @@ export function estimateScene(scene: Scene, voice: BoundProvider | null, talking
 export async function generateScene(options: GenerateOptions & GenerateExtras): Promise<SceneTake> {
   const { store, scene, voice, talkingPhoto, resolution, signal, decodeAudio = browserDecode } = options;
   throwIfCancelled(signal);
+  if (isSilentScene(scene)) throw new Error('This scene has no narration. Export it directly, or add a voice first.');
   const problems = generationProblems(scene, await store.avatars.list(), voice, talkingPhoto);
   if (problems.length) throw new SceneProblemError(problems);
-  const stage = animationStage(talkingPhoto);
+  const stage = scene.avatarId ? animationStage(talkingPhoto) : null;
   const faceId = talkingPhoto.adapter.manifest.id;
   if (stage && !stage.resolutions.includes(resolution)) {
     throw new ProviderError(faceId, 'unsupported', `${talkingPhoto.adapter.manifest.name} cannot make ${resolution} video. Choose ${stage.resolutions.join(' or ')}.`);
   }
-  const avatar = (await store.avatars.get(scene.avatarId!))!;
-  const photo = await store.assets.get(avatar.photoAssetId);
-  if (!photo) throw new Error(`The photo of ${avatar.name} is missing. Add the avatar again.`);
-  const motion = usesMotion(talkingPhoto); const seen = seenBySource(scene, motion);
+  const avatar = scene.avatarId ? await store.avatars.get(scene.avatarId) : undefined;
+  if (scene.avatarId && (!avatar || !hasConsent(avatar))) throw new Error('Choose an avatar you have permission to use.');
+  const photo = avatar ? await store.assets.get(avatar.photoAssetId) : undefined;
+  if (avatar && !photo) throw new Error(`The photo of ${avatar.name} is missing. Add the avatar again.`);
+  const motion = !!avatar && usesMotion(talkingPhoto); const seen = seenBySource(scene, motion);
   const inputHash = await sceneInputHash(seen, resolution, faceId);
   // A redo needs new cache keys. The old take identifies the redo, so retrying it finds the parts already made.
   // It stays with the scene, or the next change would quietly bring the old version back.
@@ -119,7 +123,7 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
   };
 
   // Splitting depends on the limits, and some sources only know theirs once asked.
-  const used = [...(scene.audioAssetId ? [] : [voice!]), talkingPhoto].filter((p, i, all) => all.findIndex((q) => q.adapter === p.adapter) === i);
+  const used = [...(scene.audioAssetId ? [] : [voice!]), ...(avatar ? [talkingPhoto] : [])].filter((p, i, all) => all.findIndex((q) => q.adapter === p.adapter) === i);
   for (const p of used) if (p.adapter.prepare) await cancellable(signal, p.adapter.prepare({ credentials: p.credentials, signal }));
 
   const voiceShare = stage ? 0.2 : 1;
@@ -131,7 +135,7 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     report('Reading the recording', 0);
     const recording = await store.assets.get(scene.audioAssetId);
     if (!recording) throw new Error('The recording is missing. Upload it again.');
-    if (!hasConsent(recording)) throw new SceneProblemError(sceneProblems(scene, [avatar], [recording]));
+    if (!hasConsent(recording)) throw new SceneProblemError(sceneProblems(scene, avatar ? [avatar] : [], [recording]));
     const audio = await cancellable(signal, decode(recording.blob, 'The recording'));
     clips.push(...await toClips(recording.id, recording.blob, audio));
     length = audio.durationSec;
@@ -167,7 +171,7 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
   }
   throwIfCancelled(signal);
   report('Done', 1);
-  return { inputHash, segments, words, wordTiming, durationSec: segments.reduce((sum, s) => sum + s.durationSec, 0), createdAt: Date.now(), talkingPhotoProviderId: faceId, ...(salt ? { redo: salt } : {}), ...(motion ? {} : { ignoresMotion: true }) };
+  return { inputHash, segments, words, wordTiming, durationSec: segments.reduce((sum, s) => sum + s.durationSec, 0), createdAt: Date.now(), talkingPhotoProviderId: avatar ? faceId : null, ...(salt ? { redo: salt } : {}), ...(motion ? {} : { ignoresMotion: true }) };
 
   /** Settings such as a model or server address change the result, so they are part of the key. Secrets never are. */
   function cacheKey(p: BoundProvider, parts: unknown[]): Promise<string> {
