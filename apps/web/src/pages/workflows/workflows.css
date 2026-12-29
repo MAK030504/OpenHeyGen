@@ -1,6 +1,6 @@
 .wf { --af-width:900px; gap:16px; }
 .wf > .af-title { margin-bottom:14px; }
-.wf .wf-templates { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.wf .wf-templates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .wf-templates button { display:flex; align-items:center; text-align:left; gap:12px; color:var(--ink); border:1px solid var(--line); border-radius:18px; background:linear-gradient(120deg,#797eff20,#b7adff10); padding:18px 14px; }
 .wf-templates button:nth-child(2) { background:linear-gradient(120deg,#fe984427,#fb91961c); }
 .wf-templates button:nth-child(3) { background:linear-gradient(120deg,#00be971c,#26bcff14); }
@@ -30,6 +30,7 @@
 .wf-result progress { width:100%; }
 .wf-output { gap:16px; width:100%; }
 .wf-output img,.wf-output video { display:block; max-width:100%; width:300px; border-radius:14px; }
+.wf-output .wf-pixel { image-rendering:pixelated; width:160px; }
 .wf-output audio { max-width:100%; }
 .wf-output a,.wf-note a { display:inline-flex; align-items:center; gap:6px; color:var(--ink); text-underline-offset:3px; }
 @media(max-width:720px) {

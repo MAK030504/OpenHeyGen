@@ -1,5 +1,6 @@
 import { browserVoice, STILL_PHOTO_ID } from '@openheygen/providers';
 import { createProject, decodeAudio, FRAME_FONT_FAMILY, loadFrameFonts, renderProject, sceneInputHash, spokenText } from '@openheygen/studio-core';
+import { makeSprite } from '../../lib/pixel/client.js';
 import { levelSpeech } from '../../lib/voice/model.ts';
 import { canvas, enlarge } from '../../modules/common/convert.ts';
 import { images, inspect } from '../../modules/common/files.tsx';
@@ -69,6 +70,22 @@ export function executor(app:AppServices):Execute {
     let projectId:string|undefined;
     let blob:Blob;
     switch(step.kind){
+      case 'pixel':
+        blob=await makeSprite({prompt:step.text,seed:step.amount,signal,onProgress:(n,note)=>report(note,n/100)});
+        break;
+      case 'pixel-scale': {
+        report('Enlarging without smoothing');
+        const bitmap=await createImageBitmap((await input('image')).blob);
+        try {
+          const scale=Number(step.option)/Math.max(bitmap.width,bitmap.height);
+          const sheet=canvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
+          const ctx=sheet.getContext('2d')!;
+          ctx.imageSmoothingEnabled=false;
+          ctx.drawImage(bitmap,0,0,sheet.width,sheet.height);
+          blob=await asPNG(sheet);
+        }finally{ bitmap.close(); }
+        break;
+      }
       case 'title':
         report('Drawing the title');
         blob=await card(step);

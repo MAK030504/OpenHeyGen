@@ -4,6 +4,7 @@ Open **Apps → Workflows**. Start from a template or choose **New workflow**, p
 
 * **Narrated postcard** makes a landscape title card, reads an English script, sets the speech peak, then exports a video with a speaking illustrated presenter. The free browser voice can download 91 MB on first use. Keep this tab visible during video export. **Edit in Studio** opens an independently saved project.
 * **Product spotlight** starts with a local model, changes the generated picture, resizes it with Pica and combines it with English narration. Choose a compatible local image model in **AI Sources** first. This workflow refuses paid or hosted image providers.
+* **Pixel sticker** draws a 16 × 16 sprite locally, applies a filter and enlarges it with sharp pixel boundaries. Describe a small object in up to 12 English words. First use may download 36 MB.
 * **Print a card** uses browser drawing, a color filter and Pica to make a 1920 px PNG. It works without model files.
 
 Click **Run workflow** to start over. Each step shows its own status, preview and download. **Stop** cancels the chain. An image job already submitted to the local runner may finish there. **Retry step** keeps completed results above a failure. After a change use **Continue** to run from the first affected step.
