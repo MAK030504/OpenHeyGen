@@ -1,78 +1,72 @@
 import { page } from '../common/html.ts';
+import { MiniSearch, portableScript, portableStyles } from './portable.ts';
+import { bindCard } from './controls.js';
+import controls from './controls.js?raw';
 
-export function questions(notes:string) {
-  const rows = notes.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  if (!rows.length || rows.length>40) throw Error('Enter between 1 and 40 FAQ lines.');
-  return rows.map(line=>{
-    const [topic,...rest] = line.split('|');
-    const answer = rest.join('|').trim();
-    if (!topic?.trim() || !answer) throw Error('Separate each topic and answer with |.');
-    return {topic:topic.trim(),answer};
+export function questions(notes: string) {
+  const rows = notes.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (!rows.length || rows.length > 40) throw Error('Enter between 1 and 40 topics.');
+  const seen = new Set<string>();
+  return rows.map((line, i) => {
+    const [label, ...rest] = line.split('|');
+    const topic = label?.trim(), answer = rest.join('|').trim();
+    if (!topic || !answer) throw Error('Separate the topic and answer on line ' + (i + 1) + ' with |.');
+    const key = topic.toLocaleLowerCase();
+    if (seen.has(key)) throw Error('Give each topic a different name. Check line ' + (i + 1) + '.');
+    seen.add(key);
+    return { topic, answer };
   });
 }
 
-interface Card {
-  name:string;role:string;intro:string;email:string;img:string;
-  faq:ReturnType<typeof questions>; videos:string[];
+export interface Card {
+  name: string; role: string; intro: string; email: string; img: string;
+  faq: ReturnType<typeof questions>; videos: string[]; theme?: string;
 }
 
-/** Only data passes through JSON. The standalone script inserts all user text via textContent. */
-export function cardPage(card:Card) {
-  return page('Personal card', `
-    <article style="max-width:510px;margin:1rem auto;background:#262731;border-radius:28px;padding:24px;text-align:center">
-      <img width="150" height="150" alt="Portrait" style="object-fit:cover;border-radius:50%" id="photo">
-      <video id="clip" hidden playsinline controls style="max-height:280px;border-radius:18px"></video>
-      <h2 id="name"></h2><p id="role"></p><p id="intro"></p>
-      <button id="speak">Play greeting</button><button id="stop">Stop</button>
+const markup = `
+    ${portableStyles}
+    <article class="card" id="card"><div class="content">
+      <div class="photo-wrap" id="portrait"><div class="photo-glow"></div>
+        <img class="photo" alt="Portrait" id="photo"></div>
+      <video id="clip" hidden playsinline controls aria-label="Recorded response"></video>
+      <h1 class="name" id="name"></h1><p class="sub-title" id="role"></p><p id="intro"></p>
+      <button id="speak">Play greeting</button><button id="stop" hidden>Stop</button>
+      <small role="status" id="playback"></small>
       <p>Ask about these topics</p><div id="topics"></div>
       <form id="form"><input placeholder="Ask about my work" aria-label="Question" id="question" maxlength="300" required><button>Ask</button></form>
-      <p id="answer" aria-live="polite"></p><a id="contact">Email me</a>
-      <p><small>Avatar responses use the owner's prepared answers.</small></p>
-    </article>`, card, String.raw`
-    for (const k of ['name','role','intro']) get(k).textContent=data[k];
-    get('photo').src=data.img;
-    get('contact').href='mailto:'+encodeURIComponent(data.email).replace('%40','@');
-    const video=get('clip');
-    function stop(){
-      if('speechSynthesis' in window) speechSynthesis.cancel();
-      if(!video.hidden) video.pause();
-      video.hidden=true; get('photo').hidden=false;
-    }
-    function speak(text){
-      if('speechSynthesis' in window){
-        const utterance=new SpeechSynthesisUtterance(text);
-        const local=speechSynthesis.getVoices().find(v=>v.localService && v.lang.startsWith(navigator.language.split('-')[0]));
-        if(local) utterance.voice=local;
-        speechSynthesis.speak(utterance);
-      }
-    }
-    function say(index){
-      stop();
-      const text=index===0 ? data.intro : index>0 ? data.faq[index-1].answer : 'Please email me for more information.';
-      get('answer').textContent=index===0 ? '' : text;
-      if(data.videos[index]){
-        video.src=data.videos[index]; video.hidden=false; get('photo').hidden=true;
-        const src=video.src;
-        video.play().catch(()=>{if(video.src===src && !video.hidden){stop(); speak(text);}});
-      } else speak(text);
-    }
-    get('stop').onclick=stop;
-    get('speak').onclick=()=>say(0);
-    data.faq.forEach(({topic},i)=>{
-      const button=document.createElement('button'); button.textContent=topic;
-      button.onclick=()=>say(i+1); get('topics').appendChild(button);
-    });
-    const words=s=>new Set(s.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)||[]);
-    get('form').onsubmit=e=>{
-      e.preventDefault();
-      const terms=words(get('question').value);
-      let best=-1, score=0;
-      data.faq.forEach(({topic},i)=>{
-        const termsInTopic=words(topic);
-        const matches=[...termsInTopic].filter(t=>terms.has(t)).length;
-        const value=matches/(termsInTopic.size||1);
-        if(value>score){best=i+1;score=value;}
-      });
-      say(best);
-    };`);
+      <p id="answer" aria-live="polite"></p>
+      <small>I answer from prepared topics. Your questions stay on this device.</small>
+      <div class="actions">
+        <a id="save" class="action-btn save-btn" download="profile.vcf">Save contact</a>
+        <button id="share" class="action-btn" hidden>Share card</button>
+      </div>
+      <small id="share-note" role="status"></small>
+      <details id="messages" hidden><summary>Leave a message</summary>
+        <form id="compose" autocomplete="off">
+          <p>To <b id="recipient"></b></p>
+          <label>Message<textarea required rows="4" maxlength="500" id="message"></textarea></label>
+          <label><input required id="allow" type="checkbox">I agree to share this message and my email address with the card owner so they can reply.</label>
+          <p><small>Review the draft in your email app and press Send there. Your questions are left out.</small></p>
+          <button>Open email draft</button>
+          <p role="status" id="delivery"></p>
+        </form>
+      </details>
+    </div></article>`;
+
+/** Preview and export share the controls. Only the standalone file needs
+ * inline script. The isolated preview gets its listeners from Studio. */
+export function previewCard(host: HTMLElement, card: Card) {
+  const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+  // Static template and vendored styles only. Profile values use textContent.
+  root.innerHTML = markup.replaceAll(':root', ':host');
+  const stop = bindCard(root, card, MiniSearch, true);
+  return () => {
+    stop();
+    root.replaceChildren();
+  };
+}
+
+export function cardPage(card: Card) {
+  const script = portableScript + controls.replace('export function bindCard', 'function bindCard');
+  return page('Personal card', markup, card, script + '\nbindCard(document, data, MiniSearch);');
 }

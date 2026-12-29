@@ -38,3 +38,12 @@
 
 @media (max-width: 1100px) { .bc { overflow-x: clip; } .bc h1 { font-size: 52px; line-height: 54px; } .bc-show { zoom: .8; } .bc-shapes { display: none; } }
 @media (max-width: 799px) { .bc { --af-top: 76px; } .bc h1 { font-size: 36px; line-height: 38px; } .bc-sub { font-size: 16px; line-height: 24px; } .bc-show { zoom: .5; width: 742px; margin-left: calc(50% - 371px); height: 660px; } .bc-stop { zoom: 2; right: 0; } }
+
+.bc-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.bc-form .pg-row { flex-wrap: wrap; }
+.bc-form .bc-portrait { display: flex; align-items: center; gap: 14px; }
+.bc-form .bc-portrait .field { flex: 1; min-width: 0; }
+.bc-form .bc-portrait img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+.bc-form textarea { resize: vertical; height: auto; }
+.bc-form .bc-preview { width: 100%; max-height: min(670px, 72dvh); overflow: auto; border-radius: 16px; }
+.bc-form summary { cursor: pointer; }
