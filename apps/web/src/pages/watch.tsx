@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useCollection, useProjects } from '../services.tsx';
 import { Share, SharedClip } from './videos/share.tsx';
+import { Published } from './watch/published.tsx';
 import { blank, insights, recordPlay, reviews, type Review } from './watch/reviews.ts';
 import { CardMenu } from './common/card-menu.tsx';
 import { clock, download, fileName } from './common/format.ts';
@@ -36,7 +37,7 @@ export default function Watch() {
   },[project,video]);
   const words = video?.subtitles ?? (video?.id===legacy?.id ? legacy : undefined);
   const source = reviews(id ?? ''); const current = source.use();
-  const [panel, show] = useState<'comments'|'share'|'stats'|null>(null);
+  const [panel, show] = useState<'comments'|'share'|'stats'|'hosted'|null>(null);
   const [author, name] = useState(''); const [note, write] = useState(''); const [at, seek] = useState(0);
   const [extra, expand] = useState(false);
   const session = useRef(''); const player = useRef<HTMLDivElement>(null);
@@ -116,6 +117,7 @@ export default function Watch() {
     </Modal>
     <Modal title="Insights" open={panel === 'stats'} onClose={() => show(null)} width={460}>
       <div className="ov-stack">
+        <Button variant="primary" onClick={()=>show('hosted')}>Review link activity and feedback</Button>
         <p>This browser only · Last 1,000 plays</p><strong>{stats.started} plays · {stats.finished} completed</strong>
         <p>{current.reactions.length} reactions · {current.comments.length} comments</p>
         <b>Last pause or start of unfinished plays</b>
@@ -123,7 +125,10 @@ export default function Watch() {
         <Button onClick={() => download(new Blob([JSON.stringify({title: video.title, ...current, stats}, null, 2)], {type: 'application/json'}), fileName(video.title + ' feedback','json'))}>Download feedback</Button>
       </div>
     </Modal>
-    <Modal title="Delete for ever?" open={asking} onClose={() => setAsking(false)} width={460}><p>"{video.title}" will be deleted from this browser. This cannot be undone. Its project stays.</p>
+    <Modal title="Review link activity" open={panel === 'hosted'} onClose={()=>show(null)} width={600}>
+      <Published video={video} jump={seconds=>{const v=film(); if(v){v.pause();v.currentTime=seconds;} show(null);}} />
+    </Modal>
+    <Modal title="Delete for ever?" open={asking} onClose={() => setAsking(false)} width={460}><p>"{video.title}" will be deleted from this browser. This cannot be undone. Its project and any published review links stay available.</p>
       <div className="pg-row"><Button variant="danger" onClick={() => void remove()}>Delete for ever</Button><Button onClick={() => setAsking(false)}>Keep</Button></div></Modal>
   </div>;
 }
