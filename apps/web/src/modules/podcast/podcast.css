@@ -35,6 +35,14 @@
 .pod-example small, .pod-background small { min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); }
 .pod-notes { display: grid; gap: 8px; margin: 16px 0; }
 .pod-notes a { text-decoration: underline; }
+.pod-person .pod-remove { margin: 8px 8px 0; padding: 4px 0; border: 0; background: none; color: var(--ink-2); font-size: 12px; text-decoration: underline; }
+.pod-pill > i { display: grid; place-items: center; color: var(--ink-2); background: var(--surface-2); }
+.pod-person small { display: block; margin: 8px 8px 0; overflow-wrap: anywhere; }
+.pod-background img { width: 82px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; object-fit: cover; }
+.pod .md-box.pod-text { margin-bottom: 8px; }
+.pod #pod-formats { display: block; margin-bottom: 16px; color: var(--ink-2); }
+.pod-review { display: grid; gap: 6px; margin-bottom: 20px; padding: 12px 16px; border-radius: 12px; background: var(--surface-2); font-size: 13px; line-height: 1.5; }
+.pod-card > footer .md-dark:disabled { opacity: .5; cursor: default; }
 .pod-person, .pod-pill > div:last-child { min-width: 0; max-width: 100%; }
 .pod-person .pod-voice { min-width: 0; }
 .pod-voice > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

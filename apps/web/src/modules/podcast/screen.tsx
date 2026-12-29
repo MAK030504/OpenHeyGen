@@ -62,7 +62,7 @@ function Person({role, of, sample, update}: {
     <h2>{role}</h2>
     <div className="pod-pill">
       <button type="button" className="pod-change" aria-label={`Change ${role}`} onClick={() => setPicker('avatar')}/>
-      <i><Face of={of}/></i><b>{of.id ? of.name : 'Choose Avatar'}</b>
+      <i>{of.id ? <Face of={of}/> : <AvatarPhoto assetId={undefined}/>}</i><b>{of.id ? of.name : 'Choose Avatar'}</b>
       <div>
         {source
           ? <button type="button" className="pod-voice" aria-label={`Pick a voice for ${role}`} onClick={() => setPicker('voice')}>
@@ -70,10 +70,12 @@ function Person({role, of, sample, update}: {
           </button>
           : <a className="pod-voice" href="#/settings?stage=voice">Set up voices</a>}
         {choice && (source?.adapter.manifest.id !== 'browser-voice' || of.language === 'English') &&
-          <VoiceSample scene={sample ?? empty} voice={choice} source={source} className="pod-play"/>}
+          <VoiceSample scene={sample ? {...sample, id: empty.id} : empty} voice={choice} source={source} className="pod-play"/>}
       </div>
     </div>
     <Language role={role} value={of.language} setValue={language => update({...of, language})}/>
+    {of.id && <button type="button" className="pod-remove" aria-label={`Remove ${role} portrait`}
+      onClick={() => update({...of, id: undefined, name: role})}>Remove portrait</button>}
     {of.voice && !choice && <small>{of.voice.name} is unavailable. Pick a voice from the current source.</small>}
     {picker === 'avatar' && <ChooseAvatar open initialPublic={!avatars.length} avatars={avatars} used={[]}
       onPick={select} onClose={close}/>}
@@ -84,7 +86,9 @@ function Person({role, of, sample, update}: {
 export default function PodcastScreen() {
   useTitle('Video Podcast');
   const app = useApp(), task = useTask();
-  const voice = app.bound('voice'), writer = app.bound('script'), face = app.bound('talking-photo');
+  const voice = useMemo(() => app.bound('voice'), [app]);
+  const face = useMemo(() => app.bound('talking-photo'), [app]);
+  const writer = app.bound('script');
   const resolutions = face && face.adapter.manifest.location !== 'browser'
     ? face.adapter.talkingPhoto?.resolutions : undefined;
   const draft = useToolDraft<Episode>('podcast', {
@@ -92,7 +96,17 @@ export default function PodcastScreen() {
     quality: app.settings.resolution, layout: '16:9 Wide', length: '1 min', scene: '',
   });
   const patch = (change: Partial<Episode>) => draft.set(previous => ({...previous, ...change}));
-  const { cast, own, topic, script, quality, layout, length, scene, photo } = draft.value;
+  const { cast, own, topic, script, layout, scene, photo } = draft.value;
+  const quality = resolutions?.length && !resolutions.includes(draft.value.quality) ? resolutions[0]! : draft.value.quality;
+  const localWriter = writer?.adapter.manifest.id === 'browser-writer';
+  const length = localWriter ? '1 min' : draft.value.length;
+  const needsLanguages = cast.some(s => s.language !== 'English');
+  const imageUrl = useUrl(photo);
+  const {review, problem} = useMemo(() => {
+    if (!draft.value.own || !draft.value.script.trim()) return {};
+    try { return {review: episodeReview({...draft.value, quality}, voice, face)}; }
+    catch (error) { return {problem: messageOf(error)}; }
+  }, [draft.value, quality, voice, face]);
   const locked = !draft.ready || draft.saving || task.busy;
   const doc = useRef<HTMLInputElement>(null), reference = useRef<HTMLInputElement>(null);
   const example = () => task.run(async ({signal, onProgress}) => {
@@ -109,8 +123,12 @@ export default function PodcastScreen() {
     const guest = await presenter(SECOND, 'Leon', 'male');
     patch({cast: [host, guest], script: exampleScript, own: true, scene: '', photo: undefined});
   });
-  const importFile = (file: File) => task.run(async ({signal}) => {
-    const text = own ? await readDialogue(file) : await readDocument(file);
+  const importFile = (file: File) => task.run(async ({signal, onProgress}) => {
+    const reading = (note: string) => onProgress({phase: 'running', note});
+    reading(own ? 'Reading your script…' : 'Reading your notes…');
+    const text = own ? await readDialogue(file) : /\.(pdf|docx)$/i.test(file.name)
+      ? await (await import('../../pages/slides/read.ts')).documentNotes(file, signal, reading)
+      : await readDocument(file);
     signal.throwIfAborted();
     patch(own ? {script: text} : {topic: text});
   });
@@ -125,8 +143,10 @@ export default function PodcastScreen() {
   });
   const create = () => task.run(async ({signal, onProgress}) => {
     if (!own) {
-      const prompt = 'Write a ' + length + ' conversation. Prefix every line with Host: (speak ' +
-        cast[0].language + ') or Guest: (speak ' + cast[1].language + '). No directions or headings. Topic: ' + topic;
+      const prompt = localWriter
+        ? 'Write a short podcast interview. Alternate a question and an answer, one per line, starting with a question. Topic: ' + topic
+        : 'Write a ' + length + ' conversation. Prefix every line with Host: (speak ' +
+          cast[0].language + ') or Guest: (speak ' + cast[1].language + '). No directions or headings. Topic: ' + topic;
       const lines = await writeSceneList(app, prompt, signal, {targetSeconds: parseInt(length) * 60}, onProgress);
       if (lines.length) patch({script: writerDialogue(lines), own: true});
       return;
@@ -145,10 +165,10 @@ export default function PodcastScreen() {
       if (assetId) await app.store.assets.remove(assetId);
       throw error;
     }
-    if (resolutions?.length) app.updateSettings({resolution: resolutions.includes(quality) ? quality : resolutions[0]!});
+    if (resolutions?.length && app.settings.resolution !== quality) app.updateSettings({resolution: quality});
   });
   return <div className="af md pod">
-    <input ref={doc} hidden type="file" accept=".txt,.md,.srt,.vtt" onChange={e => {
+    <input ref={doc} hidden type="file" accept={own ? '.txt,.md,.markdown,.srt,.vtt' : '.txt,.md,.markdown,.srt,.vtt,.docx,.pdf'} onChange={e => {
       const file = e.target.files?.[0];
       if (file) void importFile(file);
       e.target.value = '';
@@ -166,7 +186,7 @@ export default function PodcastScreen() {
         <div className="pod-faces" aria-hidden="true">{cast.map(s => <i key={s.pic}><Face of={s}/></i>)}</div>
       </header>
       <div className="pod-body">
-        <p>Turn a conversation into a video with two presenters, then edit and export each episode in Studio.</p>
+        <p>Turn a topic, notes or a script into a video with two presenters, then edit and export it in Studio.</p>
         <div className="pod-example">
           <button className="md-btn md-small" disabled={locked} onClick={() => void example()}>Try an example episode</button>
           <small>Saves two illustrated presenters here. Avataaars by Pablo Stanley via DiceBear.</small>
@@ -174,16 +194,20 @@ export default function PodcastScreen() {
         <DraftBar draft={draft} locked={locked}/>
         <div inert={locked}>
           <div className="pod-cast">
-            <Person role="Host" of={cast[0]} update={s => patch({cast: [s, cast[1]]})}/>
+            <Person role="Host" of={cast[0]} sample={review?.samples[0]} update={s => patch({cast: [s, cast[1]]})}/>
             <button type="button" className="md-btn md-round pod-swap" aria-label="Swap speakers" title="Swap speakers"
               onClick={() => patch({cast: [cast[1], cast[0]]})}><ArrowRightLeft size={16} aria-hidden="true"/></button>
-            <Person role="Guest" of={cast[1]} update={s => patch({cast: [cast[0], s]})}/>
+            <Person role="Guest" of={cast[1]} sample={review?.samples[1]} update={s => patch({cast: [cast[0], s]})}/>
           </div>
           <div className="pod-notes">
             <SetupNotice stage="voice" purpose="Voice samples and narration">You can also record in Studio.</SetupNotice>
             <DataNote stage="voice"/>
-            {voice?.adapter.manifest.id === 'browser-voice' && cast.some(s => s.language !== 'English') &&
-              <p>These voices speak English. <a href="#/settings?stage=voice">Choose a source for the selected languages</a>.</p>}
+            {voice?.adapter.manifest.id === 'browser-voice' && needsLanguages &&
+              <p>English voices will be left off non-English lines. <a href="#/settings?stage=voice">Choose a voice source for your languages</a> or record those lines in Studio.</p>}
+            {cast.some(s => s.id) && <>
+              <SetupNotice stage="talking-photo" purpose="Generating scenes with presenters"/>
+              <DataNote stage="talking-photo"/>
+            </>}
           </div>
           <label className="md-label pod-text-label" htmlFor="pod-text">{own ? 'Your Script' : 'Podcast Content'}</label>
           <div className="md-box pod-text">
@@ -192,20 +216,32 @@ export default function PodcastScreen() {
               placeholder={own ? 'Start each turn on a new line with “Host:” or “Guest:”.'
                 : 'Describe your topic or attach notes for the conversation.'}/>
             <div>
-              <button onClick={() => doc.current?.click()} className="md-btn md-round" aria-label="Attach a document">
+              <button onClick={() => doc.current?.click()} className="md-btn md-round" aria-label="Attach a document"
+                aria-describedby="pod-formats" title={own ? 'Import a script' : 'Import notes'}>
                 <CloudUp size={16} aria-hidden="true"/>
               </button>
               {own && script.trim() && <button onClick={() => download(new Blob([script], {type: 'text/plain'}), 'podcast.txt')}
                 className="md-btn md-round" aria-label="Download script" title="Download script"><Download size={16}/></button>}
-              {!own && writer && <button onClick={() => void suggest()} className="md-btn md-round" aria-label="Suggest a topic">
+              {!own && writer && !(localWriter && needsLanguages) && <button onClick={() => void suggest()} className="md-btn md-round" aria-label="Suggest a topic" title="Suggest a topic">
                 <WandSparkles size={16} aria-hidden="true"/></button>}
               <i aria-hidden="true"/>
               <Toggle label="Use my own script" checked={own} onChange={own => patch({own})}/>
             </div>
           </div>
+          <small id="pod-formats">Import text, Markdown or subtitles up to 1 MB.
+            {own ? ' You can also import a Podcastfy transcript. Turn off “Use my own script” to start from a topic or notes.'
+              : ' PDF and Word (.docx) notes can be up to 50 MB. Use up to 80 PDF pages.'}</small>
+          {review && <div className="pod-review">
+            <p><strong>{plural(review.count, 'turn')}</strong> · About {clock(review.seconds)} of speech · Estimated Studio cost {review.cost}</p>
+            {(!review.samples[0] || !review.samples[1]) && <p>Only the {review.samples[0] ? 'host' : 'guest'} speaks.
+              {' '}Start a new line with “{review.samples[0] ? 'Guest' : 'Host'}:” to include the other speaker.</p>}
+          </div>}
           {!own && <div className="pod-notes">
             <SetupNotice stage="script" purpose="Writing a script">Save this draft first or turn on “Use my own script”.</SetupNotice>
             <DataNote stage="script"/>
+            {localWriter && (needsLanguages
+              ? <p>This writer drafts in English. <a href="#/settings?stage=script">Choose another writer</a> or switch both speakers to English.</p>
+              : <p>This writer aims for a one-minute interview in English.</p>)}
           </div>}
           {resolutions && resolutions.length > 1 && <>
             <h2>Animation quality for Studio</h2>
@@ -215,7 +251,7 @@ export default function PodcastScreen() {
           <div className="pod-two">
             <div><h2>Video Layout</h2><Drop label="Video Layout" value={layout} options={['16:9 Wide', '9:16 Tall']}
               onChange={layout => patch({layout})}/></div>
-            {!own && <div><h2>Target length</h2><Drop label="Length" value={length}
+            {!own && !localWriter && <div><h2>Target length</h2><Drop label="Length" value={length}
               options={['1 min', '2 min', '3 min']} onChange={length => patch({length})}/></div>}
           </div>
           {face && usesMotion(face) && <>
@@ -224,6 +260,7 @@ export default function PodcastScreen() {
               onChange={e => patch({scene: e.target.value})} placeholder="Describe how the presenters should move."/></div>
           </>}
           <div className="pod-background">
+            {imageUrl && <img src={imageUrl} alt="Episode background" style={{aspectRatio: layout.startsWith('9') ? '9/16' : '16/9'}}/>}
             <button onClick={() => photo ? patch({photo: undefined}) : reference.current?.click()} className="md-btn md-small">
               <CloudUp size={16} aria-hidden="true"/>{photo ? 'Remove background' : 'Background image'}
             </button>
@@ -235,11 +272,12 @@ export default function PodcastScreen() {
         <div>
           {task.error || task.warning ? <p role="alert">{task.error ?? task.warning}</p> :
             task.busy ? <p role="status">{progressText(task.progress, 'Preparing your episode…')}</p> :
+            problem ? <p role="alert">{problem}</p> :
             own ? <p>Begin each turn with “Host:” or “Guest:”. Other lines continue the same speaker. Add any missing voices or presenters in Studio.</p> :
               <p>Review and edit the dialogue before making a video.</p>}
         </div>
         {task.busy ? <button className="md-dark" onClick={task.cancel}>Cancel</button> :
-          <button className="md-dark" disabled={locked || !(own ? script : topic).trim() || (!own && !writer)}
+          <button className="md-dark" disabled={locked || (own ? !review : !topic.trim() || !writer || (localWriter && needsLanguages))}
             onClick={() => void create()}>{own ? 'Open in Studio' : 'Write script'}</button>}
       </footer>
     </div>
