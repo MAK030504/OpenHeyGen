@@ -96,7 +96,11 @@ export function MotionShot({
       if (!asset) throw Error('Missing avatar photo.');
       setClip(undefined);
       setStatus('Preparing');
-      const result = await motionClip(asset.blob,prompt,aspect==='1:1'?'16:9':aspect,6,ctx.signal,setStatus);
+      const allowUpload = async () => {
+        await checkPermission(store,avatar,'derive');
+        await checkPermission(store,avatar,'share');
+      };
+      const result = await motionClip(asset.blob,prompt,aspect==='1:1'?'16:9':aspect,6,ctx.signal,setStatus,allowUpload);
       await checkPermission(store,avatar,'derive');
       ctx.signal.throwIfAborted();
       setClip(result);
@@ -117,8 +121,8 @@ export function MotionShot({
     });
   return (
     <Modal title="Motion shot" open onClose={close}>
-      {!avatar || !permitted(avatar,'derive') ? (
-        <Notice tone="warn">Allow edited versions under Avatars → Permissions first.</Notice>
+      {!avatar || !permitted(avatar,'derive') || !permitted(avatar,'share') ? (
+        <Notice tone="warn">Allow edited versions and sharing under Avatars → Permissions first.</Notice>
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
           <p className="small muted">
@@ -137,7 +141,7 @@ export function MotionShot({
             />
           </label>
           <label className="pg-choice">
-            <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />I have
+            <input type="checkbox" disabled={task.busy} checked={approved} onChange={(e) => setApproved(e.target.checked)} />I have
             permission to send this photo for animation.
           </label>
           {task.busy ? (
