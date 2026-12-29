@@ -5,24 +5,43 @@ export function bindChoices(root, data) {
   const restart = root.querySelector('[data-restart]');
   const status = root.querySelector('[role="alert"]');
   let asked = false;
+  let frame;
+  function stopWatching() {
+    if (frame !== undefined) v.cancelVideoFrameCallback(frame);
+    frame = undefined;
+  }
+  function watch() {
+    if (asked || data.at >= data.duration || !v.requestVideoFrameCallback) return;
+    frame = v.requestVideoFrameCallback((_, info) => {
+      frame = undefined;
+      if (info.mediaTime >= data.at) show();
+      else watch();
+    });
+  }
   function show() {
     if (asked) return;
     asked = true;
+    stopWatching();
     v.pause();
     v.controls = false;
     box.hidden = false;
     box.querySelector('button,a')?.focus();
   }
   function begin() {
+    stopWatching();
     asked = false;
     box.hidden = true;
     status.textContent = '';
     v.onloadedmetadata = null;
     v.pause();
+    v.preload = 'auto';
     v.src = data.url;
     v.controls = true;
     if (!data.at) show();
-    else v.focus();
+    else {
+      v.focus();
+      watch();
+    }
   }
   restart.onclick = begin;
   v.ontimeupdate = () => { if (data.at < data.duration && v.currentTime >= data.at) show(); };
@@ -64,13 +83,14 @@ export function bindChoices(root, data) {
           if (error.name !== 'AbortError') status.textContent = 'Press play to continue.';
         });
       };
-      if (v.readyState) play();
+      if (item.clip !== undefined || v.readyState) play();
       else v.onloadedmetadata = play;
     };
     box.append(button);
   }
   begin();
   return () => {
+    stopWatching();
     v.ontimeupdate = v.onended = v.onplay = v.onerror = v.onloadedmetadata = restart.onclick = null;
     v.pause();
     v.removeAttribute('src');

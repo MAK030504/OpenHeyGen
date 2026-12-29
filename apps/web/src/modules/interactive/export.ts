@@ -86,7 +86,7 @@ export type Player = PlayerData;
 export function playerFile(data: Player) {
   return page(
     'Viewer choices',
-    '<video controls playsinline tabindex="0"></video><section hidden></section><button data-restart>Restart</button><p role="alert"></p>',
+    '<div style="position:relative"><video controls playsinline tabindex="0"></video><section hidden></section></div><button data-restart>Restart</button><p role="alert"></p>',
     data,
     control.replace('export function bindChoices', 'function bindChoices') + '\nbindChoices(document.querySelector("main"),data);',
   );
