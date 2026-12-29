@@ -176,3 +176,29 @@ test('a paid request that the first release left unfinished is not sent again wi
   await press(/^Send again/); await until('the take', async () => (await project()).scenes[0]!.take);
   expect(fake.spoken).toHaveLength(1); expect(localStorage.getItem('ov.inflight.v1')).toBeNull();
 });
+
+test('a pause places the cursor before a new selection can be overwritten by a later frame', async () => {
+  const made = createProject();
+  const words = 'A green apple grows on a branch.';
+  await store.projects.put({ ...made, scenes: [{ ...made.scenes[0]!, script: words }] });
+  await open(`studio/${made.id}`);
+  const field = await one<HTMLTextAreaElement>('textarea.ed-text');
+  await act(async () => {
+    field.focus();
+    field.setSelectionRange(7, 7);
+    field.blur();
+  });
+  const frames: FrameRequestCallback[] = [];
+  const schedule = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(frame => frames.push(frame));
+  try {
+    await press('Add a pause');
+    expect(field.value).toBe('A green… apple grows on a branch.');
+    expect(document.activeElement).toBe(field);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([9, 9]);
+    field.select();
+    await act(async () => { frames.splice(0).forEach(frame => frame(performance.now())); });
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+  } finally {
+    schedule.mockRestore();
+  }
+});
