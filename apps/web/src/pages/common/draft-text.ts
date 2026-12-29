@@ -1,3 +1,4 @@
+import type { RunContext } from '@openheygen/contracts';
 import type { AppServices } from '../../services.tsx';
 import { parseScript } from './script-text.ts';
 
@@ -9,13 +10,13 @@ export async function readDocument(file: File) {
   return text;
 }
 
-export async function writeDraft(app: AppServices, instruction: string, signal: AbortSignal, seconds?: number) {
-  return (await writeSceneList(app, instruction, signal, {targetSeconds:seconds})).join('\n\n');
+export async function writeDraft(app: AppServices, instruction: string, signal: AbortSignal, seconds?: number, onProgress?:RunContext['onProgress']) {
+  return (await writeSceneList(app, instruction, signal, {targetSeconds:seconds},onProgress)).join('\n\n');
 }
 
 /** Keep provider scene boundaries intact even when a slide contains several paragraphs. */
 export async function writeSceneList(app: AppServices, instruction: string, signal: AbortSignal,
-  options: {targetSeconds?: number; format?: 'slides'}) {
+  options: {targetSeconds?: number; format?: 'slides'}, onProgress?:RunContext['onProgress']) {
   const source = app.bound('script');
   if (!source?.adapter.script) throw Error('Choose a script writer in AI sources first.');
   const { name, dataSent, location } = source.adapter.manifest;
@@ -26,7 +27,7 @@ export async function writeSceneList(app: AppServices, instruction: string, sign
     return [];
   const result = await source.adapter.script.write(
     { instruction, ...options },
-    { credentials: source.credentials, signal },
+    { credentials: source.credentials, signal, onProgress },
   );
   signal.throwIfAborted();
   const draft = result.scenes

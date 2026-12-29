@@ -5,11 +5,15 @@ import { openStore, setPronouncer, setSpeakerSource } from '@openheygen/studio-c
 import { BRAND } from '@openheygen/ui-theme';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { setBrowserSpeechEngine } from '@openheygen/providers';
+import { setBrowserSpeechEngine, setBrowserWriter } from '@openheygen/providers';
 import { launched } from './lib/device.ts';
 import { Root } from './root.tsx';
 import { AppProvider } from './services.tsx';
 
+setBrowserWriter(async request => {
+  const { writeLocal } = await import('./lib/writer/client.js');
+  return writeLocal({ ...request, localFiles:Boolean(launched()) });
+});
 setBrowserSpeechEngine(async request => {
   const { speak } = await import('./lib/voice/client.ts');
   return speak({ ...request, localFiles:Boolean(launched()) });
