@@ -1,7 +1,6 @@
 import { Notice } from '@openheygen/ui-theme';
 import { FileDown, Languages, Pencil, Trash2 } from 'lucide-react';
 import { go } from '../../router.ts';
-import { StubButton } from '../../stubs/ui.tsx';
 import { CardMenu } from '../common/card-menu.tsx';
 import { Page } from '../common/ui.tsx';
 import { useUndo } from '../common/undo.tsx';
