@@ -8,6 +8,8 @@ import { download, fileName, plural } from '../pages/common/format.ts';
 import { useLicences } from '../pages/common/sources.tsx';
 import { messageOf, useTask } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
+import { useTeam } from '../pages/team/client.ts';
+import { brandRule, checkPresenters, policyIssue } from '../pages/brand/policy.ts';
 import { useEditor } from './context.tsx';
 import { chargedBy, costLabel, describeCost, planScenes, stopsExport, totalCost, type RowStatus, type ScenePlan } from './generate.ts';
 import { AiLabelSwitch } from './controls.tsx';
@@ -20,14 +22,16 @@ export function GenerateModal({ open, onClose, generator }: { open: boolean; onC
 
 function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: string | null } {
   const { project, avatars, assets, resolution, face, voiceFor } = useEditor(); const { settings } = useApp();
+  const team = useTeam();
   // Never offer the previous version's Generate or Export buttons while checking edited inputs.
-  const version = useMemo(()=>({}),[project, avatars, assets, resolution, settings, face?.adapter]);
+  const version = useMemo(()=>({}),[project, avatars, assets, resolution, settings, face?.adapter, team]);
   const [result, setResult] = useState<{ version: object; plans: ScenePlan[] | null; exportable: boolean; error: string | null }>();
   useEffect(() => {
     if (!assets) return;
     let live = true;
     const inventory = new Map(assets.map(a=>[a.id,a]));
-    Promise.all([planScenes({ project, avatars, assets, inventory, resolution, face, voiceFor }), Promise.all(project.scenes.map(isTakeCurrent))])
+    Promise.all([planScenes({ project, avatars, assets, inventory, resolution, face, voiceFor }), Promise.all(project.scenes.map(isTakeCurrent)),
+      checkPresenters(project,brandRule(team,project.id),avatars,inventory)])
       .then(([plans, current]) => { if (live) setResult({ version, plans, exportable: current.every(Boolean) && plans.every(p=>!p.repair && !stopsExport(p.problems)), error: null }); }, (e: unknown) => { if (live) setResult({ version, plans: null, exportable: false, error: messageOf(e) }); });
     return () => { live = false; };
     // voiceFor and face are new on every render. The settings they come from are not.
@@ -36,7 +40,8 @@ function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: st
 }
 
 function Content({ generator, onClose }: { generator: Generator; onClose: () => void }) {
-  const { face, resolution, fix } = useEditor(); const app = useApp(); const { updateSettings } = app; const { plans, exportable, error } = usePlans();
+  const { face, resolution, fix, project, openTool } = useEditor(); const app = useApp(); const { updateSettings } = app; const { plans, exportable, error } = usePlans();
+  const issue = policyIssue(project,brandRule(useTeam(),project.id));
   const licences = useLicences([app.bound('voice'), face]);
   const { rows, generating, exporting } = generator;
   const needed = plans?.filter((p) => p.state === 'needed') ?? []; const blocked = plans?.filter((p) => p.state === 'blocked') ?? [];
@@ -49,6 +54,10 @@ function Content({ generator, onClose }: { generator: Generator; onClose: () => 
   // An export already under way stays visible whatever the scenes look like now.
   const showExport = !generating && (exportable || exporting.kind === 'running' || exporting.kind === 'failed');
   const exports = <>{showExport ? <ExportBox generator={generator} ready={exportable} outdated={needed.length > 0} /> : null}{exporting.kind === 'done' ? <Exported generator={generator} /> : null}</>;
+  if (issue && !generator.busy) return <>
+    <Notice tone="danger">{issue}</Notice>
+    <Button onClick={()=>{onClose();openTool('brand');}}>Review team rules</Button>
+  </>;
   if (error) return <><Notice tone="danger">{error}</Notice>{exports}</>;
   if (!plans) return <p className="muted" role="status">Checking your scenes</p>;
 

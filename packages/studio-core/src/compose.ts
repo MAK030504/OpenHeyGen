@@ -195,19 +195,21 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, scene
     }
     if (project.captions.enabled) drawCaption(ctx, scene, project.aspect, project.captions, timeSec,brandFont(project.brandSnapshot?.id ?? project.brandKitId,'Label',FRAME_FONT_FAMILY));
     if (project.aiLabel !== false) drawAiLabel(ctx, frame);
+    if (project.brandWatermark) drawAiLabel(ctx,frame,project.brandWatermark,true);
   }
   ctx.restore();
 }
 
 export const AI_LABEL = 'AI-generated';
 /** Painted last, so nothing in the project can cover it. */
-function drawAiLabel(ctx: Ctx, frame: Size): void {
+function drawAiLabel(ctx: Ctx, frame: Size, label=AI_LABEL, right=false): void {
   const size = Math.round(Math.min(frame.width, frame.height) * 0.03); const pad = size * 0.55; const at = size * 0.9;
   ctx.save();
   ctx.font = `600 ${size}px ${FRAME_FONT_FAMILY}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const box = { x: at, y: at, width: ctx.measureText(AI_LABEL).width + pad * 2, height: size * 1.7 };
+  const width = Math.min(frame.width * 0.5, ctx.measureText(label).width + pad * 2);
+  const box = { x: right ? frame.width - at - width : at, y: at, width, height: size * 1.7 };
   ctx.fillStyle = 'rgba(0, 0, 0, 0.62)'; roundRect(ctx, box, size * 0.4); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.fillText(AI_LABEL, box.x + pad, box.y + box.height / 2);
+  ctx.fillStyle = '#ffffff'; ctx.fillText(label, box.x + pad, box.y + box.height / 2, width - pad * 2);
   ctx.restore();
 }
 

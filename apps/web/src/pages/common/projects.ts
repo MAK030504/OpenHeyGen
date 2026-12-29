@@ -1,5 +1,6 @@
 import { changeProject, nextRevision } from '../../lib/project-change.ts';
-import { brandFiles, pinBrand } from '../brand/kits.ts';
+import { startBrand } from '../brand/policy.ts';
+import { brandFiles } from '../brand/kits.ts';
 import { workflowAssets } from '../workflows/plan.ts';
 import type { Aspect, Project, Scene, VoiceChoice } from '@openheygen/contracts';
 import { createProject, createScene, hasConsent, takeResolution, type StudioStore } from '@openheygen/studio-core';
@@ -18,11 +19,7 @@ export async function openDraft(store: StudioStore, draft: Draft, start?: 'audio
 }
 
 export async function openNew(store: StudioStore, project: Project, start?: 'audio' | 'captions'): Promise<void> {
-  if (project.brandKitId && !project.brandSnapshot) {
-    const kit = await store.brandKits.get(project.brandKitId);
-    if (kit) project = pinBrand(project,kit);
-  }
-  await store.projects.put(project);
+  await store.projects.put(await startBrand(store, project));
   go('studio/' + project.id + (start ? '?start=' + start : ''));
 }
 export function duplicateProject(project: Project): Project {

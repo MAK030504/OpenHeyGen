@@ -127,3 +127,11 @@ test('an explicit export format never falls back to a differently named containe
   expect(pickRecordingType(type=>type.includes('mp4'),'webm')).toBeNull();
   expect(pickRecordingType(type=>type.includes('webm'),'mp4')).toBeNull();
 });
+
+test('the team watermark stays on the final frame even if AI labeling is disabled',()=>{
+  const {ctx,log}=recorder();
+  const project={...createProject(),brandWatermark:'Demo team',aiLabel:false};
+  drawFrame(ctx,project,0,0.1,new Map());
+  expect(log.filter(l=>l.startsWith('text:')).at(-1)).toBe('text:Demo team');
+  expect(log).not.toContain('text:AI-generated');
+});

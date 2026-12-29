@@ -60,3 +60,9 @@
 .by-history .small { flex-basis:100%; }
 .by .by-tabs { overflow-x:auto; }
 .by .by-tabs button { flex-shrink:0; }
+.by-rules { margin-block:16px; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.by-rules summary { cursor:pointer; font-weight:600; }
+.by-rules[open] > * + * { margin-top:14px; }
+.by-rules fieldset { display:grid; gap:12px; padding:0; margin-inline:0; border:0; min-width:0; }
+.by-rules label { display:block; overflow-wrap:anywhere; }
+.by-rules label .input { display:block; width:min(100%,450px); margin-top:6px; }
