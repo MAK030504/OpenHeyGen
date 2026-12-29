@@ -1,0 +1,16 @@
+.pr-trash .lc-grid { display:block; }
+.pr-trash-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 140px; gap:14px; align-items:center; min-height:74px; border-bottom:1px solid var(--line); color:var(--ink-2); font-size:13px; }
+.pr-trash-head { min-height:42px; color:var(--ink); font-weight:600; }
+.pr-trash-head span:last-child { text-align:center; }
+.pr-trash-name,.pr-trash-actions { display:flex; align-items:center; gap:10px; }
+.pr-trash-actions { justify-content:flex-end; }
+.pr-trash-name b,.pr-trash-row > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pr-trash-name b { color:var(--ink); font-size:14px; }
+.pr-trash-name > span { position:relative; flex:none; display:grid; width:52px; height:42px; place-items:center; border-radius:7px; overflow:hidden; background:var(--surface-3); }
+.pr-trash-name .pg-canvas { max-width:100%; max-height:42px; object-fit:contain; }
+@media (max-width:799px) {
+  .pr-trash-row { grid-template-columns:minmax(0,1fr) auto; gap:5px; }
+  .pr-trash-row > span:not(:first-child,:last-child) { display:none; }
+  .pr-trash-actions { gap:0; }
+  .pr-trash-head span:last-child { min-width:120px; }
+}

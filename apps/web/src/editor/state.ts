@@ -2,6 +2,8 @@
 import type { Project, Scene, SceneElement, SceneNote, SceneTake } from '@openheygen/contracts';
 import { createScene, rebaseCues, spokenText, type StudioStore } from '@openheygen/studio-core';
 
+import { changeProject, nextRevision } from '../lib/project-change.ts';
+
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'failed';
 /** Set when storage no longer holds the version this tab last read or wrote. Saving stops until the user decides. */
 export type Conflict = 'newer' | 'deleted';
@@ -23,10 +25,6 @@ export const AVATAR = 'avatar';
 const MERGE_MS = 1000; const SAVE_MS = 700; const HISTORY = 100;
 /** Saves still running after an editor closed, so reopening the project does not read the old copy. */
 const closing = new Map<string, Promise<void>>();
-
-/** Two tabs must not both pass the "is it still my version" test before either writes. */
-const exclusive = <T,>(id: string, fn: () => Promise<T>): Promise<T> =>
-  typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(`ov.project.${id}`, fn) as Promise<T> : fn();
 
 /** What the voice and face are made from. A new take belongs to every undo step that shares these. */
 export const takeInputs = (s: Scene, ignoresMotion=false) => JSON.stringify([
@@ -202,7 +200,7 @@ export class EditorState {
   async abandon(): Promise<void> { this.closed = true; clearTimeout(this.timer); await this.queue; }
   async loadLatest(): Promise<boolean> {
     const project = await this.store.projects.get(this.snap.project.id);
-    if (!project?.scenes.length) return false;
+    if (!project?.scenes.length || project.trashedAt) return false;
     this.past = []; this.future = []; this.saved = project; this.base = project.updatedAt;
     this.clip=undefined;
     this.set({ project, clipKind:undefined, conflict: null, save: 'saved', ...this.selectionIn(project) });
@@ -212,7 +210,7 @@ export class EditorState {
 
   private get dirty(): boolean { return !this.closed && this.saved !== this.snap.project; }
   private enqueue(job: () => Promise<void>): Promise<void> { return this.queue = this.queue.then(job, job); }
-  private compare(stored: Project | undefined): Conflict | null { return !stored ? 'deleted' : stored.updatedAt !== this.base ? 'newer' : null; }
+  private compare(stored: Project | undefined): Conflict | null { return !stored || stored.trashedAt ? 'deleted' : stored.updatedAt !== this.base ? 'newer' : null; }
   private async check(): Promise<void> {
     if (this.closed || this.snap.conflict) return;
     const conflict = await this.store.projects.get(this.snap.project.id).then((p) => this.compare(p), () => null);
@@ -223,15 +221,18 @@ export class EditorState {
     const project = this.snap.project;
     this.set({ save: 'saving' });
     try {
-      await exclusive(project.id, async () => {
-        const stored = await this.store.projects.get(project.id); const conflict = force ? null : this.compare(stored);
-        if (conflict) { this.set({ conflict, save: 'unsaved' }); return; }
-        await this.store.projects.put({ ...project, updatedAt: Math.max(Date.now(), (stored?.updatedAt ?? this.base) + 1) });
-        // Read back, in case the store stamps its own time.
-        this.base = (await this.store.projects.get(project.id))?.updatedAt ?? this.base;
-        this.saved = project;
-        this.set({ conflict: null, save: this.dirty ? 'unsaved' : 'saved' });
+      let revision = this.base;
+      let conflict: Conflict | null = null;
+      await changeProject(this.store, project.id, stored => {
+        conflict = force ? null : this.compare(stored);
+        if (conflict) return undefined;
+        revision = nextRevision(stored?.updatedAt ?? this.base);
+        return { ...project, updatedAt: revision };
       });
+      if (conflict) { this.set({ conflict, save: 'unsaved' }); return; }
+      this.base = revision;
+      this.saved = project;
+      this.set({ conflict: null, save: this.dirty ? 'unsaved' : 'saved' });
     } catch { this.set({ save: 'failed' }); }
   }
   private selectionIn(project: Project): Pick<Snapshot, 'sceneId' | 'elementId'> {

@@ -160,3 +160,24 @@ npm run test -- apps/web/src/pages/test/video-store.test.ts apps/web/src/pages/t
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/video-versions.browser.mjs scripts/browser/editor-media.browser.mjs scripts/browser/captions.browser.mjs --workers=1
 ```
+
+## Saving and restoring projects
+
+For the signed-in library, we compared Chrome at 1440 and 390 px with the public [workspace guide](https://help.heygen.com/en/articles/13016632-how-to-organize-your-workspace-folders-collections-more) and [restore guide](https://help.heygen.com/en/articles/8300959-how-to-restore-a-deleted-video) on December 29. The desktop guides show card and row views with folder menus, a search field, filters, sorting and recovery actions. We used the first available grid frame, then the list and trash frames from the recovery guide. The phone layout is our adaptation of these desktop guides. No private account was used.
+
+| Screen | Desktop | Phone | Result |
+| --- | --- | --- | --- |
+| Library | [1440](screens/projects-library-1440.jpg) | [390](screens/projects-library-390.jpg) | The view switch joins the sort and filter controls. The AI label fits beside the project status on small cards. |
+| List | [1440](screens/projects-list-1440.jpg) | [390](screens/projects-list-390.jpg) | Folders show local counts and creation times. Phones retain counts and row menus, with edit times below each video title. |
+| Move | [1440](screens/projects-move-1440.jpg) | [390](screens/projects-move-390.jpg) | Results can come from any folder. Only the actual common location of all selected drafts is disabled. |
+| Trash | [1440](screens/projects-trash-1440.jpg) | [390](screens/projects-trash-390.jpg) | The wide cards became rows with backup, restore and delete controls. Phones retain all three. Local drafts show scene counts and deletion time. |
+
+Choose **Export** from a project's menu to download a portable file. **Import** makes a new copy in the current folder. An unconfirmed avatar still requires permission on a new device. Browser-local projects have no remote collaborator field. Backups contain the script and media, so share them only with intended recipients.
+
+The browser test compares the downloaded image and audio byte for byte with the original files before and after deleting a shared draft and restoring its backup. It verifies that local folder, trash and consent records stay out of the file. Another tab can no longer overwrite a move or restore a trashed project with a stale save. The database reads and writes the revision inside one transaction. The unit tests include simultaneous writers, failure recovery, shared assets and malformed files.
+
+```sh
+npm run test -- packages/studio-core/test/store.test.ts apps/web/src/pages/test/library.test.ts apps/web/src/editor/state.test.mts apps/web/src/pages/test/pages.test.mts apps/web/src/pages/test/creator.test.ts apps/web/src/pages/test/quick-tools.test.ts apps/web/src/pages/test/library.test.tsx
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/projects.browser.mjs scripts/browser/saving.browser.mjs --workers=1
+```

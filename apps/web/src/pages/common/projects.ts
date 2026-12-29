@@ -1,3 +1,4 @@
+import { changeProject, nextRevision } from '../../lib/project-change.ts';
 import { workflowAssets } from '../workflows/plan.ts';
 import type { Aspect, Project, Scene, VoiceChoice } from '@openheygen/contracts';
 import { createProject, createScene, hasConsent, takeResolution, type StudioStore } from '@openheygen/studio-core';
@@ -48,15 +49,21 @@ export async function removeUnusedAssets(store: StudioStore, candidates: string[
 }
 /** Changes where projects are kept, or their name. Reads each one again first, so newer edits from the studio are not lost. */
 export async function patchProjects(store: StudioStore, ids: string[], patch: Partial<Pick<Project, 'title' | 'folderId' | 'trashedAt' | 'updatedAt'>>): Promise<void> {
-  for (const id of ids) { const p = await store.projects.get(id); if (p) await store.projects.put({ ...p, ...patch }); }
+  for (const id of new Set(ids)) await changeProject(store, id, p => {
+    if (!p) return;
+    return { ...p, ...patch, updatedAt: nextRevision(p.updatedAt, patch.updatedAt) };
+  });
 }
 /** Only for projects that are in the trash. Exported videos stay. */
 export async function deleteForEver(store: StudioStore, ids: string[]): Promise<void> {
   for (const id of ids) {
-    const p = await store.projects.get(id);
-    if (!p?.trashedAt) continue;
-    await store.projects.remove(id);
-    await removeUnusedAssets(store, projectAssetIds(p), id);
+    let candidates: string[] | undefined;
+    await changeProject(store, id, p => {
+      if (!p?.trashedAt) return;
+      candidates = projectAssetIds(p);
+      return null;
+    });
+    if (candidates) await removeUnusedAssets(store, candidates, id);
   }
 }
 export interface TakeInputs { resolution: Settings['resolution']; provider: string }
