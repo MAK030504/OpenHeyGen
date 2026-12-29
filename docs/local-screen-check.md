@@ -120,3 +120,13 @@ Chrome used simulated local status replies for fal, Replicate and ImagineArt. It
 ```sh
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/device.browser.mjs --workers=1
 ```
+
+## Pairing the hosted editor
+
+We reviewed the [public Studio guide](https://help.heygen.com/en/articles/11049655-overview-our-new-ai-studio) alongside both layouts. Runner pairing is an OpenHeyGen addition outside the editor. On [desktop](screens/hosted-denied-1440.jpg) the image section and setup guidance share a row. The [phone layout](screens/hosted-denied-390.jpg) stacks them. Manual commands collapse under Advanced and the error now appears above the retry field, where it remains visible on a phone. The connected [desktop](screens/hosted-paired-1440.jpg) and [phone](screens/hosted-paired-390.jpg) views show controls for refreshing status and disconnecting.
+
+Chrome served the production build offline under a simulated HTTPS Pages origin. The tests sent pairing requests to a real local runner on an isolated port with test hardware and model inventory. They covered the browser tools, ignored launcher data on hosted pages, allowed and disallowed origin checks, simulated browser denial, reconnection, invalid and expired tokens, disconnect, reload and storage inspection. An OS permission prompt, the deployed site and live provider accounts were outside this check.
+
+```sh
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/hosted.browser.mjs --workers=1
+```
