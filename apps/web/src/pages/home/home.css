@@ -110,3 +110,10 @@
 .hm-phone .hm-recent .hm-card { min-height: 115px; }
 .hm-phone .hm-new span { font-size: 11px; }
 .sh-side .sh-new svg { color: inherit; }
+.hm-phone-compose { margin:14px 0; min-width:0; }
+.hm-phone-compose summary { cursor:pointer; padding:12px 14px; border:1px solid var(--line); border-radius:18px; font-size:14px; font-weight:600; background:var(--surface); }
+.hm-phone-compose[open] summary { margin-bottom:10px; }
+.hm-phone-compose .hm-chip { max-width:100%; }
+.hm-phone-compose .hm-tools { gap:8px; }
+.hm-phone-compose textarea { font-size:16px; }
+.hm-phone-compose .hm-pills { list-style:none; padding:0; gap:6px; }
