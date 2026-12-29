@@ -18,7 +18,7 @@ Start in [AI Sources](https://imagine-art.github.io/OpenHeyGen/#/settings). Choo
 - If the model is missing, review the size, then select **Download model**. The launcher displays progress while the local service checks the files. An interrupted download needs another click. Automatic selection never enables a paid service. [Desktop](screens/setup-1440.jpg) and [phone](screens/setup-390.jpg) examples use a simulated hardware report.
 - **Choose a model** lists installed models and compatible downloads. SDXL and Stable Diffusion 1.5 have usage restrictions. They require a manual selection and downloading either requires explicit licence approval.
 - Open [ComfyUI](https://www.comfy.org/download) separately to use local images. The desktop launcher passes its temporary connection in memory. A hosted page has no launcher session. **Advanced** contains manual pairing, external services, resolution and storage controls.
-- **Pick the best available model** in AI Sources repeats the check. For voice and animation, connected local sources can report available stages. A still photo does not produce lip sync. **Google Colab GPU** can import a finished file.
+- **Pick the best available model** in AI Sources repeats the check. For voice and animation, connected local sources can report available stages. A still photo does not produce lip sync. **Use Google Colab** can import a finished file.
 
 ## Review a presentation
 
@@ -140,7 +140,7 @@ The dub supports up to 200 non-overlapping cues over ten minutes. Subtitle downl
 
 ## Use a Colab result
 
-Choose **Google Colab GPU**, download the notebook and open Colab in another tab. Use **File → Upload notebook** and select a GPU runtime. Read the model requirements in step 1 and review the licences before downloading any weights. Step 3 saves a picture or short clip to your device. Use step 4 and disconnect the runtime when finished.
+Choose **Use Google Colab** and **Make a picture or clip**, download the notebook and open Colab in another tab. Use **File → Upload notebook** and select a GPU runtime. Read the model requirements in step 1 and review the licences before downloading any weights. Step 3 saves a picture or short clip to your device. Use step 4 and disconnect the runtime when finished.
 
 Return to the same dialog and select **Import Colab result**. Review the preview. The Studio Media dialog applies an image as a background or inserts a video as a silent layer in the current scene. Creative Studio and AI Sources offer **Open in a new video**. The Vite build includes the notebook and its licence and attribution files under `notebooks/`, so the download uses the same revision as the site.
 
@@ -177,3 +177,26 @@ In the repeated-word check from [upstream PR 27](https://github.com/imagine-art/
 The audio tool captured a synthetic Web Audio stream through MediaRecorder, released the track and allowed removal. A separate silent WAV fixture produced MP4 and WebM clips with decodable audio. Chrome played all direct video exports and opened an audio project in Studio. Physical microphone access and transcription model inference were not tested.
 
 The interactive export check also generated a still-presenter scene with a silent test track and opened its self-contained HTML in Chrome. A two-scene player test checked multiple correct answers, feedback, automatic pause, next scene and replay. The checks used synthetic media and measured playback and file output. They did not evaluate speech quality, signed-in accounts, hosted generation, model downloads or GPU inference.
+
+## Colab handoff checks
+
+The packaged notebook and licence files match the local runtime. The browser never signs in to Google, opens a tunnel, supplies a project to a hosted session or starts a paid request. The owner opens [Google Colab](https://colab.research.google.com/) separately. Review [Google’s access and usage guidance](https://research.google.com/colaboratory/faq.html) before using a hosted GPU. Under Advanced, the default picture option is Z-Image Turbo, approximately 12.17 GB in the hosted runtime. Keep the optional Drive cache off for a temporary session. If no free GPU is offered, disconnect and use the local tools.
+
+On December 29, we compared the [public Studio media guide](https://help.heygen.com/en/articles/7951425-add-media-in-ai-studio) side by side at both sizes. The signed-in guide shows the destination media layer and trim controls. It does not show a notebook handoff. Our dialog adds two actions for creating and importing, a preview, file size guidance and optional setup details. At phone width the actions stack above the preview.
+
+| Step | Desktop | Phone |
+| --- | --- | --- |
+| Choose a task | [1440 px](screens/colab-choices-1440.jpg) | [390 px](screens/colab-choices-390.jpg) |
+| Notebook | [1440 px](screens/colab-notebook-1440.jpg) | [390 px](screens/colab-notebook-390.jpg) |
+| Picture | [1440 px](screens/colab-picture-1440.jpg) | [390 px](screens/colab-picture-390.jpg) |
+| Video | [1440 px](screens/colab-video-1440.jpg) | [390 px](screens/colab-video-390.jpg) |
+
+The offline check exercises the notebook’s actual graph construction, result lookup, display and download code with earlier local PNG and MP4 files supplied at the inference boundary. The Google interface is simulated. Chrome downloads the notebook, credits and licence, checks their contents and imports the returned files. The saved background and silent clip survive reload in Studio. The clip also opens in a separate draft. A failed replacement clears the earlier preview. The video test uses a QuickTime fixture with AVC and AAC streams. Other MOV codecs depend on browser support.
+
+```sh
+python3 -B runtime/tests/colab_test.py
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/colab.browser.mjs scripts/browser/editor-media.browser.mjs --workers=1
+```
+
+The remaining live check requires the owner's Google account. From **AI Sources → Images → Use Google Colab**, choose **Make a picture or clip**. Download and upload the notebook, select an available free GPU, run steps 1 through 3 with the default picture and a non-sensitive prompt, then save the result. Run step 4 and disconnect and delete the runtime. Return to the same dialog, import the picture, open it in Studio and reload to verify the background.

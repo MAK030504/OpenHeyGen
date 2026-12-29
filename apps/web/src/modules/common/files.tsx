@@ -57,7 +57,9 @@ export async function inspect(blob: Blob, name: string, accept = videos): Promis
       URL.revokeObjectURL(url);
     }
   } else {
-    const bitmap = await createImageBitmap(blob);
+    const bitmap = await createImageBitmap(blob).catch(() => {
+      throw Error('This picture could not be opened. It may be damaged. Choose another file.');
+    });
     width = bitmap.width;
     height = bitmap.height;
     bitmap.close();

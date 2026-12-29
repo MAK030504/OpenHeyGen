@@ -18,13 +18,14 @@ interface IntoScene {
 export function Colab({ into }: { into?: IntoScene }) {
   const [open, show] = useState(false);
   return <>
-    <Button onClick={() => show(true)}><Cloud size={16} />Google Colab GPU</Button>
+    <Button onClick={() => show(true)}><Cloud size={16} />Use Google Colab</Button>
     {open && <ColabImport close={() => show(false)} into={into} />}
   </>;
 }
 
 function ColabImport({ close, into }: { close: () => void; into?: IntoScene }) {
   const { store, toast } = useApp();
+  const [creating, setCreating]=useState(false);
   const file = useFile(images + ',' + videos);
   const media = file.media;
   const task = useTask();
@@ -49,17 +50,32 @@ function ColabImport({ close, into }: { close: () => void; into?: IntoScene }) {
     toast(media.video ? 'Added a muted video layer' : 'Saved in Media and applied as background');
     close();
   });
-  return <Modal title="Create with Google Colab" open onClose={close} width={620}>
-    <p>Download this notebook, then open Colab and choose File → Upload notebook. Select a GPU runtime.</p>
-    <div className="pg-row">
-      <a className="btn" download="Studio-Colab.ipynb" href="./notebooks/Studio-Colab.ipynb"><Download size={15} />Download notebook</a>
-      <a className="btn" target="_blank" rel="noreferrer" href="https://colab.research.google.com/">Open Colab <ExternalLink size={15}/></a>
+  return <Modal title="Google Colab" open onClose={close} width={580}>
+    <p>Use Google’s computer to make a picture or short clip, or bring a finished file into Studio.</p>
+    <div className="pg-row" style={{flexWrap:'wrap'}}>
+      <Button variant="primary" aria-expanded={creating} disabled={task.busy} onClick={()=>setCreating(!creating)}><Cloud size={16}/>Make a picture or clip</Button>
+      <Button disabled={task.busy} onClick={()=>{setCreating(false);file.reset();file.choose();}}><Upload size={15}/>Import Colab result</Button>
     </div>
-    <p>In step 1, choose an image, upscale or video model. Review the model licences, download sizes and GPU limits before running setup. Step 3 downloads your result. Run step 4, then disconnect and delete the runtime.</p>
-    <p className="small muted">Colab receives only what you enter there. GPU access may cost money. No server connection or API key is needed here. <a download="NOTICE-colab.txt" href="./notebooks/NOTICE-colab.txt">Credits</a> · <a download="LICENSE-colab.txt" href="./notebooks/LICENSE-colab.txt">Notebook licence</a></p>
+    {creating && <>
+      <p>Sign in on Google’s site. Free access varies and paid options can incur charges. Only files and prompts you supply there go to Google.</p>
+      <div className="pg-row" style={{flexWrap:'wrap'}}>
+        <a className="btn" download="Studio-Colab.ipynb" href="./notebooks/Studio-Colab.ipynb"><Download size={15} />Download notebook</a>
+        <a className="btn" target="_blank" rel="noreferrer" href="https://colab.research.google.com/">Open Colab <ExternalLink size={15}/></a>
+      </div>
+      <ol style={{paddingLeft:20}}>
+        <li>In Colab, choose File → Upload notebook and select your download.</li>
+        <li>Choose Runtime → Change runtime type → GPU. Run step 1. Review the size, access and licence before starting step 2.</li>
+        <li>Run step 3 to save your result. Run step 4, then disconnect and delete the runtime.</li>
+        <li>Return here and select Import Colab result.</li>
+      </ol>
+      <details>
+        <summary>Advanced · Models and licences</summary>
+        <p>The default is Z-Image Turbo (Apache-2.0) at 768 × 768. About 12.17 GB downloads to Google’s runtime. For upscaling or video, change the task in step 1. SDXL has separate use restrictions. Leave the Drive cache off for a temporary session.</p>
+        <a download="NOTICE-colab.txt" href="./notebooks/NOTICE-colab.txt">Credits</a> · <a download="LICENSE-colab.txt" href="./notebooks/LICENSE-colab.txt">Notebook licence</a>
+      </details>
+    </>}
+    <p className="small muted">Import a PNG, JPEG or WebP background up to 20 MB or a playable MP4, MOV or WebM up to 512 MB. Video layers start muted. Change the excerpt and audio in Media.</p>
     {file.input}
-    <Button disabled={task.busy} onClick={file.choose}><Upload size={15}/>Import Colab result</Button>
-    <p className="small muted">Choose a PNG, JPEG or WebP background up to 20 MB or a playable MP4, MOV or WebM up to 512 MB. Video layers start muted. Change the excerpt and audio in Media.</p>
     {media && <>
       {media.video ? <video controls playsInline muted src={file.url} style={{ width:'100%',maxHeight:200 }} /> :
         <img src={file.url} alt="Background preview" style={{ width:'100%',maxHeight:200,objectFit:'contain' }} />}
