@@ -96,3 +96,17 @@ node docs/check-screens.mjs '#/avatars?new=camera'
 The [phone capture](screens/start-comfy-390.jpg) shows the launcher with a simulated device where ComfyUI is installed and closed. The launcher keeps **Start ComfyUI** behind the initial choice. Only clicking it requests a start. If the app is already opening, the picker checks every two seconds for up to 30 attempts. It stops on navigation, failure or success. Once ready it presents the model size or opens the installed recommendation. Downloads still need a separate click.
 
 Chrome tests simulate installation guidance, opening the separate app manually, restarting OpenHeyGen, a successful start, an error, a slow start and leaving while it opens. They verify the authenticated request count and that unused actions send no requests. The tests do not open or install ComfyUI. Users can choose browser pixel art throughout this process.
+
+## Draft and full resolution
+
+The [desktop](screens/full-resolution-1440.jpg) and [phone](screens/full-resolution-390.jpg) screens show the same image controls with a simulated installed model. **Draft** uses a 512 px long edge. With the recommended local Z-Image Turbo model, select **Full resolution** for a 768 × 768 square, 1024 × 576 landscape or 576 × 1024 portrait. The displayed dimensions change before generation.
+
+The Chrome checks use a labeled test picture. They verify one explicit full-resolution request, unchanged downloaded PNG bytes and the background after reopening a new square video. An older launcher returning the wrong size triggers an update message and offers Draft. These tests do not establish model performance.
+
+The separate local recorder starts on the launcher screen, chooses the recommended model, selects **1:1** and **Full resolution**, then clicks **Generate**. It allows one local job, no installs or network providers. It verifies the native response dimensions and compares SHA-256 across the response, downloaded picture and saved Studio asset after a reload. Run it only with the verified model available and no other job running.
+
+```sh
+npm run build
+node scripts/prove-image.mjs --record
+node scripts/prove-image.mjs
+```

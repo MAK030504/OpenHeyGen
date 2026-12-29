@@ -53,7 +53,7 @@
 
 Launch OpenHeyGen and choose **Use the best model for my computer**. If prompted, click **Start ComfyUI** and finish any setup in its window. OpenHeyGen checks for it every two seconds, up to 30 times. If you need to [install ComfyUI](https://www.comfy.org/download), open the separate program after installation and click **Check again**. Reopen OpenHeyGen if the screen asks you to.
 
-The app checks whether [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo) fits. It runs locally under Apache-2.0. If it is missing, review the size and click **Download model**. When the verified files are available, Creative Studio opens. Enter a description and choose **Generate**.
+The app checks whether [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo) fits. It runs locally under Apache-2.0. If it is missing, review the size and click **Download model**. When the verified files are available, Creative Studio opens. Enter a description and choose **Generate**. For a native 768 × 768 picture, choose **1:1** and **Full resolution** before generating. **Draft** uses a 512 px long edge. Both modes require the local app. See the [resolution checks](docs/local-screen-check.md#draft-and-full-resolution) for what has been tested.
 
 **Choose a model** shows installed alternatives and manual downloads. **Continue without a model** opens the editor. You can revisit the picker in **AI Sources → Images**. The hosted web editor needs a separate connection to use local models.
 
