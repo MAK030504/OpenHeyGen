@@ -11,6 +11,8 @@ export interface Params {
   rate?: number;
   slow?: number;
   filter?: string;
+  /** Fraction along each cropped axis, matching the preview's CSS object-position. */
+  position?: {x:number; y:number};
   mp4?: boolean;
   paint?: Paint;
   replaceAudio?: AudioBuffer;
@@ -68,7 +70,7 @@ export async function convert(media: Media, p: Params, signal: AbortSignal, prog
       const source=await frame(Math.min(end-.00001,start+at+.00001));
       g.save();
       g.filter=p.filter || 'none';
-      g.drawImage(source,(width-w)/2,(height-h)/2,w,h);
+      g.drawImage(source,(width-w)*(p.position?.x ?? .5),(height-h)*(p.position?.y ?? .5),w,h);
       g.restore();
       p.paint?.(g,at);
     },
