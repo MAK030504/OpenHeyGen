@@ -16,7 +16,7 @@ function Point({ name, value, min, max, set }:{ name:string; value:number; min:n
     edit(undefined);
   };
   return <label className="field"><span>{name} (s)</span>
-    <input className="input" type="number" step=".01" min={min} max={max} data-doc
+    <input className="input" type="number" step=".01" min={min} max={max}
       value={draft ?? rounded(value)} onChange={e=>edit(e.target.value)} onBlur={commit}
       onKeyDown={e=>{ if(e.key==='Enter') e.currentTarget.blur(); if(e.key==='Escape') edit(undefined); }} />
   </label>;
@@ -38,7 +38,7 @@ export function ClipSettings({layer}:{layer:ImageElement}) {
     state.updateElement(scene.id, layer.id, {video:{ ...video, ...patch }}, key ? {key:key+':'+layer.id} : {});
   };
   const updateTime = (inSec:number,outSec:number,time:number) => {
-    set({inSec,outSec});
+    if (inSec !== video?.inSec || outSec !== video?.outSec) set({inSec,outSec});
     if(source.current) source.current.currentTime=time;
   };
   const position = (fit:VideoSettings['fit']) => {
