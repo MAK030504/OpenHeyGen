@@ -1,5 +1,5 @@
-import { FRAME_SIZE, type Scene } from '@openheygen/contracts';
-import { assetKey, buildTimeline, drawFrame, loadFrameFonts } from '@openheygen/studio-core';
+import { FRAME_SIZE, type BrandKit, type Scene } from '@openheygen/contracts';
+import { assetKey, buildTimeline, drawFrame, loadFrameFonts, prepareBrand } from '@openheygen/studio-core';
 import { movie } from '../../modules/common/convert.ts';
 import { placePicture, slideProject } from './project.ts';
 import type { Slide } from './read.ts';
@@ -15,8 +15,9 @@ export function pictureLayer(scene: Scene, slide: Slide, picture?: ImageBitmap) 
   return images;
 }
 
-export async function renderSlides(title: string, slides: Slide[], mp4: boolean, signal: AbortSignal, tick: (n: number) => void) {
-  const project = slideProject(title, slides);
+export async function renderSlides(title: string, slides: Slide[], mp4: boolean, signal: AbortSignal, tick: (n: number) => void, kit?: BrandKit) {
+  const project = slideProject(title, slides, kit);
+  if (kit) await prepareBrand(kit);
   const { width, height } = FRAME_SIZE[project.aspect];
   const { duration, sceneStarts } = buildTimeline(project);
   await loadFrameFonts(slides.map(s => s.text + s.script).join(''));

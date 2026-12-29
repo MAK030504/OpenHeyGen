@@ -1,0 +1,20 @@
+{
+  "route": "#/home",
+  "modelId": "HuggingFaceTB/SmolLM2-360M-Instruct",
+  "revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
+  "licence": "Apache-2.0",
+  "prompt": "Write three short sentences about picking ripe apples in an orchard on a sunny day.",
+  "text": "As the warm sun kissed the dew-kissed leaves of the apple trees, a gentle breeze rustled through the clusters, carrying the sweet scent of ripening fruit to the eager faces of the children who gathered 'neath the canopy above.\n\nThe air was filled with the promise of fresh, juicy apples, their soft red skin glistening under the light as they were picked from the branches by the eager hands of the young ones.\n\nWith each delicate touch, the apples swirled around them like tiny clouds, their color deepening and intensifying as they reached the perfect ripeness.",
+  "seconds": 17.004,
+  "files": [
+    "/__models/smollm2/config.json",
+    "/__models/smollm2/tokenizer_config.json",
+    "/__models/smollm2/tokenizer.json",
+    "/__models/smollm2/onnx/model_quantized.onnx",
+    "/__models/smollm2/generation_config.json"
+  ],
+  "platform": "darwin",
+  "arch": "arm64",
+  "browser": "159.0.8154.113",
+  "started": "2026-12-29T08:13:21.967Z"
+}

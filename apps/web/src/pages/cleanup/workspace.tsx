@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { ArrowRight, FileAudio, Scissors, Upload } from 'lucide-react';
+import { OpenEdit } from '../../modules/common/edits.tsx';
 import { Output, useUrl } from '../../modules/common/files.tsx';
 import { DraftBar, Example, type MediaDraft } from '../../modules/common/media-draft.tsx';
 import { useToolDraft } from '../common/tool-draft.ts';
@@ -9,7 +10,8 @@ import { useTask } from '../common/use-task.ts';
 import { transcribeWords } from '../common/transcribe.ts';
 import { readTimed } from '../translate/timed.ts';
 import { processAudio, processVideo, readSource } from './media.ts';
-import { fillers, keepRanges, pauses, RATE, type Cut } from './speech.ts';
+import { safePauses, speechReview } from './review.ts';
+import { keepRanges, pauses, RATE, type Cut } from './speech.ts';
 import './cleanup.css';
 
 interface Recording { id?: string; name: string; blob: Blob }
@@ -22,14 +24,14 @@ interface Edits {
   reduction: number;
   normalize: boolean;
   ignored: Set<string>;
-  words: Cut[];
+  speech: ReturnType<typeof speechReview>;
   manual: Cut[];
   start: string;
   end: string;
 }
 const defaults: Edits = {
   position: 0, quiet: -38, minimum: .65, trim: true, reduction: 18, normalize: true,
-  ignored: new Set(), words: [], manual: [], start: '0', end: '',
+  ignored: new Set(), speech: speechReview([],0), manual: [], start: '0', end: '',
 };
 type Source = Awaited<ReturnType<typeof readSource>>;
 type Result = Awaited<ReturnType<typeof processAudio>>;
@@ -85,7 +87,7 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
   const {media,samples,energy} = source;
   const original = useUrl(media.blob);
   const player = useRef<HTMLMediaElement|null>(null);
-  const {quiet,minimum,trim,reduction,normalize,ignored,words,manual,start,end} = draft.value;
+  const {quiet,minimum,trim,reduction,normalize,ignored,speech,manual,start,end} = draft.value;
   const [position,at] = useState(draft.value.position);
   const edit = (patch: Partial<Edits>) => draft.set(prev=>({...prev,...patch}));
   const [status,show] = useState('');
@@ -98,10 +100,10 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
   // Every path, including undo and redo, invalidates a render whose audio settings changed.
   useEffect(() => {
     output(undefined); exported(undefined); save(false);
-  }, [quiet,minimum,trim,reduction,normalize,ignored,words,manual]);
+  }, [quiet,minimum,trim,reduction,normalize,ignored,speech,manual]);
   const jump = (second:number) => { if (player.current) player.current.currentTime = second; at(second); };
-  const review = useMemo(() => [...(trim ? pauses(energy,minimum,quiet) : []), ...words, ...manual]
-    .sort((a,b)=>a.start-b.start), [energy, minimum, quiet, trim, words, manual]);
+  const review = useMemo(() => [...(trim ? safePauses(pauses(energy,minimum,quiet), speech.rows) : []), ...speech.fill, ...speech.repeats, ...manual]
+    .sort((a,b)=>a.start-b.start), [energy, minimum, quiet, trim, speech, manual]);
   const cuts = review.filter(c => !ignored.has(cutId(c)));
   let duration = 0;
   try { duration = keepRanges(cuts, samples.length).length / RATE; } catch { /* Show the inline validation below. */ }
@@ -116,8 +118,9 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
       : (await transcribeWords(media,signal,show)).flatMap(({text,timestamp:[start,end]})=>
         start!==null && end!==null ? [{text,start,end}] : []);
     signal.throwIfAborted();
-    const found = fillers(rows, media.seconds);
-    edit({words:found}); show(found.length ? found.length + ' suggested filler cuts. Review the marked words.' : 'No isolated filler words found. Mark individual ranges below.');
+    const found = speechReview(rows, media.seconds);
+    edit({speech:found, ignored:new Set([...ignored, ...found.repeats.map(cutId)])});
+    show('');
   });
   const originalProps = {
     src:original || undefined, controls:true, onTimeUpdate:()=>at(player.current?.currentTime ?? 0),
@@ -129,7 +132,7 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
     signal.throwIfAborted(); exported(blob); show('');
   });
   return <>
-    <DraftBar draft={draft} embedded={!!apply} locked={task.busy}
+    <DraftBar draft={draft} embedded={!!apply} locked={task.busy} savedMessage="Draft saved in this browser."
       snapshot={()=>({...draft.value,position:player.current?.currentTime ?? position})}/>
     <div className="sc-columns">
       <div>
@@ -150,8 +153,9 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
             </select>
           </label>
           <label><input type="checkbox" checked={normalize} onChange={e=>edit({normalize:e.target.checked})}/>Normalize peak volume</label>
-          <details><summary>Find filler words</summary>
-            <p>Use word-level English subtitles with separate cues for “um”, “uh” or “you know”. Whole sentences stay untouched.</p>
+          <details><summary>Find filler words and retakes</summary>
+            <p>Use timed English subtitles with separate cues for “um”, “uh” or “you know”. Review repeated phrases of three or more words. Pause cuts avoid timed speech.</p>
+            {!!speech.rows.length && <p>{speech.fill.length} filler cuts and {speech.repeats.length} possible retakes. Earlier takes are kept until you select them.</p>}
             <input ref={extra} hidden type="file" accept=".vtt,.srt" aria-label="Timed subtitles" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)findWords(file);}}/>
             <Button onClick={()=>extra.current?.click()}>Import subtitles</Button>
             <p>Automatic transcription needs a speech model, about 50 MB on first use. The recording stays here.</p>
@@ -214,14 +218,18 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
 
 export default function Cleanup() {
   const draft = useToolDraft('cleanup', defaults);
+  const [opened,open] = useState(false);
   const file = draft.value.file;
-  const pick = (file?:Recording) => draft.set({...defaults,file});
+  const pick = (file?:Recording) => {
+    open(true);
+    draft.set({...defaults,file});
+  };
   const input = useRef<HTMLInputElement>(null);
   if (!draft.ready) return <p role="status">Opening your edits…</p>;
   return <>
     <input type="file" hidden accept="audio/*,video/webm,video/mp4,video/quicktime" aria-label="Audio or video" ref={input}
       onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)pick({name:file.name,blob:file});}}/>
-    {file ? <SourceEditor draft={draft} file={file} back={()=>pick()}/> :
+    {file && opened ? <SourceEditor draft={draft} file={file} back={()=>pick()}/> :
     <section className="sc-hero" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file)pick({name:file.name,blob:file});}}>
       <div>
         <nav><a href="#/">Home</a> → <a href="#/apps">Apps</a> → <span>Recording cleanup</span></nav>
@@ -231,6 +239,16 @@ export default function Cleanup() {
         <Example audio load={(blob,name)=>pick({blob,name})}/>
         {(draft.canUndo || draft.canRedo || draft.error) && <DraftBar draft={draft}/>}
         <small>Drop a file up to 250 MB and five minutes here.</small>
+        {file ? <div className="sc-row">
+          <Button onClick={()=>open(true)}>Open saved draft</Button>
+          <Button disabled={draft.saving} onClick={()=>{
+            if (confirm('Delete the saved cleanup draft? Your original file stays untouched.')) void draft.clear();
+          }}>Delete draft</Button>
+          <small>{file.name}</small>
+        </div> : <OpenEdit<Recording & {settings?:Partial<Edits>;position?:number}> id="cleanup" load={({settings,position,name,blob})=>{
+          open(true);
+          draft.set({...defaults,...settings,position:position ?? 0,file:{name,blob}});
+        }}/>}
       </div>
       <button className="sc-art" aria-label="Choose a recording" onClick={()=>input.current?.click()}>
         <img src="./showcase/model-cinema.jpg" alt=""/>

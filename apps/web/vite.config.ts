@@ -7,7 +7,7 @@ const csp = [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self' blob: data:",
   "img-src 'self' blob: data:", "media-src 'self' blob: data: https:",
   // Users may add their own https endpoint, so any https host is allowed. Scripts are not.
-  "connect-src 'self' blob: data: https: http://127.0.0.1:* http://localhost:*",
+  "connect-src 'self' blob: data: https: wss://api.simli.ai http://127.0.0.1:* http://localhost:*",
   "object-src 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 const cspPlugin: Plugin = {

@@ -51,4 +51,8 @@ test('lip sync maps timing and quality without allowing unlisted models or silen
   assert.equal(jobs[0].input.sync_mode,'cut_off')
   assert.equal(jobs[1].input.model,'lipsync-2-pro')
   assert.equal(jobs[1].input.sync_mode,'bounce')
+  await submit({...edit, kind:'lipsyncPro', syncMode:'silence'})
+  assert.equal(jobs[2].endpoint,'fal-ai/sync-lipsync/v2/pro')
+  assert.equal(jobs[2].input.sync_mode,'silence')
+  assert.equal('model' in jobs[2].input,false)
 })

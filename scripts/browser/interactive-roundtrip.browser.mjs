@@ -15,14 +15,14 @@ test('reopen viewer choices and exercise the actual downloaded player', async ({
   await button(page,'Undo').click();
   await expect(button(page,'Bottom')).toHaveAttribute('aria-pressed','true');
   await button(page,'Redo').click();
-  await expect(button(page,'Create Viewer choices')).toBeEnabled();
+  await expect(button(page,'Create player')).toBeEnabled();
   await button(page,'Save draft').click();
   await expect(page.getByText('Saved in this browser',{exact:true})).toBeVisible();
   await page.reload();
   await expect(button(page,'Side')).toHaveAttribute('aria-pressed','true');
   await expect(page.getByLabel('Jump to second')).toHaveValue('1.3');
   await expect(page.getByLabel('Question time (s)')).toHaveValue('0.4');
-  await button(page,'Create Viewer choices').click();
+  await button(page,'Create player').click();
   await expect(page.locator('.iv-player video')).toBeVisible();
   const file = page.waitForEvent('download');
   await page.getByRole('link',{name:'Download standalone HTML'}).click();

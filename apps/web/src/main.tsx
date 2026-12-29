@@ -1,7 +1,7 @@
 import '@openheygen/ui-theme/theme.css';
 import { pronunciations } from './pages/glossary/apply.ts';
 import { termStore } from './pages/glossary/terms.ts';
-import { openStore, setPronouncer, setSpeakerSource } from '@openheygen/studio-core';
+import { openStore, setPronouncer, setPitchProcessor, setSpeakerSource } from '@openheygen/studio-core';
 import { BRAND } from '@openheygen/ui-theme';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -18,6 +18,7 @@ setBrowserSpeechEngine(async request => {
   const { speak } = await import('./lib/voice/client.ts');
   return speak({ ...request, localFiles:Boolean(launched()) });
 });
+setPitchProcessor(async (...args) => (await import('./lib/voice/direction.ts')).stretchSpeech(...args));
 setSpeakerSource(async avatar => (await import('./pages/avatars/illustration.ts')).loadIllustration(avatar));
 setPronouncer((text,language)=>pronunciations(termStore.get(),language)(text));
 document.title = BRAND.name;

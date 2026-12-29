@@ -1,6 +1,6 @@
 import { Button, Notice } from '@openheygen/ui-theme';
 import { useState } from 'react';
-import { decodeAudio, encodeWav, hasConsent, type StudioStore } from '@openheygen/studio-core';
+import { checkPermission, decodeAudio, encodeWav, hasConsent, type StudioStore } from '@openheygen/studio-core';
 import { useApp } from '../../services.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
 import { runMedia } from '../../lib/media.ts';
@@ -58,6 +58,8 @@ export async function checkReferencePermissions(store: StudioStore, people: Refe
     if (!avatar || !hasConsent(avatar) || avatar.photoAssetId !== source.assetId ||
       avatar.consent.attestedAt !== source.attestedAt || !(await store.assets.get(source.assetId)))
       throw Error('A saved portrait changed or lost permission. Review its permission and choose it again.');
+    await checkPermission(store, avatar, 'derive');
+    await checkPermission(store, avatar, 'share');
   }
 }
 
@@ -127,6 +129,7 @@ export function useFaceEdit(showResult = true) {
         const response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
         if (!response.ok) throw Error('Download failed.');
         const blob = await response.blob();
+        signal.throwIfAborted();
         if (!blob.size || !blob.type.startsWith('video/')) throw Error('Video missing.');
         const result = await inspect(blob, edit.kind === 'lipsync' ? 'Lip sync' : edit.facesOnly ? 'Face swap' : 'Recast');
         signal.throwIfAborted();
@@ -155,6 +158,11 @@ export function useFaceEdit(showResult = true) {
       {result && showResult && <Output blob={result.blob} title={'Last result · ' + result.name} />}
     </>
   );
-  const clear = () => { task.cancel(); setResult(undefined); setLink(''); };
-  return { run, busy: task.busy, status, cancel: task.cancel, provider, ready, clear };
+  const reset = () => {
+    task.cancel();
+    setResult(undefined);
+    setLink('');
+    setMessage('');
+  };
+  return { run, busy: task.busy, status, cancel: task.cancel, provider, ready, reset };
 }

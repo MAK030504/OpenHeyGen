@@ -29,7 +29,7 @@ const closing = new Map<string, Promise<void>>();
 /** What the voice and face are made from. A new take belongs to every undo step that shares these. */
 export const takeInputs = (s: Scene, ignoresMotion=false) => JSON.stringify([
   s.avatarId, ignoresMotion ? '' : s.motionPrompt.trim(),
-  s.audioAssetId ? ['recording',s.audioAssetId] : ['speech',spokenText(s),s.voice?.providerId,s.voice?.voiceId,s.voice?.speed],
+  s.audioAssetId ? ['recording',s.audioAssetId] : ['speech',spokenText(s),s.voice?.providerId,s.voice?.voiceId,s.voice?.speed,s.voice?.pitch ?? 0,s.voice?.pauseSec ?? 0],
 ]);
 
 export async function openProject(store: StudioStore, id: string): Promise<EditorState | null> {

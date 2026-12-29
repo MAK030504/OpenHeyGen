@@ -1,31 +1,18 @@
 import type { Media } from '../common/files.tsx';
-import { convert } from '../common/convert.ts';
-import { paintCaptions, type Cue } from './segments.ts';
+import { exportShot } from './export.ts';
+import { shotTimeline, type Shot } from './takes.ts';
 
-export const lengths = ['15 seconds','30 seconds','1 minute','3 minutes','5 minutes'];
+const durations = [
+  ['Auto (0–3 min)',0,180], ['Under 30s',0,29], ['30s – 60s',30,60], ['1 – 3 min',60,180], ['3+ min',180,300],
+  ['15 seconds',15,15], ['30 seconds',30,30], ['1 minute',60,60], ['3 minutes',180,180], ['5 minutes',300,300],
+] as const;
+export const lengths = durations.map(row=>row[0]);
 export const shapes = ['9:16 Vertical', '16:9 Wide', '1:1 Square'];
 export const styles = ['None', 'Subtle Gray', 'Shadow Mint', 'Subtle Cyan', 'Stamp Red', 'Retro Gold'];
+export const limit = (length: string) => durations.find(row=>row[0]===length)?.[2] ?? 60;
+export const minimum = (length: string) => durations.find(row=>row[0]===length)?.[1] ?? 0;
 
-export interface Range { start: number; end: number }
-export interface ClipDraft extends Range {
-  media?: Media;
-  position: number;
-  length: string;
-  shape: string;
-  style: number;
-  crop: number;
-  notes: string;
-  cues: Cue[];
-  ranges: Range[];
-  mp4: boolean;
-}
-
-export const defaults: ClipDraft = {
-  position:0, length:lengths[2]!, shape:shapes[0]!, style:0, crop:50,
-  notes:'', start:0, end:0, cues:[], ranges:[], mp4:false,
-};
-export const limit = (length: string) => [15,30,60,180,300][lengths.indexOf(length)] ?? 60;
-export function frame(doc: ClipDraft) {
+export function frame(doc: {shape:string;crop:number;media?:Media}) {
   const width = doc.shape === shapes[1] ? 1280 : 720;
   const height = doc.shape === shapes[0] ? 1280 : 720;
   const fraction = doc.crop / 100;
@@ -35,27 +22,32 @@ export function frame(doc: ClipDraft) {
   return {width,height,axis,position};
 }
 
-export function issue(doc: ClipDraft, range: Range) {
-  if (!doc.media) return 'Choose a video first.';
-  if (!(range.start >= 0 && range.end > range.start && range.end <= doc.media.seconds + .001))
+export function issue(media:Media, shot:Shot) {
+  const {start,end,words,removed,style} = shot;
+  if (!(start >= 0 && end > start && end <= media.seconds + .001))
     return 'Choose a start and a later end within this video.';
-  if (doc.style && !doc.cues.some(c=>c.text.trim() && c.start < range.end && c.end > range.start))
+  if (style && !words.some((c,i)=>!removed.has(i) && c.text.trim() && c.start < end && c.end > start))
     return 'This part has no subtitles. Import timed captions, transcribe the video or select None.';
   return '';
 }
 
-export async function renderClips(doc: ClipDraft, ranges: Range[], signal: AbortSignal, tick: (progress:number)=>void) {
-  for (const range of ranges) {
-    const error = issue(doc,range);
-    if (error) throw Error(error);
-  }
-  const files: Blob[] = [];
-  const {width,height,position} = frame(doc);
-  for (const {start,end} of ranges) {
+/** Validate the entire queue before encoding or adding the first clip to the library. */
+export async function renderClips(media:Media, shots:Shot[], signal:AbortSignal,
+  tick:(progress:number,index:number)=>void, save?:(file:Blob,shot:Shot,index:number)=>Promise<void>) {
+  for (const shot of shots) {
     signal.throwIfAborted();
-    files.push(await convert(doc.media!, {
-      width,height,position,start,end,mp4:doc.mp4,paint:paintCaptions(doc.cues,doc.style,start),
-    },signal,fraction=>tick((files.length+fraction)/ranges.length)));
+    const error = issue(media,shot);
+    if (error) throw Error(error);
+    shotTimeline(shot,media.seconds);
+  }
+  const files:Blob[]=[];
+  for (const [i,shot] of shots.entries()) {
+    signal.throwIfAborted();
+    tick(i/shots.length,i);
+    const file = await exportShot(media,shot,signal,f=>tick((i+f)/shots.length,i));
+    signal.throwIfAborted();
+    if (save) await save(file,shot,i);
+    else files.push(file);
   }
   return files;
 }

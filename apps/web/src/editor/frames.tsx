@@ -30,7 +30,7 @@ export function useFrameImages(store: StudioStore, project: Project, avatars: Av
     }
   }, [store, byKey]);
   const text = useMemo(() => [...new Set(project.scenes.flatMap((s) => [s.script, ...s.elements.map((e) => (e.type === 'text' ? e.text : ''))]).join(''))].join(''), [project.scenes]);
-  useEffect(() => { let live = true; void Promise.all([loadFrameFonts(text),loadBrand(store,project.brandKitId).catch(()=>undefined)]).then(() => { if (live) setVersion((v) => v + 1); }); return () => { live = false; }; }, [text,store,project.brandKitId]);
+  useEffect(() => { let live = true; void Promise.all([loadFrameFonts(text),loadBrand(store,project.brandKitId,project.brandSnapshot).catch(()=>undefined)]).then(() => { if (live) setVersion((v) => v + 1); }); return () => { live = false; }; }, [text,store,project.brandKitId,project.brandSnapshot]);
   return useMemo(() => ({ get: (key) => cache.current.get(byKey.get(key) ?? '') ?? undefined }), [byKey, version]);
 }
 

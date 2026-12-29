@@ -1,3 +1,4 @@
+import { checkReferences, references } from './permissions.ts';
 import type { ExportFormat } from './api.ts';
 import { layerTiming, isVisible } from './layer-timing.ts';
 /** Preview and export. Both run the same player, so what you see is what you get. */
@@ -33,7 +34,7 @@ export async function loadFrameImages(project: Project, store: StudioStore): Pro
     if (!image) missing.push(assetId);
     return image;
   };
-  const photos = new Map((await store.avatars.list()).map((a) => [a.id, a.photoAssetId]));
+  const photos = new Map((await store.avatars.list()).filter(hasConsent).map((a) => [a.id, a.photoAssetId]));
   const wanted = new Set([...project.scenes.flatMap((s) => photos.get(s.avatarId ?? '') ?? []), ...pictureAssets(project)]);
   const loaded = new Map(await Promise.all([...wanted].map(async (id) => [id, await load(id)] as const)));
   for (const id of pictureAssets(project)) { const image = loaded.get(id); if (image) images.set(assetKey(id), image); }
@@ -391,7 +392,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
       music = track ? await track.blob.arrayBuffer().then((b) => audio.decodeAudioData(b)).catch(() => null) : null;
       if (!music && hooks.strict) throw new Error(`The music file ${project.music.name} is missing or damaged. Choose another track, then export.`);
     }
-    await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId)]);
+    await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId,project.brandSnapshot)]);
     throwIfCancelled(signal);
     const speakers = new Map<number, SpeakerFrames>();
     const cache = new Map<string, SpeakerFrames>();
@@ -409,6 +410,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
 
 /** Scenes that are not generated yet, or changed since, play silently with estimated timing. Drawing starts paused at 0. */
 export async function createPreview(canvas: HTMLCanvasElement, project: Project, store: StudioStore, onTime?: (sec: number, playing: boolean) => void, rate = 1): Promise<PreviewHandle> {
+  await checkReferences(store, references(project));
   const player = await loadPlayer({ canvas, project: await withCurrentTakes(project), store, hooks: { strict: false, rate, ...(onTime ? { onTime } : {}) }, output: (a) => a.destination });
   await player.seek(0);
   return {
@@ -457,6 +459,7 @@ export async function renderProject({ store, project, signal, onProgress, format
   throwIfCancelled(signal);
   const problems = await renderProblems(project, store);
   if (problems.length) throw new Error(problems.join(' '));
+  await checkReferences(store, references(project));
   const type = recordingType(format);
   if (!type && format) throw new Error('This browser cannot export '+format.toUpperCase()+'. Choose a supported format and try again.');
   if (!type) throw new Error('This browser cannot record video. Use a current version of Chrome, Edge, Firefox or Safari.');
@@ -495,6 +498,7 @@ export async function renderProject({ store, project, signal, onProgress, format
     const durationSec = player.timeline.duration;
     const recorded = new Blob(chunks, { type: mimeType });
     if (!recorded.size) throw new Error('The browser returned an empty recording. Try again, or use another browser.');
+    await checkReferences(store, references(project));
     onProgress?.(1);
     return { blob: mimeType === 'video/webm' ? await addWebmDuration(recorded, durationSec) : recorded, mimeType, durationSec };
   } finally {

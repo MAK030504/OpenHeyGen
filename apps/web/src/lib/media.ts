@@ -12,6 +12,24 @@ export function askPairing() {
   return token
 }
 
+// Keep the pairing secret scoped to a single route on the connected runner.
+export async function pairedRequest(path: string, body: object, signal?: AbortSignal): Promise<Response> {
+  if (!/^\/[a-z0-9-]+$/.test(path)) throw Error('Unknown runner action.')
+  const secret = askPairing()
+  const timeout = AbortSignal.timeout(60_000)
+  const response = await fetch(origin + path, {
+    method: 'POST',
+    cache: 'no-store',
+    redirect: 'error',
+    credentials: 'omit',
+    headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
+  if (response.status === 401 && token === secret) setPairing('')
+  return response
+}
+
 type Reply = { status?: string; requestId?: string; url?: string; error?: string }
 export async function runMedia(
   task: string,

@@ -6,7 +6,8 @@ import { useTask } from '../../pages/common/use-task.ts';
 import { useToolDraft } from '../../pages/common/tool-draft.ts';
 import { useUrl, type Media } from '../common/files.tsx';
 import { DraftBar, Example, useVideoInput } from '../common/media-draft.tsx';
-import { attachPlayer, preparePlayer, exportPlayer, questionTime, goals, timings, type Choice, type PlayerData } from './export.ts';
+import { bindChoices } from './control.js';
+import { preparePlayer, playerFile, questionTime, goals, timings, type Choice, type PlayerData } from './export.ts';
 import { Drop } from '../common/float.tsx';
 import { Pic, Switch } from '../common/parts.tsx';
 import { AppPage } from '../frame.tsx';
@@ -15,12 +16,12 @@ import './interactive.css';
 // A blob iframe would inherit the deployed page's restriction on inline scripts.
 function Preview({data}:{data:PlayerData}) {
   const root = useRef<HTMLDivElement>(null);
-  useEffect(()=>attachPlayer(root.current!,data),[data]);
+  useEffect(()=>bindChoices(root.current!,data),[data]);
   return <div ref={root} className="iv-player" aria-label="Interactive player">
-    <video controls playsInline/>
-    <section hidden aria-labelledby="iv-question"><h2 id="iv-question"/></section>
+    <video controls playsInline tabIndex={0}/>
+    <section hidden/>
     <button data-restart="" className="md-btn">Restart</button>
-    <p role="status"/>
+    <p role="alert"/>
   </div>;
 }
 
@@ -63,7 +64,7 @@ export default function InteractiveScreen() {
     const data = await preparePlayer(media.blob,duration,ask,side,mode,list,
       async id => (await store.assets.get(id))?.blob,second);
     signal.throwIfAborted();
-    setPlayer({data,blob:exportPlayer(data),doc:draft.value});
+    setPlayer({data,blob:playerFile(data),doc:draft.value});
   });
   const change = (id: number, part: Partial<Choice>) =>
     edit({list:list.map(c=>c.id===id ? {...c,...part} : c)});
@@ -123,14 +124,14 @@ export default function InteractiveScreen() {
             onClick={()=>edit({list:[...list,{id:Math.max(...list.map(c=>c.id))+1,text:'',goal:goals[0]!}]})}>
             <Plus size={14} aria-hidden="true"/>Add a button
           </button>
-          <button disabled={!media} onClick={()=>void create()} className="md-dark">Create Viewer choices</button>
+          <button disabled={!media} onClick={()=>void create()} className="md-dark">Create player</button>
         </div>
       </section>
     </fieldset>
     {task.busy && <p role="status">Preparing the player…</p>}
     {task.error && <p role="alert">{task.error}</p>}
     {player && url && <article className="mg-result">
-      <h2>Test the buttons</h2>
+      <h2>Test your player</h2>
       <Preview data={player.data}/>
       <a className="md-dark" download="interactive.html" href={url}>Download standalone HTML</a>
     </article>}

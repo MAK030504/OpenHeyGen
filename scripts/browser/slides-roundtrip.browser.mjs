@@ -23,7 +23,7 @@ test('PowerPoint edits, selected page and picture survive a reload and reach the
   await page.getByLabel('Choose presentation').setInputFiles({
     name:'Workshop.pptx',mimeType:'application/octet-stream',buffer:Buffer.from(deck),
   });
-  await expect(page.getByText('Slide 2 omits charts or diagrams.')).toBeVisible();
+  await expect(page.getByText('Slide 2 · charts')).toBeVisible();
   await page.getByLabel('Include this slide in the video').uncheck();
   await button(page,'Review slide 2').click();
   const heading = page.getByLabel('Heading',{exact:true});

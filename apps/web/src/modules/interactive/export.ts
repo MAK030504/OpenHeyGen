@@ -1,3 +1,4 @@
+import control from './control.js?raw';
 import { page, dataUrl } from '../common/html.ts';
 
 export const goals = ['Next part', 'Another video', 'A web page', 'End of the video'];
@@ -79,92 +80,18 @@ export async function preparePlayer(
   return { url: await dataUrl(blob), choices, clips, ask, side, at, duration };
 }
 
-/** Self-contained so the saved page uses the exact same controls as the in-app preview. */
-export function attachPlayer(root: HTMLElement, data: PlayerData) {
-  const video = root.querySelector('video')!;
-  const box = root.querySelector('section')!;
-  const question = box.querySelector('h2')!;
-  const restart = root.querySelector<HTMLButtonElement>('[data-restart]')!;
-  const status = root.querySelector<HTMLElement>('[role=status]')!;
-  let asked = false;
-  question.textContent = data.ask;
-  box.className = data.side.toLowerCase();
-  box.style.maxHeight = '100%';
-  box.style.overflow = 'auto';
-  function show() {
-    if (asked) return;
-    asked = true;
-    video.pause();
-    video.controls = false;
-    box.hidden = false;
-    box.querySelector<HTMLElement>('button,a')!.focus();
-  }
-  function begin() {
-    asked = false;
-    box.hidden = true;
-    status.textContent = '';
-    video.onloadedmetadata = null;
-    video.pause();
-    video.src = data.url;
-    video.controls = true;
-    if (!data.at) show();
-  }
-  restart.onclick = begin;
-  video.onerror = () => { status.textContent = 'This video cannot play here. Try a different browser.'; };
-  video.ontimeupdate = () => {
-    if (data.at < data.duration && video.currentTime >= data.at) show();
-  };
-  video.onended = show;
-  function choose(item: Destination) {
-    box.hidden = true;
-    video.controls = true;
-    if (item.end) {
-      if (Number.isFinite(video.duration)) video.currentTime = video.duration;
-      else video.onloadedmetadata = () => {
-        video.onloadedmetadata = null;
-        video.currentTime = video.duration;
-      };
-      restart.focus();
-      return;
-    }
-    if (item.clip !== undefined) video.src = data.clips[item.clip]!;
-    else video.currentTime = item.time!;
-    video.focus();
-    video.play().catch(error => {
-      if (error.name !== 'AbortError') status.textContent = 'Press play to continue.';
-    });
-  }
-  const choices = data.choices.slice();
-  if (choices.every(item=>item.address)) {
-    const end = data.at === data.duration;
-    choices.push({text:end?'Replay':'Continue',time:end?0:data.at});
-  }
-  for (const item of choices) {
-    const button = document.createElement(item.address ? 'a' : 'button');
-    button.textContent = item.text;
-    if (button instanceof HTMLAnchorElement) {
-      button.href = item.address!;
-      button.target = '_blank';
-      button.rel = 'noopener noreferrer';
-    } else button.onclick = () => choose(item);
-    box.append(button);
-  }
-  begin();
-  return () => {
-    video.pause();
-    video.onloadedmetadata = video.onerror = video.ontimeupdate = video.onended = null;
-    restart.onclick = null;
-    box.replaceChildren(question);
-    video.removeAttribute('src');
-    video.load();
-  };
-}
+export type Player = PlayerData;
 
-export function exportPlayer(data: PlayerData) {
+/** The preview and offline player share a single script. The HTML includes only fixed markup and inert data. */
+export function playerFile(data: Player) {
   return page(
     'Viewer choices',
-    '<video controls playsinline></video><section hidden aria-labelledby="question"><h2 id="question"></h2></section><button data-restart>Restart</button><p role="status"></p>',
+    '<video controls playsinline tabindex="0"></video><section hidden></section><button data-restart>Restart</button><p role="alert"></p>',
     data,
-    '(' + attachPlayer.toString() + ')(document.querySelector("main"),data);',
+    control.replace('export function bindChoices', 'function bindChoices') + '\nbindChoices(document.querySelector("main"),data);',
   );
+}
+
+export async function exportPlayer(...args:Parameters<typeof preparePlayer>) {
+  return playerFile(await preparePlayer(...args));
 }

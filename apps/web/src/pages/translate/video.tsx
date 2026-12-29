@@ -22,7 +22,7 @@ import { recording, spokenCues, track, translatedCues, updateTrack } from './vid
 export function useVideoTranslation(targets: string[], incoming: ReturnType<typeof pendingVideo>) {
   const app = useApp(), task = useTask(), transcription = useTask(), source = app.bound('translate');
   const draft = useToolDraft('translation-video', recording(targets, ''));
-  const { media, active, tracks, original, languages } = draft.value;
+  const { media, active, tracks, original, languages, transcript } = draft.value;
   const current = tracks.get(active)!;
   const cues = tracks.get('')!.rows;
   const video = useRef<HTMLVideoElement>(null);
@@ -126,8 +126,17 @@ export function useVideoTranslation(targets: string[], incoming: ReturnType<type
         {!cues.length && <Button disabled={locked}
           onClick={() => reset([{ start: 0, end: media.seconds, text: '' }])}>Type a voiceover</Button>}
       </div>
-      <CaptionTranscription key={url} media={media} task={transcription} locked={locked}
+      <CaptionTranscription key={url} media={media} task={transcription} locked={locked} language={original}
+        onWords={(words, language) => draft.replace(previous => ({ ...previous, transcript: { words, language } }))}
         onCues={lines => reset(spokenCues(lines))}/>
+      {transcript && <details className="tr-words">
+        <summary>{transcript.language} · {transcript.words.length} word timings</summary>
+        <p className="small muted">Original transcript. Select a word to check its timing in the video.</p>
+        {transcript.words.map(({text,timestamp:[start,end]},i)=>
+          <Button key={i} disabled={start===null} onClick={()=>{if(video.current && start!==null) video.current.currentTime=start;}}>
+            {text.trim()} <small>{start?.toFixed(2) ?? '…'}–{end?.toFixed(2) ?? '…'} s</small>
+          </Button>)}
+      </details>}
       <p className="small muted">
         SRT and WebVTT keep their times. Text and Markdown divide the video by paragraph length.
         Set a language above to translate automatically, or make a copy below and edit it yourself.
@@ -147,7 +156,8 @@ export function useVideoTranslation(targets: string[], incoming: ReturnType<type
           <select className="input" disabled={locked} value="" onChange={e => {
             const target = e.target.value;
             if (!target) return;
-            const copy = cues.map(({ text, start, end, speaker }) => ({ text, start, end, speaker }));
+            const copy = cues.map(({ text, start, end, speaker, face, overlap }) =>
+              ({ text, start, end, speaker, face, overlap }));
             draft.set(previous => updateTrack(previous, target, track(copy)));
           }}>
             <option value="">Copy the original and edit locally…</option>
@@ -155,8 +165,10 @@ export function useVideoTranslation(targets: string[], incoming: ReturnType<type
           </select>
         </label>
         {tracks.size > 1 && <p className="small muted">Each language keeps its own words, voices and timing. Importing a new source script clears all languages.</p>}
-        <Proofread key={active + url} {...current} media={media} language={active || original} disabled={locked}
-          onBusy={setRendering} change={patch => draft.set(previous => updateTrack(previous, active, patch))}
+        <Proofread key={active + url} rows={current.rows} options={current.options} media={media} language={active || original} disabled={locked}
+          onBusy={setRendering}
+          edit={rows => draft.set(previous => updateTrack(previous, active, { rows }))}
+          setOptions={options => draft.set(previous => updateTrack(previous, active, { options }))}
           seek={seconds => { if (video.current) video.current.currentTime = seconds; }}/>
       </>}
     </section>

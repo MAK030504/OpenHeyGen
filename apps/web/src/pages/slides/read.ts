@@ -8,18 +8,26 @@ export interface Slide {
   page?: boolean;
   seconds?: number;
   pictureLeft?: boolean;
+  layout?: 'left' | 'center' | 'right';
   omissions?: string[];
+  theme?: { colors: string[]; fonts: string[] };
 }
 export const maximum = 80;
 const count = (n: number) => {
   if (!n || n > maximum) throw Error('Choose a presentation with 1 to 80 pages.');
 };
-const xml = (buf: Uint8Array) => new DOMParser().parseFromString(strFromU8(buf), 'application/xml');
+const xml = (buf: Uint8Array) => {
+  const doc = new DOMParser().parseFromString(strFromU8(buf), 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw Error('Cannot read the slide markup. Export the deck as PDF and try again.');
+  return doc;
+};
 const tags = (e: Document | Element, name: string) => Array.from(e.getElementsByTagNameNS('*', name));
 const paragraphs = (doc: Document) =>
   tags(doc, 'p')
     .filter((p) => {
-      const ph = p.closest('sp')?.getElementsByTagNameNS('*', 'ph')[0];
+      let shape = p.parentElement;
+      while (shape && shape.localName !== 'sp') shape = shape.parentElement;
+      const ph = shape?.getElementsByTagNameNS('*', 'ph')[0];
       return !['sldNum', 'dt', 'hdr', 'ftr'].includes(ph?.getAttribute('type') ?? '');
     })
     .map((p) =>
@@ -38,7 +46,7 @@ export async function readPptx(data: Uint8Array, signal: AbortSignal, progress?:
   const entries = unzipSync(data, {
     filter: (f) => {
       if (
-        !/^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/|notesSlides\/|media\/.*\.(jpg|png|jpeg|webp)$)/i.test(
+        !/^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/|notesSlides\/|theme\/theme1\.xml|media\/.*\.(jpg|png|jpeg|webp)$)/i.test(
           f.name,
         )
       )
@@ -65,45 +73,66 @@ export async function readPptx(data: Uint8Array, signal: AbortSignal, progress?:
   const order = tags(xml(entries[deck]), 'sldId').map((e) => rels.get(relId(e, 'id')));
   count(order.length);
   const slides: Slide[] = [];
+  const colors = new Set<string>(), fonts = new Set<string>();
+  const infer = (doc: Document | Element) => {
+    for (const tag of tags(doc,'srgbClr').concat(tags(doc,'sysClr'))) {
+      const color = tag.getAttribute('lastClr') ?? tag.getAttribute('val') ?? '';
+      if (/^[a-f0-9]{6}$/i.test(color) && colors.size < 8) colors.add('#'+color.toLowerCase());
+    }
+    for (const tag of tags(doc,'latin')) {
+      const face = tag.getAttribute('typeface')?.trim();
+      if (face && !face.startsWith('+') && face.length <= 80 && fonts.size < 10) fonts.add(face);
+    }
+  };
+  if (entries['ppt/theme/theme1.xml']) {
+    const theme = xml(entries['ppt/theme/theme1.xml']);
+    for (const role of ['lt1','dk1','accent1','lt2','dk2','accent2','accent3','accent4','fontScheme']) {
+      const node = tags(theme,role)[0];
+      if (node) infer(node);
+    }
+  }
+  const pictures = new Map<string,Blob>();
   for (const [index, path] of order.entries()) {
     signal.throwIfAborted();
     progress?.(`Reading slide ${index + 1} of ${order.length}`);
-    // Yield between pages so Cancel works even in decks without pictures.
     if (index % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     signal.throwIfAborted();
     if (!path || !entries[path]) throw Error(`Cannot read slide ${index + 1}. Export the presentation to PDF and try again.`);
     const doc = xml(entries[path]),
       links = relations(path);
+    infer(doc);
     const text = paragraphs(doc);
     const notes = [...links.values()].find((p) => p.startsWith('ppt/notesSlides/'));
     const script = notes && entries[notes] ? paragraphs(xml(entries[notes])) || text : text;
-    const images = tags(doc, 'blip');
-    const media = images
+    const blips = tags(doc, 'blip');
+    const media = blips
       .map((e) => links.get(relId(e, 'embed')))
       .find((p) => p && entries[p] && /\.(png|webp|jpe?g)$/i.test(p));
-    const picture = media
-      ? await cleanPicture(
+    const omissions: string[] = [];
+    for (const [tag,label] of Object.entries({chart:'charts',tbl:'table layout',relIds:'diagrams',grpSp:'grouping',timing:'animations',transition:'transitions',videoFile:'videos',audioFile:'audio',oleObj:'embedded files',prstGeom:'shape styling'})) {
+      if (tags(doc,tag).length) omissions.push(label);
+    }
+    let picture = media ? pictures.get(media) : undefined;
+    if (media && !picture) try {
+      picture = await cleanPicture(
           new Blob([new Uint8Array(entries[media]!)], {
             type: /png$/i.test(media) ? 'image/png' : /webp$/i.test(media) ? 'image/webp' : 'image/jpeg',
           }),
-        )
-      : undefined;
-    if (!text && !picture && !script) throw Error(`Slide ${index + 1} has no supported content. Use PDF for diagrams and charts.`);
-    const omissions = [];
-    if (images.length > (media ? 1 : 0)) omissions.push('additional or unsupported pictures');
-    if (tags(doc, 'chart').length || tags(doc, 'relIds').length) omissions.push('charts or diagrams');
-    if (tags(doc, 'tbl').length) omissions.push('table formatting');
-    if (tags(doc, 'videoFile').length || tags(doc, 'audioFile').length) omissions.push('embedded audio or video');
-    if (tags(doc, 'timing').length || tags(doc, 'transition').length) omissions.push('animations or transitions');
-    slides.push({ text, script, picture, ...(omissions.length ? { omissions } : {}) });
+        );
+      pictures.set(media,picture);
+    } catch { /* Missing or unreadable artwork is shown during review. */ }
+    const skipped = blips.length - Number(Boolean(picture));
+    if (skipped) omissions.push(skipped+' extra or unsupported picture'+(skipped===1?'':'s'));
+    if (!text && !picture) omissions.push('all artwork');
+    slides.push({ text, script, picture, ...(omissions.length ? {omissions} : {}) });
   }
+  if (colors.size || fonts.size) slides[0]!.theme = {colors:[...colors], fonts:[...fonts]};
   return slides;
 }
 
-export async function readDeck(file: File, signal: AbortSignal, progress: (label: string) => void) {
+export async function readDeck(file: File, signal: AbortSignal, progress: (label: string) => void, textOnly=false) {
   if (file.size > 50 * 1024 ** 2) throw Error('Use a file under 50 MB.');
   const data = new Uint8Array(await file.arrayBuffer());
-  signal.throwIfAborted();
   if (/\.pptx$/i.test(file.name)) return readPptx(data, signal, progress);
   if (!/\.pdf$/i.test(file.name)) throw Error('Choose a PDF or PPTX file.');
   const [pdf, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
@@ -116,20 +145,27 @@ export async function readDeck(file: File, signal: AbortSignal, progress: (label
     for (let i = 1; i <= doc.numPages; i++) {
       signal.throwIfAborted();
       progress(`Reading page ${i} of ${doc.numPages}`);
-      const page = await doc.getPage(i),
-        unit = page.getViewport({ scale: 1 });
+      const page = await doc.getPage(i);
+      const script = (await page.getTextContent()).items.flatMap(t=>'str' in t ? [t.str] : []).join(' ').trim();
+      if (textOnly) {
+        slides.push({script,text:''});
+        page.cleanup();
+        continue;
+      }
+      const unit = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: 1600 / Math.max(unit.width, unit.height) });
       const canvas = document.createElement('canvas');
       canvas.width = viewport.width;
       canvas.height = viewport.height;
-      await page.render({ canvas, viewport }).promise;
+      const render = page.render({ canvas, viewport });
+      const cancel = () => render.cancel();
+      signal.addEventListener('abort',cancel,{once:true});
+      try { signal.throwIfAborted(); await render.promise; }
+      finally { signal.removeEventListener('abort',cancel); }
       const picture = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((b) => (b ? resolve(b) : reject(Error('Cannot paint this PDF page.'))), 'image/jpeg', 0.93),
       );
-      const script = (await page.getTextContent()).items
-        .flatMap((t) => ('str' in t ? [t.str] : []))
-        .join(' ')
-        .trim();
+      canvas.width = canvas.height = 0;
       slides.push({ picture, script, text: '', page: true });
       page.cleanup();
     }
@@ -137,4 +173,25 @@ export async function readDeck(file: File, signal: AbortSignal, progress: (label
   } finally {
     await job.destroy();
   }
+}
+
+/** Read only the main text part of a Word document. Links and embedded files stay in the archive. */
+export async function documentNotes(file: File, signal: AbortSignal, progress:(label:string)=>void) {
+  if (file.size > 50 * 1024 ** 2) throw Error('Choose a document under 50 MB.');
+  let notes = '';
+  if (/\.docx$/i.test(file.name)) {
+    let size = 0;
+    const parts = unzipSync(new Uint8Array(await file.arrayBuffer()), {filter:entry=>{
+      if (entry.name!=='word/document.xml') return false;
+      if ((size+=entry.originalSize)>8*1024**2) throw Error('Split this document into smaller files.');
+      return true;
+    }});
+    const main = parts['word/document.xml'];
+    if (main) notes = paragraphs(xml(main));
+  } else {
+    const pages = await readDeck(file,signal,progress,true);
+    notes = pages.map(page=>page.script).filter(Boolean).join('\n\n');
+  }
+  if (!notes.trim()) throw Error('No readable text found. Paste your notes into the text box instead.');
+  return notes;
 }
