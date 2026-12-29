@@ -28,6 +28,8 @@ export function issue(media:Media, shot:Shot) {
     return 'Choose a start and a later end within this video.';
   if (style && !words.some((c,i)=>!removed.has(i) && c.text.trim() && c.start < end && c.end > start))
     return 'This part has no subtitles. Import timed captions, transcribe the video or select None.';
+  if (style && words.some((c,i)=>!removed.has(i) && !c.text.trim() && c.start<end && c.end>start))
+    return 'A caption in this clip is empty. Enter text, cut the line or select None.';
   return '';
 }
 

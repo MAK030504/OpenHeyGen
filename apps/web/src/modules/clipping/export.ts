@@ -3,12 +3,12 @@ import { movie } from '../common/convert.ts';
 import type { Media } from '../common/files.tsx';
 import { cutSound, inputTracks, withFrames } from '../common/media-input.ts';
 import { paintCaptions } from './segments.ts';
-import { focusAt, phrases, shotTimeline, type Shot } from './takes.ts';
+import { focusAt, shotCaptions, shotTimeline, type Shot } from './takes.ts';
 
 export async function exportShot(media: Media, shot: Shot, signal: AbortSignal, tick: (n:number)=>void) {
-  const {width,height,start,end,words,removed,style} = shot;
+  const {width,height,start,end,style} = shot;
   const timeline = shotTimeline(shot, media.seconds);
-  const captions = phrases(words.filter((c,i) => c.end>start && c.start<end && !removed.has(i)),new Set());
+  const captions = shotCaptions(shot);
   if (style && !captions.length) throw Error('Add captions inside the chosen range or select None.');
   const paint = paintCaptions(captions,style,0);
   const {audio:input,audioStart}=await inputTracks(media,signal);

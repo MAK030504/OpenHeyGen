@@ -11,7 +11,7 @@ import { RATE } from '../../pages/cleanup/speech.ts';
 
 interface Options {
   media:Media; max:number; minimum:number; style:number;
-  edits:ReturnType<typeof useEdits<typeof initialClips>>; position:number;
+  edits:Omit<ReturnType<typeof useEdits<typeof initialClips>>, 'reset'>; position:number;
   seek:(time:number)=>void; lock:(active:boolean)=>void; preview:()=>void; pause:()=>void; disabled:boolean;
 }
 
@@ -23,10 +23,10 @@ export function EditClips({media,max,minimum,edits,style,seek,position,lock,prev
   useEffect(()=>{lock(task.busy);return ()=>lock(false);},[task.busy,lock]);
   const {start,end,words,removed,focus,positions,queue,shape,notes,mp4} = value;
   const [result,show]=useState<Blob[]>([]);
-  const [status,report]=useState(''), [progress,tick]=useState(0);
+  const [status,report]=useState(''), [progress,tick]=useState<number>();
   const speakers = useMemo(()=>[...new Set(words.flatMap(w=>w.speaker ? [w.speaker] : []))],[words]);
   const picks=useMemo(()=>highlights(phrases(words,removed),notes,media.seconds,max,minimum),[words,removed,notes,media,max,minimum]);
-  useEffect(()=>{task.cancel();show([]);report('');},[media,task.cancel]);
+  useEffect(()=>{task.cancel();show([]);report('');nameSpeaker('');},[media,task.cancel]);
   useEffect(()=>{show([]);},[value]);
   const {width,height,axis}=frame({shape,media,crop:focus});
   const shot:Shot={start,end,style,words,removed,positions,focus,width,height,mp4};
@@ -40,6 +40,8 @@ export function EditClips({media,max,minimum,edits,style,seek,position,lock,prev
   let duration = 0;
   try {duration = shotTimeline(shot,media.seconds).length / RATE;} catch { /* User is typing a range. */ }
   const load=(file?:File)=>void task.run(async({signal})=>{
+    tick(undefined);
+    pause();
     report('Reading transcript…');
     if (file && !/\.(srt|vtt)$/i.test(file.name)) throw Error('Choose an SRT or WebVTT file.');
     if (file && file.size>2000000) throw Error('Use subtitles under 2 MB.');
@@ -51,6 +53,7 @@ export function EditClips({media,max,minimum,edits,style,seek,position,lock,prev
   });
   const render=(mode:'single'|'batch'|'library')=>void task.run(async({signal})=>{
     pause();
+    tick(0);
     show([]);
     const list=mode==='single'?[shot]:queue;
     const blobs=await renderClips(media,list,signal,(fraction,i)=>{
@@ -70,8 +73,10 @@ export function EditClips({media,max,minimum,edits,style,seek,position,lock,prev
     <section className="mg-result cl-edit">
       <EditBar edits={edits} id="clipping" data={{media,settings:value,position}} disabled={task.busy || disabled}/>
       <fieldset disabled={task.busy || disabled}>
-        <p>Transcribe on this device with a speech model downloaded on first use, or add your own subtitles.</p>
-        <button className="md-btn" onClick={()=>{if(confirm('Load the speech model from Hugging Face? The recording stays on this device. This replaces the current transcript.'))load();}}>Automatic transcription</button>
+        {media.seconds<=3600 ? <>
+          <p>Transcribe on this device with Whisper Tiny, a 44 MB download on first use, or add your own subtitles.</p>
+          <button className="md-btn" onClick={()=>{if(confirm('Load the speech model from Hugging Face? The recording stays on this device. This replaces the current transcript.'))load();}}>Automatic transcription</button>
+        </> : <p>Automatic transcription works on videos up to one hour. Add a subtitle file for this recording.</p>}
         <label className="mg-field">Add timed captions for keyword highlights and subtitles<input type="file" accept=".srt,.vtt" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)load(file);}}/></label>
         {!!words.length && <>
           <h3>Suggested moments</h3>
