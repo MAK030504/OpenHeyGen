@@ -68,6 +68,10 @@
 .ed-text { display: block; width: 100%; min-height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; resize: none; overflow: hidden; font-size: 16px; line-height: 24px; } .ed-text::placeholder { color: var(--ink-3); opacity: 1; } .ed-text:focus-visible { outline: 0; box-shadow: -10px 0 0 -8px var(--accent); }
 .ed-start { display: flex; gap: 8px; margin: 17px -5px 5px 0; } .ed-start button { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 12px; border: 1px solid var(--line-soft); border-radius: var(--r-pill); background: var(--surface); font-size: 14px; font-weight: 600; white-space: nowrap; transition: background-color .15s; } .ed-start button + button { padding: 0 11px; } .ed-start button:hover { background: var(--surface-3); }
 .ed-scene-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--ink-2); }
+.ed-quiet, .ed-length { margin-top: 10px; color: var(--ink-2); font-size: 13px; }
+.ed-quiet { background: transparent; padding: 2px 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+.ed-length { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ed-length .input { width: 82px; height: 30px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
 .ed-issue { display: flex; align-items: center; gap: 5px; min-height: 24px; margin: 5px 0; padding: 2px 9px; border: 0; border-radius: var(--r-pill); background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 600; }
 .ed-read { margin: 0; padding: 12px 14px; max-height: 30dvh; overflow-y: auto; border-radius: var(--r-m); background: var(--surface-2); font-size: 17px; white-space: pre-wrap; } .ed-clock { font: 700 30px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 

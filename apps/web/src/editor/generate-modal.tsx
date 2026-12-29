@@ -1,6 +1,6 @@
 /** Shows what will be made, by whom and for how much, before anything is sent. */
 import { FRAME_SIZE, type ProviderManifest } from '@openheygen/contracts';
-import { canExport, isTakeCurrent, exportFormats, type ExportFormat } from '@openheygen/studio-core';
+import { canExport, isSilentScene, isTakeCurrent, exportFormats, type ExportFormat } from '@openheygen/studio-core';
 import { Button, Chip, Modal, Notice, ProgressBar, Segmented } from '@openheygen/ui-theme';
 import { Check, Download, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -27,7 +27,7 @@ function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: st
     if (!assets) return;
     let live = true;
     const inventory = new Map(assets.map(a=>[a.id,a]));
-    Promise.all([planScenes({ project, avatars, assets, inventory, resolution, face, voiceFor }), Promise.all(project.scenes.map(isTakeCurrent))])
+    Promise.all([planScenes({ project, avatars, assets, inventory, resolution, face, voiceFor }), Promise.all(project.scenes.map(scene => isSilentScene(scene) || isTakeCurrent(scene)))])
       .then(([plans, current]) => { if (live) setResult({ version, plans, exportable: current.every(Boolean) && plans.every(p=>!p.repair && !stopsExport(p.problems)), error: null }); }, (e: unknown) => { if (live) setResult({ version, plans: null, exportable: false, error: messageOf(e) }); });
     return () => { live = false; };
     // voiceFor and face are new on every render. The settings they come from are not.
@@ -37,13 +37,14 @@ function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: st
 
 function Content({ generator, onClose }: { generator: Generator; onClose: () => void }) {
   const { face, resolution, fix } = useEditor(); const app = useApp(); const { updateSettings } = app; const { plans, exportable, error } = usePlans();
-  const licences = useLicences([app.bound('voice'), face]);
   const { rows, generating, exporting } = generator;
   const needed = plans?.filter((p) => p.state === 'needed') ?? []; const blocked = plans?.filter((p) => p.state === 'blocked') ?? [];
+  const usesFace = needed.some(p => p.scene.avatarId);
+  const licences = useLicences([needed.find(p => p.voice)?.voice ?? null, usesFace ? face : null]);
   const sources = useMemo(() => {
     const used = new Map<string, { manifest: ProviderManifest; jobs: string[] }>();
     const add = (manifest: ProviderManifest | undefined, job: string) => { if (!manifest) return; const e = used.get(manifest.id) ?? { manifest, jobs: [] }; if (!e.jobs.includes(job)) e.jobs.push(job); used.set(manifest.id, e); };
-    for (const p of needed) { add(p.voice?.adapter.manifest, 'Voice'); add(face?.adapter.manifest, 'Photo'); }
+    for (const p of needed) { add(p.voice?.adapter.manifest, 'Voice'); if (p.scene.avatarId) add(face?.adapter.manifest, 'Photo'); }
     return [...used.values()];
   }, [plans, face?.adapter]);
   // An export already under way stays visible whatever the scenes look like now.
@@ -55,7 +56,7 @@ function Content({ generator, onClose }: { generator: Generator; onClose: () => 
   const cost = describeCost(totalCost(needed.map((p) => p.estimate)), needed.length);
   const notes = [...new Set(needed.map((p) => p.estimate?.note).filter(Boolean))];
   const charging = [...new Set(plans.flatMap((p) => (rows.has(p.scene.id) ? chargedBy(p, face) : [])))];
-  const resolutions = face && face.adapter.manifest.location !== 'browser' ? face.adapter.talkingPhoto?.resolutions ?? [] : [];
+  const resolutions = usesFace && face && face.adapter.manifest.location !== 'browser' ? face.adapter.talkingPhoto?.resolutions ?? [] : [];
   return <>
     {canExport() ? null : <Notice tone="warn">This browser cannot record video, so you could not export the result here. Use a current version of Chrome, Edge, Firefox or Safari before you pay for scenes.</Notice>}
     <p className="muted">{blocked.length ? `${plural(blocked.length, 'scene')} ${blocked.length === 1 ? 'needs' : 'need'} fixing first.` : needed.length ? `${plural(needed.length, 'scene')} to generate. Scenes that are up to date are not made again.` : 'Every scene is up to date.'}</p>
@@ -79,14 +80,15 @@ function PlanRow({ plan, status, busy, onRun, onFix }: { plan: ScenePlan; status
   return <li>
     <span className="ed-badge">{index + 1}</span>
     <div className="ed-grow">
-      <p className="ed-clip">{words || (scene.audioAssetId ? 'Recording' : 'No script yet')}</p>
+      <p className="ed-clip">{words || (scene.audioAssetId ? 'Recording' : isSilentScene(scene) ? 'Visual scene' : 'No script yet')}</p>
+      {isSilentScene(scene) && <p className="small muted">No narration · {Number(scene.silentDurationSec.toFixed(3))} seconds</p>}
       {running ? <><p className="small muted" role="status">{running.step}</p><ProgressBar value={running.fraction ?? 0} label={`Scene ${index + 1} progress`} /></> : null}
       {plan.repair && !running && !problems.length ? <p className="small ed-problem">Part of the saved take is missing. Generate this scene to recover it.</p> : null}
       {failed ? <p className="small ed-bad" role="alert">{failed.message}</p> : null}
       {cancelled ? <p className="small ed-problem" role="status">{cancelled.message}</p> : null}
       {problems.map((p) => <p key={p.code} className="small ed-problem"><TriangleAlert size={13} /><span>{p.message}</span><button type="button" onClick={() => onFix(p)}>Fix</button></p>)}
     </div>
-    {running ? null : failed && !busy && state!=='blocked' ? <Button onClick={() => onRun(failed.unconfirmed ?? false)}><RotateCcw size={14} />{failed.unconfirmed ? 'Send again' : 'Retry'} ({costLabel(estimate).toLowerCase()})</Button>
+    {running ? null : failed && !busy && state!=='blocked' && !isSilentScene(scene) ? <Button onClick={() => onRun(failed.unconfirmed ?? false)}><RotateCcw size={14} />{failed.unconfirmed ? 'Send again' : 'Retry'} ({costLabel(estimate).toLowerCase()})</Button>
       : state === 'ready' ? <span className="ed-row"><Chip tone="ok"><Check size={12} />Up to date</Chip>{estimate && !busy ? <Button aria-label={`Make scene ${index + 1} again`} title="Replaces the voice and face with a new version" onClick={() => onRun(false)}><RotateCcw size={14} />Make again ({costLabel(estimate).toLowerCase()})</Button> : null}</span> : state === 'blocked' ? <Chip tone="warn">Needs fixing</Chip>
       : status?.kind === 'waiting' ? <Chip>Waiting</Chip> : <span className="small muted">{status?.kind === 'stopped' ? 'Not started. ' : ''}{costLabel(estimate)}</span>}
   </li>;

@@ -1,6 +1,6 @@
 /** The left card: one block per scene, and a button for the next one. */
 import type { Scene } from '@openheygen/contracts';
-import { createScene } from '@openheygen/studio-core';
+import { createScene, isSilentScene, sceneDuration } from '@openheygen/studio-core';
 import { ArrowDown, ArrowUp, ChevronRight, Copy, Mic, PencilLine, Plus, RectangleHorizontal, Sparkles, SlidersHorizontal, Trash2, TriangleAlert, Upload, UserRound } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type TextareaHTMLAttributes } from 'react';
 import { useApp, useAssetUrl } from '../services.tsx';
@@ -76,6 +76,10 @@ function SceneBlock({ scene, index, cursors, putCursor }: { scene: Scene; index:
   const issues = (problems.get(scene.id) ?? []).filter((p) => p.code !== 'no-script');
   const timed = current.id === scene.id && element && words.length ? element : null; const label = `Script for scene ${n}`; const empty = !scene.script && !scene.audioAssetId;
   const edit = (at: number) => { state.select(scene.id); cursors.current.set(scene.id, at); putCursor(scene.id, at); };
+  const withoutVoice = () => {
+    const length = sceneDuration(live.scenes[index] ?? scene);
+    state.updateScene(scene.id, { voice: null, audioAssetId: null, take: null, silentDurationSec: Math.max(.1, Math.min(3600, length)) });
+  };
   const warnings = issues.map((p) => <button key={p.code} type="button" className="ed-issue" title={p.message} onClick={() => fix(p, scene.id)}><TriangleAlert size={12} />{PROBLEM_LABEL[p.code]}. <u>Fix</u></button>);
   return <li ref={row} className={`ed-scene ${here ? 'on' : ''}`} aria-label={`Scene ${n}`} onPointerDown={select} onFocus={select}>
     <div className="ed-who">
@@ -84,6 +88,8 @@ function SceneBlock({ scene, index, cursors, putCursor }: { scene: Scene; index:
         <MenuItem icon={<Upload size={15} />} onClick={then(audio.upload)}>Upload audio</MenuItem>
         <MenuItem icon={<Mic size={15} />} onClick={then(audio.record)}>Record narration</MenuItem>
         <MenuItem icon={<SlidersHorizontal size={15} />} onClick={then(() => {state.select(scene.id); openTool('ai','voice');})}>Voice controls</MenuItem>
+        {!isSilentScene(scene) && <MenuItem onClick={then(withoutVoice)}>{scene.voice || scene.audioAssetId ? 'Remove narration' : 'Use without narration'}</MenuItem>}
+        {scene.avatarId && <MenuItem onClick={then(() => state.updateScene(scene.id, { avatarId: null, take: null }))}>Remove presenter</MenuItem>}
         <MenuItem icon={<Plus size={15} />} onClick={then(() => addSceneAfter(state, scene.id))}>Add a scene below</MenuItem>
         <MenuItem icon={<Copy size={15} />} onClick={then(()=>state.copy(scene.id))}>Copy scene</MenuItem>
         <MenuItem icon={<Plus size={15} />} disabled={!snap.clipKind} onClick={then(()=>state.paste(scene.id))}>{snap.clipKind==='layer'?'Paste layer':'Paste scene below'}</MenuItem>
@@ -95,13 +101,37 @@ function SceneBlock({ scene, index, cursors, putCursor }: { scene: Scene; index:
     </div>
     <div className="ed-scene-body">
       {timed ? <TimedScript scene={scene} element={timed} words={words} label={label} onEdit={edit} />
-        : <div className="ed-write"><GrowingText id={scriptId(scene.id)} className="ed-text" aria-label={label} dir="auto" placeholder={scene.audioAssetId ? 'Type what the recording says, for captions' : 'Type what the avatar says, or upload a recording'} value={scene.script}
+        : <div className="ed-write"><GrowingText id={scriptId(scene.id)} className="ed-text" aria-label={label} dir="auto" placeholder={scene.audioAssetId ? 'Type what the recording says, for captions' : isSilentScene(scene) ? 'Type optional captions' : 'Type a script or upload a recording'} value={scene.script}
           onBlur={(e) => { cursors.current.set(scene.id, e.currentTarget.selectionEnd); }}
           onSelect={(e) => { cursors.current.set(scene.id, e.currentTarget.selectionEnd); }} onChange={(e) => { cursors.current.set(scene.id, e.target.selectionEnd); state.updateScene(scene.id, { script: e.target.value }, { key: `script:${scene.id}`, caret:e.target.selectionEnd }); }} /><PencilLine size={17} aria-hidden="true" /></div>}
       {empty ? null : warnings}
       {empty ? <><div className="ed-start"><button type="button" onClick={audio.upload}><CloudFull size={15} />Upload audio</button><button type="button" onClick={() => { state.select(scene.id); openTool('ai', 'script'); }}><Sparkles size={14} fill="currentColor" aria-hidden="true" />Script Writer</button></div>{warnings}</>
         : <div className="ed-scene-foot">{scene.audioAssetId ? <RecordingPill scene={scene} /> : <VoicePill scene={scene} />}<VoiceSettingsButton scene={scene} /></div>}
+      {isSilentScene(scene) ? <SceneLength scene={scene} index={index} />
+        : !scene.voice && !scene.audioAssetId && <button className="ed-quiet" type="button" onClick={withoutVoice}>Use without narration</button>}
     </div>
     {audio.dialogs}
   </li>;
+}
+
+function SceneLength({ scene, index }: { scene: Scene & { silentDurationSec: number }; index: number }) {
+  const { state } = useEditor();
+  const { toast } = useApp();
+  const [draft, edit] = useState<string>();
+  const save = () => {
+    if (draft === undefined) return;
+    const seconds = Number(draft);
+    edit(undefined);
+    if (!Number.isFinite(seconds) || seconds < .1 || seconds > 3600) {
+      toast('Enter a scene length between 0.1 and 3,600 seconds.');
+      return;
+    }
+    if (seconds !== scene.silentDurationSec) state.updateScene(scene.id, { silentDurationSec: seconds });
+  };
+  return <label className="ed-length">No narration
+    <input type="number" className="input" min={.1} max={3600} step="any" aria-label={`Scene ${index + 1} length in seconds`}
+      value={draft ?? Number(scene.silentDurationSec.toFixed(3))} onChange={e => edit(e.currentTarget.value)} onBlur={save}
+      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') edit(undefined); }} />
+    seconds
+  </label>;
 }
