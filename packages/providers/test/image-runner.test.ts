@@ -6,6 +6,18 @@ const base = 'http://127.0.0.1:8789';
 const local = imageRunners.find((p) => p.imageRunner?.provider === 'comfyui')!;
 const keys = { token: 'test-only', model: 'user.safetensors' };
 
+it('only the local adapter can ask the launcher to open the separate desktop program', async () => {
+  const origin = 'http://127.0.0.1:58912';
+  const s = server({ ['POST ' + origin + '/start-comfy']: json({ desktop:'opening' },202) });
+  await local.imageRunner!.startDesktop!(context(s.fetch,{...keys,origin}).ctx);
+  expect(s.calls).toHaveLength(1);
+  expect(s.calls[0]?.body).toEqual({});
+  expect(s.calls[0]?.headers.get('Authorization')).toBe('Bearer test-only');
+  for (const source of imageRunners.filter(p=>p!==local)) expect(source.imageRunner!.startDesktop).toBeUndefined();
+  const failed = server({ 'POST ': json({ desktop:'manual' }) });
+  await expect(local.imageRunner!.startDesktop!(context(failed.fetch,keys).ctx)).rejects.toMatchObject({code:'unknown'});
+});
+
 it('downloads the free image model by id without claiming acceptance of terms', async () => {
   const s = server({ ['POST ' + base + '/install']: json({ installing: true }, 202) });
   const { ctx } = context(s.fetch, keys);
@@ -29,6 +41,8 @@ it('validates manual options before exposing a download or licence link', async 
   }
   const s = server({ 'GET ': json(status) });
   expect((await local.imageRunner!.status(context(s.fetch,keys).ctx)).manualOptions).toEqual([manual]);
+  const unexpected = server({ 'GET ': json({...status,desktop:'run'}) });
+  await expect(local.imageRunner!.status(context(unexpected.fetch,keys).ctx)).rejects.toMatchObject({code:'unknown'});
 });
 
 it('limits install to the local adapter after license acceptance', async () => {
