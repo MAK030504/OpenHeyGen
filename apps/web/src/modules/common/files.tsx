@@ -7,6 +7,8 @@ import './files.css';
 export const videos = 'video/mp4,video/webm,video/quicktime';
 export const images = 'image/jpeg,image/webp,image/png';
 export interface Media {
+  /** Only present for the original, unmodified item chosen from Media. */
+  assetId?: string;
   blob: Blob;
   name: string;
   video: boolean;
@@ -72,11 +74,11 @@ export function useFile(accept = videos, initial?: Media) {
     task = useTask();
   const [media, set] = useState<Media | undefined>(initial),
     [library, show] = useState(false);
-  const load = (blob: Blob, name: string) =>
+  const load = (blob: Blob, name: string, assetId?: string) =>
     task.run(async ({ signal }) => {
       const data = await inspect(blob, name, accept);
       signal.throwIfAborted();
-      set(data);
+      set(assetId ? { ...data, assetId } : data);
       show(false);
     });
   const read = (f?: File) => {
@@ -116,7 +118,7 @@ function Library({
 }: {
   accept: string;
   close: () => void;
-  pick: (blob: Blob, name: string) => void;
+  pick: (blob: Blob, name: string, assetId: string) => void;
   error: string | null;
 }) {
   const assets = useCollection('assets') ?? [];
@@ -126,7 +128,7 @@ function Library({
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <div className="mg-list">
         {list.map((a) => (
-          <button type="button" className="btn" key={a.id} onClick={() => pick(a.blob, a.name)}>
+          <button type="button" className="btn" key={a.id} onClick={() => pick(a.blob, a.name, a.id)}>
             {a.name} · {a.kind}
           </button>
         ))}
