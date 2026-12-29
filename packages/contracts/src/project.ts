@@ -62,6 +62,11 @@ export interface ImageElement extends ElementBase {
 export type SceneElement = TextElement | ShapeElement | ImageElement;
 
 export interface Word { text: string; start: number; end: number }
+/** Scene-relative seconds, stored separately from the generated take. */
+export interface CaptionTiming {
+  durationSec: number;
+  ranges: Array<{ start: number; end: number }>;
+}
 export interface TakeSegment { audioAssetId: string; /** null = show the still photo */ videoAssetId: string | null; durationSec: number }
 /** A finished generation. Stale when inputHash no longer matches the scene. */
 export interface SceneTake { inputHash: string; segments: TakeSegment[]; words: Word[]; durationSec: number; createdAt: number; talkingPhotoProviderId: string | null;
@@ -87,6 +92,7 @@ export interface Scene {
   id: string; script: string; avatarId: string | null; voice: VoiceChoice | null;
   /** When set, this recording is used and the script is only for captions. */
   audioAssetId: string | null;
+  captionTiming?: CaptionTiming | null;
   motionPrompt: string; background: Background; layout: AvatarLayout; elements: SceneElement[]; take: SceneTake | null;
 }
 
