@@ -24,3 +24,8 @@
 .tr-review .pg-proof { margin: 0; padding: 0; grid-template-columns: minmax(0, 1fr); }
 .tr-review :is(h3, .tr-pills button) { overflow-wrap: anywhere; }
 .tr-review .tr-pills button { height: auto; min-height: 29px; max-width: 100%; }
+
+.tr-words { max-height:15rem; overflow-y:auto; }
+.tr-words summary { cursor:pointer; font-weight:600; margin-bottom:8px; }
+.tr-words .btn { margin:4px 4px 0 0; font-size:13px; }
+.tr-words small { color:var(--ink-2); font-variant-numeric:tabular-nums; }
