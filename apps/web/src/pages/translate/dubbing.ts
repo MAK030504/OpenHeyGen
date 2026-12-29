@@ -3,6 +3,8 @@ import type { Cue } from '../../modules/clipping/segments.ts';
 
 export interface DubOptions {
   voice?: VoiceChoice;
+  /** Keep the exact source excerpt across splits, merges and reordering. Never store consent. */
+  samples?: Record<string, VoiceSample>;
   captions?: boolean;
   ambience?: File;
   music?: File;
@@ -17,6 +19,28 @@ export interface DubCue extends Cue {
   locked?: boolean;
   voice?: VoiceChoice;
   recording?: File;
+  generated?: boolean;
+}
+
+export type VoiceSample = Pick<DubCue, 'start' | 'end' | 'text' | 'speaker'>;
+
+export function voiceSample({ start, end, text, speaker }: DubCue): VoiceSample {
+  return { start, end, text, speaker: speaker?.trim() || '' };
+}
+
+export function matchesSample(cue: DubCue, sample: VoiceSample) {
+  return cue.start === sample.start && cue.end === sample.end && cue.text === sample.text &&
+    (cue.speaker?.trim() || '') === sample.speaker;
+}
+
+/** A synthesized take belongs to the exact line and speaker it was recorded for. */
+export function changeCue(cue: DubCue, part: Partial<DubCue>): DubCue {
+  const next = { ...cue, ...part };
+  if (cue.generated && (!next.recording || !matchesSample(next, voiceSample(cue)))) {
+    delete next.recording;
+    delete next.generated;
+  }
+  return next;
 }
 
 /** Structure changes leave other rows and their recordings alone. */

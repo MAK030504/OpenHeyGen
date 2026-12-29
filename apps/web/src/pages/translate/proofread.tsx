@@ -1,5 +1,5 @@
 import { Button, Notice } from '@openheygen/ui-theme';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DataNote, SetupNotice } from '../common/sources.tsx';
 import { convert } from '../../modules/common/convert.ts';
 import { useRender, useUrl, type Media } from '../../modules/common/files.tsx';
@@ -12,8 +12,9 @@ import { termStore } from '../glossary/terms.ts';
 import { VoiceDialog } from '../voices/dialog.tsx';
 import { SpeakerFace } from './speaker-face.tsx';
 import { findSpeakers, suggestSpeakers } from './speakers.ts';
-import { addDialogue, assignVoice, combine, divide, dubPlan, type DubCue, type DubOptions } from './dubbing.ts';
+import { addDialogue, assignVoice, changeCue, combine, divide, dubPlan, type DubCue, type DubOptions } from './dubbing.ts';
 import { BackgroundAudio } from './background-audio.tsx';
+import { LipSync } from './lipsync.tsx';
 import { renderMix } from './dub-mix.ts';
 import { dub, paintTranslation, subtitles, type PaintText } from './timed.ts';
 
@@ -38,6 +39,8 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
   const voice = settings.voice ?? null;
   const captions = settings.captions !== false;
   const [face, mark] = useState<number>();
+  const [listening, listen] = useState<File>();
+  const take = useUrl(listening && rows.some(row => row.recording === listening) ? listening : undefined);
   const [progress, report] = useState('');
   const detect = useTask();
   const choices = useId();
@@ -58,6 +61,9 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
   const audio = mix?.rows === rows && mix.media === media && mix.settings === settings &&
     mix.language === language && mix.provider === provider && !revoked ? mix : undefined;
   const url = useUrl(audio?.wav);
+  const dubbed = useMemo(() => audio &&
+    new File([audio.wav], fileName(media.name + '-' + language, 'wav'), {type:'audio/wav'}),
+    [audio,media.name,language]);
   const [saved, markSaved] = useState<Blob>();
   useEffect(() => { job.reset(); }, [job.reset, rows, settings, language, media, paintText, provider, revoked]);
   const busy = job.busy || prep.busy || detect.busy || disabled;
@@ -67,7 +73,8 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
   const missing = rows.filter(c => !c.recording && !c.voice && !voice).length;
   const tooLong = media.seconds > 600 || rows.length > 200;
   const blocked = wrong || busy || !!missing || revoked || !!englishOnly || (synth && !stage) || tooLong;
-  const patch = (i: number, part: Partial<DubCue>) => edit(rows.map((c, j) => j === i ? { ...c, ...part } : c));
+  const patch = (i: number, part: Partial<DubCue>) =>
+    edit(rows.map((cue, j) => j === i ? changeCue(cue, part) : cue));
   const save = (vtt: boolean) => download(
     new Blob([subtitles(rows, vtt)], { type: vtt ? 'text/vtt' : 'application/x-subrip' }),
     fileName(media.name + '-' + language, vtt ? 'vtt' : 'srt'),
@@ -135,6 +142,9 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
       <Button disabled={busy} onClick={() => choose(-1)}>{voice?.name ?? 'Choose dubbing voice'}</Button>
     </div>
     <p className="small muted">Set a default voice, override it by cue or attach authorized recordings. Long lines speed up to fit, up to 2×, without raising pitch. Merging keeps the first voice. Dubbing replaces the entire soundtrack.</p>
+    {rows.some(row => row.generated) && <p className="small muted">
+      Changing the words, speaker or timing of a generated line clears its recording. Record it again under Dub with original voices.
+    </p>}
     <div className="pg-row">
       {detect.busy ? <><span role="status">{progress}</span><Button onClick={detect.cancel}>Cancel detection</Button></> :
         <Button disabled={busy || wrong || rows.every(r => r.speaker?.trim()) || media.seconds > 60 || media.seconds < .2}
@@ -143,7 +153,7 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
             signal.throwIfAborted();
             const next = suggestSpeakers(rows, turns);
             if (!next.some((row,i) => row !== rows[i])) throw Error('No speech matched the unlabeled cues. Check the times or name them by hand.');
-            edit(next);
+            edit(next.map((cue, i) => cue === rows[i] ? cue : changeCue(rows[i]!, cue)));
           })}>Find speakers</Button>}
       <small>Suggest up to three speakers in clips up to one minute. First use downloads 6 MB. Your video stays here.{' '}
         <a href={import.meta.env.BASE_URL+'pyannote.LICENSE.txt'} target="_blank" rel="noreferrer">License</a></small>
@@ -182,7 +192,14 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
         <textarea rows={2} className="input" aria-label={'Cue ' + (i+1) + ' text'} dir="auto" value={row.text} disabled={busy || row.locked} onChange={e => patch(i, { text: e.target.value })}/>
         <div className="pg-row">
           {row.recording ? <>
-            <span>{row.recording.name}</span>
+            <span>{row.generated && 'Generated · '}{row.recording.name}</span>
+            <Button variant="quiet" onClick={() => listen(listening === row.recording ? undefined : row.recording)}>
+              {listening === row.recording ? 'Close player' : 'Listen to cue ' + (i + 1)}
+            </Button>
+            {listening === row.recording && take && <>
+              <audio aria-label={'Recording for cue ' + (i + 1)} controls autoPlay src={take} style={{maxWidth:'100%'}}/>
+              <a className="btn" href={take} download={row.recording.name}>Download recording</a>
+            </>}
             <Button disabled={busy} onClick={() => patch(i, { recording: undefined })}>Remove recording</Button>
           </> : <>
             <Button disabled={busy} onClick={() => choose(i)}>{row.voice?.name ?? voice?.name ?? 'Set cue voice'}</Button>
@@ -214,7 +231,7 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
       <SetupNotice stage="voice" purpose="Synthesized dubbing">You can also attach a recording to each line.</SetupNotice>
       <DataNote stage="voice"/>
       {(englishOnly || revoked) && <Notice tone="warn">
-        {revoked ? 'A voice was withdrawn. Select a new one.' : 'Kokoro speaks English only.'}{' '}
+        {revoked ? 'A voice was withdrawn. Select a new one.' : 'This voice source speaks English only.'}{' '}
         <a href="#/settings?stage=voice">Choose another voice source</a> or attach recordings.
       </Notice>}
     </>}
@@ -232,6 +249,7 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
     {audio && url && <div className="pg-row">
       <audio aria-label="Dub preview" style={{ maxWidth:'100%' }} controls src={url} />
       <a href={url} className="btn" download={fileName(media.name + '-' + language, 'wav')}>Download WAV</a>
+      {dubbed && <LipSync media={media} dubbed={dubbed} />}
       <Button disabled={saveAudio.busy || saved === audio.wav} onClick={() => void saveAudio.run(async () => {
         await app.store.addAsset({kind:'audio', name:fileName(media.name+'-'+language,'wav'),blob:audio.wav});
         markSaved(audio.wav);
