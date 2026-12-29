@@ -171,7 +171,7 @@ export function SiteNavigation({ start }: { start: Start }) {
   return <header ref={header} className="site-header" onKeyDown={keys}
     onPointerLeave={() => { cancel(); if (!mobile && !pinned) timer.current = setTimeout(close, 150); }}>
     <div className="site-nav">
-      <a className="site-brand" href="#" aria-label={BRAND.name} onClick={close}>
+      <a className="site-brand" href="#/" aria-label={BRAND.name} onClick={close}>
         <span>{BRAND.words[0]}<BrandMark size={22} /></span>
         <span>{BRAND.words[1]}</span>
       </a>

@@ -433,7 +433,7 @@ export async function renderProblems(project: Project, store: StudioStore): Prom
   const avatars = await store.avatars.list();
   const recordings = (await Promise.all(project.scenes.map((s) => (s.audioAssetId ? store.assets.get(s.audioAssetId) : undefined)))).filter((a) => a !== undefined);
   const problems = await Promise.all(project.scenes.map(async (scene, i) => {
-    const blocked = sceneProblems(scene, avatars, recordings).find((p) => p.code === 'no-avatar' || p.code === 'no-consent' || p.code === 'no-recording-consent');
+    const blocked = sceneProblems(scene, avatars, recordings).find((p) => p.code === 'no-avatar' || p.code === 'no-consent' || p.code === 'missing-recording' || p.code === 'no-recording-consent');
     if (blocked) return `Scene ${i + 1}: ${blocked.message}`;
     if (isSilentScene(scene)) return null;
     if (!scene.take?.segments.length) return `Scene ${i + 1} is not generated yet. Generate it, then export.`;

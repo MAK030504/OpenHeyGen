@@ -38,6 +38,8 @@ test('no presenter means no face request, no face fee and no face dependency on 
   expect(take.segments[0]!.videoAssetId).toBeNull();
   expect(await isTakeCurrent({ ...scene, take })).toBe(true);
   expect(await isTakeCurrent({ ...scene, take, avatarId: 'av' })).toBe(false);
+  expect(await isTakeCurrent({ ...scene, take, voice: { ...scene.voice!, pitch: -1 } })).toBe(false);
+  expect(await isTakeCurrent({ ...scene, take, voice: { ...scene.voice!, pauseSec: .25 } })).toBe(false);
   expect(await isTakeCurrent({ ...scene, take: { ...take, segments: [{ ...take.segments[0]!, videoAssetId: 'not-a-voiceover' }] } })).toBe(false);
   expect(voice.calls).toHaveLength(1);
   expect(face.calls).toHaveLength(0);
@@ -56,6 +58,8 @@ test('recordings still require permission without a presenter', async () => {
   const take = await run();
   expect(take.segments).toEqual([{ durationSec: 2.25, audioAssetId: audio.id, videoAssetId: null }]);
   expect(await renderProblems({ ...createProject(), scenes: [{ ...scene, take }] }, store)).toEqual([]);
+  await store.assets.remove(audio.id);
+  expect(await renderProblems({ ...createProject(), scenes: [{ ...scene, take }] }, store)).toEqual([expect.stringMatching(/missing/)]);
   await store.assets.put(audio);
   expect(await renderProblems({ ...createProject(), scenes: [{ ...scene, take }] }, store)).toEqual([expect.stringMatching(/whose voice/)]);
 });

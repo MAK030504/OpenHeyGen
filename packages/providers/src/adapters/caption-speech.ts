@@ -25,7 +25,8 @@ export const captionSpeech = {
     data.append('diarize', 'true');
     data.append('tag_audio_events', 'false');
     ctx.onProgress?.({ phase: 'uploading', note: 'Sending audio and waiting for the transcript…' });
-    const reply = await submit(ctx, id, name, () => client.postForm('/v1/speech-to-text', data));
+    const reply = await submit(ctx, id, name, () =>
+      client.read('/v1/speech-to-text', {method: 'POST', body: data}, response => response.json()));
     ctx.signal.throwIfAborted();
     const parts: unknown = at(reply, 'words');
     const unreadable = () => client.fail('unknown', 'The service returned incomplete timing. Check the result in your account before trying again.');

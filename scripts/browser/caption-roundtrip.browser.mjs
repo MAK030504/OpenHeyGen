@@ -30,6 +30,7 @@ for (const width of [1440, 390]) {
     await button(page, 'Redo').click();
     await expect(cue).toHaveValue('Postcard from home');
     await field(page, 'start 1').fill('1.25');
+    await page.getByLabel('Spoken language for Whisper').selectOption('French');
     await page.getByLabel('Video format').selectOption('1:1');
     await page.locator('.ht-caption-look summary').click();
     await page.getByRole('combobox', {name:'Font', exact:true}).selectOption('serif');
@@ -47,6 +48,7 @@ for (const width of [1440, 390]) {
     await page.goto(path);
     await expect(cue).toHaveValue('Postcard from home');
     await expect(page.getByLabel('Video format')).toHaveValue('1:1');
+    await expect(page.getByLabel('Spoken language for Whisper')).toHaveValue('French');
     await expect(field(page, 'Text size')).toHaveValue('2');
     await expect(field(page, 'Text color')).toHaveValue('#ff00ff');
     await expect(field(page, 'Caption position')).toHaveValue('12');
