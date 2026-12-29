@@ -11,12 +11,18 @@ const version = manifest.devDependencies[transformers];
 assert.equal(version, lock['node_modules/' + transformers].version, 'Pin the browser Transformers dependency to the lockfile version.');
 
 const allowed = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'Unlicense', 'CC0-1.0', 'OFL-1.1', 'Zlib']);
+// PptxGenJS includes JSZip under its MIT option. Both pako notices ship in slides/NOTICES.txt.
+const slideLicences = new Map([
+  ['node_modules/jszip@3.10.2 (MIT OR GPL-3.0-or-later)', ['MIT']],
+  ['node_modules/pako@1.0.11 (MIT AND Zlib)', ['MIT', 'Zlib']],
+]);
 const native = /(?:^|\/)(?:sharp|@img\/sharp-[^/]+|onnxruntime-node)(?:\/|$)/;
 for (const [name, entry] of Object.entries(lock)) {
   if (!name.includes('node_modules/') || entry.dev || entry.link) continue;
   // Avataaars has separate code and design terms, both checked below.
   if (name !== 'node_modules/@dicebear/avataaars') {
-    assert(allowed.has(entry.license), 'Review package licence for ' + name + ' (' + entry.license + ')');
+    const licences = slideLicences.get(`${name}@${entry.version} ${entry.license}`) ?? [entry.license];
+    assert(licences.every(licence => allowed.has(licence)), 'Review package licence for ' + name + ' (' + entry.license + ')');
   }
   assert(!native.test(name), 'Node-only image or inference runtime in production dependencies: ' + name);
 }
