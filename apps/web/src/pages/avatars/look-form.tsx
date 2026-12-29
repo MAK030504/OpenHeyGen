@@ -1,20 +1,28 @@
 import type { Avatar } from '@openheygen/contracts';
-import { checkPermission, permitted } from '@openheygen/studio-core';
 import { Button, Modal, Notice, Slider } from '@openheygen/ui-theme';
 import { useEffect, useState } from 'react';
 import { canEdit, makeEdit, whole } from '../../lib/image-edit.ts';
 import { EditBar, OpenEdit, useEdits } from '../../modules/common/edits.tsx';
 import { useUrl } from '../../modules/common/files.tsx';
-import { useApp, useAssetUrl } from '../../services.tsx';
+import { useApp } from '../../services.tsx';
 import { download, fileName } from '../common/format.ts';
 import { cleanPicture, PICTURE_TYPES } from '../common/photo.ts';
 import { useTask } from '../common/use-task.ts';
-import { saveLook } from './appearance.ts';
+import { saveLook, type LookReview } from './appearance.ts';
 import { CameraPortrait } from './camera.tsx';
+import { LookEditor } from './library.tsx';
 import { remoteLook, usePortraitService } from './portrait-service.tsx';
 
 const examples = ['Navy jacket over a white shirt', 'A warm, bright kitchen with plants', 'Raincoat in a city park at dusk'];
-export function AvatarLook({ avatar, close, onSaved }: {avatar:Avatar; close:()=>void; onSaved?:(a:Avatar)=>void}) {
+type Props = { avatar: Avatar; close: () => void; onSaved?: (a: Avatar) => void };
+export function AvatarLook(props: Props) {
+  return <Modal title={'Another look for ' + props.avatar.name} open onClose={props.close} width={650}>
+    <LookEditor avatar={props.avatar} close={props.close}>
+      {review => <LookForm {...props} review={review}/>}
+    </LookEditor>
+  </Modal>;
+}
+function LookForm({ avatar, close, onSaved, review }: Props & { review: LookReview }) {
   const app = useApp();
   const source = app.bound('image');
   const task = useTask();
@@ -27,37 +35,42 @@ export function AvatarLook({ avatar, close, onSaved }: {avatar:Avatar; close:()=
   const [camera, setCamera] = useState(false);
   const [approved, setApproved] = useState(false);
   const [send, setSend] = useState(false);
-  const service = usePortraitService(remote);
-  const original = useAssetUrl(avatar.photoAssetId);
+  const service = usePortraitService(remote && review.shareable);
+  const original = useUrl(review.photo);
   const url = useUrl(photo);
   useEffect(()=>{setApproved(false);},[photo]);
-  useEffect(()=>{setSend(false);},[remote,avatar.id]);
+  useEffect(()=>{setSend(false);},[remote,avatar.id,prompt,protect,region]);
   const changed = (fields: Partial<typeof edits.value>) => edits.patch({...fields, photo:undefined});
   const generate = () => task.run(async ({signal,onProgress})=>{
-    await checkPermission(app.store,avatar,'derive');
-    const asset = await app.store.assets.get(avatar.photoAssetId);
-    if (!asset) throw Error('Add the original portrait again.');
-    if (remote && (!service.ready || !send)) throw Error('Confirm permission to send the photo.');
-    const next = await makeEdit(asset.blob,
+    if (remote && (!review.shareable || !service.ready || !send)) throw Error('Confirm permission to send the photo.');
+    const verify = async () => {
+      await review.verify(true, remote);
+      signal.throwIfAborted();
+    };
+    await verify();
+    const next = await makeEdit(review.photo,
       'Keep this person, facial features, pose, head position and framing exactly as pictured. Change only the clothing or setting described. '+prompt.trim(),
       strength, protect ? region : whole, false, source, signal, note=>onProgress({phase:'running',note}),
-      {protect, editor:remote ? remoteLook : undefined});
-    await checkPermission(app.store,avatar,'derive');
-    signal.throwIfAborted();
+      {protect, editor:remote ? (image,description,stop,progress) =>
+        remoteLook(image,description,stop,progress,verify) : undefined});
+    await verify();
     edits.patch({photo:next});
   });
-  const save = (asFile=false) => task.run(async()=>{
+  const save = (asFile=false) => task.run(async({signal})=>{
     if (!photo || !approved || !name.trim()) return;
-    await checkPermission(app.store,avatar,'derive');
+    const verify = async () => {
+      await review.verify(true);
+      signal.throwIfAborted();
+    };
+    await verify();
     if (asFile) return download(photo,fileName(name,photo.type === 'image/jpeg'?'jpg':'png'));
-    const next = await saveLook(app.store,avatar,name,photo);
+    const next = await saveLook(app.store,avatar,name,photo,verify);
+    signal.throwIfAborted();
     onSaved?.(next);
     close();
     app.toast('Saved a new look');
   });
-  return <Modal title={'Another look for ' + avatar.name} open onClose={()=>{task.cancel();close();}} width={650}>
-    {!permitted(avatar,'derive') ? <Notice tone="warn">Allow edited versions in <a href="#/avatars" onClick={close}>Avatars → Permissions</a> first.</Notice> :
-    <div className="pg-stack">
+  return <div className="pg-stack">
       <p>Change the outfit or background and keep the original portrait.</p>
       <div style={{display:'flex',gap:12,justifyContent:'center',alignItems:'center'}}>
         {original && <div style={{position:'relative',maxWidth:'47%',width:'fit-content'}}>
@@ -67,9 +80,10 @@ export function AvatarLook({ avatar, close, onSaved }: {avatar:Avatar; close:()=
         </div>}
         {url && <img style={{maxWidth:'47%',maxHeight:210}} src={url} alt="New look"/>}
       </div>
-      <EditBar edits={edits} id={id} data={edits.value} disabled={task.busy}/>
-      <OpenEdit<typeof edits.value> id={id} disabled={task.busy} load={async data=>{
-        await checkPermission(app.store,avatar,'derive');
+      <EditBar edits={edits} id={id} data={{...edits.value, sourceId:avatar.photoAssetId}} disabled={task.busy}/>
+      <OpenEdit<typeof edits.value & {sourceId?:string}> id={id} disabled={task.busy} load={async ({sourceId,...data})=>{
+        await review.verify(true);
+        if (sourceId && sourceId !== avatar.photoAssetId) throw Error('The source portrait changed.');
         setApproved(false); setSend(false); edits.reset(data);
       }}/>
       <fieldset className="pg-set" disabled={task.busy}>
@@ -77,7 +91,12 @@ export function AvatarLook({ avatar, close, onSaved }: {avatar:Avatar; close:()=
           <label className="field">Another photo of the same person
             <input className="input" type="file" accept={PICTURE_TYPES.join(',')} onChange={e=>{
               const file=e.target.files?.[0];
-              if(file) void task.run(async()=>edits.patch({photo:await cleanPicture(file,{minSide:256})}));
+              e.target.value = '';
+              if(file) void task.run(async({signal})=>{
+                const photo = await cleanPicture(file,{minSide:256});
+                signal.throwIfAborted();
+                edits.patch({photo});
+              });
             }}/>
           </label>
           <Button onClick={()=>setCamera(!camera)}>{camera?'Close camera':'Use webcam'}</Button>
@@ -98,10 +117,12 @@ export function AvatarLook({ avatar, close, onSaved }: {avatar:Avatar; close:()=
             <option value="local">On this computer</option><option value="online">Qwen Image Edit · paid</option>
           </select>
         </label>
-        {remote ? service.setup ?? <label className="pg-choice"><input type="checkbox" checked={send} onChange={e=>setSend(e.target.checked)}/>I have permission to send this portrait and prompt to fal. Charges apply.</label> :
+        {remote ? !review.shareable ?
+          <Notice tone="warn">For online edits, allow sharing for this look and its original in <a href="#/avatars" onClick={close}>Avatars → Permissions</a>.</Notice> :
+          service.setup ?? <label className="pg-choice"><input type="checkbox" checked={send} onChange={e=>setSend(e.target.checked)}/>I have permission to send this portrait and prompt to fal. Charges apply.</label> :
           canEdit(source) ? <Slider label="Amount of change" value={strength} min={.1} max={.9} step={.05} format={v=>Math.round(v*100)+'%'} onChange={strength=>changed({strength})}/> :
           <a href="#/settings?stage=image">Set up a local image model to generate variations</a>}
-        <Button disabled={!prompt.trim() || (remote ? !service.ready || !send : !canEdit(source))} onClick={generate}>
+        <Button disabled={!prompt.trim() || (remote ? !review.shareable || !service.ready || !send : !canEdit(source))} onClick={generate}>
           {remote?'Generate with Qwen · paid':'Generate locally'}
         </Button>
       </fieldset>
@@ -114,6 +135,5 @@ export function AvatarLook({ avatar, close, onSaved }: {avatar:Avatar; close:()=
       </>}
       {task.busy && <div className="pg-row"><span role="status">{task.progress?.note ?? 'Preparing image…'}</span><Button onClick={task.cancel}>Cancel</Button></div>}
       {task.error && <Notice tone="danger">{task.error}</Notice>}
-    </div>}
-  </Modal>;
+    </div>;
 }
