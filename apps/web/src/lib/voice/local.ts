@@ -3,7 +3,7 @@ import { decodeAudio, encodeWav } from '@openheygen/studio-core';
 import { createStore, del, get, set, values } from 'idb-keyval';
 
 export const localVoiceId = 'chatterbox';
-export const localLanguages = 'ar zh da nl en fi fr de el he hi it ko ms no pl pt ru sw sv tr'.split(' ');
+export const localLanguages = 'ar zh da nl en fi fr de el he hi it ko ms no pl pt ru es sw sv tr'.split(' ');
 export const localExample = 'The first apple trees have started to bloom. Let’s walk through the orchard together.';
 interface Delivery { language: string; expression: number; guidance: number }
 interface Profile extends Delivery {
@@ -38,7 +38,7 @@ function isRevoked(id: string) {
 
 async function profileFor(id: string) {
   const profile = await get<Profile>(id, profiles);
-  if (!profile?.consent.ownVoice || profile.voice.id !== id || isRevoked(id))
+  if (profile?.consent?.ownVoice !== true || profile.voice.id !== id || isRevoked(id))
     throw new ProviderError(localVoiceId, 'invalid-input', 'This voice was withdrawn or is missing in this browser. Choose another voice.');
   return profile;
 }
@@ -152,7 +152,7 @@ export const localVoice: ProviderAdapter = {
     async listVoices({ signal }) {
       const items = await values<Profile>(profiles);
       signal.throwIfAborted();
-      return items.filter(p => p.consent.ownVoice && !isRevoked(p.voice.id)).map(p => p.voice);
+      return items.filter(p => p.consent?.ownVoice === true && !isRevoked(p.voice.id)).map(p => p.voice);
     },
     async speak({ voiceId, text, speed, language }, ctx) {
       if (!Number.isFinite(speed) || speed < .5 || speed > 2) throw Error('Choose a speed between 0.5 and 2.');

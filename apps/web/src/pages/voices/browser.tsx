@@ -26,8 +26,10 @@ const PAGE = 60; const RECENT = 3; const SAMPLE = 'Hello. This is how I sound wh
 type Tab = 'avatar' | 'mine' | 'library';
 /** Voices of the chosen source. With onMark a row can be selected, without it a row starts a new video. */
 export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; onMark?: (v: VoiceChoice) => void }) {
-  const { store, toast, settings, updateSettings } = useApp(); const [lab,setLab]=useState<LabMode|null>(null); const projects = useProjects();
-  const { source, voices, loading, error, reload: refreshList } = useVoices();
+  const { store, toast, settings, updateSettings, bound, setLocalVoiceReady } = useApp(); const [lab,setLab]=useState<LabMode|null>(null); const projects = useProjects();
+  // A saved sample can still be played or withdrawn without a paired computer.
+  const { source, voices, loading, error, reload: refreshList } = useVoices(true);
+  const offline = settings.sources.voice === localVoiceId && !bound('voice');
   const preview = usePreview();
   const reload = () => { preview.clear(); refreshList(); };
   const [tab, setTab] = useState<Tab>('library'); const [query, setQuery] = useState(''); const [language, setLanguage] = useState(''); const [accent, setAccent] = useState('');
@@ -94,14 +96,14 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
     const name = <><span className="vo-name"><b>{v.name}</b>{s.accent ? <em>{s.accent}</em> : null}</span><small title={details}>{details}</small></>;
     return <li key={`${where}:${v.id}`} className={on ? 'vo-on' : undefined}>
       <button type="button" className="vo-play" aria-label={busy ? `Cancel sample of ${v.name}` : playing ? `Stop ${v.name}` : free(v) ? `Play ${v.name}` : `Create and play a sample of ${v.name}`} aria-busy={busy} onClick={() => play(v)}>{playing ? <Pause size={14} fill="currentColor" aria-hidden="true" /> : busy ? <i className="pg-spin" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}</button>
-      {onMark ? <button type="button" className="vo-text" aria-pressed={on} onClick={() => onMark({ ...voiceChoice(id, v), ...(marked ? { speed: Math.max(stage?.speed?.min ?? .5, Math.min(stage?.speed?.max ?? 2, marked.speed)), volume: marked.volume, pitch: marked.pitch, pauseSec: marked.pauseSec, tuning: id === marked.providerId && source && stage?.tuning?.(source.credentials) ? marked.tuning : undefined } : {}) })}>{name}</button> : <div className="vo-text">{name}</div>}
+      {onMark && !offline ? <button type="button" className="vo-text" aria-pressed={on} onClick={() => onMark({ ...voiceChoice(id, v), ...(marked ? { speed: Math.max(stage?.speed?.min ?? .5, Math.min(stage?.speed?.max ?? 2, marked.speed)), volume: marked.volume, pitch: marked.pitch, pauseSec: marked.pauseSec, tuning: id === marked.providerId && source && stage?.tuning?.(source.credentials) ? marked.tuning : undefined } : {}) })}>{name}</button> : <div className="vo-text">{name}</div>}
       {on ? <Check size={16} className="vo-tick" aria-hidden="true" /> : null}
       <span className={`vo-cost ${free(v) ? 'vo-free' : ''}`} title={v.previewUrl ? 'A ready-made sample' : money(cost(v))}>{free(v) ? 'Free sample' : 'Paid sample'}</span>
-      {onMark ? null : <button type="button" className="ppl-pill vo-use" aria-label={`Use ${v.name} in a new video`} onClick={() => use(v)}>Use</button>}
+      {onMark || offline ? null : <button type="button" className="ppl-pill vo-use" aria-label={`Use ${v.name} in a new video`} onClick={() => use(v)}>Use</button>}
       <button type="button" className="vo-like" aria-pressed={kept} aria-label={kept ? `Remove ${v.name} from my voices` : `Keep ${v.name} in my voices`} title={kept ? 'Remove from my voices' : 'Keep in my voices'} onClick={() => like(v)}><Heart size={16} fill={kept ? 'currentColor' : 'none'} aria-hidden="true" /></button>
       <CardMenu name={v.name} className="vo-more" actions={[
-        ...(onMark ? [] : [{ label: 'New video', icon: Clapperboard, onSelect: () => use(v) }]),
-        { label: stage?.lab ? 'Voice tools' : 'Set up voice tools', icon: Mic, onSelect: () => setLab(v) },
+        ...(onMark || offline ? [] : [{ label: 'New video', icon: Clapperboard, onSelect: () => use(v) }]),
+        { label: stage?.lab ? 'Voice tools' : 'Set up voice tools', icon: Mic, onSelect: () => { preview.stop(); setLab(v); } },
       ]} />
     </li>; };
 
@@ -120,11 +122,12 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
         {id === localVoiceId && <a href="#/settings?stage=voice">Connect a provider for voice design or training</a>}
         <a href="#/settings?stage=voice"><Cable size={18} aria-hidden="true" />Connect a source</a></div>}</Pop></div>
      {lab&&<VoiceLabDialog mode={lab} close={()=>setLab(null)} reload={reload}/>}
-    {!lab && id === localVoiceId && all.length > 0 && <ModuleSetup id={localVoiceId}/>}
-    <SetupNotice stage="voice"  purpose="Listing voices" />
+    {!lab && id === localVoiceId && all.length > 0 && <ModuleSetup id={localVoiceId} onReady={setLocalVoiceReady}/>}
+    {offline ? <p className="vo-note">You can play and withdraw saved voices here. Connect your computer and finish setup to generate speech.</p>
+      : <SetupNotice stage="voice" purpose="Listing voices" />}
     {error ? <Notice tone="danger">{error} <a href="#/settings?stage=voice">Check AI sources</a></Notice> : null}
     {preview.error ? <Notice tone="danger">{preview.error}</Notice> : null}
-    {tab === 'avatar' ? <AvatarVoices query={query} voices={all} provider={id} onMark={onMark}/>
+    {tab === 'avatar' ? <AvatarVoices query={query} voices={offline ? [] : all} provider={id} onMark={onMark}/>
       : !source ? <EmptyState icon={<AudioLines />} title="No voices to show yet" action={<a className="btn btn-primary" href="#/settings?stage=voice">Set up a voice source</a>}>Voices come from a program on your computer or from a service where you have an account. Pick one, test the connection, then come back.</EmptyState>
       : loading ? <Loading label="Getting the voice list" /> : !voices ? <div><Button onClick={reload}><RefreshCw size={16} />Try again</Button></div>
       : !all.length && id === localVoiceId ? <EmptyState icon={<Mic />} title="Create your first local voice" action={<Button variant="primary" onClick={()=>setLab('local')}>Clone on this computer</Button>}>Use a clear 5–15 second recording to read scripts or convert your speech. Set up the free voice model first.</EmptyState>
