@@ -59,7 +59,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
       refreshList();
     });
   }, [id, stage, preview.clear, refreshList]);
-  const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }) ?? { usd: null, note: 'not known' };
+  const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }, source?.credentials) ?? { usd: null, note: 'not known' };
   const free = (v: Voice) => Boolean(v.previewUrl) || cost(v).usd === 0;
   const all = voices ?? []; const key = (v: Voice) => `${id}:${v.id}`;
   const matches = (v: Voice) => { const s = speech(v); return Object.entries(tags).every(([k,x])=>!x||v[k as keyof Voice]===x)&&(!language || s.language === language) && (!accent || s.accent === accent) && (!genders.length || genders.includes(v.gender ?? '')) && (!freeOnly || free(v)) && (!text || [v.name, v.description, v.language, v.gender, v.age, v.style, v.use, s.language, s.accent].some((x) => x?.toLowerCase().includes(text))); };
