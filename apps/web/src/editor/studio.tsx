@@ -109,12 +109,27 @@ function Workspace({ state }: { state: EditorState }) {
       const typing = target.isContentEditable || /^(TEXTAREA|SELECT)$/.test(target.tagName) || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'color', 'file'].includes(target.type));
       // Project text uses the project's history. Other fields, such as a search box, keep the browser's own undo.
       if ((!typing || target.closest('[data-doc]')) && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) state.redo(); else state.undo(); return; }
+      // Keep browser shortcuts for text, fields, menus and selected page content.
+      if (!typing && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.repeat
+        && target.closest('.ed-tile,.ed-box,.ed-more') && !target.closest('[popover]') && !window.getSelection()?.toString()) {
+        const {sceneId,elementId,clipKind}=state.getSnapshot();
+        const key=e.key.toLowerCase();
+        const layer=target.closest('.ed-box') ? elementId??undefined : undefined;
+        if (key==='c' && state.copy(sceneId,layer)) {
+          e.preventDefault();toast(layer?'Layer copied in Studio.':'Scene copied in Studio.');return;
+        }
+        if (key==='v' && state.paste(sceneId)) {
+          e.preventDefault();
+          requestAnimationFrame(()=>document.querySelector<HTMLElement>(clipKind==='layer'?'.ed-box.on':'.ed-tile[aria-current=true]')?.focus({preventScroll:true}));
+          return;
+        }
+      }
       // Space presses a button reached by keyboard. After a mouse click on one, it plays.
       const pressing = target.closest('[popover]') || (target.closest('button, a, input, label') && target.matches(':focus-visible'));
       if (e.key === ' ' && !typing && !pressing) { e.preventDefault(); p.toggle(); }
     };
     addEventListener('keydown', onKey); return () => removeEventListener('keydown', onKey);
-  }, [state, p]);
+  }, [state, p, toast]);
 
   return <EditorContext value={editor}><div className="ed" data-view={view} onClickCapture={(e) => { if ((generator.busy || unsaved) && (e.target as HTMLElement).closest('a[href^="#/"]')) { e.preventDefault(); toast(generator.busy ? BUSY : 'Your latest changes are not saved yet. Save them first, or leave with the arrow at the top.'); } }}>
     <TopBar generator={generator} onGenerate={() => setGenerating(true)} />

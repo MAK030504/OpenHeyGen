@@ -1,11 +1,13 @@
 /** The open project: edits, undo, selection and autosave. No React in here. */
 import type { Project, Scene, SceneElement, SceneNote, SceneTake } from '@openheygen/contracts';
-import { rebaseCues, type StudioStore } from '@openheygen/studio-core';
+import { createScene, rebaseCues, type StudioStore } from '@openheygen/studio-core';
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'failed';
 /** Set when storage no longer holds the version this tab last read or wrote. Saving stops until the user decides. */
 export type Conflict = 'newer' | 'deleted';
+type Clip = {kind:'scene';scene:Scene} | {kind:'layer';layer:SceneElement;script:string;sceneId:string};
 export interface Snapshot {
+  clipKind?:Clip['kind'];
   project: Project; sceneId: string; elementId: string | null;
   save: SaveStatus; conflict: Conflict | null; canUndo: boolean; canRedo: boolean;
 }
@@ -45,6 +47,7 @@ export class EditorState {
   private listeners = new Set<() => void>();
   private snap: Snapshot;
   private closed = false;
+  private clip?:Clip;
 
   constructor(store: StudioStore, project: Project) {
     this.store = store; this.saved = project; this.base = project.updatedAt;
@@ -112,6 +115,36 @@ export class EditorState {
       return { ...p, scenes: p.scenes.map((s) => (s.id === sceneId ? { ...s, elements: next } : s)) };
     });
   }
+  /** Copies are scoped to the open editor. Asset references never go to the system clipboard. */
+  copy(sceneId:string, layerId?:string):boolean {
+    const scene=this.snap.project.scenes.find(s=>s.id===sceneId);
+    if (!scene) return false;
+    if (layerId) {
+      const layer=scene.elements.find(e=>e.id===layerId);
+      if (!layer) return false;
+      this.clip={kind:'layer',layer:structuredClone(layer),script:scene.script,sceneId};
+    } else this.clip={kind:'scene',scene:structuredClone(scene)};
+    this.set({clipKind:this.clip.kind});
+    return true;
+  }
+  paste(sceneId:string):boolean {
+    const clip=this.clip;
+    const scene=this.snap.project.scenes.find(s=>s.id===sceneId);
+    if (!clip || !scene) return false;
+    if (clip.kind==='scene') this.addScene(createScene(clip.scene),sceneId);
+    else {
+      const layer=structuredClone(clip.layer);
+      layer.id=crypto.randomUUID();
+      if (clip.script!==scene.script) delete layer.cue;
+      if (clip.sceneId===sceneId) {
+        layer.x=Math.max(0,Math.min(1-layer.w,layer.x+0.02));
+        layer.y=Math.max(0,Math.min(1-layer.h,layer.y+0.02));
+      }
+      this.select(sceneId);
+      this.addElements(sceneId,[layer]);
+    }
+    return true;
+  }
   addScene(scene: Scene, afterId?: string): void {
     this.update((p) => { const at = afterId ? p.scenes.findIndex((s) => s.id === afterId) + 1 : p.scenes.length; return { ...p, scenes: [...p.scenes.slice(0, at), scene, ...p.scenes.slice(at)] }; });
     this.select(scene.id);
@@ -160,7 +193,8 @@ export class EditorState {
     const project = await this.store.projects.get(this.snap.project.id);
     if (!project?.scenes.length) return false;
     this.past = []; this.future = []; this.saved = project; this.base = project.updatedAt;
-    this.set({ project, conflict: null, save: 'saved', ...this.selectionIn(project) });
+    this.clip=undefined;
+    this.set({ project, clipKind:undefined, conflict: null, save: 'saved', ...this.selectionIn(project) });
     return true;
   }
   keepMine(): Promise<void> { return this.enqueue(() => this.write(true)); }
@@ -190,7 +224,11 @@ export class EditorState {
     } catch { this.set({ save: 'failed' }); }
   }
   private selectionIn(project: Project): Pick<Snapshot, 'sceneId' | 'elementId'> {
-    const scene = project.scenes.find((s) => s.id === this.snap.sceneId) ?? project.scenes[0]!;
+    // Undoing an inserted scene returns to the point where it was pasted.
+    const index=this.snap.project.scenes.findIndex(s=>s.id===this.snap.sceneId);
+    const previous=this.snap.project.scenes[index-1]?.id;
+    const scene = project.scenes.find(s=>s.id===this.snap.sceneId)
+      ?? project.scenes.find(s=>s.id===previous) ?? project.scenes[0]!;
     return { sceneId: scene.id, elementId: this.snap.elementId === AVATAR || scene.elements.some((e) => e.id === this.snap.elementId) ? this.snap.elementId : null };
   }
   private commit(project: Project): void {

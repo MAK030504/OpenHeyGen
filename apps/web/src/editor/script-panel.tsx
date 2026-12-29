@@ -55,7 +55,7 @@ export function ScriptPanel() {
 }
 
 function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cursors: Cursors }) {
-  const { state, scene: current, element, project, live, avatars, openTool, problems, fix } = useEditor();
+  const { state, snap, scene: current, element, project, live, avatars, openTool, problems, fix } = useEditor();
   const avatar = avatars.find((a) => a.id === scene.avatarId); const photo = useAssetUrl(avatar?.photoAssetId); const n = index + 1;
   const row = useRef<HTMLLIElement>(null); const here = current.id === scene.id;
   // Choosing a scene in the strip or while playing brings its words into view.
@@ -74,6 +74,8 @@ function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cu
         <MenuItem icon={<Mic size={15} />} onClick={then(audio.record)}>Record your voice</MenuItem>
         <MenuItem icon={<SlidersHorizontal size={15} />} onClick={then(() => {state.select(scene.id); openTool('ai','voice');})}>Voice director</MenuItem>
         <MenuItem icon={<Plus size={15} />} onClick={then(() => addSceneAfter(state, scene.id))}>Add a scene below</MenuItem>
+        <MenuItem icon={<Copy size={15} />} onClick={then(()=>state.copy(scene.id))}>Copy scene</MenuItem>
+        <MenuItem icon={<Plus size={15} />} disabled={!snap.clipKind} onClick={then(()=>state.paste(scene.id))}>{snap.clipKind==='layer'?'Paste layer':'Paste scene below'}</MenuItem>
         <MenuItem icon={<Copy size={15} />} onClick={then(() => state.addScene(createScene(scene), scene.id))}>Duplicate</MenuItem>
         <MenuItem icon={<ArrowUp size={15} />} disabled={index === 0} onClick={then(() => state.moveScene(scene.id, -1))}>Move up</MenuItem>
         <MenuItem icon={<ArrowDown size={15} />} disabled={index === project.scenes.length - 1} onClick={then(() => state.moveScene(scene.id, 1))}>Move down</MenuItem>
