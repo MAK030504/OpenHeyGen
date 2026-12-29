@@ -19,19 +19,28 @@ export function ClipResult({ result, busy, exported = false }: {
   const extension = result.blob.type.startsWith('video/mp4') ? '.mp4' : result.blob.type.startsWith('video/quicktime') ? '.mov' : '.webm';
   const name = result.name + extension;
   const save = (edit: boolean) => task.run(async ({signal}) => {
-    const asset = saved ?? await store.addAsset({kind: 'video', name, blob: result.blob, creative: {kind: 'video'}});
-    remember(asset);
+    let asset = saved && await store.assets.get(saved.id);
+    signal.throwIfAborted();
+    if (!asset) {
+      // Media and Recent results reopen the stored asset without this screen's dimensions.
+      asset = {
+        id: crypto.randomUUID(), createdAt: Date.now(), kind: 'video', name, blob: result.blob,
+        width: result.width, height: result.height, durationSec: result.seconds, creative: {kind: 'video'},
+      };
+      await store.assets.put(asset);
+      remember(asset);
+    }
     if (edit) {
       const audible = result.hasAudio ?? !!(await inputTracks(result, signal)).audio;
       signal.throwIfAborted();
-      await openShot(store, {...asset, width: result.width, height: result.height}, signal, audible);
+      await openShot(store, asset, signal, audible);
     }
   });
   return <section className={exported ? 'mg-result' : 'pt-result'}>
     <h2>{exported ? 'Last export' : 'Last result'} · {result.name}</h2>
     <video src={url || undefined} controls playsInline/>
     <div className="ht-actions">
-      <a className="btn" href={url} download={name}>Download</a>
+      {url && <a className="btn" href={url} download={name}>Download</a>}
       <Button disabled={busy || task.busy || !!saved} onClick={() => void save(false)}>{saved ? 'Saved' : 'Save to library'}</Button>
       <Button disabled={busy || task.busy} onClick={() => void save(true)}>
         {exported ? 'Open exported clip in Studio' : 'Edit in Studio'}
