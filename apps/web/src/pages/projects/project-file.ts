@@ -14,7 +14,7 @@ interface ProjectFile { project: Project; assets: FileAsset[]; avatars: FileAvat
 
 // Export
 
-async function toBase64(blob: Blob): Promise<string[]> {
+export async function toBase64(blob: Blob): Promise<string[]> {
   const bytes = new Uint8Array(await blob.arrayBuffer()); const parts: string[] = [];
   // A multiple of three, so the pieces join without padding in between.
   for (let i = 0; i < bytes.length; i += 24_576) parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24_576))));
@@ -181,6 +181,10 @@ const TYPES: Record<AssetKind, RegExp> = { image: /^image\/(png|jpeg|webp|gif|av
 export function parseProjectFile(text: string): ProjectFile {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { throw new Error('This is not a project file. Choose a .json file exported from the Projects page.'); }
+  return parseProjectData(raw);
+}
+
+export function parseProjectData(raw: unknown): ProjectFile {
   const root = typeof raw === 'object' && raw !== null ? raw as Obj : {};
   if (root.format !== FORMAT) throw new Error('This is not a project file. Choose a .json file exported from the Projects page.');
   if (typeof root.version === 'number' && root.version > VERSION) throw new Error('This file was made by a newer version of the app. Reload the page to update, then try again.');
@@ -206,7 +210,7 @@ export function parseProjectFile(text: string): ProjectFile {
   });
   return { project, assets, avatars };
 }
-function toBlob({ data, type }: FileAsset): Blob {
+export function toBlob({ data, type }: Pick<FileAsset,'data'|'type'>): Blob {
   let bytes: string;
   try { bytes = atob(data); } catch { throw damaged('media'); }
   return new Blob([Uint8Array.from(bytes, (c) => c.charCodeAt(0))], { type });

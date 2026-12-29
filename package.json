@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "render": "node scripts/render-studio.mjs",
     "test:runner": "npm test -w @openheygen/runner",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "notices": "node scripts/notices.mjs",

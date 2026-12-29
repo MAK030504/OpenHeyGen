@@ -109,3 +109,34 @@ Send `Authorization: Bearer <token>` with every call. Errors look like `{"error"
 `notice` is a licence warning for the page to show.
 
 Run the tests with `npm test -w @openheygen/runner`.
+
+## Render a saved Studio job
+
+This is a second command in the source checkout. It uses the repository's pinned Playwright package and a local Chrome installation. It does not need a voice service, access token, running server or model download. Use Node.js 22.18 or later and run the commands from the OpenHeyGen repository.
+
+1. In Studio, finish generating every scene, select WebM or MP4 and expand **Advanced · Render in the local runner**. Choose **Save render file**. If the button is missing, resolve any unfinished scenes first.
+2. Keep the downloaded file private. It contains the script, source media, generated takes, selected fonts, pronunciation text and the permission type and date for each referenced recording and avatar. It does not include permission notes, service settings or access tokens. A render file cannot replace a regular project backup.
+3. On the same computer, install dependencies and build Studio if this is a fresh checkout. Use the same revision of Studio for the file and the runner.
+
+```sh
+npm ci
+npm run build
+```
+
+Check the timing, audio settings and typeface measurements without recording anything. Substitute the path of your saved file.
+
+```sh
+npm run --silent render -- video.render.json --plan
+```
+
+To export, use a new output name ending in the format selected in Studio. For a WebM job, run
+
+```sh
+npm run render -- video.render.json result.webm
+```
+
+Keep the terminal open and the computer awake. The command starts an isolated, headless Chrome session with the production Studio compositor. Playback and recording take roughly the length of the video. You can leave the original Studio tab. Press Control-C to cancel. No port is opened. The runner intercepts its own requests for the local build and blocks external requests. A completed export goes to the destination you selected and an existing file is never replaced.
+
+If you see a plan mismatch, use the same Studio build, restore missing fonts on the computer and prepare a new job. A damaged job or missing permission record must be corrected in Studio. The file size limit is 350 MB. Very long projects can need substantial browser memory. Split the project into shorter parts if Chrome runs out of memory. MP4 and WebM availability depends on the local browser.
+
+See the [render comparison](../../docs/studio-check.md) for the production browser checks.

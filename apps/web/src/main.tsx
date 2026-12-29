@@ -21,8 +21,14 @@ setBrowserSpeechEngine(async request => {
 setSpeakerSource(async avatar => (await import('./pages/avatars/illustration.ts')).loadIllustration(avatar));
 setPronouncer((text,language)=>pronunciations(termStore.get(),language)(text));
 document.title = BRAND.name;
-const root = createRoot(document.getElementById('root')!);
-openStore().then(
-  (store) => root.render(<StrictMode><AppProvider store={store}><Root /></AppProvider></StrictMode>),
-  () => root.render(<div className="empty"><h3>This browser is blocking storage</h3><p>Projects are saved in your browser. Turn off private mode or allow site data, then reload.</p></div>),
-);
+const renderMode=location.origin==='http://127.0.0.1' && location.hash==='#/render' &&
+  (window as Window & { studioRenderMode?: string }).studioRenderMode;
+if (renderMode && ['plan','webm','mp4'].includes(renderMode)) {
+  void import('./editor/render-host.ts').then(({openRenderer})=>openRenderer(renderMode));
+} else {
+  const root = createRoot(document.getElementById('root')!);
+  openStore().then(
+    (store) => root.render(<StrictMode><AppProvider store={store}><Root /></AppProvider></StrictMode>),
+    () => root.render(<div className="empty"><h3>This browser is blocking storage</h3><p>Projects are saved in your browser. Turn off private mode or allow site data, then reload.</p></div>),
+  );
+}

@@ -4,9 +4,9 @@ import { canExport, isTakeCurrent, exportFormats, type ExportFormat } from '@ope
 import { Button, Chip, Modal, Notice, ProgressBar, Segmented } from '@openheygen/ui-theme';
 import { Check, Download, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { download, plural } from '../pages/common/format.ts';
+import { download, fileName, plural } from '../pages/common/format.ts';
 import { useLicences } from '../pages/common/sources.tsx';
-import { messageOf } from '../pages/common/use-task.ts';
+import { messageOf, useTask } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
 import { useEditor } from './context.tsx';
 import { chargedBy, costLabel, describeCost, planScenes, stopsExport, totalCost, type RowStatus, type ScenePlan } from './generate.ts';
@@ -107,10 +107,29 @@ function ExportBox({ generator, ready, outdated }: { generator: Generator; ready
     </div>}
     {exporting.kind === 'running' ? <Button onClick={generator.cancel}>Cancel</Button> : !ready ? null : <Button variant={outdated ? 'default' : 'primary'} onClick={() => void generator.exportVideo(format)}>Export video</Button>}
     {ready && exporting.kind !== 'running' ? <AiLabelSwitch /> : null}
+    {ready && format && exporting.kind !== 'running' && <RunnerFile format={format}/>}
     {exporting.kind === 'running' ? <ProgressBar value={exporting.fraction} label="Export progress" /> : null}
     {exporting.kind === 'failed' ? <Notice tone="danger">{exporting.message}</Notice> : null}
   </section>;
 }
+function RunnerFile({ format }: {format: ExportFormat}) {
+  const {project}=useEditor(), {store}=useApp(), task=useTask();
+  const save=()=>task.run(async ({signal})=>{
+    const {renderFile}=await import('./render-file.ts');
+    const blob=await renderFile(store,project,format);
+    signal.throwIfAborted();
+    download(blob,fileName(project.title,'render.json'));
+  });
+  return <details className="small" style={{flexBasis:'100%'}}>
+    <summary>Advanced · Render in the local runner</summary>
+    <p>For a long video, save this job and run it on the same computer. It includes media, fonts and permission records. Keep it private.</p>
+    <Button disabled={task.busy} onClick={()=>void save()}>{task.busy?'Preparing…':'Save render file'}</Button>
+    <p>In the OpenHeyGen folder, use the downloaded filename in this command.</p>
+    <code style={{overflowWrap:'anywhere'}}>npm run render -- video.render.json result.{format}</code>
+    {task.error && <Notice tone="danger">{task.error}</Notice>}
+  </details>;
+}
+
 function Exported({ generator: { exporting } }: { generator: Generator }) {
   const { project } = useEditor();
   if (exporting.kind !== 'done') return null;
