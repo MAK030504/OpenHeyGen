@@ -15,6 +15,8 @@ const parts = bundled.map((name) => {
 });
 for (const [name,notice] of [
   ['OpenFal media export adapter (adapted), Apache-2.0','openfal'],
+  ['OpenFal subject worker (adapted), including rembg preprocessing (MIT), https://github.com/danielgatis/rembg','rembg'],
+  ['U²-Net by Xuebin Qin and contributors (Apache-2.0) via https://huggingface.co/nfa04/u2netp-onnx','u2net'],
   ['OpenHiggsfield browser-studio speech worker (adapted), Kokoro-82M and its English token vocabulary (Apache-2.0)','kokoro'],
   ['Hugging Face SmolLM2-360M-Instruct (Apache-2.0), local writing model','smollm2'],
   ['AnticPan mini-pixel-art (MIT), local ONNX sampling and model weights','mini-pixel-art'],
