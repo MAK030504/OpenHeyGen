@@ -37,7 +37,11 @@ export function Composer({ initialMode = 'script' }: { initialMode?: 'script' | 
     ? {voiceId:choices.voiceId,providerId:choices.providerId,name:choices.name,speed:1,volume:1}
     : avatar?.voice?.providerId===source ? avatar?.voice??last : last;
   const agent=mode==='agent';
-  const attachments=useAttachments(task.busy,()=>{},agent?'Documents join your brief. Pictures stay in the browser.':'Script mode uses your words first, then document text.');
+  // Files supplied on their own open directly as editable scenes. A typed brief
+  // or an explicit Agent choice keeps those files with the planner instead.
+  const attachments=useAttachments(task.busy,()=>{
+    if (!choices.mode && !text.trim()) setMode('script');
+  },agent?'Documents join your brief. Pictures stay in the browser.':'Script mode uses your words first, then document text.');
   const face = useAssetUrl(avatar?.photoAssetId); const empty = !text.trim() && !attachments.attached;
   const send = () => agent ? handBrief({ text: text.trim(), files:attachments.files, aspect, avatarId: avatar?.id ?? null, voice, brandKitId: kit?.id ?? null }) : void task.run(({ signal }) => openWithFiles(store, { aspect, scripts: parseScript(text), avatarId: avatar?.id ?? null, voice, brandKitId: kit?.id ?? null }, attachments.files, signal).then(()=>{clear();clearChoices();}));
   const add = (script: string) => { setMode('script'); setText((t) => (t.trim() ? `${t.trim()}\n\n${script}` : script)); };
