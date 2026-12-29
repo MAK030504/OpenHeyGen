@@ -119,6 +119,7 @@ export function RenderBatch({ rows, close, back }: BatchProps) {
   const task = useTask();
   const queue = batchRows.use();
   const avatars = useCollection('avatars')?.filter(hasConsent) ?? [];
+  const assets = useCollection('assets');
   const videos = useCollection('exports') ?? [];
   const [ids, identify] = useState<string[]>([]);
   const [portrait, select] = useState('');
@@ -164,7 +165,7 @@ export function RenderBatch({ rows, close, back }: BatchProps) {
       <div className="pg-stack sheet-intake">
         {ours || unfinished ? <>
           {!ours && <Notice>Finish or clear the previous batch first. Your imported drafts will stay in this window.</Notice>}
-          <BatchResults rows={queue} busy={task.busy}
+          <BatchResults rows={queue} assets={assets} busy={task.busy}
             retry={only => {
               progress('Checking saved scenes…');
               void task.run(({ signal }) => runBatch({ app, signal, progress, only }));

@@ -32,9 +32,9 @@ export default function Batch() {
   const recordings=assets?.filter(a=>a.kind==='audio' && hasConsent(a))??[];
   const face=app.bound('talking-photo');
   const canDirect = face && usesMotion(face);
-  const needsVoice = scripts.some(s => !s.recording && s.avatars.length);
   const voiceSource = app.bound('voice');
   const [model, setModel] = useState<'lips' | 'body'>('lips'); const [name, setName] = useState(''); const [aspect, setAspect] = useState<Aspect>('9:16'); const [scripts, setScripts] = useState(() => [newScript()]); const [at, setAt] = useState(0); const [adding, setAdding] = useState(false);
+  const needsVoice = scripts.some(s => !s.recording && s.avatars.length);
   const [speaker,setSpeaker]=useState(''), [voices,setVoices]=useState<Record<string,VoiceChoice>>({});
   const assigned=(id:string)=>voices[id]??avatars?.find(a=>a.id===id)?.voice??null;
   const now = scripts[at]!; const change = (patch: Partial<Script>) => setScripts((all) => all.map((s, i) => (i === at ? { ...s, ...patch } : s)));
