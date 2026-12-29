@@ -10,6 +10,14 @@ const mediaIn = (folder: string) => readdirSync(folder, { recursive: true })
 const assets = mediaIn('apps/web/public');
 const runs = mediaIn('docs/local-runs');
 
+test('the video and recording offered by the tools match the local generation records', () => {
+  for (const file of ['postcard.mp4', 'speech.wav']) {
+    const record = JSON.parse(readFileSync('docs/local-runs/' + file.split('.')[0] + '.json', 'utf8'));
+    const sample = readFileSync('apps/web/public/showcase/' + file);
+    expect(createHash('sha256').update(sample).digest('hex')).toBe(record.sha256);
+  }
+});
+
 test('bundled assets and demonstration media have working source links', () => {
   const links = new Set(
     Array.from(inventory.matchAll(/\]\(([^)]+)\)/g), (match) => match[1]!)
