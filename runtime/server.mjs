@@ -66,7 +66,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
-      if (req.method !== 'POST' || !['/local-video', '/install', '/generate', '/score', '/media', '/agent', '/twins'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
+      if (req.method !== 'POST' || !['/local-video', '/install', '/generate', '/score', '/media', '/agent', '/twins', '/live-session'].includes(req.url)) return reply(404, { error: 'Unknown route.' });
       const input = await body(req)
       if (req.url === '/local-video') {
         const locked = () => busy || state.installing
@@ -83,6 +83,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (req.url === '/score') return reply(200, await selected.score.run(input, env));
       if (req.url === '/media') return reply(200, await selected.media.run(input, env));
+      if (req.url === '/live-session') {
+        const { liveSession } = await import('./adapters/live-session.mjs');
+        return reply(200, await liveSession(input, env));
+      }
       if (req.url === '/twins') {
         const { runTwins } = await import('./adapters/twins.mjs');
         return reply(200, await runTwins(input, env));
