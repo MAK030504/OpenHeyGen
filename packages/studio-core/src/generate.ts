@@ -5,9 +5,9 @@ import type { BoundProvider, GenerateOptions, SceneProblem } from './api.ts';
 import { decodeAudio as browserDecode, encodeWav, padAudio, splitAudio, type DecodeAudio, type DecodedAudio } from './audio.ts';
 import { estimateWords, placeWords } from './captions.ts';
 import { cancellable, SceneProblemError, throwIfCancelled } from './errors.ts';
-import { hashBlob, sceneInputHash, seenBySource, sha256, spokenText } from './hash.ts';
+import { hashBlob, sceneInputHash, seenBySource, sha256, spokenText, tuningKey } from './hash.ts';
 import { hasConsent, sceneProblems } from './project.ts';
-import { shapePhrase, voicePhrases } from './voice-delivery.ts';
+import { shapePhrase, voicePhrases, voiceRequest } from './voice-delivery.ts';
 import { estimateSpeechSeconds } from './speech.ts';
 
 export interface GenerateExtras {
@@ -45,6 +45,8 @@ export function generationProblems(scene: Scene, avatars: Avatar[], voice: Bound
     if (!voice?.adapter.voice) problems.push({ code: 'no-voice-provider', message: 'Choose a voice source in AI sources.' });
     else if (scene.voice && scene.voice.providerId !== voice.adapter.manifest.id) {
       problems.push({ code: 'no-voice-provider', message: `The voice ${scene.voice.name} is not from ${voice.adapter.manifest.name}. Choose another voice, or change the voice source.` });
+    } else if (scene.voice?.tuning && voice.adapter.voice.tuning && !voice.adapter.voice.tuning(voice.credentials)) {
+      problems.push({ code: 'no-voice', message: 'Turn off speaker controls or select a compatible model in AI sources.' });
     }
   }
   if (talkingPhoto.adapter.manifest.location !== 'browser' && !talkingPhoto.adapter.talkingPhoto) {
@@ -63,12 +65,12 @@ export function estimateScene(scene: Scene, voice: BoundProvider | null, talking
   }
   const voiceStage = voice?.adapter.voice;
   if (!voiceStage || !scene.voice) return { usd: null, note: 'Choose a voice to see the cost.' };
-  const { voiceId, speed } = scene.voice;
+  const choice = scene.voice;
   const parts = scriptParts(scene, voiceStage, stage);
   if (!parts.length) return { usd: null, note: 'Write a script to see the cost.' };
   const costs = parts.flatMap(({text, after}) => [
-    voiceStage.estimate({ text, voiceId, speed }),
-    ...(stage ? [stage.estimate({ durationSec: Math.max(stage.minSeconds, estimateSpeechSeconds(text, speed) + after), resolution })] : []),
+    voiceStage.estimate(voiceRequest(choice, text)),
+    ...(stage ? [stage.estimate({ durationSec: Math.max(stage.minSeconds, estimateSpeechSeconds(text, choice.speed) + after), resolution })] : []),
   ]);
   return {
     usd: costs.some((c) => c.usd === null) ? null : costs.reduce((sum, c) => sum + (c.usd ?? 0), 0),
@@ -221,13 +223,15 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
 
   // Both functions save a paid result before anything else can stop them, even if the user has just cancelled.
   async function speak(text: string, step: string, from: number, size: number): Promise<{ asset: VoiceAsset; audio: DecodedAudio }> {
-    const { voiceId, speed } = scene.voice!;
-    const id = `voice-${await cacheKey(voice!, [voiceId, speed, text])}`;
+    const request = voiceRequest(scene.voice!, text);
+    const key = [request.voiceId, request.speed, text];
+    if (request.tuning) key.push(tuningKey(request.tuning));
+    const id = `voice-${await cacheKey(voice!, key)}`;
     const saved = await store.assets.get(id) as VoiceAsset | undefined;
     if (saved) return { asset: saved, audio: await decode(saved.blob, 'The saved voice') };
     throwIfCancelled(signal);
     let spoken!: { asset: VoiceAsset; audio: DecodedAudio };
-    await paid(voice!, id, run(voice!, step, from, size), (ctx) => voice!.adapter.voice!.speak({ text, voiceId, speed }, ctx), async (result) => {
+    await paid(voice!, id, run(voice!, step, from, size), (ctx) => voice!.adapter.voice!.speak(request, ctx), async (result) => {
       const audio = await decode(result.audio, 'The voice').catch(async (e: unknown) => { await store.jobs.remove(id); throw e; });
       const asset = { id, kind: 'audio' as AssetKind, name: 'Scene voice', blob: result.audio, durationSec: audio.durationSec, ...(result.words ? { words: result.words } : {}) };
       await save(asset);

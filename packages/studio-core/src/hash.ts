@@ -1,4 +1,4 @@
-import type { Scene } from '@openheygen/contracts';
+import type { Scene, VoiceTuning } from '@openheygen/contracts';
 
 export async function sha256(data: string | ArrayBuffer): Promise<string> {
   const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
@@ -12,18 +12,25 @@ let pronounce:Pronouncer=(text)=>text;
 export function setPronouncer(apply:Pronouncer){pronounce=apply;}
 export const spokenText = (scene: Scene): string => pronounce(scene.script,scene.language,scene.voice?.providerId).replace(/\r\n?/g, '\n').trim();
 
-/**
- * Covers only what a provider receives. Layout, elements, background, volume and names are applied while drawing
- * and mixing, so changing them keeps the take. With an uploaded recording the script is captions only.
- */
-export function sceneInputHash(scene: Scene, resolution: '480p' | '720p', talkingPhotoProviderId: string): Promise<string> {
+export function tuningKey({ stability, similarityBoost, style, useSpeakerBoost }: VoiceTuning) {
+  return JSON.stringify([stability, similarityBoost, style, useSpeakerBoost]);
+}
+
+/** The same inputs decide whether a saved take or an undo step can reuse the speech. */
+export function voiceInputs(scene: Scene) {
   const voice = scene.audioAssetId
     ? ['recording', scene.audioAssetId]
     : ['speech', spokenText(scene), scene.voice?.providerId ?? null, scene.voice?.voiceId ?? null, scene.voice?.speed ?? null];
   if (!scene.audioAssetId && (scene.voice?.pitch || scene.voice?.pauseSec)) {
     voice.push(scene.voice.pitch ?? 0, scene.voice.pauseSec ?? 0);
   }
-  return sha256(JSON.stringify([1, voice, scene.avatarId, scene.motionPrompt.trim(), resolution, talkingPhotoProviderId]));
+  if (!scene.audioAssetId && scene.voice?.tuning) voice.push(tuningKey(scene.voice.tuning));
+  return voice;
+}
+
+/** Layout, volume and names are applied during playback. Preserve the original key for undirected speech. */
+export function sceneInputHash(scene: Scene, resolution: '480p' | '720p', talkingPhotoProviderId: string): Promise<string> {
+  return sha256(JSON.stringify([1, voiceInputs(scene), scene.avatarId, scene.motionPrompt.trim(), resolution, talkingPhotoProviderId]));
 }
 
 /** The scene as the source sees it. Movement directions are left out when it would ignore them, so typing some never costs a new video. */
