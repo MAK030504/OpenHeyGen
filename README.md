@@ -144,9 +144,9 @@ This is an early version, 0.1.0.
 | --- | --- |
 | **Checked in Chrome** | Scene editing, undo, autosave and recovery, captions, project copies, MP4 and WebM export, workflow save and retry, script and recording handoff, batch rendering and provider setup with test replies. See [Studio checks](docs/studio-check.md). |
 | **Local model runs** | [Native 768 × 768 image](docs/local-runs/image.png), [pixel art](docs/local-runs/pixel.json), [picture editing](docs/local-runs/edit.json), [subject cutout](docs/local-runs/cutout.json) and [speech](docs/local-runs/speech.json). |
-| **Still unverified** | Native video generation on the desktop runner, live provider accounts, a talking-photo plugin, Colab GPU execution, Windows and Linux launcher behavior, and real site permissions. The [hosted pairing tests](docs/local-screen-check.md#pairing-the-hosted-editor) used a simulated site and a real runner. |
+| **Still unverified** | Native video generation on the desktop runner, local SmolLM2 writing, Whisper transcription, live provider accounts, a talking-photo plugin, Colab GPU execution, Windows and Linux launcher behavior, and real site permissions. The [hosted pairing tests](docs/local-screen-check.md#pairing-the-hosted-editor) used a simulated site and a real runner. |
 | **Browser extensions** | Import and review presentations, summarize notes, trim and caption videos, assemble interactive players and business cards, run a batch and send an approved integration event. [Browser workflows](docs/browser-workflows.md) explains project copies, sharing and the open-tab requirement. |
-| **Optional engines** | [Creative Studio](docs/creative-studio.md) supports Wan video, voice comparisons and a local ACE-Step service. [Studio tools](docs/studio-tools.md) covers voice and face permissions. [Implemented modules](docs/implemented-modules.md) covers transcription, translation, brand assets and exports. |
+| **Optional engines** | [Creative Studio](docs/creative-studio.md) offers voice comparisons and connections for Wan video and a separate ACE-Step service. Tests for those two services used simulated replies. [Studio tools](docs/studio-tools.md) covers voice and face permissions. [Implemented modules](docs/implemented-modules.md) covers transcription, translation, brand assets and exports. |
 
 The [control registry](docs/todo.md) has no remaining placeholders. Public cloud accounts, a live hosted talking-avatar service and synchronized multiuser reviews are outside this browser build.
 
@@ -180,7 +180,7 @@ Open `http://127.0.0.1:7717`, go to **AI sources → Advanced → Voice → Loca
 
 ## Verification
 
-The automated suites exercise separate parts of the product. They use test replies for hosted accounts, model downloads and hardware unavailable to the browser. [See the workflows and limits](docs/creator-workflows.md#verification-on-29-december-2026).
+The build [checks the browser distribution](docs/production-dependencies.md) for worker files, licence notices and native dependencies. The automated suites exercise separate parts of the product. They use test replies for hosted accounts, model downloads and hardware unavailable to the browser. [See the workflows and limits](docs/creator-workflows.md#verification-on-29-december-2026).
 
 ```bash
 # TypeScript strict check, module boundaries and vendor neutrality, stub list, Vitest, runner tests, and the production build
@@ -246,4 +246,4 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 OpenHeyGen is an independent project licensed under [Apache-2.0](LICENSE). It has no affiliation with HeyGen. Forks can change the studio name in [brand.ts](packages/ui-theme/src/brand.ts). Fonts and libraries in the built app are listed in the [third-party notices](apps/web/public/third-party-notices.txt).
 
-See [Studio workflows and upstream modules](docs/implemented-modules.md) for supported inputs, credits and limits.
+See [Studio workflows and upstream modules](docs/implemented-modules.md) for supported inputs, credits and limits. The [model guide](docs/architecture/stages-and-providers.md#results-recorded-on-29-december-2026) links to results from local runs.

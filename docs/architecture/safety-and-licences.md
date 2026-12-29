@@ -28,9 +28,13 @@ Summaries of the EU AI Act say that the duty in Article 50 to disclose synthetic
 
 ## Model licences
 
-A model has up to four licences: code, weights, bundled parts and training data. A runner plugin must state the first two and where they were read. These were read on 25 December 2026. We ran none of them.
+Review the code, weights, bundled components and training data separately. A runner plugin must identify the code and weight licences and their sources.
 
-**First choices to test**
+The [29 December local runs](stages-and-providers.md#results-recorded-on-29-december-2026) cover Z-Image Turbo (Apache-2.0), Mini Pixel Art (MIT), U²-Net small (Apache-2.0) and Kokoro-82M (Apache-2.0). The browser uses the English pronunciation dictionary and an ONNX worker for Kokoro. It does not ship eSpeak. See the [browser notices](../../apps/web/public/third-party-notices.txt) and [production dependency checks](../production-dependencies.md). ComfyUI runs as a separate program. The optional SDXL and Stable Diffusion 1.5 models require manual review of their own restrictions.
+
+The tables below are research notes from 25 December 2026. Inclusion does not establish that a plugin is installed, tested or cleared for distribution.
+
+**Initial candidates**
 
 | Stage | Model | Licence | Memory stated by its authors |
 |---|---|---|---|
