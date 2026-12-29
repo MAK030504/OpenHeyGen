@@ -1,13 +1,17 @@
 import { defineConfig } from '@playwright/test';
 
-const baseURL = 'http://127.0.0.1:4191/OpenHeyGen/';
+const port = Number(process.env.PLAYWRIGHT_PORT || 4191);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Choose an unprivileged Playwright port.');
+const baseURL = `http://127.0.0.1:${port}/OpenHeyGen/`;
+const outDir = process.env.PLAYWRIGHT_ISOLATE ? `dist/${port}` : 'dist';
 
 export default defineConfig({
   testDir: './scripts/browser',
   testMatch: '**/*.browser.mjs',
+  outputDir: `test-results/${port}`,
   use: { baseURL, channel: process.env.PLAYWRIGHT_CHANNEL, reducedMotion: 'reduce', serviceWorkers: 'block', screenshot: 'only-on-failure' },
   webServer: {
-    command: 'vite preview apps/web --host 127.0.0.1 --port 4191 --strictPort --base /OpenHeyGen/',
+    command: `vite preview apps/web --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort --base /OpenHeyGen/`,
     url: baseURL,
   },
 });
