@@ -24,7 +24,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   const deps = {
     hardware: selected.hardware.detect, checkpointDir,
     ...createProviders(selected, env),
-    install: (model, directory, report) => install(model, directory, report, selected.huggingface.download),
+    install: (model, directory, report, signal) => install(model, directory, report, selected.huggingface.download, signal),
     ...overrides
   };
   const video = createWan(overrides.wan)
