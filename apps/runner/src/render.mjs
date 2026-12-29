@@ -27,6 +27,7 @@ export async function runRender({chromium,root,input,destination,signal,progress
   const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'chrome',headless:true});
   const close=()=>void browser.close().catch(()=>{});
   signal.addEventListener('abort',close,{once:true});
+  let plan;
   try {
     signal.throwIfAborted();
     const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
@@ -47,7 +48,7 @@ export async function runRender({chromium,root,input,destination,signal,progress
     page.on('pageerror',e=>{browserError=e;});
     await page.goto(origin+'/#/render');
     await page.locator('input[type=file]').setInputFiles(source,{timeout:30000});
-    let last=-1,plan;
+    let last=-1;
     const start=Date.now();
     while (true) {
       signal.throwIfAborted();
@@ -68,9 +69,11 @@ export async function runRender({chromium,root,input,destination,signal,progress
       signal.throwIfAborted();
       await copyFile(path,resolve(destination),constants.COPYFILE_EXCL);
     }
-    return plan;
   } finally {
     signal.removeEventListener('abort',close);
     await browser.close();
   }
+  // A caller may have closed the output pipe and cancelled during Chrome shutdown.
+  signal.throwIfAborted();
+  return plan;
 }

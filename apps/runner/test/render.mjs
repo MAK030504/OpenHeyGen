@@ -30,3 +30,21 @@ test('stopping before launch leaves no output and opens no browser',async t=>{
   const signal=AbortSignal.abort();
   await assert.rejects(runRender({root,input,destination:'--plan',signal,chromium:{launch:()=>assert.fail('browser launched')}}),{name:'AbortError'});
 });
+
+test('a stop during browser shutdown never returns a successful render plan',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'render-stop-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const input=join(root,'project.json');
+  await writeFile(join(root,'index.html'),'example');
+  await writeFile(input,'{}');
+  const controller=new AbortController();
+  const page={
+    addInitScript(){}, on(){}, goto(){},
+    locator:()=>({setInputFiles(){},evaluate:()=>({state:'done',plan:'{"format":"mp4"}'})}),
+  };
+  const chromium={launch:async()=>({
+    newContext:async()=>({route(){},newPage:async()=>page}),
+    close:async()=>{controller.abort();},
+  })};
+  await assert.rejects(runRender({root,input,destination:'--plan',signal:controller.signal,chromium}),{name:'AbortError'});
+});
