@@ -20,6 +20,7 @@ export function sceneInputHash(scene: Scene, resolution: '480p' | '720p', talkin
   const voice = scene.audioAssetId
     ? ['recording', scene.audioAssetId]
     : ['speech', spokenText(scene), scene.voice?.providerId ?? null, scene.voice?.voiceId ?? null, scene.voice?.speed ?? null];
+  if (!scene.avatarId) return sha256(JSON.stringify([1, voice, null]));
   return sha256(JSON.stringify([1, voice, scene.avatarId, scene.motionPrompt.trim(), resolution, talkingPhotoProviderId]));
 }
 
@@ -29,7 +30,7 @@ export const seenBySource = (scene: Scene, usesMotion: boolean): Scene => (usesM
 /** The resolution a finished take was made at, or null when the scene has changed since. */
 export async function takeResolution(scene: Scene): Promise<'720p' | '480p' | null> {
   const { take } = scene;
-  if (!take) return null;
+  if (!take || (!scene.avatarId && take.segments.some(s => s.videoAssetId))) return null;
   const seen = seenBySource(scene, !take.ignoresMotion);
   for (const resolution of ['720p', '480p'] as const) if (take.inputHash === await sceneInputHash(seen, resolution, take.talkingPhotoProviderId ?? '')) return resolution;
   return null;

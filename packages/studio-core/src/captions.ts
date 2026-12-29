@@ -1,6 +1,7 @@
 import type { Project, Scene, Word } from '@openheygen/contracts';
 import type { CaptionStyle } from './api.ts';
 import { estimateSpeechSeconds } from './speech.ts';
+import { isSilentScene } from './project.ts';
 import { joinWords, tokenize } from './text.ts';
 
 export const CAPTION_STYLES: CaptionStyle[] = [
@@ -36,6 +37,7 @@ export function placeWords(words: readonly Word[], durationSec: number, offset =
 
 /** Seconds a scene lasts: the real take, or an estimate from the script before it is generated. */
 export function sceneDuration(scene: Scene): number {
+  if (isSilentScene(scene)) return scene.silentDurationSec;
   return scene.take ? scene.take.durationSec : Math.max(2, estimateSpeechSeconds(scene.script, scene.voice?.speed));
 }
 

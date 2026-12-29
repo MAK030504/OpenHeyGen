@@ -154,6 +154,7 @@ function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
   const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
   const scene: Scene = {
+    ...(s.silentDurationSec !== undefined && { silentDurationSec: num(s.silentDurationSec, at, 0.1, 3600) }),
     ...(s.compositions!==undefined&&{compositions:list(s.compositions,at,16,(value,part)=>{
       const item=obj(value,part);
       return {id:id(item.id,part),name:str(item.name,part,80),html:str(item.html,part,16000)};
