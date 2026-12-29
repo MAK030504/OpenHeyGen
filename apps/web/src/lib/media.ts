@@ -35,6 +35,7 @@ export async function runMedia(
   input: Record<string, unknown>,
   signal?: AbortSignal,
   progress?: (text: string) => void,
+  beforeUpload?: () => Promise<void>,
 ): Promise<{ url: string }> {
   const secret = askPairing()
   signal?.throwIfAborted()
@@ -62,6 +63,10 @@ export async function runMedia(
     if (!response.ok || result.error) throw Error(result.error || 'Runner error ' + response.status)
     return result
   }
+  // The confirmation can stay open while another tab withdraws permission.
+  signal?.throwIfAborted()
+  await beforeUpload?.()
+  signal?.throwIfAborted()
   const { requestId } = await request({ ...input, action: 'submit', confirmed: true })
   if (!requestId) throw Error('No request ID returned.')
   try {
