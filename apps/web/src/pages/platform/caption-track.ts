@@ -28,7 +28,7 @@ export const savedLook = localValue<Look | null>('ov.caption-style', (raw) => {
 export function newCaptions(media: Media | null, rows: CaptionLine[] = []) {
   return {
     media, rows, look: defaultLook, aspect: 'original' as 'original' | Aspect,
-    now: 0, muted: false, native: false, volume: 1, rate: 1, scroll: 0, customize: false, language: '',
+    now: 0, muted: false, native: false, volume: 1, rate: 1, scroll: 0, customize: false, language: '', advanced:false,
   };
 }
 export type CaptionSession = ReturnType<typeof newCaptions>;

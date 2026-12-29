@@ -9,7 +9,7 @@ import { LANGUAGES } from '../common/languages.ts';
 import type { useTask } from '../common/use-task.ts';
 import { spokenLines, type CaptionLine } from './caption-track.ts';
 
-export function CaptionTranscription({ media, task, locked, onCues, language, onLanguage, onWords }: {
+export function CaptionTranscription({ media, task, locked, onCues, language, onLanguage, onWords, advanced, onAdvanced }: {
   media: Media;
   task: ReturnType<typeof useTask>;
   locked: boolean;
@@ -17,6 +17,8 @@ export function CaptionTranscription({ media, task, locked, onCues, language, on
   language?: string;
   onLanguage?: (language: string) => void;
   onWords?: (words: SpeechPart[], language: string) => void;
+  advanced?: boolean;
+  onAdvanced?: (open: boolean) => void;
 }) {
   const app = useApp();
   const [status, report] = useState('');
@@ -67,7 +69,9 @@ export function CaptionTranscription({ media, task, locked, onCues, language, on
             <div className="ht-actions"><Button onClick={task.cancel}>Cancel transcription</Button>
               <small role="status">{status}</small></div> :
             <Button variant="primary" disabled={locked} onClick={() => run(false)}>Automatic transcription</Button>}
-          <details>
+          <details open={advanced} onToggle={event => {
+            if (event.currentTarget.open !== advanced) onAdvanced?.(event.currentTarget.open);
+          }}>
             <summary>Advanced · Speaker labels with my own key</summary>
             <p>{name} receives the audio, can store it and may charge you. It marks speaker changes and words to review.
               Cancelling stops the transfer or wait. The service may finish the job.</p>
