@@ -1,6 +1,6 @@
 /** The canvas. Pixels come from drawFrame. Selection is a transparent layer on top. */
 import { FRAME_SIZE, type SceneElement, type TextElement } from '@openheygen/contracts';
-import { avatarBox, drawFrame, FRAME_FONT_FAMILY, layerTiming, visibleLayers } from '@openheygen/studio-core';
+import { avatarBox, drawFrame, layerFont, layerTiming, visibleLayers } from '@openheygen/studio-core';
 import { Minimize2, Minus, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useEditor, usePlayer } from './context.tsx';
@@ -147,10 +147,10 @@ export function Stage() {
 }
 
 function InlineText({ element, scale, onDone }: { element: TextElement; scale: number; onDone: () => void }) {
-  const { state, scene } = useEditor(); const before = useRef(element.text);
+  const { state, scene, project } = useEditor(); const before = useRef(element.text);
   const pad = element.background ? element.size * 0.35 * scale : 0;
   return <textarea className="ed-inline" data-doc aria-label="Edit text" autoFocus value={element.text} onFocus={(e) => e.target.select()} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
-    style={{ color: element.color, background: element.background, fontSize: element.size * scale, fontWeight: element.weight, textAlign: element.align, fontFamily: FRAME_FONT_FAMILY, padding: pad }}
+    style={{ color: element.color, background: element.background, fontSize: element.size * scale, fontWeight: element.weight, textAlign: element.align, fontFamily: layerFont(project.brandKitId,element), padding: pad }}
     onChange={(e) => state.updateElement(scene.id, element.id, { text: e.target.value }, { key: `text:${element.id}` })} onBlur={onDone}
     onKeyDown={(e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') return;

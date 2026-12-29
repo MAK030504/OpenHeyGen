@@ -193,3 +193,16 @@
 /* Announcements must leave the timeline and scene buttons available to touch. */
 body:has(.ed) .toasts { pointer-events:none; bottom:auto; top:68px; }
 @media (max-width:799px) { body:has(.ed) .toasts { top:150px; } }
+.ed-fonts { display: grid; gap: 3px; max-height: min(340px, 54dvh); overflow-y: auto; }
+.ed-fonts button { min-width: 0; display: grid; gap: 3px; padding: 7px 10px; border: 0; border-radius: var(--r-s); background: none; text-align: start; }
+.ed-fonts button:is(:hover,[aria-pressed=true]) { color: var(--accent-text); background: var(--surface-3); }
+.ed-fonts button > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.ed-fonts button span { font-size: 11px; }
+.ed-fonts button strong { font-size: 18px; }
+.ed-flow { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; background: #285ac0; }
+@media (max-width: 450px) {
+  .ed-toolbar .ed-act { padding-inline: 5px; min-height: 36px; }
+  .ed-toolbar .ed-act:first-child, .ed-toolbar .ed-act:last-child { min-width: 28px; justify-content: center; }
+}
+.ed-voice-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ed-voice-controls .slider { min-width: 0; width: 100%; }

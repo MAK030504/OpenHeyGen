@@ -1,11 +1,11 @@
-import { layerForScript, layerTiming } from '@openheygen/studio-core';
+import { FRAME_FONT_NAME, layerForScript, layerFont, layerTiming } from '@openheygen/studio-core';
 /** The floating bar above the canvas, for whatever is selected. */
 import type { LayerEffects, Animation, AvatarLayout, SceneElement, TextElement } from '@openheygen/contracts';
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowRightLeft, ArrowUp, CircleUserRound, Clock, Copy, CopyPlus, Ellipsis, EyeOff, ImageMinus, LogOut, PencilSparkles, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { Zigzag } from '../shell/icons.tsx';
 import { AvatarLook } from '../pages/avatars/looks.tsx';
-import { useApp, useAssetUrl } from '../services.tsx';
+import { useApp, useAssetUrl, useCollection } from '../services.tsx';
 import { ColorField, Dial } from './controls.tsx';
 import { useEditor } from './context.tsx';
 import { MenuItem, Popover } from './menu.tsx';
@@ -80,9 +80,24 @@ export function ElementToolbar({ element: e }: { element: SceneElement }) {
 }
 
 function TextTools({ element: e, set }: { element: TextElement; set: (patch: Partial<TextElement>, key: string) => void }) {
+  const { project } = useEditor();
+  const brand = useCollection('brandKits')?.find(kit => kit.id === project.brandKitId);
+  const fonts: [NonNullable<TextElement['font']>, string][] = [
+    ['Auto','Automatic'], ['Studio',FRAME_FONT_NAME], ['Serif','Serif'], ['Mono','Monospace'],
+  ];
+  for (const role of ['Title', 'Body', 'Label'] as const) {
+    const face = brand?.fonts?.[role];
+    if (face || e.font === role) fonts.push([role, role + ' · ' + (face?.name ?? 'Fallback')]);
+  }
   const [draft, setDraft] = useState<string | null>(null); const align = ALIGN[e.align]; const Icon = align.icon;
   const size = (value: string) => { const n = Math.round(Number(value)); if (n >= 10) set({ size: Math.min(300, n) }, 'size'); };
   return <>
+    <Popover label="Preview fonts" width={258} className="ed-act" trigger={<span style={{fontFamily:layerFont(project.brandKitId,e)}}>Aa</span>}>
+      {close => <div className="ed-fonts">{fonts.map(([font, label]) => <button key={font} type="button" aria-label={label}
+        aria-pressed={(e.font ?? 'Auto')===font} onClick={()=>{set({font},'font');close();}}>
+        <span>{label}</span><strong dir="auto" style={{fontFamily:layerFont(project.brandKitId,{...e,font}),fontWeight:e.weight}}>{e.text.trim() || 'Your text'}</strong>
+      </button>)}</div>}
+    </Popover>
     <label className="ed-act"><span className="sr-only">Text weight</span><select value={e.weight} onChange={(ev) => set({ weight: Number(ev.target.value) as TextElement['weight'] }, 'weight')}><option value={400}>Regular</option><option value={600}>Bold</option><option value={800}>Heavy</option></select></label>
     <label className="ed-act"><span className="sr-only">Text size</span><input type="number" data-doc min={10} max={300} value={draft ?? e.size} onChange={(ev) => { setDraft(ev.target.value); size(ev.target.value); }} onBlur={() => setDraft(null)} /></label>
     <button type="button" className="ed-act" aria-label={`Text is aligned ${align.name}. Change it`} title={`Aligned ${align.name}`} onClick={() => set({ align: align.next }, 'align')}><Icon size={15} /></button>

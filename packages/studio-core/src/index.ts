@@ -10,7 +10,7 @@ export { CancelledError, isCancelled, SceneProblemError } from './errors.ts';
 export { estimateScene, generateScene, generationProblems, isGeneratedAsset, usesMotion, type GenerateExtras } from './generate.ts';
 export { buildSrt, CAPTION_STYLES, sceneDuration, sceneWords } from './captions.ts';
 export { cueForTiming, layerForScript, layerTiming, rebaseCues, scriptTrack, setLayerCue, visibleLayers, type ScriptTrack } from './layer-timing.ts';
-export { AI_LABEL, assetKey, avatarBox, avatarKey, drawFrame, FRAME_FONT_FAMILY, FRAME_FONT_NAME, loadFrameFonts } from './compose.ts';
+export { AI_LABEL, assetKey, avatarBox, avatarKey, drawFrame, FRAME_FONT_FAMILY, FRAME_FONT_NAME, layerFont, loadFrameFonts } from './compose.ts';
 export { buildTimeline, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 export { canExport, createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProblems, renderProject } from './render.ts';
 

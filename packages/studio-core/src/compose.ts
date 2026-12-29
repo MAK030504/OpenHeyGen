@@ -19,6 +19,16 @@ export const avatarKey = (sceneIndex: number): string => `avatar:${sceneIndex}`;
 /** What people call it. */
 export const FRAME_FONT_NAME = 'Albert Sans';
 export const FRAME_FONT_FAMILY = "'OHG Text', system-ui, 'Noto Sans', sans-serif";
+type Face = Pick<TextElement, 'font' | 'weight' | 'size'>;
+/** Keep brand roles and local typefaces consistent across canvas, inline editing and export. */
+export function layerFont(kit: string | null, e: Face): string {
+  if (e.font === 'Mono') return 'monospace';
+  if (e.font === 'Serif') return 'serif';
+  if (e.font === 'Studio') return FRAME_FONT_FAMILY;
+  const automatic = e.weight === 800 || e.size >= 54 ? 'Title' : e.size <= 26 ? 'Label' : 'Body';
+  const role = e.font === 'Title' || e.font === 'Body' || e.font === 'Label' ? e.font : automatic;
+  return brandFont(kit, role, FRAME_FONT_FAMILY);
+}
 /** A canvas does not wait for web fonts, so call this first. Pass the text to be drawn to get the right alphabets. */
 export async function loadFrameFonts(text = ''): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return;
@@ -207,7 +217,7 @@ function drawBackground(ctx: Ctx, { background: bg }: Scene, frame: Size, images
 function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages,kit:string|null): void {
   const box = { x: e.x * frame.width, y: e.y * frame.height, width: e.w * frame.width, height: e.h * frame.height };
   if (box.width <= 0 || box.height <= 0) return;
-  if (e.type === 'text') { drawText(ctx, e, box, brandFont(kit,e.weight===800||e.size>=54?'Title':e.size<=26?'Label':'Body',FRAME_FONT_FAMILY)); return; }
+  if (e.type === 'text') { drawText(ctx, e, box, layerFont(kit,e)); return; }
   if (e.type === 'image') {
     const image = (e.clipAssetId && ready(images, 'clip:' + e.id)) || ready(images, assetKey(e.assetId));
     if (image) { const to = containRect(image.size, box); ctx.drawImage(image.source, to.x, to.y, to.width, to.height); }
