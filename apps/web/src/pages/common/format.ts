@@ -4,7 +4,8 @@ const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [['year', 31_536_000
 export function relativeTime(timestamp: number, now = Date.now()): string {
   const seconds = Math.round((timestamp - now) / 1000);
   const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-  for (const [unit, size] of UNITS) if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  // Whole units that have passed, so that 59 minutes and 40 seconds is not "60 minutes ago".
+  for (const [unit, size] of UNITS) if (Math.abs(seconds) >= size) return format.format(Math.trunc(seconds / size), unit);
   return 'just now';
 }
 export function clock(seconds: number): string {
