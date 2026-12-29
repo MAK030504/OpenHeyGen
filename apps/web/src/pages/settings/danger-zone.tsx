@@ -9,7 +9,7 @@ import { wipeAll } from './wipe.ts';
 const WORD = 'DELETE';
 export function DangerZone() {
   const [open, setOpen] = useState(false);
-  return <StageCard slim id="danger" icon={Trash2} title="Delete all local data" about="Removes every project, avatar, video, brand kit, key and setting from this browser. Files you downloaded are kept, and so is anything stored by the services you used.">
+  return <StageCard slim id="danger" icon={Trash2} title="Delete all local data" about="Removes every project, tool draft, avatar, video, brand kit, key and setting from this browser. Files you downloaded are kept, and so is anything stored by the services you used.">
     <div><Button variant="danger" onClick={() => setOpen(true)}>Delete all data...</Button></div>
     <Modal title="Delete all local data" open={open} onClose={() => setOpen(false)} width={460}><Confirm /></Modal></StageCard>;
 }
