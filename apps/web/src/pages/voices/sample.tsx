@@ -1,5 +1,7 @@
 import type { VoiceChoice } from '@openheygen/contracts';
 import { Play, Pause } from 'lucide-react';
+import { useEffect } from 'react';
+import { directionIssue, narration, voiceSourceKey } from '../../lib/voice/narrate.ts';
 import { useApp } from '../../services.tsx';
 import { money } from '../common/format.ts';
 import { usePreview } from './preview.ts';
@@ -9,34 +11,43 @@ export function PlayVoice({
   text = 'Here is a short sample of my voice.',
   label,
   onChoose,
+  enhance = false,
   className,
 }: {
   voice?: VoiceChoice | null;
   text?: string;
   label: string;
   className?: string;
+  enhance?: boolean;
   onChoose?: () => void;
 }) {
   const app = useApp(),
     preview = usePreview();
-  const key = JSON.stringify([voice, text]);
+  const source = app.bound('voice');
+  const key = JSON.stringify([voiceSourceKey(source), voice, text, enhance]);
+  const busy = preview.loading === key;
+  useEffect(() => preview.stop, [key, preview.stop]);
   const play = () => {
     if (!voice) return onChoose?.();
-    const source = app.bound('voice'),
-      stage = source?.adapter.voice;
+    const stage = source?.adapter.voice;
     if (!stage || !source || source.adapter.manifest.id !== voice.providerId) {
       app.toast('Choose a voice from the active source first.');
       return;
     }
+    const issue = directionIssue(source, voice);
+    if (issue) {
+      preview.clear();
+      app.toast(issue);
+      return;
+    }
     void preview.toggle(key, async (ctx) => {
-      const request = { voiceId: voice.voiceId, speed: voice.speed, text };
-      const estimate = stage.estimate(request);
+      const { estimate, count, make } = narration(stage, voice, text);
       if (
         (estimate.usd !== 0 || source.adapter.manifest.location === 'remote') &&
-        !confirm(`Send this sample to ${source.adapter.manifest.name}? Estimate: ${money(estimate)}`)
+        !confirm(`Send this sample to ${source.adapter.manifest.name} in ${count} ${count === 1 ? 'part' : 'parts'}? Estimated cost is ${money(estimate)}`)
       )
         throw Error('Sample cancelled.');
-      return (await stage.speak(request, { credentials: source.credentials, ...ctx })).audio;
+      return make({ credentials: source.credentials, ...ctx }, { enhance, volume: voice.volume });
     });
   };
   return (
@@ -46,11 +57,13 @@ export function PlayVoice({
         className={className}
         onClick={play}
         disabled={!text.trim() || (!voice && !onChoose)}
-        aria-label={label}
-        title={label}
+        aria-busy={busy}
+        aria-label={busy ? 'Cancel ' + label : preview.playing === key ? 'Stop ' + label : label}
+        title={busy ? 'Cancel sample' : label}
       >
-        {preview.playing === key ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
+        {busy ? <i className="pg-spin" /> : preview.playing === key ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
       </button>
+      {busy && <span role="status" className="small">{preview.progress?.note || 'Preparing a sample…'}</span>}
       {preview.error ? (
         <span role="alert" className="small">
           {preview.error}
