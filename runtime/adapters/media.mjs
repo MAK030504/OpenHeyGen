@@ -2,6 +2,7 @@
 export const endpoints = {
   recast: 'fal-ai/kling-video/o1/video-to-video/edit',
   lipsync: 'fal-ai/sync-lipsync/v2',
+  lipsyncPro: 'fal-ai/sync-lipsync/v2/pro',
   film: 'fal-ai/wan/v2.2-a14b/text-to-video',
   animate: 'fal-ai/wan/v2.2-5b/image-to-video',
   speech: 'fal-ai/kokoro/american-english',
@@ -32,7 +33,8 @@ function buildInput({
   audio,
   people,
 }) {
-  if (kind === 'recast' || kind === 'lipsync') {
+  const sync = kind === 'lipsync' || kind === 'lipsyncPro'
+  if (kind === 'recast' || sync) {
     if (rights !== true) throw Error('Confirm permission for all faces and voices in the clip.')
     const video_url = dataFile(
       video,
@@ -40,7 +42,7 @@ function buildInput({
         ? /^data:video\/(?:mp4|quicktime);base64,/
         : /^data:video\/(?:mp4|quicktime|webm);base64,/,
     )
-    if (kind === 'lipsync') {
+    if (sync) {
       return { video_url, audio_url: dataFile(audio, /^data:audio\/(?:wav|mpeg|mp4|ogg|aac);base64,/) }
     }
     if (!Array.isArray(people) || !people.length || people.length > 3)
@@ -121,6 +123,7 @@ export async function runMedia(request, client) {
     film: data.video,
     recast: data.video,
     lipsync: data.video,
+    lipsyncPro: data.video,
     animate: data.video,
     speech: data.audio,
     remove: data.image,

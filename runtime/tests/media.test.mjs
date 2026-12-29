@@ -36,7 +36,7 @@ test('all hosted tasks submit fixed endpoints and only expected fields to the SD
     assert.equal(calls.at(-1).input.arbitrary, undefined)
     if (kind === 'train') assert.equal(calls.at(-1).input.images_data_url.type, 'application/zip')
   }
-  assert.equal(calls.length, 9)
+  assert.equal(calls.length, 10)
 })
 test('media rejects unknown tasks, missing consent, invalid files and missing provider keys', async () => {
   const client = { queue: { submit: () => assert.fail('Unexpected submission') } }
@@ -137,6 +137,7 @@ test('face edits require consent for both original and references, then submit o
   }
   await assert.rejects(runMedia(task, client), /permission/)
   await assert.rejects(runMedia({ ...task, kind: 'lipsync' }, client), /permission/)
+  await assert.rejects(runMedia({ ...task, kind: 'lipsyncPro' }, client), /permission/)
   await assert.rejects(
     runMedia({ ...task, rights: true, people: [{ ...portrait, rights: false }] }, client),
     /permission/,
