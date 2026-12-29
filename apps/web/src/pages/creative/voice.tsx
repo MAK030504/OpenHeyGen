@@ -12,22 +12,42 @@ import {
   WandSparkles,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VoiceChoice } from '@openheygen/contracts'
-import { decodeAudio, encodeWav } from '@openheygen/studio-core'
+import { voiceSpeedRange } from '@openheygen/studio-core'
+import { insertPause } from '../../editor/words.ts'
+import { directionIssue, narration, voiceSourceKey, type NarrationCache } from '../../lib/voice/narrate.ts'
+import { EditBar, OpenEdit } from '../../modules/common/edits.tsx'
+import useUndo from '../../modules/common/vendor/use-undo.ts'
+import { pronunciations } from '../glossary/apply.ts'
+import { termStore } from '../glossary/terms.ts'
 import { useApp } from '../../services.tsx'
 import { VoiceDialog } from '../voices/dialog.tsx'
 import { PlayVoice } from '../voices/sample.tsx'
+import { SpeakerControls } from '../voices/tuning.tsx'
 import { money } from '../common/format.ts'
 import { readDocument, writeDraft } from '../common/draft-text.ts'
-import { voiceChoice } from '../common/sources.tsx'
+import { DataNote, SetupNotice, voiceChoice } from '../common/sources.tsx'
 import { useTask } from '../common/use-task.ts'
 import { CloudUp, Slant } from '../../shell/icons.tsx'
 
 import { Drop, Switch } from './drop.tsx'
 import { useKept } from './kept.ts'
 
-const USUAL = { speed: 1, volume: 1, enhance: false, delivery: 0 }
+const USUAL = { speed: 1, volume: 1, enhance: false, delivery: 0, pitch: 0, pauseSec: 0 }
+const DRAFT = 'creative-voice'
+type Controls = {
+  voice: VoiceChoice | null
+  levels: typeof USUAL
+  target: number
+  language: string
+  compare: VoiceChoice[] | null
+  takes: number
+}
+type Result = { key: string; blob: Blob }
+type Panel = 'settings' | 'compare' | null
+type SettingsPage = 'Settings' | 'Delivery'
+type Draft = { inputs: Controls & { text: string }; result: Result | null; part: Panel; page: SettingsPage }
 function initial() {
   try {
     const v = JSON.parse(localStorage.getItem('voice-defaults-v1') || 'null')
@@ -35,7 +55,10 @@ function initial() {
       v &&
       Number.isFinite(v.speed) &&
       v.speed >= 0.5 &&
-      v.speed <= 1.5 &&
+      v.speed <= 2 &&
+      (v.pitch === undefined || (Number.isFinite(v.pitch) && Math.abs(v.pitch) <= 6)) &&
+      (v.pauseSec === undefined || v.pauseSec === 0 || (Number.isFinite(v.pauseSec) && v.pauseSec >= .1 && v.pauseSec <= 3)) &&
+      typeof v.enhance === 'boolean' &&
       Number.isFinite(v.volume) &&
       v.volume >= 0 &&
       v.volume <= 1 &&
@@ -45,20 +68,29 @@ function initial() {
   } catch {}
   return USUAL
 }
-async function videoLength(file: File) {
+async function videoLength(file: File, signal: AbortSignal) {
+  signal.throwIfAborted()
   const el = document.createElement('video')
   el.preload = 'metadata'
-  el.src = URL.createObjectURL(file)
+  const src = URL.createObjectURL(file)
+  let abort: () => void
+  const ready = new Promise<void>((ok, no) => {
+    abort = () => no(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+    el.onloadedmetadata = () => ok()
+    el.onerror = () => no(Error('Cannot read the clip length.'))
+    el.src = src
+  })
   try {
-    await new Promise<void>((ok, no) => {
-      el.onloadedmetadata = () => ok()
-      el.onerror = () => no(Error('Cannot read the clip length.'))
-    })
+    await ready
     if (!Number.isFinite(el.duration) || el.duration < 0.25 || el.duration > 600)
       throw Error('Choose a clip from 0.25 seconds to 10 minutes.')
     return el.duration
   } finally {
-    URL.revokeObjectURL(el.src)
+    signal.removeEventListener('abort', abort!)
+    el.removeAttribute('src')
+    el.load()
+    URL.revokeObjectURL(src)
   }
 }
 
@@ -66,78 +98,102 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
   const app = useApp(),
     task = useTask(),
     file = useRef<HTMLInputElement>(null)
-  const current = app.bound('voice')?.adapter
+  const source = app.bound('voice')
+  const current = source?.adapter
+  const sourceKey = JSON.stringify(voiceSourceKey(source))
+  const cache = useMemo<NarrationCache>(() => ({ key: '', parts: [] }), [sourceKey])
   const initialVoice = current?.manifest.location === 'browser' ? current.voice?.defaultVoice : undefined
-  const [voice, setVoice] = useKept<VoiceChoice | null>('voice.picked',
-    initialVoice && current ? voiceChoice(current.manifest.id,initialVoice) : null),
-    [choosing, choose] = useState(false)
-  const [levels, change] = useKept('voice.levels', initial()),
-    [blob, save] = useKept<Blob | null>('voice.result', null),
-    [url, show] = useState('')
+  const [kept, keep] = useKept<Controls>('voice.controls', {
+    voice: initialVoice && current ? voiceChoice(current.manifest.id, initialVoice) : null,
+    levels: initial(), target: 0, language: '', compare: null, takes: 1,
+  })
+  const [{ past, present, future }, history] = useUndo({ ...kept, text })
+  const { voice, levels, target, language, compare, takes } = present
+  // The page also writes the script when someone clicks an example or clears the tab.
+  useEffect(() => {
+    if (present.text !== text) history.set({ ...present, text })
+  }, [present, text, history.set])
+  useEffect(() => { keep({ voice, levels, target, language, compare, takes }) }, [voice, levels, target, language, compare, takes, keep])
+  const edits = {
+    ...history,
+    undo: () => { if (past.length) onText(past.at(-1)!.text); history.undo() },
+    redo: () => { if (future.length) onText(future[0]!.text); history.redo() },
+  }
+  const patch = (fields: Partial<Controls>) => history.set({ ...present, text, ...fields })
+  const setVoice = (voice: VoiceChoice) => patch({ voice })
+  const adapt = (target: number) => patch({ target })
+  const [choosing, choose] = useState(false)
+  const [result, save] = useKept<Result | null>('voice.result', null)
+  const [url, show] = useState('')
+  const clip = useRef<HTMLInputElement>(null)
+  const script = useRef<HTMLTextAreaElement>(null)
+  const addPause = () => {
+    const next = insertPause(text, script.current?.selectionStart || text.length)
+    onText(next.script)
+    requestAnimationFrame(() => {
+      script.current?.focus()
+      script.current?.setSelectionRange(next.cursor, next.cursor)
+    })
+  }
+  const range = voiceSpeedRange(source)
+  const clamp = (v: number) => Math.min(range.max, Math.max(range.min, v))
+  const speed = clamp(clamp(levels.speed) * ([1, .88, 1.12][levels.delivery] ?? 1))
+  const withdrawn = voice && voice.providerId === current?.manifest.id && current.voice?.lab?.isRevoked?.(voice.voiceId)
+  const directed = voice && !withdrawn && voice.providerId === current?.manifest.id ? {
+    ...voice, speed, volume: levels.volume, pitch: levels.pitch, pauseSec: levels.pauseSec,
+  } : null
+  const issue = directed && source ? directionIssue(source, directed) : null
+  const terms = termStore.use()
+  const languages = useMemo(() => [...new Set(terms.flatMap(term => term.say.map(entry => entry.language)).filter(Boolean))].sort(), [terms])
+  const pronounce = useMemo(() => pronunciations(terms, language), [terms, language])
+  const words = pronounce(text)
+  const key = JSON.stringify([sourceKey, words, directed, levels.enhance, target])
+  const blob = result?.key === key ? result.blob : null
   useEffect(() => {
     if (!blob) return
     const src = URL.createObjectURL(blob)
     show(src)
     return () => URL.revokeObjectURL(src)
   }, [blob])
-  const [target, adapt] = useKept('voice.target', 0),
-    clip = useRef<HTMLInputElement>(null)
   const generate = () =>
     task.run(async (ctx) => {
-      const source = app.bound('voice'),
-        stage = source?.adapter.voice
+      const stage = source?.adapter.voice
       if (!source || !stage) throw Error('Set up a voice source first.')
-      if (!voice || voice.providerId !== source.adapter.manifest.id) {
+      if (!directed || directed.providerId !== source.adapter.manifest.id) {
         choose(true)
         return
       }
-      if (text.length > stage.maxChars)
-        throw Error(`Use at most ${stage.maxChars} characters for this voice.`)
-      const speed = Math.max(
-        stage.speed?.min ?? 0.5,
-        Math.min(stage.speed?.max ?? 2, levels.speed * ([1, 0.88, 1.12][levels.delivery] ?? 1)),
-      )
-      const req = { voiceId: voice.voiceId, text, speed },
-        estimate = stage.estimate(req)
-      if (
-        (source.adapter.manifest.location === 'remote' || estimate.usd !== 0) &&
-        !confirm(`Send this text to ${source.adapter.manifest.name}? Estimate: ${money(estimate)}`)
-      )
-        return
-      const audio = await decodeAudio(
-        (await stage.speak(req, { credentials: source.credentials, ...ctx })).audio,
-      )
+      if (issue) throw Error(issue)
+      await source.adapter.prepare?.({ credentials: source.credentials, ...ctx })
       ctx.signal.throwIfAborted()
-      let gain = levels.volume
-      if (levels.enhance) {
-        let peak = 0
-        for (const value of audio.samples) peak = Math.max(peak, Math.abs(value))
-        if (peak) gain *= Math.min(4, 0.95 / peak)
-      }
-      const n = target ? Math.round(audio.sampleRate * target) : audio.samples.length
-      const samples = new Float32Array(n)
-      for (let i = 0; i < n; i++) {
-        const at = (i * audio.samples.length) / n,
-          j = Math.floor(at)
-        samples[i] =
-          gain *
-          ((audio.samples[j] ?? 0) * (1 - at + j) +
-            (audio.samples[j + 1] ?? audio.samples[j] ?? 0) * (at - j))
-      }
-      const wav = encodeWav({ ...audio, samples })
-      save(wav)
+      // A deliberate second take requests new speech. Reuse the last recording for local adjustments.
+      const next = blob ? { key: '', parts: [] } : cache
+      const { count, estimate, make } = narration(stage, directed, words, next)
+      if (!count && !next.parts.length) throw Error('Enter words before adding a pause.')
+      if (
+        count &&
+        (source.adapter.manifest.location === 'remote' || estimate.usd !== 0) &&
+        !confirm(`Send this text to ${source.adapter.manifest.name} in ${count} ${count === 1 ? 'part' : 'parts'}? Estimated cost is ${money(estimate)}`)
+      ) return
+      const wav = await make({ credentials: source.credentials, ...ctx }, { wav: true, target, enhance: levels.enhance, volume: levels.volume })
+      ctx.signal.throwIfAborted()
+      if (next !== cache) Object.assign(cache, next)
+      save({ blob: wav, key })
       await app.store.addAsset({ kind: 'audio', name: 'Voice · ' + text.slice(0, 50), blob: wav, creative:{kind:'voice'} })
       app.toast('Saved voice to Media')
     })
-  const [part, setPart] = useKept<'settings' | 'compare' | null>('voice.part', null)
+  const [part, setPart] = useKept<Panel>('voice.part', null)
+  const [page, setPage] = useKept<SettingsPage>('voice.page', 'Settings')
   const flip = (p: 'settings' | 'compare') => setPart((now) => (now === p ? null : p))
   return (
     <div className={`cr-card cr-voice ${part ? 'cr-open' : ''}`}>
+      <p>Turn your script into a voiceover you can download or use in a video.</p>
+      <SetupNotice stage="voice" purpose="Making a voiceover" />
       <div className="cr-adds">
         <div className="cr-who">
-          <PlayVoice label="Preview voice" voice={voice} onChoose={() => choose(true)} />
+          <PlayVoice label="Preview voice" voice={directed} text={words.trim().slice(0, 175) || undefined} enhance={levels.enhance} onChoose={() => choose(true)} />
           <button type="button" onClick={() => choose(true)}>
-            <b>{voice?.name ?? 'Pick a voice'}</b>
+            <b>{directed?.name ?? 'Pick a voice'}</b>
           </button>
         </div>
         <input
@@ -147,11 +203,15 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
           accept=".txt,.md,.srt,.vtt"
           onChange={(e) => {
             const f = e.target.files?.[0]
-            if (f) void task.run(async () => onText(await readDocument(f)))
+            if (f) void task.run(async ({ signal }) => {
+              const script = await readDocument(f)
+              signal.throwIfAborted()
+              onText(script)
+            })
             e.target.value = ''
           }}
         />
-        <button className="cr-add cr-up" onClick={() => file.current?.click()}>
+        <button className="cr-add cr-up" disabled={task.busy} onClick={() => file.current?.click()}>
           <i>
             <CloudUp size={20} />
           </i>
@@ -162,7 +222,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
         {choosing ? (
           <VoiceDialog
             open
-            value={voice}
+            value={directed}
             onClose={() => choose(false)}
             onPick={(v) => {
               setVoice(v)
@@ -173,12 +233,32 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
       </div>
       <textarea
         id={id}
+        ref={script}
         aria-label="Script"
         placeholder="Type or paste the words you want to hear, or let Script Writer start them for you..."
         value={text}
         onChange={(e) => onText(e.target.value)}
       />
+      <div className="pg-row">
+        <EditBar id={DRAFT} edits={edits} disabled={task.busy} data={{ inputs: { ...present, text }, result: blob ? result : null, part, page }} />
+        <OpenEdit<Draft> id={DRAFT} disabled={task.busy} load={({ inputs, result, part, page }) => {
+          setPart(part)
+          setPage(page)
+          history.reset(inputs)
+          onText(inputs.text)
+          save(result)
+        }} />
+      </div>
+      {languages.length > 0 && <label className="pg-row">
+        Pronunciation rules
+        <select className="input" value={language} onChange={e => patch({ language: e.target.value })}>
+          <option value="">All-language rules only</option>
+          {languages.map(language => <option key={language}>{language}</option>)}
+        </select>
+      </label>}
       <div className="cr-tools">
+        <button type="button" className="cr-tool" disabled={!text.trim()} onClick={addPause}>Add pause</button>
+        <a className="cr-tool" href="#/glossary/terms">Pronunciations</a>
         <Drop
           label="Script Writer"
           className="cr-tool"
@@ -223,7 +303,11 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
           onChange={(e) => {
             const f = e.target.files?.[0]
             e.target.value = ''
-            if (f) void task.run(async () => adapt(await videoLength(f)))
+            if (f) void task.run(async ({ signal }) => {
+              const length = await videoLength(f, signal)
+              signal.throwIfAborted()
+              adapt(length)
+            })
           }}
         />
         <button
@@ -231,7 +315,8 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
           className="cr-tool"
           role="switch"
           aria-checked={!!target}
-          title="Match the duration of your clip by resampling. Pitch will also change."
+          disabled={task.busy}
+          title="Fit to the duration of your clip while keeping the selected pitch."
           onClick={() => (target ? adapt(0) : clip.current?.click())}
         >
           <Video size={14} aria-hidden="true" />
@@ -240,16 +325,22 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
         </button>
         <button
           className="cr-go"
-          disabled={!text.trim() && !task.busy}
+          disabled={(!text.trim() || !current?.voice || !!issue) && !task.busy}
           onClick={task.busy ? task.cancel : () => void generate()}
         >
-          {task.busy ? 'Cancel' : 'Generate'}
+          {task.busy ? 'Cancel' : directed ? blob ? 'Generate again' : 'Generate' : 'Pick a voice'}
         </button>
       </div>
-      {current?.manifest.location === 'browser' && <p className="small muted">{current.manifest.dataSent}</p>}
+      <DataNote stage="voice" />
+      {withdrawn && <p role="alert">This voice was withdrawn. Choose another voice.</p>}
+      {issue && <p role="alert">{issue}</p>}
+      {voice && !withdrawn && !directed && <p role="status">Choose a voice from this source or <a href="#/settings?stage=voice">reconnect {voice.name}</a>.</p>}
+      {target > 0 && <p className="small muted">The clip can be half to twice the spoken length after pauses. Pitch stays as selected.</p>}
+      {words !== text && <details><summary>How the script will sound</summary>{words}</details>}
+      {task.warning && <p role="alert">{task.warning}</p>}
       {task.busy && <p role="status">{task.progress?.note || 'Preparing narration…'}</p>}
       {task.error ? <p role="alert">{task.error}</p> : null}
-      {url ? (
+      {url && blob ? (
         <div className="pg-row">
           <audio controls src={url} />
           <a download="voice.wav" href={url}>
@@ -258,9 +349,12 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
         </div>
       ) : null}
       {part === 'settings' ? (
-        <VoiceSettings set={levels} change={change} />
+        <>
+          <VoiceSettings part={page} setPart={setPage} range={range} speed={speed} set={{ ...levels, speed: clamp(levels.speed) }} change={levels => patch({ levels })} />
+          {voice && directed && <SpeakerControls source={source} value={voice.tuning} change={tuning => setVoice({ ...voice, tuning })} />}
+        </>
       ) : part === 'compare' ? (
-        <Compare text={text} voice={voice} pick={setVoice} />
+        <Compare text={words} voice={directed} levels={levels} compare={compare} takes={takes} patch={patch} />
       ) : null}
     </div>
   )
@@ -309,6 +403,7 @@ function Level({
   max,
   min,
   shown,
+  step = .05,
   onChange,
 }: {
   name: string
@@ -317,6 +412,7 @@ function Level({
   min: number
   max: number
   shown: string
+  step?: number
   onChange: (v: number) => void
 }) {
   return (
@@ -334,7 +430,7 @@ function Level({
         aria-valuetext={shown}
         min={min}
         max={max}
-        step={0.05}
+        step={step}
         value={value}
         style={{ '--part': (value - min) / (max - min) } as object}
         onChange={(e) => onChange(Number(e.target.value))}
@@ -347,15 +443,18 @@ const WAYS: Array<{ name: string; text: string; icon: LucideIcon; warn?: string 
   { name: 'Measured', text: 'Slow the delivery by 12% within the source limits.', icon: Mic },
   { name: 'Brisk', text: 'Increase pace by 12% within the source limits.', icon: Megaphone },
 ]
-function VoiceSettings({ set, change }: { set: typeof USUAL; change: (x: typeof USUAL) => void }) {
-  const [part, setPart] = useKept<'Settings' | 'Delivery'>('voice.page', 'Settings')
+function VoiceSettings({ set, change, range, speed, part, setPart }: {
+  set: typeof USUAL; change: (x: typeof USUAL) => void; range: { min: number; max: number }; speed: number
+  part: SettingsPage; setPart: (part: SettingsPage) => void
+}) {
+  const fixed = range.min === range.max
   const app = useApp(),
     way = set.delivery,
     setWay = (delivery: number) => change({ ...set, delivery })
-  const same = part === 'Settings' ? set.speed === 1 && set.volume === 1 : !way
+  const same = set.speed === 1 && set.volume === 1 && !set.pitch && !set.pauseSec
   return (
     <div className="cr-more">
-      <Switch
+      {fixed ? <p className="small muted">This model speaks at its natural speed.</p> : <Switch
         label="Part"
         value={part}
         onChange={setPart}
@@ -363,18 +462,18 @@ function VoiceSettings({ set, change }: { set: typeof USUAL; change: (x: typeof 
           { value: 'Settings', label: 'Settings' },
           { value: 'Delivery', label: 'Delivery' },
         ]}
-      />
-      {part === 'Settings' ? (
+      />}
+      {fixed || part === 'Settings' ? (
         <div className="cr-levels">
-          <Level
+          {!fixed && <Level
             name="Speed"
             about="How fast the voice speaks"
-            min={0.5}
-            max={1.5}
+            min={range.min}
+            max={range.max}
             value={set.speed}
             shown={`${set.speed.toFixed((set.speed * 10) % 1 ? 2 : 1)}x`}
             onChange={(speed) => change({ ...set, speed })}
-          />
+          />}
           <Level
             name="Volume"
             about="How loud the voice is"
@@ -383,6 +482,26 @@ function VoiceSettings({ set, change }: { set: typeof USUAL; change: (x: typeof 
             value={set.volume}
             shown={`${Math.round(set.volume * 100)}%`}
             onChange={(volume) => change({ ...set, volume })}
+          />
+          <Level
+            name="Pitch"
+            about="Raise or lower the voice without changing speed"
+            min={-6}
+            max={6}
+            step={.5}
+            value={set.pitch}
+            shown={set.pitch ? `${set.pitch > 0 ? '+' : ''}${set.pitch} semitones` : 'Natural'}
+            onChange={(pitch) => change({ ...set, pitch })}
+          />
+          <Level
+            name="Added pause"
+            about="Extra silence after each … in the script"
+            min={0}
+            max={3}
+            step={.1}
+            value={set.pauseSec}
+            shown={set.pauseSec ? set.pauseSec.toFixed(1) + 's' : 'Auto'}
+            onChange={(pauseSec) => change({ ...set, pauseSec })}
           />
         </div>
       ) : (
@@ -416,6 +535,7 @@ function VoiceSettings({ set, change }: { set: typeof USUAL; change: (x: typeof 
           </div>
         </>
       )}
+      <p className="small muted">Final speed {speed.toFixed(2)}×. Use Add pause to insert … after a word. Auto leaves pauses to the speaker.</p>
       <div className="cr-end">
         <a className="cr-advanced" href="#/settings?stage=voice">
           <b>Advanced</b>
@@ -425,7 +545,7 @@ function VoiceSettings({ set, change }: { set: typeof USUAL; change: (x: typeof 
         <button
           className="cr-word"
           aria-pressed={set.enhance}
-          title="Normalize the peak amplitude"
+          title="Balance the volume before applying your volume setting"
           onClick={() => change({ ...set, enhance: !set.enhance })}
         >
           Improve voice {set.enhance ? '✓' : ''}
@@ -436,7 +556,7 @@ function VoiceSettings({ set, change }: { set: typeof USUAL; change: (x: typeof 
           disabled={same && !set.enhance && !way}
           onClick={() => change(USUAL)}
         >
-          Reset
+          Reset delivery
         </button>
         <button
           className="cr-word cr-blue"
@@ -456,51 +576,64 @@ function VoiceSettings({ set, change }: { set: typeof USUAL; change: (x: typeof 
   )
 }
 function Compare({
+  levels,
   voice,
-  pick,
+  compare,
+  takes,
+  patch,
   text,
 }: {
+  levels: typeof USUAL
   voice: VoiceChoice | null
-  pick: (v: VoiceChoice) => void
+  compare: VoiceChoice[] | null
+  takes: number
+  patch: (fields: Partial<Controls>) => void
   text: string
 }) {
-  const [list, set] = useKept<VoiceChoice[]>('voice.compare', voice ? [voice] : [])
+  const source = useApp().bound('voice')
+  const { min, max } = voiceSpeedRange(source)
+  const speeds = [1, .9, 1.1].filter(speed => speed >= min && speed <= max)
+  const list = (compare ?? (voice ? [voice] : [])).filter(v =>
+    v.providerId === source?.adapter.manifest.id && !source.adapter.voice?.lab?.isRevoked?.(v.voiceId)
+  )
   const [choosing, choose] = useState(false)
-  const [takes, change] = useKept('voice.takes', 1)
-  const excerpt = text.slice(0, 175) || 'Here is a short sample of my voice.'
+  const excerpt = text.trim().slice(0, 175) || 'Here is a short sample of my voice.'
   return (
     <div className="cr-more cr-compare">
       <h2>
         <Slant size={14} />
         Compare takes
       </h2>
-      <p>Choose up to three voices from your active source. Preview each pace separately.</p>
-      <Switch
+      <p>Choose up to three voices from your active source. {speeds.length > 1 && 'Preview each pace separately.'}</p>
+      {speeds.length > 1 && <Switch
         label="Takes per voice"
-        value={takes}
-        onChange={change}
-        options={[1, 2, 3].map((n) => ({ value: n, label: String(n) }))}
-      />
+        value={Math.min(speeds.length, takes)}
+        onChange={takes => patch({ takes })}
+        options={speeds.map((_, i) => ({ value: i + 1, label: String(i + 1) }))}
+      />}
       {list.map((v) => (
         <div className="pg-row" key={v.providerId + v.voiceId}>
-          <button className="cr-tool" onClick={() => pick(v)}>
+          <button className="cr-tool" onClick={() => patch({ voice: { ...v, tuning: voice?.tuning } })}>
             {v.name}
             {voice?.voiceId === v.voiceId ? ' ✓' : ''}
           </button>
-          {[1, 0.9, 1.1].slice(0, takes).map((speed) => (
+          {speeds.slice(0, takes).map((speed) => (
             <span key={speed}>
               <PlayVoice
                 label={'Preview ' + v.name + ' at ' + speed + 'x'}
                 text={excerpt}
-                voice={{ ...v, speed }}
+                voice={{ ...v, tuning: voice?.tuning, speed, volume: levels.volume, pitch: levels.pitch, pauseSec: levels.pauseSec }}
+                enhance={levels.enhance}
               />
-              {speed}×
+              <button type="button" className="cr-tool" aria-label={`Use ${v.name} at ${speed}×`} onClick={() => patch({
+                voice: { ...v, tuning: voice?.tuning }, levels: { ...levels, speed, delivery: 0 },
+              })}>Use {speed}×</button>
             </span>
           ))}
-          <button onClick={() => set(list.filter((x) => x !== v))}>Remove</button>
+          <button onClick={() => patch({ compare: list.filter((x) => x !== v) })}>Remove</button>
         </div>
       ))}
-      <button className="cr-tool" disabled={list.length >= 3} onClick={() => choose(true)}>
+      <button className="cr-tool" disabled={list.length >= 3 || !source} onClick={() => choose(true)}>
         ＋ Add voice
       </button>
       {choosing ? (
@@ -509,7 +642,7 @@ function Compare({
           value={null}
           onClose={() => choose(false)}
           onPick={(v) => {
-            if (!list.some((x) => x.providerId === v.providerId && x.voiceId === v.voiceId)) set([...list, v])
+            if (!list.some((x) => x.providerId === v.providerId && x.voiceId === v.voiceId)) patch({ compare: [...list, v] })
             choose(false)
           }}
         />
