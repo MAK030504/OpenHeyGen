@@ -96,12 +96,13 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
     const el = video.current;
     if (!el?.readyState) return;
     if (el.volume !== draft.value.volume) el.volume = draft.value.volume;
+    if (el.playbackRate !== (draft.value.rate ?? 1)) el.playbackRate = draft.value.rate ?? 1;
     if (el.paused && !el.seeking && Math.abs(el.currentTime - draft.value.now) > .0005) {
       el.currentTime = draft.value.now;
       seek(draft.value.now);
     }
-  }, [draft.value.now,draft.value.volume]);
-  const player = (patch: Partial<Pick<CaptionSession, 'native' | 'muted' | 'volume' | 'customize' | 'language'>>) =>
+  }, [draft.value.now,draft.value.volume,draft.value.rate]);
+  const player = (patch: Partial<Pick<CaptionSession, 'native' | 'muted' | 'volume' | 'rate' | 'customize' | 'language'>>) =>
     draft.replace(current => ({ ...current, ...patch }));
   const rememberTime = (time: number) => {
     seek(time);
@@ -158,6 +159,11 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
             onLoadedMetadata={e => {
               e.currentTarget.currentTime = draft.value.now;
               e.currentTarget.volume = draft.value.volume;
+              e.currentTarget.playbackRate = draft.value.rate ?? 1;
+            }}
+            onRateChange={e => {
+              const rate = e.currentTarget.playbackRate;
+              if (rate !== (draft.value.rate ?? 1)) player({rate});
             }}
             onError={() => fail(true)}
             onVolumeChange={e => {

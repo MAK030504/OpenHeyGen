@@ -3,6 +3,7 @@ import { keepRanges, RATE } from '../../pages/cleanup/speech.ts';
 import { toCues, type SpeechPart } from '../../pages/common/transcribe.ts';
 
 export type Word = Cue & { speaker?: string };
+export type ClipPreview = {position:number; volume:number; muted:boolean; rate:number};
 export type Shot = {
   start:number; end:number; width:number; height:number; style:number; mp4?:boolean;
   words:Word[]; removed:Set<number>; positions:Map<string,number>; focus:number;
