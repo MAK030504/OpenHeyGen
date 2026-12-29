@@ -1,4 +1,4 @@
-import { cp, readFile, writeFile } from 'node:fs/promises';
+import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -66,6 +66,11 @@ export async function run(ctx, input) {
   } else if (action !== 'convert' || !ctx.files['source.wav'] || input.confirmedOwnRecording !== true) {
     throw Error('Choose your own recording and confirm that you agree to its conversion.');
   }
-  await start(ctx, action);
+  try {
+    await start(ctx, action);
+  } finally {
+    // A finished job can remain available for download. Retain only its audio.
+    if (action === 'speak') await rm(join(ctx.work, 'speech.json'), { force: true });
+  }
   return { file: join(ctx.work, 'result.wav'), type: 'audio/wav' };
 }

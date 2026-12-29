@@ -21,6 +21,14 @@ def fail(message):
 
 
 def install(root):
+    print("STEP Checking the local voice tools…")
+    try:
+        from chatterbox import ChatterboxMultilingualTTS, ChatterboxVC
+        from perth import PerthImplicitWatermarker
+        if not all((ChatterboxMultilingualTTS, ChatterboxVC, PerthImplicitWatermarker)):
+            raise ImportError()
+    except Exception:
+        fail("The voice tools could not load. Check the setup requirements and reinstall them.")
     from huggingface_hub import hf_hub_download
     for i, (name, expected) in enumerate(FILES.items(), 1):
         print(f"STEP Getting voice file {i} of {len(FILES)}…")
@@ -50,6 +58,9 @@ def check_recording(path, minimum, maximum):
         if (sound.format != "WAV" or sound.channels != 1 or sound.subtype != "PCM_16"
                 or not minimum <= sound.duration <= maximum):
             raise ValueError()
+        with sf.SoundFile(path) as recording:
+            if not any(abs(block).max() > 0.001 for block in recording.blocks(blocksize=16384, dtype="float32")):
+                fail("The recording is silent. Check your microphone and try again.")
     except (OSError, ValueError, RuntimeError):
         fail(f"Choose a clear recording between {minimum} and {maximum} seconds long.")
 

@@ -33,7 +33,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
   const app = useApp();
   const task = useTask();
   const active = app.bound('voice');
-  const source = mode === 'local' ? {adapter:localVoice, credentials:{}} : active;
+  const source = mode === 'local' || app.settings.sources.voice === localVoiceId ? {adapter:localVoice, credentials:{}} : active;
   const local = source?.adapter.manifest.id === localVoiceId;
   const lab = local && mode === 'design' ? undefined : source?.adapter.voice?.lab;
   const [created, setCreated] = useState<Voice>();
@@ -115,7 +115,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
     await finishWithdrawal();
   });
   const run = (previewId?: string) => task.run(async ctx => {
-    if (!source || !lab || !grant) return;
+    if (!source || !lab || !grant || (local && !readyHere)) return;
     const what = tool === 'design' ? 'the voice description' : tool === 'stream' ? 'the script' : 'your recording';
     if (!local && !window.confirm('Send ' + what + ' to ' + source.adapter.manifest.name +
       '? This action may cost credits.' + (tool === 'instant' || previewId ? ' It creates a voice in your provider account.' : ''))) return;
@@ -204,7 +204,10 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
             <p>{tool === 'instant' ? 'Create a reusable voice from a clear solo recording and hear it read your script.' : tool === 'convert' ?
               'Convert your recording to the selected voice and compare the timing.' : 'Read a new script in your saved voice.'}</p>
             <p className="small muted">The paired computer processes your recordings for free. Your saved voice stays in this browser until you withdraw it or clear site data. Generated speech includes a watermark.</p>
-            <ModuleSetup id={localVoiceId} onReady={setReady} disabled={task.busy || capture.busy}/>
+            <ModuleSetup id={localVoiceId} onReady={ready => {
+              setReady(ready);
+              app.setLocalVoiceReady?.(ready);
+            }} disabled={task.busy || capture.busy}/>
           </>}
         </> : <p className="small muted">Uses {source.adapter.manifest.name} after confirmation. Your plan may charge for requests, even if you stop waiting. <a href="#/settings?stage=voice">Voice settings</a></p>}
         {tools.length > 1 && <div className="pg-row" role="group" aria-label="Voice tools">
