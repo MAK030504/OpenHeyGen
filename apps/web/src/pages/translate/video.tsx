@@ -6,6 +6,7 @@ import { ExampleFile } from '../../modules/common/example-file.tsx';
 import { EditBar, OpenEdit, useEdits } from '../../modules/common/edits.tsx';
 import type { DubCue, DubOptions } from './dubbing.ts';
 import { SourceTiming } from './source.tsx';
+import { ModelStorage } from './model-storage.tsx';
 import { Visuals } from './visuals.tsx';
 import { paintRegions, type Region } from './regions.ts';
 import { Proofread } from './proofread.tsx';
@@ -157,6 +158,7 @@ export function useVideoTranslation(original:string, languages:string[], restore
       </div>
       <p className="small muted">Automatic transcription runs on this device. Whisper Tiny downloads 44 MB on first use.
         Choose the original language above or let Whisper detect it.</p>
+      <ModelStorage busy={busy} />
       {transcript && <details className="tr-words">
         <summary>{transcript.language} · {transcript.words.length} word timings</summary>
         <p className="small muted">Original transcript. Select a word to check its timing in the video.</p>
