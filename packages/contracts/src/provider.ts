@@ -121,7 +121,7 @@ export interface TalkingPhotoStage {
   animate(req: TalkingPhotoRequest, ctx: RunContext): Promise<TalkingPhotoResult>;
   estimate(req: { durationSec: number; resolution: '480p' | '720p' }): Estimate;
 }
-export interface ScriptStage { write(req: { instruction: string; language?: string; targetSeconds?: number; format?: 'slides' }, ctx: RunContext): Promise<{ scenes: string[] }> }
+export interface ScriptStage { write(req: { instruction: string; language?: string; targetSeconds?: number; format?: 'slides' | 'podcast' }, ctx: RunContext): Promise<{ scenes: string[] }> }
 export interface TranslateStage { translate(req: { texts: string[]; sourceLanguage?: string; targetLanguage: string }, ctx: RunContext): Promise<{ texts: string[] }> }
 export interface ImageStage {
   edit?(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1'; image: string; strength: number }, ctx: RunContext): Promise<{ image: Blob }>;
