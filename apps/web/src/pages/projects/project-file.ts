@@ -2,7 +2,7 @@
 import {
   MOTION_CURVES, PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
-import { sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
+import { checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
 
 const FORMAT = 'talking-video-project'; const VERSION = 1;
@@ -29,7 +29,8 @@ function withoutMissing({ folderId: _folder, trashedAt: _trashed, ...p }: Projec
     take: s.take?.segments.every((t) => has(t.audioAssetId) && (!t.videoAssetId || has(t.videoAssetId))) ? s.take : null,
   })) };
 }
-export async function exportProject(store: StudioStore, project: Project): Promise<Blob> {
+export async function exportProject(store: StudioStore, project: Project, mode: 'backup' | 'share' = 'backup'): Promise<Blob> {
+  if (mode === 'share') await checkReferences(store, references(project), 'share');
   const ids = new Set(project.scenes.map((s) => s.avatarId));
   const candidates = (await store.avatars.list()).filter((a) => ids.has(a.id));
   const found = new Map<string, Asset>();
@@ -284,10 +285,15 @@ export async function importProject(store: StudioStore, text: string): Promise<{
   const added: string[] = []; const people: Avatar[] = [];
   try {
     // Always new ids, so a file can never replace a picture that is already here, such as the photo of a confirmed avatar.
+    const blocked: Avatar[] = [];
     const assetIds = new Map<string, string>(); const avatarIds = new Map<string, string>();
     for (const a of file.avatars) {
       const local = await store.avatars.get(a.id); const photo = local && await store.assets.get(local.photoAssetId); const blob = blobs.get(a.photoAssetId);
-      if (photo && blob && await sameBytes(photo.blob, blob)) { avatarIds.set(a.id, a.id); continue; }
+      if (local && photo && blob && await sameBytes(photo.blob, blob)) {
+        if (!hasConsent(local)) blocked.push(local);
+        avatarIds.set(a.id, a.id);
+        continue;
+      }
       avatarIds.set(a.id, crypto.randomUUID());
     }
     const needed = new Set([...projectAssetIds(file.project), ...file.avatars.filter((a) => avatarIds.get(a.id) !== a.id).map((a) => a.photoAssetId)]);
@@ -312,7 +318,7 @@ export async function importProject(store: StudioStore, text: string): Promise<{
     const project: Project = { ...file.project, id: crypto.randomUUID(), scenes, music: file.project.music && { ...file.project.music, assetId: asset(file.project.music.assetId) }, updatedAt: Date.now() };
     for (const a of people) await store.avatars.put(a);
     await store.projects.put(project);
-    return { project, unconfirmed: people };
+    return { project, unconfirmed: [...people, ...blocked] };
   } catch (e) {
     for (const a of people) await store.avatars.remove(a.id).catch(() => undefined);
     for (const assetId of added) await store.assets.remove(assetId).catch(() => undefined);

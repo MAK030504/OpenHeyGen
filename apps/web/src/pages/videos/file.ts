@@ -1,9 +1,10 @@
 import type { ExportedVideo, Project } from '@openheygen/contracts';
-import { buildSrt, decodeAudio, encodeWav, type RenderResult, type StudioStore } from '@openheygen/studio-core';
+import { checkReferences, references, buildSrt, decodeAudio, encodeWav, type RenderResult, type StudioStore } from '@openheygen/studio-core';
 import { download, fileName } from '../common/format.ts';
 
 export const extension = (mime: string) => (mime.includes('mp4') ? 'mp4' : mime.includes('webm') ? 'webm' : 'video');
 export async function videoBlob(store: StudioStore, v: ExportedVideo): Promise<Blob> {
+  if (v.permissions) await checkReferences(store, v.permissions);
   const asset = await store.assets.get(v.assetId);
   if (!asset) throw new Error('This video file is no longer in the browser. Open its project and export it again.');
   return asset.blob;
@@ -48,7 +49,7 @@ export async function storeVideo(store: StudioStore, project: Project, result: R
   };
   const asset = await store.addAsset({kind:'video',name:fileName(project.title,extension(mimeType)),blob});
   const data = {
-    id, projectId: project.id, assetId: asset.id, title: project.title,
+    id, projectId: project.id, permissions: references(project), assetId: asset.id, title: project.title,
     mimeType, durationSec, createdAt: Date.now(), subtitles,
   };
   try {

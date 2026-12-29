@@ -1,3 +1,4 @@
+import { checkPermission } from './permissions.ts';
 /** Turns one scene into voice and talking video. Knows limits and order, never which vendor does the work. */
 import { ProviderError, type Asset, type AssetKind, type Avatar, type Estimate, type JobLog, type Progress, type RunContext, type Scene, type SceneTake, type TakeSegment, type TalkingPhotoStage, type VoiceStage, type Word } from '@openheygen/contracts';
 import type { BoundProvider, GenerateOptions, SceneProblem } from './api.ts';
@@ -40,6 +41,7 @@ const scriptParts = (scene: Scene, voice: VoiceStage, stage: TalkingPhotoStage |
 export function generationProblems(scene: Scene, avatars: Avatar[], voice: BoundProvider | null, talkingPhoto: BoundProvider): SceneProblem[] {
   const problems = sceneProblems(scene, avatars);
   if (!scene.audioAssetId) {
+    if (scene.voice && voice?.adapter.voice?.lab?.isRevoked?.(scene.voice.voiceId)) problems.push({ code:'no-voice', message:'This voice was withdrawn. Choose another voice.' });
     if (!voice?.adapter.voice) problems.push({ code: 'no-voice-provider', message: 'Choose a voice source in AI sources.' });
     else if (scene.voice && scene.voice.providerId !== voice.adapter.manifest.id) {
       problems.push({ code: 'no-voice-provider', message: `The voice ${scene.voice.name} is not from ${voice.adapter.manifest.name}. Choose another voice, or change the voice source.` });
@@ -85,6 +87,13 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     throw new ProviderError(faceId, 'unsupported', `${talkingPhoto.adapter.manifest.name} cannot make ${resolution} video. Choose ${stage.resolutions.join(' or ')}.`);
   }
   const avatar = (await store.avatars.get(scene.avatarId!))!;
+  if (!avatar) throw Error('This presenter was removed. Choose another presenter.');
+  let originalAudio: Asset | undefined;
+  const verify = async () => {
+    await checkPermission(store, avatar);
+    if (originalAudio) await checkPermission(store, originalAudio);
+  };
+  await verify();
   const photo = await store.assets.get(avatar.photoAssetId);
   if (!photo) throw new Error(`The photo of ${avatar.name} is missing. Add the avatar again.`);
   const motion = usesMotion(talkingPhoto); const seen = seenBySource(scene, motion);
@@ -133,6 +142,8 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     const recording = await store.assets.get(scene.audioAssetId);
     if (!recording) throw new Error('The recording is missing. Upload it again.');
     if (!hasConsent(recording)) throw new SceneProblemError(sceneProblems(scene, [avatar], [recording]));
+    originalAudio = recording;
+    await checkPermission(store, recording);
     const audio = await cancellable(signal, decode(recording.blob, 'The recording'));
     clips.push(...await toClips(recording.id, recording.blob, audio));
     length = audio.durationSec;
@@ -177,6 +188,7 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     done += durationSec;
   }
   throwIfCancelled(signal);
+  await verify();
   report('Done', 1);
   return { inputHash, segments, words, wordTiming, durationSec: segments.reduce((sum, s) => sum + s.durationSec, 0), createdAt: Date.now(), talkingPhotoProviderId: faceId, ...(salt ? { redo: salt } : {}), ...(motion ? {} : { ignoresMotion: true }) };
 
@@ -230,11 +242,13 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     const audio = sent === clip.audio ? clip.blob : encodeWav(sent);
     const motionPrompt = seen.motionPrompt.trim();
     const id = `face-${await cacheKey(talkingPhoto, [await hashBlob(photo!.blob), await hashBlob(audio), resolution, motionPrompt])}`;
+    await verify();
     if (await store.assets.get(id)) return id;
     throwIfCancelled(signal);
     const request = { photo: photo!.blob, audio, durationSec: sent.durationSec, resolution, ...(motionPrompt ? { motionPrompt } : {}) };
     await paid(talkingPhoto, id, run(talkingPhoto, step, from, size), (ctx) => face.animate(request, ctx), async ({ video }) => {
       if (!video.size) throw new ProviderError(faceId, 'unknown', `${talkingPhoto.adapter.manifest.name} returned an empty video. Try again.`);
+      await verify();
       await save({ id, kind: 'video', name: 'Scene video', blob: video });
     });
     return id;
