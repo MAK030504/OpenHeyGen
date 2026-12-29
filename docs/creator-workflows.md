@@ -158,7 +158,7 @@ Return to the same dialog and select **Import Colab result**. Review the preview
 
 ## Verification on 29 December 2026
 
-All 556 automated checks passed, including 477 web, core and storyboard tests, 30 avatar runner tests, 20 image runtime tests and 29 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
+Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
 
 Chrome exercised [slide review](../scripts/browser/slides.browser.mjs) from local notes, manual text, a PPTX and a simulated response through the connected writer. A separate phone check rendered a two-page PDF, reordered the pages, changed narration and verified the result in Studio. [Launcher checks](../scripts/browser/device.browser.mjs) used a simulated device at a nondefault loopback port. They verified model choice, manual override, generation payload, credentials outside browser storage and disabled downloads without license approval. No paid generation or model installation was exercised.
 
