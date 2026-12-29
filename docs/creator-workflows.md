@@ -60,11 +60,11 @@ For desktop clients that support local commands, choose a client such as **Codex
 
 Under **Platform → Identity Vault → Manage permissions**, inspect the projects using a look, then choose **Withdraw permission** and confirm. New generation using this portrait will require permission again. Reopen **Review permission** and explicitly confirm the applicable statement to restore it. Other looks, existing takes and exports are unaffected. This local record does not authenticate a person or detect duplicate faces.
 
-Under **Research → Test browser exports**, the browser uses MediaBunny to encode two one-second samples with a silent audio track. MP4 uses AVC and AAC. WebM uses VP9 and Opus. Each format gets its own download or failure message. These checks exercise 640 × 360 video at 24 frames per second. Larger projects can require more memory.
+Under **Research → Test browser exports**, the browser uses WebCodecs to encode two one-second samples with a silent audio track. MP4 uses AVC and AAC. WebM uses VP9 and Opus. Each format gets its own download or failure message. These checks exercise 640 × 360 video at 24 frames per second. Larger projects can require more memory.
 
 ## Use the video tools
 
-**Tools** opens the searchable directory at `#/tool`. These tools reuse the editor’s recording and consent controls, the existing MediaBunny converter, Web Audio and the timed subtitle reader.
+**Tools** opens the searchable directory at `#/tool`. These tools reuse the editor’s recording and consent controls, the [browser converter](media-conversion.md), Web Audio and the timed subtitle reader.
 
 | Public reference | Local tool | What to try |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ Captioned video export preserves the source track when it is decodable. MP4 and 
 4. Pick the noise reduction strength and optional peak normalization. Select **Clean speech** and compare the original and the cleaned audio. Download a 48 kHz mono WAV or **Save to Media**. In Studio, **Use cleaned recording** creates a separate asset with the original speaker permission. Undo restores the original.
 5. For video, export WebM or MP4 if your browser supports the codecs. The same cuts apply to both tracks. Video is re-encoded at 24 fps with a maximum long edge of 1920 pixels. Cuts can be visible. There is no automatic retake recognition or reconstruction of missing video frames.
 
-The [replaceable filter interface](../apps/web/src/pages/cleanup/speech.ts) takes mono samples, rate, suppression level and a cancellation signal. A filter must preserve the sample count. The [default adapter](../apps/web/src/pages/cleanup/speex.ts) runs [SpeexDSP](https://github.com/xiph/speexdsp) (BSD-3-Clause) through [speex-preprocess-wasm](https://github.com/sapphi-red/speex-preprocess-wasm) 0.4.0 (MIT) in 20 ms blocks with delay compensation. The binary ships with the app. Noise reduction works best on steady background noise. [Mediabunny](https://github.com/Vanilagy/mediabunny) 1.66.8 (MPL-2.0) handles the media tracks. See [bundled notices](../apps/web/public/third-party-notices.txt).
+The [replaceable filter interface](../apps/web/src/pages/cleanup/speech.ts) takes mono samples, rate, suppression level and a cancellation signal. A filter must preserve the sample count. The [default adapter](../apps/web/src/pages/cleanup/speex.ts) runs [SpeexDSP](https://github.com/xiph/speexdsp) (BSD-3-Clause) through [speex-preprocess-wasm](https://github.com/sapphi-red/speex-preprocess-wasm) 0.4.0 (MIT) in 20 ms blocks with delay compensation. The binary ships with the app. Noise reduction works best on steady background noise. The [browser converter](media-conversion.md) reads and writes the media tracks. See [bundled notices](../apps/web/public/third-party-notices.txt).
 
 ## Animate an illustrated presenter
 

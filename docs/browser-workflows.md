@@ -26,4 +26,4 @@ In **Video Agent** switch Auto-pilot to Chat to clarify the audience. Without a 
 
 ## Reused modules
 
-The app uses its existing provider contracts, Studio generator, render pipeline, storage and permission checks. Browser dependencies already pinned in the web workspace include [Fuse.js 7.5.0](https://github.com/krisk/Fuse) for tool search, [Mediabunny 1.66.8](https://github.com/Vanilagy/mediabunny) for local frame sampling and [Papa Parse 5.7.2](https://github.com/mholt/PapaParse) for CSV intake. No additional service or package installation is needed for these workflows.
+The app uses its existing provider contracts, Studio generator, render pipeline, storage and permission checks. Browser dependencies already pinned in the web workspace include [Fuse.js 7.5.0](https://github.com/krisk/Fuse) for tool search, [MP4Box.js 2.6.0](https://github.com/gpac/mp4box.js) for MP4 presentation times and [Papa Parse 5.7.2](https://github.com/mholt/PapaParse) for CSV intake. No additional service or package installation is needed for these workflows.
