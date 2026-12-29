@@ -1,5 +1,5 @@
 import type { Avatar, Aspect } from '@openheygen/contracts';
-import { hasConsent } from '@openheygen/studio-core';
+import { checkPermission, hasConsent, permitted } from '@openheygen/studio-core';
 import { Button, Modal, Notice, Slider } from '@openheygen/ui-theme';
 import { useState, useRef, useEffect } from 'react';
 import { useApp, useAssetUrl } from '../../services.tsx';
@@ -8,7 +8,9 @@ import { cleanPicture, PICTURE_TYPES } from '../common/photo.ts';
 import { dataUrl, videoLayer } from '../../editor/video-layer.ts';
 import { CameraPortrait, portraitFrame } from './camera.tsx';
 import { saveLook } from './appearance.ts';
-import { runMedia } from '../../lib/media.ts';
+import { animatePortrait, animationReady } from './animation.ts';
+import { ReviewSharing } from './permissions.tsx';
+import { useUrl } from '../../modules/common/files.tsx';
 import { draftProject, openNew } from '../common/projects.ts';
 
 export function VideoPortrait({ onFrame }: { onFrame: (b: Blob) => void }) {
@@ -100,6 +102,7 @@ export function AvatarLook({
         throw Error('Confirm permission and select a local image editor.');
       const asset = await app.store.assets.get(avatar.photoAssetId);
       if (!asset) throw Error('Missing original portrait.');
+      await checkPermission(app.store, avatar, 'derive');
       const { image } = await source.adapter.image.edit(
         {
           prompt: 'Portrait of the same subject, preserve facial features. ' + prompt,
@@ -223,42 +226,51 @@ export function MotionShot({
   script: string;
   close: () => void;
 }) {
-  const { store } = useApp();
+  const app = useApp();
+  const { store } = app;
   const task = useTask();
   const [prompt, setPrompt] = useState('');
-  const [camera, setCamera] = useState(false);
+  const ready = animationReady(app);
+  const canShare = !!avatar && permitted(avatar, 'share');
   const [approved, setApproved] = useState(false);
   const [link, setLink] = useState('');
   const [status, setStatus] = useState('');
-  const [clip, setClip] = useState<Blob>();
+  const [clip, setClip] = useState<{ blob: Blob; name: string }>();
+  const preview = useUrl(clip?.blob);
   const generate = () =>
     task.run(async (ctx) => {
       if (!avatar || !approved || !hasConsent(avatar)) throw Error('Confirm the permission for this photo.');
-      const asset = await store.assets.get(avatar.photoAssetId);
-      if (!asset) throw Error('Missing avatar photo.');
-      const { url } = await runMedia(
-        'animate',
-        { source: await dataUrl(asset.blob), prompt, ratio: aspect },
-        ctx.signal,
-        setStatus,
-      );
-      setLink(url);
-      const res = await fetch(url, { credentials: 'omit', signal: ctx.signal });
-      if (!res.ok) throw Error('Download failed. Open the clip below.');
-      setClip(await res.blob());
+      setLink('');
+      setClip(undefined);
+      setStatus('Preparing');
+      const blob = await animatePortrait(app, avatar, { prompt, aspect, seconds: 5 }, ctx.signal, setStatus, setLink);
+      ctx.signal.throwIfAborted();
+      setClip({ blob, name: prompt.trim() });
     });
   const use = () =>
-    task.run(async () => {
+    task.run(async ({signal}) => {
       if (!clip || !avatar) return;
+      setStatus('Opening Studio');
+      await checkPermission(store, avatar);
+      signal.throwIfAborted();
       const project = draftProject({
         aspect,
         title: avatar.name + ' · Motion shot',
         avatarId: avatar.id,
-        voice: avatar.voice,
+        voice: script.trim() ? avatar.voice : null,
         scripts: [script],
       });
-      project.scenes[0]!.elements.push(await videoLayer(store, project, prompt, clip));
-      await openNew(store, project);
+      const layer = await videoLayer(store, project, clip.name, clip.blob);
+      try {
+        signal.throwIfAborted();
+        project.scenes[0]!.elements.push(layer);
+        if (!script.trim() && layer.video) project.scenes[0]!.silentDurationSec = layer.video.durationSec;
+        await openNew(store, project);
+      } catch (error) {
+        await store.assets.remove(layer.assetId);
+        if (layer.clipAssetId) await store.assets.remove(layer.clipAssetId);
+        throw error;
+      }
     });
   return (
     <Modal title="Motion shot" open onClose={close}>
@@ -267,35 +279,41 @@ export function MotionShot({
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
           <p className="small muted">
-            Animate {avatar.name} as a silent clip. Your script stays separate for narration. The provider receives the
-            portrait and movement prompt after confirmation and may charge your account.
+            Animate {avatar.name} as a five-second silent clip. Your script stays separate for narration.
+            After confirmation, fal receives the portrait and movement prompt and charges your account.
           </p>
+          {!ready && <a href="#/settings?stage=image&advanced=1">Connect fal in AI Sources</a>}
+          {!canShare && <ReviewSharing avatar={avatar} />}
           <label className="field">
             Movement
             <textarea
               className="input"
               maxLength={2000}
+              disabled={task.busy}
               value={prompt}
               placeholder="Turns to camera, smiles and waves"
               onChange={(e) => setPrompt(e.target.value)}
             />
           </label>
           <label className="pg-choice">
-            <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} />I have
+            <input type="checkbox" disabled={task.busy || !canShare} checked={approved} onChange={(e) => setApproved(e.target.checked)} />I have
             permission to send this photo for animation.
           </label>
           {task.busy ? (
             <Button onClick={task.cancel}>Cancel · {status || 'Preparing'}</Button>
           ) : (
-            <Button variant="primary" disabled={!approved || !prompt.trim()} onClick={generate}>
+            <Button variant="primary" disabled={!ready || !canShare || !approved || !prompt.trim()} onClick={generate}>
               Generate motion shot
             </Button>
           )}
           {link && (
             <>
-              <video src={link} controls playsInline style={{ maxHeight: 240, width: '100%' }} />
+              {preview && clip && <>
+                <video src={preview} controls playsInline style={{ maxHeight: 240, width: '100%' }} />
+                <a href={preview} download={'motion-shot.' + (clip.blob.type.includes('webm') ? 'webm' : clip.blob.type.includes('quicktime') ? 'mov' : 'mp4')}>Download clip</a>
+              </>}
               <a href={link} target="_blank" rel="noreferrer">
-                Open clip
+                Open the fal clip
               </a>
             </>
           )}
@@ -305,6 +323,7 @@ export function MotionShot({
             </Button>
           )}
           {task.error && <Notice tone="danger">{task.error}</Notice>}
+          {task.warning && <Notice tone="warn">{task.warning}</Notice>}
         </div>
       )}
     </Modal>
