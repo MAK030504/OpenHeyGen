@@ -5,7 +5,7 @@ import { StubBanner, StubButton } from '../../stubs/ui.tsx';
 import '../frame.css';
 import './parts.css';
 
-const FILES = { presenter: 'avatar-presenter', maker: 'hero-studio', coffee: 'hero-commercial', ocean: 'hero-ocean', lens: 'model-cinema' } as const;
+const FILES = { presenter: 'avatar-presenter', maker: 'hero-studio', coffee: 'hero-commercial', ocean: 'hero-ocean', lens: 'model-cinema', translate: 'show-translate', slides: 'show-slides', podcast: 'show-podcast', captions: 'show-captions', interactive: 'show-interactive', batch: 'show-batch', cinematic: 'show-cinematic', cleanup: 'show-cleanup' } as const;
 export type PicName = keyof typeof FILES;
 /** One of the project's own pictures, filling its box. at = the point that stays in view, zoom = how close. */
 export function Pic({ of, at = '50% 50%', zoom = 1, look, className = '' }: { of: PicName; at?: string; zoom?: number; look?: string; className?: string }) {

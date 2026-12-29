@@ -10,7 +10,7 @@ import { lengthName, LENGTHS, STYLES, type PlanRequest } from './brief.ts';
 type Part = 'Recreate' | 'Intros' | 'Captions' | 'Format' | 'Brand';
 /** A tall part of a wide picture: the number is where its middle lies, in percent. */
 const Tall = ({ of, at }: { of: PhotoName; at: number }) => <Photo of={of} style={{ objectPosition: `${at}% 50%` }} />;
-const COVERS: Array<{ name: Part; of: PhotoName; at: number }> = [{ name: 'Intros', of: 'coffee', at: 24 }, { name: 'Captions', of: 'ocean', at: 10 }, { name: 'Format', of: 'maker', at: 48 }, { name: 'Brand', of: 'lens', at: 40 }];
+const COVERS: Array<{ name: Part; of: PhotoName; at: number }> = [{ name: 'Intros', of: 'coffee', at: 24 }, { name: 'Captions', of: 'captions', at: 78 }, { name: 'Format', of: 'batch', at: 48 }, { name: 'Brand', of: 'lens', at: 40 }];
 const LINES: Record<Part, string> = { Recreate: 'Bring a clip you like and make it yours.', Intros: 'Choose what people see in the first seconds.', Captions: 'Choose how the spoken words are shown.', Format: 'Choose how the story is told, and how long.', Brand: 'Choose the colors and the logo to use.' };
 type Tile = [name: string, of: PhotoName, at: number, look: number];
 const TILES: Record<'Intros' | 'Captions', Tile[]> = {

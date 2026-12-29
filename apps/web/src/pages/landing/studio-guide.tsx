@@ -9,11 +9,11 @@ import { icons, stageIcons } from '../../icons.ts';
 import { GitHubMark, repo } from './navigation.tsx';
 
 const workflows: Array<[string, LucideIcon, string, string, string, string]> = [
-  ['Write a storyboard', icons.agent, 'Start with a brief or a finished script. Rearrange scenes and review the words before your presenter says them.', 'hero-studio', 'Draft a scene plan', '#/agent'],
+  ['Write a storyboard', icons.agent, 'Start with a brief or a finished script. Rearrange scenes and review the words before your presenter says them.', 'show-slides', 'Draft a scene plan', '#/agent'],
   ['Frame a portrait', icons.photo, 'Use a clear portrait you have permission to animate. Adjust its framing and choose a still photo or a talking presenter.', 'avatar-presenter', 'Add a portrait', '#/avatars?new=video'],
-  ['Record a voiceover', icons.audio, 'Read the script into your microphone or upload a recording. The words in your script become captions.', 'model-cinema', 'Add narration', 'audio'],
-  ['Time your captions', Captions, 'Choose a style, position the text and follow the spoken words. Download a separate subtitle file from the editor.', 'hero-ocean', 'Open captions', 'captions'],
-  ['Translate a project', icons.translate, 'Compare each translated line with your original script, then save a separate version with its own voice.', 'hero-commercial', 'Translate a copy', '#/translate'],
+  ['Record a voiceover', icons.audio, 'Read the script into your microphone or upload a recording. The words in your script become captions.', 'show-podcast', 'Add narration', 'audio'],
+  ['Time your captions', Captions, 'Choose a style, position the text and follow the spoken words. Download a separate subtitle file from the editor.', 'show-captions', 'Open captions', 'captions'],
+  ['Translate a project', icons.translate, 'Compare each translated line with your original script, then save a separate version with its own voice.', 'show-translate', 'Translate a copy', '#/translate'],
 ];
 
 const answers = [

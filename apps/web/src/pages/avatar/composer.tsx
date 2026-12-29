@@ -127,7 +127,7 @@ export function Composer() {
         prompt={motion.draft.prompt} onChange={prompt => motion.patch({ prompt })} />
       {!audio && <label className="av-switch"><input type="checkbox" role="switch" checked={write} disabled={attachments.attached || !writer} aria-describedby={`${id}-info`} onChange={(e) => setWrite(e.target.checked)} />Enhance prompt</label>}
         </div>
-        <Starters chosen={illustrated} locked={task.busy} choose={setPicked} more={()=>setOpen('pick')}/>
+        <Starters chosen={illustrated??avatar?.id} locked={task.busy} choose={setPicked} more={()=>setOpen('pick')}/>
       </div>
       <p className="av-next">{needsSetup ? 'You can open a draft now. Finish animation setup before generating in Studio.'
         : 'Review your editable scenes in Studio, then generate and export your video.'}</p>

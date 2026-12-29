@@ -26,4 +26,4 @@ The [notice generator](scripts/notices.mjs) reads installed packages and [preser
 
 The browser notices cover [Kokoro](scripts/licenses/kokoro.txt), [CMUdict](scripts/licenses/cmudict.txt), [SmolLM2](scripts/licenses/smollm2.txt), [mini-pixel-art](scripts/licenses/mini-pixel-art.txt) and [U²-Net](scripts/licenses/u2net.txt). Check the terms for each additional checkpoint, voice or plugin you install.
 
-The [showcase images](apps/web/public/showcase/) and [starter portraits](apps/web/public/presenters/) on `main` were generated from text prompts with Z-Image Turbo through ComfyUI.
+The [showcase images](apps/web/public/showcase/) and [presenter portraits](apps/web/public/presenters/) on `main` were made by this project from its own text prompts with ImagineArt 2.0 and ImagineArt 1.5 Pro. [The record](docs/showcase-images.json) keeps each prompt and checksum.

@@ -14,7 +14,9 @@ export function publicPortrait(name: string, pose?: number) {
     seed: 'OpenHeyGen-' + name,
     size: 640,
     backgroundColor: ['dbe8ff', 'ffe3d0', 'eddfff', 'd7f8ee'],
-    ...(pose === undefined ? {} : {
+    clothingGraphic: ['bear', 'deer', 'diamond', 'pizza'],
+    eyebrows: ['default', 'defaultNatural', 'raisedExcitedNatural'],
+    ...(pose === undefined ? { eyes: ['default', 'happy', 'wink'] as const, mouth: ['smile', 'twinkle', 'default'] as const } : {
       eyes: [pose >= 3 ? 'closed' : 'default'] as ('closed' | 'default')[],
       mouth: [(['twinkle', 'default', 'smile'] as const)[pose % 3]!],
     }),

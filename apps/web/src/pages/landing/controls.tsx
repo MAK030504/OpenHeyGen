@@ -1,38 +1,11 @@
 import type {Avatar,Aspect} from '@openheygen/contracts';
-import {Button, MenuItem, Modal, Notice, Popover} from '@openheygen/ui-theme';
+import {Button, MenuItem, Popover} from '@openheygen/ui-theme';
 import { ChevronDown, Clapperboard, ImagePlus, Plus, Sparkles, UserRound } from 'lucide-react';
 import {useState} from 'react';
-import {createPortal} from 'react-dom';
-import {useApp,useCollection} from '../../services.tsx';
-import {ConsentFields, consentFrom,NO_CONSENT} from '../avatars/consent.tsx';
-import {availableStarters,starterPhoto,type Starter} from '../avatars/starters.ts';
-import {useTask} from '../common/use-task.ts';
+import {useCollection} from '../../services.tsx';
+import {StarterPortrait} from '../avatars/starter-portrait.tsx';
+import {availableStarters,type Starter} from '../avatars/starters.ts';
 import {go} from '../../router.ts';
-
-function StarterPortrait({person,onPick,close}:{person:Starter;onPick:(id:string)=>void;close:()=>void}){
- const [draft,edit]=useState(NO_CONSENT);
- const {store}=useApp(), task=useTask();
- const consent=consentFrom(draft);
- const save=()=>task.run(async({signal})=>{
-   if(!consent||consent.basis!=='synthetic')return;
-   const blob=await starterPhoto(person,signal);
-   signal.throwIfAborted();
-   const asset=await store.addAsset({kind:'image',name:person.name,blob});
-   const id=crypto.randomUUID();
-   try{
-    signal.throwIfAborted();
-    await store.avatars.put({id,starterId:person.id,photoAssetId:asset.id,name:person.name,consent,createdAt:Date.now()});
-   }catch(error){await store.assets.remove(asset.id);throw error}
-   onPick(id);close();
- });
- return createPortal(<Modal title={'Save the portrait of '+person.name} open onClose={()=>{if(!task.busy)close()}}>
- <div className="hg-starter"><img src={person.photo} alt={person.name}/>
- <p>This sample portrait shows a fictional presenter. Confirm permission before saving it in your avatar library.</p>
- <ConsentFields value={draft} onChange={edit} only="synthetic"/>
- {task.error&&<Notice tone="danger">{task.error}</Notice>}
- <Button variant="primary" disabled={!consent||task.busy} onClick={()=>void save()}>Save and use avatar</Button>
- </div></Modal>,document.body);
-}
 
 interface Props{
  avatars:Avatar[]; avatarId:string; aspect:Aspect|''; localOnly:boolean; busy:boolean;
@@ -42,7 +15,7 @@ export function ComposerControls({avatars,avatarId,aspect,localOnly,busy,onFiles
  const all=useCollection('avatars')??[];
  const [person,choose]=useState<Starter>();
  const current=avatars.find(a=>a.id===avatarId);
- const starters=availableStarters(all);
+ const starters=availableStarters(all).slice(0,5);
  return <>
  <Popover menu label="Add to video" className="hg-pill-btn hg-pill-circle" disabled={busy} trigger={<Plus size={16}/>}>
  {close=><>

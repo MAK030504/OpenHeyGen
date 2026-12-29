@@ -1,7 +1,7 @@
 Example images, speech and video
 
-OpenHeyGen generated seven pictures for the five showcase images and three starter
-portraits using Z-Image Turbo. Mina reuses the office presenter. The people are
+The showcase images and presenter portraits were made by the project with
+ImagineArt from its own prompts. Mina reuses the office presenter. The people are
 fictional. Kokoro-82M supplied the sample narration and postcard voice. The
 postcard uses the DiceBear and Avataaars illustration credits below. The project
 supplies the scripts, compositions and artwork under Apache-2.0. Component terms

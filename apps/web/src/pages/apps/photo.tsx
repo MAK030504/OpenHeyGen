@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 /** The project's own pictures in public/showcase, all 1280 by 720. */
-const FILES = { presenter: 'avatar-presenter', maker: 'hero-studio', coffee: 'hero-commercial', ocean: 'hero-ocean', lens: 'model-cinema' } as const;
+const FILES = { presenter: 'avatar-presenter', maker: 'hero-studio', coffee: 'hero-commercial', ocean: 'hero-ocean', lens: 'model-cinema', translate: 'show-translate', slides: 'show-slides', podcast: 'show-podcast', captions: 'show-captions', interactive: 'show-interactive', batch: 'show-batch', cinematic: 'show-cinematic', cleanup: 'show-cleanup' } as const;
 export type PhotoName = keyof typeof FILES;
 export function Photo({ of, style }: { of: PhotoName; style?: CSSProperties }) {
   return <img src={`./showcase/${FILES[of]}.jpg`} width={1280} height={720} loading="lazy" decoding="async" alt="" style={style} />;

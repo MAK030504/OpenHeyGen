@@ -90,10 +90,13 @@ test('browser model revisions have recorded credits and default runner packs use
 });
 
 test('sample images use the recorded model and bundled narration and video match credited originals', () => {
-  const log = json('docs/local-runs/sample-images.json');
-  assert.equal(log.modelLicense, 'Apache-2.0');
-  assert.equal(log.modelUrl, 'https://huggingface.co/Comfy-Org/Z-Image-Turbo');
   const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+  const images = json('docs/showcase-images.json');
+  assert.equal(images.length, 28);
+  for (const image of images) {
+    assert(image.model && image.prompt, image.path);
+    assert.equal(digest(image.path), image.sha256, image.path);
+  }
   for (const name of ['speech.wav', 'postcard.mp4']) {
     assert.equal(digest('apps/web/public/showcase/' + name), digest('docs/local-runs/' + name));
   }

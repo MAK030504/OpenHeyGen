@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.png">
-    <img src="docs/brand/banner-light.png" width="100%" alt="OpenHeyGen">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/hero.jpg">
+    <img src="docs/brand/hero.webp" width="100%" alt="OpenHeyGen. A presenter in a red suit speaks from a turning theatre stage divided into a kitchen, a jungle, a moonscape, a library, a bakery and a rainy street.">
   </picture>
 </h1>
 
@@ -20,19 +20,25 @@
   &nbsp; · &nbsp; <a href="docs/README.md"><strong>Docs</strong></a>
 </p>
 
-[![Editing an espresso video in Studio with a three-scene script, a title, captions and the timeline](docs/screens/creator/featured-studio-1440.jpg)](docs/tools/ai-studio.md)
+[![Editing an espresso video in Studio with a three-scene script, highlighted captions and a timeline](docs/screens/creator/featured-studio-1440.jpg)](docs/tools/ai-studio.md)
 
 ## What you can make
 
-| [Talking avatar](docs/tools/talking-avatar.md) | [Interactive lesson](docs/tools/interactive-video.md) |
+| [Presenter videos](docs/tools/talking-avatar.md) | [Interactive lessons](docs/tools/interactive-video.md) |
 | :--- | :--- |
-| ![Illustrated presenter](docs/brand/avatar.png) | ![Presenter asking viewers to pick the basics or the details](docs/brand/interactive.png) |
-| Record a line and watch the presenter speak along. | Let viewers choose which part to watch next. |
-| **[Video storyboard](docs/tools/video-agent.md)** | **[Narrated postcard](docs/tools/workflows.md)** |
-| ![Blue jellyfish in a scene from the ocean storyboard](docs/brand/jellyfish.png) | ![A pause by the sea, with a presenter and captions](docs/brand/postcard.png) |
-| Split a script into scenes and illustrate each shot. | Turn a greeting into a short video with English narration. |
+| [![Presenter library with portraits of people in workshops, a greenhouse and a courtyard](docs/screens/preview/avatars-tab-public-1440.jpg)](https://imagine-art.github.io/OpenHeyGen/#/avatars?tab=public) | [![Question and answer buttons over a video of a potter](docs/screens/preview/interactive-1440.jpg)](https://imagine-art.github.io/OpenHeyGen/#/interactive) |
+| Pick one of 15 photo presenters or 12 illustrated ones, or add your own portrait. | Let viewers choose which part to watch next. |
+| **[Camera moves](https://imagine-art.github.io/OpenHeyGen/#/cinematic)** | **[Apps for every step](https://imagine-art.github.io/OpenHeyGen/#/apps)** |
+| [![Six example shots with slow push, handheld and circular camera moves](docs/screens/preview/cinematic-1440.jpg)](https://imagine-art.github.io/OpenHeyGen/#/cinematic) | [![App library with covers for language versions, narrated slides, podcasts and captions](docs/screens/preview/apps-1440.jpg)](https://imagine-art.github.io/OpenHeyGen/#/apps) |
+| Turn a still portrait into a short clip in your browser. | Translate, caption, clip, clean up or batch your videos. |
 
 [Try an example project](examples/README.md) · [Browse all tools](docs/tools/README.md) · [See the screen gallery](docs/screens/README.md)
+
+## Made with ImagineArt
+
+![Picture wall with a jellyfish above a diver, a hedge maze, a podcast in a velvet room, a horse jumping over a dinner table, rows of coloured raincoats, a copper espresso machine and five presenter portraits](docs/brand/gallery.webp)
+
+We made these pictures with [ImagineArt](https://www.imagine.art/) from our own prompts. The presenters do not exist. [Read every prompt](docs/showcase-images.json).
 
 ## Quick start
 

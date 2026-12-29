@@ -14,3 +14,4 @@
 .ppl-pill[aria-pressed=true] { border-color:var(--accent-line); background:var(--row); }
 .cw .cw-row:has(.ppl-pill) { flex-wrap:wrap; }
 .cw .cw-row:has(.ppl-pill) .cw-find { min-width:135px; }
+.cw li.cw-photo img { object-position:50% 20%; }

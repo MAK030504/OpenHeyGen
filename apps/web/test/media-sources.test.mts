@@ -36,17 +36,16 @@ test('bundled assets and demonstration media have working source links', () => {
   }
 });
 
-test('every bundled JPEG matches its recorded generation and original use', () => {
-  const log = JSON.parse(readFileSync('docs/local-runs/sample-images.json', 'utf8'));
-  const images: { file: string; sourceFile: string; sha256: string; originalPngSha256: string; prompt: string }[] = log.images;
-  const files = images.map((image) => resolve(image.file));
-  expect(files.sort()).toEqual(assets.filter((file) => /\.jpe?g$/i.test(file)).map((file) => resolve(file)).sort());
+test('every bundled JPEG matches its recorded model, prompt, size and checksum', () => {
+  const images: { path: string; model: string; prompt: string; bytes: number; sha256: string }[] =
+    JSON.parse(readFileSync('docs/showcase-images.json', 'utf8'));
+  expect(images.map((image) => resolve(image.path)).sort())
+    .toEqual(assets.filter((file) => /\.jpe?g$/i.test(file)).map((file) => resolve(file)).sort());
   for (const image of images) {
-    expect(image.prompt.trim().length).toBeGreaterThan(0);
-    expect(image.originalPngSha256).toMatch(/^[0-9a-f]{64}$/);
-    const first = images.find((entry) => entry.file === image.sourceFile);
-    expect(first).toEqual({ ...image, file: image.sourceFile });
-    const digest = createHash('sha256').update(readFileSync(image.file)).digest('hex');
-    expect(digest, image.file).toBe(image.sha256);
+    expect(image.model, image.path).toMatch(/^ImagineArt /);
+    expect(image.prompt.trim().length, image.path).toBeGreaterThan(0);
+    const data = readFileSync(image.path);
+    expect(data.length, image.path).toBe(image.bytes);
+    expect(createHash('sha256').update(data).digest('hex'), image.path).toBe(image.sha256);
   }
 });

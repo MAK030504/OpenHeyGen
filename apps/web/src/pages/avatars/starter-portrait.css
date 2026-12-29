@@ -1,0 +1,2 @@
+.hg-starter {display:grid;gap:14px}
+.hg-starter>img {width:100%;max-height:min(28dvh,260px);object-fit:contain;border-radius:14px}

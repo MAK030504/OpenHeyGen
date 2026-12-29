@@ -882,8 +882,6 @@
  .hg-inner-nav .hg-nav-shell.open .hg-nav{padding-inline:8px}
  .hg-direct small{overflow-wrap:anywhere}
 }
-.hg-starter {display:grid;gap:14px}
-.hg-starter>img {width:100%;max-height:min(28dvh,260px);object-fit:contain;border-radius:14px}
 .hg-composer button.hg-pill-select{cursor:pointer;padding:0 8px;gap:4px;max-width:142px}
 .hg-composer button.hg-pill-select span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hg-composer button.hg-pill-select svg{flex:none}

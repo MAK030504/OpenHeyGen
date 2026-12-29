@@ -46,12 +46,12 @@ export function PortraitGallery() {
   return (
     <section className="hp-directory pt-gallery">
       <h1>Choose a presenter</h1>
-      <p>Pick an illustration or a portrait you have permission to use, then take your script into Studio.</p>
+      <p>Pick a photo presenter, an illustration or a portrait you have permission to use, then take your script into Studio.</p>
       <div className="pt-setup ht-card">
         <div>
           <label>Presenter
             <select value={selected} onChange={e => choose(e.target.value)} disabled={task.busy}>
-              <option value="">Pick an illustration below or choose a saved presenter</option>
+              <option value="">Pick a presenter below or choose a saved one</option>
               {avatars?.map(a => <option key={a.id} value={a.id}>{a.name}{!hasConsent(a) && ' · Needs permission'}</option>)}
             </select>
           </label>
@@ -86,7 +86,7 @@ export function PortraitGallery() {
       </div>
       <div className="cw cw-wide hp-people">
         <div className="ht-actions">
-          <h2>Illustrations</h2>
+          <h2>Presenters</h2>
           <Button aria-pressed={!list} onClick={() => showList(false)}>Grid</Button>
           <Button aria-pressed={list} onClick={() => showList(true)}>List</Button>
         </div>

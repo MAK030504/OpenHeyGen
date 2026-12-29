@@ -18,15 +18,15 @@ const greetings = (id: string, at: Array<[x: number, y: number, size: number, te
   {at.map(([x, y, size, text], i) => { const color = i % 2 ? '#d9a8ff' : '#7fdcff'; return <g key={text} fillOpacity=".88" style={{ filter: `drop-shadow(0 0 ${size / 6}px ${color})` }}>{words(x, y, size, text, color)}</g>; })}</>;
 
 const ART: Record<ArtKind, ReactNode> = {
-  cleanup: <>{shot('lens',[120,10,370])}{draw(<><rect x="24" y="24" width="188" height="64" rx="10" fill="#093453" opacity=".86"/>{Array.from({length:41},(_,i)=>{
+  cleanup: <>{shot('cleanup',[60,20,560])}{draw(<><rect x="24" y="24" width="188" height="64" rx="10" fill="#093453" opacity=".86"/>{Array.from({length:41},(_,i)=>{
     const h = 5 + Math.abs(Math.sin(i*.56) * Math.cos(i*.16)) * 40;
     return <rect key={i} x={37+i*4} y={56-h/2} height={h} width="2.6" rx="1.3" fill={i>18&&i<23?'#f09999':'#7de6dc'}/>;
   })}</>)}</>,
   creative: shot('ocean', [110, 30, 500]),
   agent: <>{shot('coffee', [40, 20, 500])}{draw(<><rect x="52" y="70" width="132" height="34" rx="6" fill="#fff" />{bars(60, 78, [104, 72], '#8b94a3', 8, 3.5)}<circle cx="174" cy="94" r="5.500" fill="#e58bf5" /><path d="M174 97v-6m-2.500 2.500 2.500-2.500 2.500 2.500" stroke="#fff" strokeWidth="1.300" {...line} />{spark(63, 97.5, 3.5, '#00c4ff')}</>)}</>,
-  podcast: <>{shot('maker', [140, 24, 350])}{draw(<><path d="M236 14 196 6l-34 50" stroke="#15171a" strokeWidth="5" {...line} /><circle cx="196" cy="7" r="5" fill="#2b2f36" /><g transform="rotate(34 158 64)"><rect x="149" y="52" width="18" height="33" rx="9" fill="#15171a" /><path d="M149 66h18" stroke="#4b4f57" strokeWidth="2" /><path d="M153 58h10M153 62h10" stroke="#3a3e45" strokeWidth="1.200" /></g></>)}</>,
-  slides: <>{shot('coffee', [330, 20, 300])}{draw(<g transform="translate(-8 4)">{sheets}</g>)}</>,
-  cinematic: <>{shot('lens', [60, 30, 540])}{draw(<><path d="M0 0h236v8H0zM0 104.800h236v8H0z" fill="#000" /><path d="M20 30V20h10M206 20h10v10M216 83v10h-10M30 93H20V83" stroke="#fff" strokeOpacity=".75" strokeWidth="1.500" {...line} /><circle cx="209" cy="28" r="3" fill="#ff5a5f" /></>)}</>,
+  podcast: <>{shot('podcast', [90, 40, 480])}{draw(<><path d="M236 14 196 6l-34 50" stroke="#15171a" strokeWidth="5" {...line} /><circle cx="196" cy="7" r="5" fill="#2b2f36" /><g transform="rotate(34 158 64)"><rect x="149" y="52" width="18" height="33" rx="9" fill="#15171a" /><path d="M149 66h18" stroke="#4b4f57" strokeWidth="2" /><path d="M153 58h10M153 62h10" stroke="#3a3e45" strokeWidth="1.200" /></g></>)}</>,
+  slides: <>{shot('slides', [150, 10, 460])}{draw(<g transform="translate(-8 4)">{sheets}</g>)}</>,
+  cinematic: <>{shot('cinematic', [110, 30, 480])}{draw(<><path d="M0 0h236v8H0zM0 104.800h236v8H0z" fill="#000" /><path d="M20 30V20h10M206 20h10v10M216 83v10h-10M30 93H20V83" stroke="#fff" strokeOpacity=".75" strokeWidth="1.500" {...line} /><circle cx="209" cy="28" r="3" fill="#ff5a5f" /></>)}</>,
   studio: <>{draw(<>{wash('studio', '#e8fbff', '#bfe9ff')}<rect x="30" y="12" width="176" height="101" rx="6" fill="#fff" />{bars(37, 20, [22, 17, 22, 13, 19, 22, 15], '#c3c9d3', 8, 3)}<rect x="66" y="18" width="126" height="68" rx="4" fill="#1d2fbf" />{bars(75, 32, [42, 32], '#ffffff', 10, 6)}{bars(75, 56, [38, 28], '#9fb0ff', 7, 3)}</>)}{shot('presenter', [190, 10, 260], { box: [130, 28, 54, 46], round: 3 })}
     {[0, 1, 2, 3, 4].map((i) => shot((['presenter', 'coffee', 'maker', 'ocean', 'lens'] as const)[i]!, [120, 30, 400], { box: [66 + i * 25.4, 91, 23.4, 13.2], round: 2 }))}{draw([0, 1, 2, 3, 4].map((i) => <circle key={i} cx="199" cy={22 + i * 11} r="1.800" fill="#c3c9d3" />))}</>,
   card: <>{draw(<>{wash('card', '#f3e9dc', '#dcc9b2')}{([[-13, 74, '#fbf7f0'], [13, 162, '#14142d']] as const).map(([r, x, c]) => <rect key={x} x={x - 24} y="22" width="48" height="84" rx="5" fill={c} transform={`rotate(${r} ${x} 64)`} />)}</>)}
@@ -34,12 +34,12 @@ const ART: Record<ArtKind, ReactNode> = {
     {draw(<><rect x="88" y="8" width="60" height="100" rx="8" fill="#15171a" /></>)}{shot('presenter', [205, 10, 230], { box: [90.5, 10.5, 55, 62], round: 6 })}{draw(<>{bars(97, 78, [30, 22], '#ffffff', 7, 3.5)}<rect x="97" y="94" width="42" height="8" rx="4" fill="#fff" />{bars(107, 97, [22], '#4e5666', 1, 2)}</>)}</>,
   remix: <>{shot('presenter', [130, 10, 190], { box: [0, 0, 118, H], filter: 'grayscale(1) contrast(1.7) brightness(1.45)' })}{shot('presenter', [320, 10, 190], { box: [118, 0, 118, H], filter: 'saturate(1.5) hue-rotate(-12deg)' })}{draw(<path d="M118 0v113" stroke="#fff" strokeWidth="1.500" />)}</>,
   upscale: <>{shot('maker', [170, 20, 150], { box: [0, 0, 118, H], filter: 'blur(3px)' })}{shot('maker', [320, 20, 150], { box: [118, 0, 118, H] })}{draw(<><path d="M118 0v113" stroke="#fff" strokeWidth="1.500" /><circle cx="118" cy="90" r="8" fill="#fff" /><path d="m115.500 87-3 3 3 3m5-6 3 3-3 3" stroke="#232833" strokeWidth="1.500" {...line} /></>)}</>,
-  interactive: <>{shot('maker', [30, 20, 420])}{draw(<><linearGradient id="ap-ask"><stop stopColor="#0f1712" stopOpacity=".8" /><stop offset=".62" stopColor="#0f1712" stopOpacity="0" /></linearGradient><rect width="236" height="113" fill="url(#ap-ask)" />{words(14, 38, 11, 'What would you', '#fff')}{words(14, 52, 11, 'like to see next?', '#fff')}<rect x="14" y="63" width="50" height="14" rx="7" fill="#fff" />{words(22, 72.5, 7, 'The basics', '#232833')}<rect x="68" y="63" width="46" height="14" rx="7" fill="#fff" fillOpacity=".25" stroke="#fff" strokeOpacity=".5" strokeWidth=".700" />{words(77, 72.5, 7, 'A demo', '#fff')}</>)}</>,
+  interactive: <>{shot('interactive', [60, 40, 560])}{draw(<><linearGradient id="ap-ask"><stop stopColor="#0f1712" stopOpacity=".8" /><stop offset=".62" stopColor="#0f1712" stopOpacity="0" /></linearGradient><rect width="236" height="113" fill="url(#ap-ask)" />{words(14, 38, 11, 'What would you', '#fff')}{words(14, 52, 11, 'like to see next?', '#fff')}<rect x="14" y="63" width="50" height="14" rx="7" fill="#fff" />{words(22, 72.5, 7, 'The basics', '#232833')}<rect x="68" y="63" width="46" height="14" rx="7" fill="#fff" fillOpacity=".25" stroke="#fff" strokeOpacity=".5" strokeWidth=".700" />{words(77, 72.5, 7, 'A demo', '#fff')}</>)}</>,
   clipping: <>{shot('ocean', [60, 60, 520], { filter: 'blur(4px) brightness(.45)' })}{[0, 1, 2, 3, 4, 5, 6].map((i) => shot('ocean', [[30, 90, 150], [150, 90, 150], [300, 90, 260], [430, 90, 180], [300, 60, 260], [10, 200, 200], [440, 20, 200]][i] as [number, number, number], { box: [-2 + i * 35, 43, 32, 28], round: 3 }))}
     {draw(<><path d="M0 39h236M0 75h236" stroke="#5b6cf9" strokeWidth="1" />{[66, 136].map((x, i) => <rect key={x} x={x} y="41" width="36" height="32" rx="4.500" fill="none" stroke={i ? '#c08bff' : '#5ee0ff'} strokeWidth="2" />)}<path d="M84 37V20m70 17V20M84 77v14m70-14v14" stroke="#8be4ff" strokeWidth="1.200" strokeDasharray="3 4" {...line} />{words(76, 101, 6, '00:12', '#c5cbe8', 500)}{words(146, 101, 6, '00:31', '#c5cbe8', 500)}</>)}</>,
-  translate: <>{shot('presenter', [70, 14, 500])}{draw(greetings('signs', [[14, 44, 25, '你好'], [22, 72, 18, 'Hola'], [162, 42, 17, 'Bonjour'], [168, 70, 19, 'Hallo']], W, H, [[40, 52, 62, 58], [200, 52, 62, 58]]))}</>,
+  translate: <>{shot('translate', [20, 20, 600])}{draw(greetings('signs', [[14, 44, 25, '你好'], [22, 72, 18, 'Hola'], [162, 42, 17, 'Bonjour'], [168, 70, 19, 'Hallo']], W, H, [[40, 52, 62, 58], [200, 52, 62, 58]]))}</>,
   batch: <>{draw(<>{wash('batch', '#eef2f7', '#c6d3e2')}<rect x="12" y="12" width="92" height="101" rx="4" fill="#fff" />{[0, 1, 2, 3, 4, 5, 6, 7].map((r) => <g key={r}>{bars(19, 21 + r * 11.500, [18], r ? '#c3c9d3' : '#4e5666', 1, 3.5)}{bars(44, 21 + r * 11.500, [52 - (r % 3) * 9], r ? '#dfe3e9' : '#8b94a3', 1, 3.5)}</g>)}{[30, 36, 80, 86].map((y, i) => <path key={y} d={`M104 ${36 + i * 13}C124 ${36 + i * 13} 116 ${y} 134 ${y}`} stroke="#00c4ff" strokeWidth="1.400" {...line} />)}</>)}
-    {([['presenter', [200, 10, 240], 134, 10], ['maker', [200, 10, 240], 183, 10], ['maker', [340, 60, 260], 134, 58], ['presenter', [230, 30, 180], 183, 58]] as const).map(([of, part, x, y]) => shot(of, [...part], { box: [x, y, 46, 45], round: 4 }))}</>,
+    {([['batch', [0, 60, 230], 134, 10], ['presenter', [200, 10, 240], 183, 10], ['maker', [200, 10, 240], 134, 58], ['batch', [380, 100, 230], 183, 58]] as const).map(([of, part, x, y]) => shot(of, [...part], { box: [x, y, 46, 45], round: 4 }))}</>,
 };
 const frame = (layers: ReactNode) => <span className="ap-art" aria-hidden="true"><span>{layers}</span></span>;
 /** 236 by 112.8, the ratio every small card keeps. */
@@ -48,8 +48,8 @@ export function Art({ kind }: { kind: ArtKind }) { return frame(ART[kind]); }
 const big = shotsOn(320, 201.8);
 /** The three cards at the top have a taller picture. The words of the card lie on the left. */
 const FEATURED: Partial<Record<ArtKind, ReactNode>> = {
-  translate: <>{big('presenter', [0, 12, 545])}{draw(greetings('signs-big', [[240, 74, 33, '你好'], [232, 106, 21, 'Bonjour'], [246, 139, 24, 'Hola']], 320, 201.8, [[274, 100, 92, 104]]), 320, 201.8)}</>,
-  slides: <>{big('coffee', [290, 60, 350])}{draw(<g transform="translate(54 44) scale(1.200)">{sheets}</g>, 320, 201.8)}</>,
+  translate: <>{big('translate', [40, 10, 545])}{draw(greetings('signs-big', [[240, 74, 33, '你好'], [232, 106, 21, 'Bonjour'], [246, 139, 24, 'Hola']], 320, 201.8, [[274, 100, 92, 104]]), 320, 201.8)}</>,
+  slides: <>{big('slides', [130, 10, 500])}{draw(<g transform="translate(54 44) scale(1.200)">{sheets}</g>, 320, 201.8)}</>,
   creative: big('ocean', [110, 20, 520]),
 };
 export function FeaturedArt({ kind }: { kind: ArtKind }) { return frame(FEATURED[kind] ?? ART[kind]); }
@@ -59,6 +59,6 @@ const wall = shotsOn(331, 163);
 export function BannerArt() {
   const tile = (of: Parameters<typeof wall>[0], part: [number, number, number], box: [number, number, number, number]) => wall(of, part, { box, round: 6 });
   return <div className="ap-banner-art">{frame(<>{draw(<><linearGradient id="ap-wall" x2="1" y2="1"><stop stopColor="#ffb36b" /><stop offset="1" stopColor="#f0561d" /></linearGradient><rect x="166" y="135" width="73" height="40" rx="6" fill="url(#ap-wall)" /><circle cx="202" cy="163" r="13" fill="#3d1f12" /></>, 331, 163)}
-    {tile('ocean', [280, 50, 300], [13, 15, 74, 45])}{tile('coffee', [105, 46, 210], [13, 63, 74, 108])}{tile('maker', [225, 10, 205], [90, 15, 73, 117])}{tile('lens', [100, 60, 460], [90, 135, 73, 36])}{tile('presenter', [215, 6, 215], [166, 15, 73, 117])}
-    {tile('ocean', [40, 90, 240], [242, 15, 76, 49])}{tile('lens', [120, 60, 420], [242, 67, 76, 49])}{tile('maker', [400, 90, 240], [242, 119, 76, 52])}</>)}</div>;
+    {tile('ocean', [280, 50, 300], [13, 15, 74, 45])}{tile('interactive', [270, 40, 205], [13, 63, 74, 108])}{tile('maker', [225, 10, 205], [90, 15, 73, 117])}{tile('cinematic', [160, 40, 460], [90, 135, 73, 36])}{tile('presenter', [215, 6, 215], [166, 15, 73, 117])}
+    {tile('batch', [60, 60, 400], [242, 15, 76, 49])}{tile('podcast', [120, 60, 420], [242, 67, 76, 49])}{tile('coffee', [200, 60, 340], [242, 119, 76, 52])}</>)}</div>;
 }
