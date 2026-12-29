@@ -8,8 +8,10 @@ import { AppPage } from '../modules/frame.tsx';
 import { go } from '../router.ts';
 import { useApp, useCollection } from '../services.tsx';
 import { Lying } from '../shell/icons.tsx';
-import { queue, runBatch } from './batch/queue.ts';
-import { usesMotion } from '@openheygen/studio-core';
+import { runBatch } from './batch/queue.ts';
+import { batchRows, pendingIds, forgetBatch } from './batch/state.ts';
+import { BatchResults } from './batch/results.tsx';
+import { hasConsent, usesMotion } from '@openheygen/studio-core';
 import './batch/batch.css';
 import { AvatarPhoto, ChooseAvatar } from './batch/choose.tsx';
 import { draftProject } from './common/projects.ts';
@@ -17,14 +19,16 @@ import { parseScript } from './common/script-text.ts';
 import { useTask } from './common/use-task.ts';
 import { Drop, Item, Switch } from './creative/drop.tsx';
 
-interface Script { id: string; text: string; avatars: string[] }
+interface Script { recording?: string; id: string; text: string; avatars: string[] }
 const newScript = (): Script => ({ id: crypto.randomUUID(), text: '', avatars: [] });
 const SHAPES = [{ value: '9:16' as const, label: 'Portrait (9:16)', icon: Smartphone }, { value: '16:9' as const, label: 'Landscape (16:9)', icon: Lying }];
 /** For generating here. A saved project takes any length. */
 const LIMIT = 2000; const FIRST = 2;
 
 export default function Batch() {
-  const app = useApp(); const { store, toast } = app; const pending = queue.use(); const [status, progress] = useState(''); const avatars = useCollection('avatars'); const task = useTask();
+  const app = useApp(); const { store, toast } = app; const rows = batchRows.use(); const pending=pendingIds(rows); const [status, progress] = useState(''); const avatars = useCollection('avatars'); const task = useTask();
+  const recordings=useCollection('assets')?.filter(a=>a.kind==='audio' && hasConsent(a))??[];
+  const still=app.bound('talking-photo')?.adapter.manifest.id==='still-photo';
   const [model, setModel] = useState<'lips' | 'body'>('lips'); const [name, setName] = useState(''); const [aspect, setAspect] = useState<Aspect>('9:16'); const [scripts, setScripts] = useState(() => [newScript()]); const [at, setAt] = useState(0); const [adding, setAdding] = useState(false);
   const [speaker,setSpeaker]=useState(''), [voices,setVoices]=useState<Record<string,VoiceChoice>>({});
   const assigned=(id:string)=>voices[id]??avatars?.find(a=>a.id===id)?.voice??null;
@@ -39,10 +43,20 @@ export default function Batch() {
     // Leaving one out would lose it, because only the projects are kept.
     const half = filled.find((s) => !s.text.trim() || !s.avatars.length);
     if (half) { setAt(half.n - 1); throw new Error(half.avatars.length ? `Script ${half.n} has an avatar but no text. Write it, or remove the avatar.` : `Script ${half.n} has no avatar. Add one, or delete its text.`); }
-    const made = filled.flatMap((s) => s.avatars.map((id) => draftProject({ title: `${name.trim() || 'Batch'}: script ${s.n}, ${usable.find((a) => a.id === id)?.name ?? 'avatar'}`, aspect, scripts: parseScript(s.text), avatarId: id, voice:assigned(id) })));
+    const made = filled.flatMap(s=>{
+      if(s.recording&&!recordings.some(a=>a.id===s.recording)) throw Error('Check the recording and permission for script '+s.n+'.');
+      return s.avatars.map(id=>{
+        const project=draftProject({
+          title: (name.trim()||'Batch')+': script '+s.n+', '+(usable.find(a=>a.id===id)?.name??'avatar'),
+          aspect, scripts:s.recording?[s.text.trim()]:parseScript(s.text), avatarId:id, voice:s.recording?null:assigned(id)
+        });
+        if(s.recording) project.scenes[0]!.audioAssetId=s.recording;
+        return project;
+      });
+    });
     const face = app.bound('talking-photo');
     if (model === 'body') {
-      if (generate && (!face || !usesMotion(face))) throw Error('Your animation source does not accept motion prompts. Choose Lip sync or change sources.');
+      if (generate && (!face || !usesMotion(face))) throw Error('Your animation source does not accept motion prompts. Choose a portrait or change sources.');
       for (const p of made) for (const scene of p.scenes) scene.motionPrompt = 'Full body framing. Keep the subject in frame with natural posture and restrained hand gestures.';
     }
     if (generate) {
@@ -57,31 +71,44 @@ export default function Batch() {
   const tabs = useRef<HTMLDivElement>(null); const removed = useRef(false);
   useEffect(() => { if (removed.current) tabs.current?.querySelector<HTMLElement>('.bt-on > button')?.focus(); removed.current = false; }, [scripts]);
   const add = (s: Script) => { setScripts([...scripts, s]); setAt(scripts.length); };
+  const report=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(task.busy || task.error) report.current?.scrollIntoView?.({block:'nearest'});
+  },[task.busy,task.error]);
   return <AppPage title="Batch mode" className="bt">
-    <p className="bt-line">Make several videos in one go, each with a script, an avatar and a voice of its own.</p>
-    <section className="bt-card bt-top"><label><b>Project Name</b><input placeholder="Give this batch a name.." maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+    <p className="bt-line">Write a script, then choose the presenters and voices for each version.</p>
+    <section className="bt-card bt-top"><label><b>Project Name</b><input placeholder="Name this batch" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div><b>Aspect Ratio</b><Switch label="Aspect Ratio" value={aspect} onChange={setAspect} options={SHAPES} /></div>
-      <div><b>Avatar Model</b><Switch label="Avatar Model" className="bt-even" value={model} onChange={setModel} options={[{ value: 'lips', label: 'Lip sync' }, { value: 'body', label: 'Full body' }]} /></div></section>
+      <div><b>Avatar Model</b><Switch label="Avatar Model" className="bt-even" value={model} onChange={setModel} options={[{ value: 'lips', label: still?'Still portrait':'Lip sync' }, { value: 'body', label: 'Full body' }]} /></div></section>
     {model === 'body' && <p>Full body sends framing and gesture instructions to sources that accept motion prompts. Use a full-length portrait.</p>}
     <section className="bt-card bt-main">
       <div ref={tabs} className="bt-tabs">{scripts.map((s, i) => <div key={s.id} className={i === at ? 'bt-on' : ''}><button type="button" aria-pressed={i === at} onClick={() => setAt(i)}>Script {i + 1}</button><i title="Avatars in this script">{s.avatars.length}</i>
         <Drop label={`More for script ${i + 1}`} className="bt-dots" box panel="bt-menu" gap={4} width={162} trigger={<Ellipsis size={16} aria-hidden="true" />}>{(close) => <><Item icon={Copy} name="Duplicate" onClick={() => { close(); add({ ...s, id: crypto.randomUUID() }); }} />{scripts.length > 1 ? <Item icon={Trash2} name="Remove" onClick={() => { close(); removed.current = true; setScripts(scripts.filter((x) => x !== s)); setAt(at > i || at === scripts.length - 1 ? at - 1 : at); }} /> : null}</>}</Drop></div>)}
         <button type="button" className="bt-plus" aria-label="Add a script" title="Add a script" onClick={() => add(newScript())}><Plus size={16} aria-hidden="true" /></button></div>
-      <div className="bt-body"><div><textarea aria-label={`Text of script ${at + 1}`} placeholder="Write or paste your script here. An empty line between two parts starts a new scene." value={now.text} onChange={(e) => change({ text: e.target.value })} /><small className={now.text.length > LIMIT ? 'bt-over' : ''}>Character Limit: <span>{now.text.length} /{LIMIT}</span></small></div>
+      <div className="bt-body"><div><textarea aria-label={`Text of script ${at + 1}`} placeholder="Write or paste your script here. An empty line between two parts starts a new scene." value={now.text} onChange={(e) => change({ text: e.target.value })} /><small className={now.text.length > LIMIT ? 'bt-over' : ''}>Character Limit: <span>{now.text.length} /{LIMIT}</span></small>
+        {(!!recordings.length||now.recording)&&<label className="bt-recording">Narration
+          <select value={now.recording??''} onChange={e=>change({recording:e.target.value})}>
+            <option value="">Use each avatar’s voice</option>
+            {recordings.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          {!!now.recording&&<span>One recorded scene for all selected avatars. Use its transcript as the script.</span>}
+        </label>}
+      </div>
         <ul>{now.avatars.map((id) => { const a = avatars?.find((x) => x.id === id); return <li key={id}><span className="bt-photo"><AvatarPhoto assetId={a?.photoAssetId} /></span><b>{a?.name ?? 'Avatar'}</b>
           <IconButton label={`Remove ${a?.name ?? 'avatar'}`} className="bt-remove" onClick={() => change({ avatars: now.avatars.filter((x) => x !== id) })}><X size={16} /></IconButton>
-          <span className="bt-voice"><button type="button" title={assigned(id)?.name} aria-label={`Select a voice for ${a?.name}`} onClick={()=>setSpeaker(id)}><AudioLines size={14}/></button><PlayVoice voice={assigned(id)} onChoose={()=>setSpeaker(id)} label={`Play the voice of ${a?.name}`}/></span></li>; })}
+          {!now.recording&&<span className="bt-voice"><button type="button" title={assigned(id)?.name} aria-label={`Select a voice for ${a?.name}`} onClick={()=>setSpeaker(id)}><AudioLines size={14}/></button><PlayVoice voice={assigned(id)} onChoose={()=>setSpeaker(id)} label={`Play the voice of ${a?.name}`}/></span>}</li>; })}
           <li className="bt-add"><button type="button" onClick={() => setAdding(true)}><span className="bt-photo"><Plus size={20} aria-hidden="true" /></span><b>Add Avatar</b></button></li></ul></div>
     </section>
-    {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <div className="bt-foot"><Button disabled={task.busy} onClick={() => void save()}>Save as projects</Button><button type="button" disabled={task.busy || !!pending.length} onClick={() => void save(true)} className="bt-go">Generate {total || ''} {total === 1 ? 'Video' : 'Videos'}</button></div>
+    <div className="bt-report" ref={report}>
+    {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {task.busy && <div className="pg-row"><span role="status">{status}</span><Button onClick={task.cancel}>Stop batch</Button></div>}
-    {!!pending.length && <section className="bt-card"><p>{pending.length} pending videos saved in Projects. Keep this tab open. Stopping cannot reverse charges already submitted.</p>
-      {!task.busy && <div className="pg-row">
-        <Button onClick={() => void task.run(({signal}) => runBatch({app,signal,progress}))}>Review and resume</Button>
-        <Button onClick={() => { if (confirm('Forget the queue? Saved projects and exports stay in this browser.')) queue.set([]); }}>Clear queue</Button>
-        <a href="#/projects">Review projects</a>
-      </div>}</section>}
+    {task.warning && <Notice tone="danger">{task.warning}</Notice>}
+    <BatchResults rows={rows} busy={task.busy}
+      retry={id=>{progress('Checking saved scenes');void task.run(({signal})=>runBatch({app,signal,progress,...(id&&{only:id})}));}}
+      clear={()=>void task.run(forgetBatch)}
+      save={work=>{progress('Preparing ZIP');void task.run(({signal})=>work(signal));}}/>
+    </div>
     <a href="#/videos">View exported videos</a>
     {speaker?<VoiceDialog open value={assigned(speaker)} onClose={()=>setSpeaker('')} onPick={v=>{setVoices({...voices,[speaker]:v});setSpeaker('');}}/>:null}
     <ChooseAvatar open={adding} onClose={() => setAdding(false)} avatars={usable} used={now.avatars} onPick={(id) => { change({ avatars: [...now.avatars, id] }); setAdding(false); }} />

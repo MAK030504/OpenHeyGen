@@ -15,3 +15,31 @@
 @media (max-width: 1100px) { .bt-top { grid-template-columns: minmax(0, 1fr); } .bt-body { grid-template-columns: minmax(0, 1fr); gap: 20px; } .bt-body textarea { height: 276px; } .bt-body small { margin-top: 8px; } .bt-main { min-height: 0; } }
 @media (max-width: 799px) { .bt-top { padding: 16px; } .bt-top .dr-seg button { padding: 0 6px; font-size: 13px; } }
 @media (max-width: 374px) { .bt-top .dr-seg { width: 100%; } .bt-top .dr-seg button { flex: 1 1 0; gap: 3px; padding: 0 2px; font-size: 12px; letter-spacing: -.02em; } }
+.af.bt { gap: 16px; }
+.bt > .af-title { text-align: left; font-size: 24px; line-height: 30px; }
+.bt > .bt-line { margin-top: -8px; text-align: left; font-size: 14px; line-height: 20px; }
+.bt .bt-top { padding: 0; background: transparent; border: 0; box-shadow: none; min-height: auto; }
+.bt .bt-main { min-height: 414px; }
+.bt .bt-body textarea { height: 280px; }
+.bt .bt-body ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 244px), 1fr)); }
+.bt .bt-body li:not(.bt-add), .bt .bt-add button { gap: 8px; height: 82px; padding: 10px; }
+.bt .bt-photo { width: 48px; height: 60px; }
+.bt-recording { display: grid; gap: 6px; margin-top: 12px; font-size: 13px; }
+.bt-recording select { width: 100%; min-width: 0; padding: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+.bt-recording span { color: var(--ink-3); }
+.bt-results { padding: 16px; display: grid; gap: 12px; }
+.bt-results h2 { font-size: 18px; margin: 0; }
+.bt-results ol { margin: 0; padding: 0; }
+.bt-results li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.bt-results li b { flex: 1 1 200px; overflow-wrap: anywhere; }
+.bt-results li span { color: var(--ink-3); }
+.bt-results .pg-row { flex-wrap: wrap; }
+@media(max-width:799px) {
+  .bt .bt-body textarea { height: 150px; }
+  .bt .bt-top { gap: 10px; }
+  .bt .bt-top > * { gap: 4px; }
+  .bt .bt-top b { font-size: 14px; }
+  .bt-results li b { flex-basis: 100%; }
+}
+.bt-report { display: grid; gap: 10px; scroll-margin-top: 75px; }
+.bt-report:empty { display: none; }
