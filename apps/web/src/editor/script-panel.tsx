@@ -2,7 +2,7 @@
 import type { Scene } from '@openheygen/contracts';
 import { createScene } from '@openheygen/studio-core';
 import { ArrowDown, ArrowUp, ChevronRight, Copy, Mic, PencilLine, Plus, RectangleHorizontal, Sparkles, SlidersHorizontal, Trash2, TriangleAlert, Upload, UserRound } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, type RefObject, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type TextareaHTMLAttributes } from 'react';
 import { useApp, useAssetUrl } from '../services.tsx';
 import { CloudFull } from '../shell/icons.tsx';
 import { RecordingPill, useSceneAudio } from './audio.tsx';
@@ -32,12 +32,23 @@ function GrowingText(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 /** Where the cursor last was in each script, for the pause button above them. */
 type Cursors = RefObject<Map<string, number>>;
 const scriptId = (sceneId: string) => `ed-script-${sceneId}`;
-const putCursor = (sceneId: string, at: number) => requestAnimationFrame(() => { const el = document.getElementById(scriptId(sceneId)) as HTMLTextAreaElement | null; el?.focus(); el?.setSelectionRange(at, at); });
+type PlaceCursor = (sceneId: string, at: number) => void;
 /** A scene that is deleted takes the focus with it, so the scene that is selected next gets it. */
 const toOptions = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('.ed-scene.on .ed-more')?.focus());
 
 export function ScriptPanel() {
   const { state, project, scene } = useEditor(); const { toast } = useApp(); const cursors: Cursors = useRef(new Map()); const audio = useSceneAudio(scene);
+  const [caret, setCaret] = useState<{ sceneId: string; at: number } | null>(null);
+  const putCursor: PlaceCursor = (sceneId, at) => setCaret({ sceneId, at });
+  // The text field may have just mounted or changed value. Restore the caret
+  // in this commit so a later frame cannot overwrite a new user selection.
+  useLayoutEffect(() => {
+    if (!caret) return;
+    const field = document.getElementById(scriptId(caret.sceneId));
+    if (!(field instanceof HTMLTextAreaElement)) return;
+    field.focus();
+    field.setSelectionRange(caret.at, caret.at);
+  }, [caret]);
   const mute = scene.audioAssetId ? 'Pauses are for generated voices. This scene uses a recording.' : scene.script.trim() ? null : 'Write a script first, then add pauses to it.';
   const pause = () => {
     const next = insertPause(scene.script, cursors.current.get(scene.id) ?? scene.script.length);
@@ -47,14 +58,14 @@ export function ScriptPanel() {
   return <section className="ed-script" aria-label="Script">
     <div className="ed-script-head"><h2>Script</h2>
       <button type="button" className="ed-mini" aria-label="Add a pause" aria-disabled={mute !== null} title={mute ?? 'Puts "…" after the word at the cursor. Most voices pause there. How long depends on the voice.'} onClick={() => (mute ? toast(mute) : pause())}><RectangleHorizontal size={16} /></button><i aria-hidden="true" /><NotesButton /></div>
-    <ol>{project.scenes.map((s, i) => <SceneBlock key={s.id} scene={s} index={i} cursors={cursors} />)}</ol>
+    <ol>{project.scenes.map((s, i) => <SceneBlock key={s.id} scene={s} index={i} cursors={cursors} putCursor={putCursor} />)}</ol>
     <div className="ed-script-foot"><button type="button" className="ed-addscene" onClick={() => { addSceneAfter(state, project.scenes.at(-1)!.id); putCursor(state.getSnapshot().sceneId, 0); }}><Plus size={20} strokeWidth={1.8} aria-hidden="true" />Add scene</button>
       <button type="button" className="ed-mic" aria-label="Record your voice" title="Record your voice for the selected scene" onClick={audio.record}><Mic size={22} strokeWidth={1.7} /></button></div>
     {audio.dialogs}
   </section>;
 }
 
-function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cursors: Cursors }) {
+function SceneBlock({ scene, index, cursors, putCursor }: { scene: Scene; index: number; cursors: Cursors; putCursor: PlaceCursor }) {
   const { state, snap, scene: current, element, project, live, avatars, openTool, problems, fix } = useEditor();
   const avatar = avatars.find((a) => a.id === scene.avatarId); const photo = useAssetUrl(avatar?.photoAssetId); const n = index + 1;
   const row = useRef<HTMLLIElement>(null); const here = current.id === scene.id;
