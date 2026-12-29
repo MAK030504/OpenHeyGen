@@ -141,15 +141,15 @@ export function Output({ blob, title = 'Result' }: { blob: Blob; title?: string 
     task = useTask();
   const kind = blob.type.startsWith('video') ? 'video' : 'image';
   const [saved, save] = useState<Blob>();
-  const name = title + (kind === 'image' ? '.png' : blob.type.includes('mp4') ? '.mp4' : '.webm');
+  const name = title + (kind === 'image' ? '.png' : blob.type.includes('mp4') ? '.mp4' : blob.type.includes('quicktime') ? '.mov' : '.webm');
   return (
     <article className="mg-result">
       <h3>{title}</h3>
-      {kind === 'video' ? <video src={url} controls playsInline /> : <img src={url} alt="Enhanced result" />}
+      {url && (kind === 'video' ? <video src={url} controls playsInline /> : <img src={url} alt={title} />)}
       <div className="pg-row">
-        <a className="btn btn-primary" href={url} download={name}>
+        {url && <a className="btn btn-primary" href={url} download={name}>
           Download
-        </a>
+        </a>}
         <Button
           disabled={task.busy || saved === blob}
           onClick={() =>
@@ -168,12 +168,14 @@ export function Output({ blob, title = 'Result' }: { blob: Blob; title?: string 
 }
 export function useRender(resultTitle?:string) {
   const task = useTask(),
-    [progress, set] = useState(0),
+    [progress, set] = useState<number>(),
     [result, show] = useState<Blob>();
-  const render = (fn: (signal: AbortSignal, progress: (fraction: number) => void) => Promise<Blob>) =>
-    task.run(async ({ signal }) => {
-      set(0);
-      const blob = await fn(signal, set);
+  const render = (fn: (signal: AbortSignal, progress: (fraction: number) => void, report: (note: string) => void) => Promise<Blob>) =>
+    task.run(async ({ signal, onProgress }) => {
+      set(undefined);
+      const blob = await fn(signal, fraction => {
+        if (!signal.aborted) set(fraction);
+      }, note => onProgress({ phase: 'running', note }));
       signal.throwIfAborted();
       show(blob);
     });
@@ -181,11 +183,14 @@ export function useRender(resultTitle?:string) {
     <>
       {task.busy ? (
         <div className="pg-row mg-status">
-          <progress max={1} value={progress} />
+          {task.progress?.note
+            ? <span role="status">{task.progress.note}</span>
+            : <progress aria-label="Export progress" max={1} value={progress} />}
           <Button onClick={task.cancel}>Cancel</Button>
         </div>
       ) : null}
       {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
+      {task.warning && <Notice tone="warn">{task.warning}</Notice>}
       {result ? <Output blob={result} title={resultTitle} /> : null}
     </>
   );

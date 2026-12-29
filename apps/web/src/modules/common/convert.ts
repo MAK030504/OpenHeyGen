@@ -18,6 +18,7 @@ export interface Params {
   replaceAudio?: AudioBuffer;
 }
 export function dimensions(m: Pick<Media, 'width' | 'height'>, size: string) {
+  if (size === 'Original size') return { width: m.width, height: m.height };
   const longest =
     ({ '4K': 3840, '8K': 7680, '1080p': 1920 } as Record<string, number>)[size] ?? Math.max(m.width, m.height);
   const scale = longest / Math.max(m.width, m.height);
@@ -32,6 +33,7 @@ export function canvas(width: number, height: number) {
 }
 export async function enlarge(m: Media, size: string, index: number, sharp: number, signal: AbortSignal) {
   const { default: pica } = await import('pica');
+  signal.throwIfAborted();
   const { width, height } = dimensions(m, size);
   const image = await createImageBitmap(m.blob),
     target = canvas(width, height),
@@ -41,12 +43,20 @@ export async function enlarge(m: Media, size: string, index: number, sharp: numb
   signal.throwIfAborted();
   // Pica's generated worker can hang under the production browser policy. Keep the WASM and JS backends.
   const resize = pica({ features: ['wasm', 'js'] });
-  await resize.resize(source, target, {
-    filter: index === 0 ? 'lanczos3' : index === 1 ? 'hamming' : 'mks2013',
-    unsharpAmount: (sharp - 1) * 40,
-    unsharpRadius: 1,
-    unsharpThreshold: 3,
-  });
+  let cancel: () => void;
+  const cancelToken = new Promise<never>((_, reject) => { cancel = () => reject(signal.reason); });
+  signal.addEventListener('abort', cancel!, { once: true });
+  try {
+    await resize.resize(source, target, {
+      filter: index === 0 ? 'lanczos3' : index === 1 ? 'hamming' : 'mks2013',
+      unsharpAmount: (sharp - 1) * 40,
+      unsharpRadius: 1,
+      unsharpThreshold: 3,
+      cancelToken,
+    });
+  } finally {
+    signal.removeEventListener('abort', cancel!);
+  }
   signal.throwIfAborted();
   return resize.toBlob(target, 'image/png');
 }
@@ -55,14 +65,18 @@ export async function convert(media: Media, p: Params, signal: AbortSignal, prog
   if (width * height > 3840 * 2160) throw Error('Choose 4K or smaller for video.');
   if (!(start >= 0 && end > start && end <= media.seconds+.001 && slow > 0))
     throw Error('Choose a valid interval within this video.');
+  const surface = canvas(width,height), g = surface.getContext('2d')!;
+  if (p.filter && !('filter' in g))
+    throw Error('This browser cannot apply video filters. Try a recent Chrome or export without a filter.');
   const {frames, audio: original, audioStart} = await inputTracks(media, signal, slow === 1 && !p.replaceAudio);
   const audio = p.replaceAudio ?? (original && cutSound(original,audioStart,start,end));
   const times = p.rate ? undefined : trimTimes(frames,start,end,slow);
   const total = (end-start)*slow;
-  const surface = canvas(width,height), g = surface.getContext('2d')!;
   const scale = Math.max(width/media.width,height/media.height);
   const w=media.width*scale, h=media.height*scale;
-  const fps = times ? Math.min(240,Math.max(1,times.length/total)) : (p.rate ?? 30)/slow;
+  // An explicit rate describes the exported video. Slow motion changes the
+  // source timestamp sampled for each frame, not that requested output rate.
+  const fps = times ? Math.min(240,Math.max(1,times.length/total)) : p.rate ?? 30/slow;
   return withFrames(media,signal,frame => encodeFrames({
     canvas:surface, total, audio, times, fps, mp4:p.mp4, signal, progress,
     async draw(t) {
