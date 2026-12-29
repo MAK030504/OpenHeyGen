@@ -371,7 +371,8 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
       if (!whole && hooks.strict) throw new Error(`${sceneName(i)} has files that are missing or damaged. Generate it again, then export.`);
       scenes.push(whole ? scene : { ...scene, take: null });
     }
-    const project = { ...source, scenes };
+    const captions = hooks.strict && source.captions.burnIn === false ? { ...source.captions, enabled:false } : source.captions;
+    const project = { ...source, scenes, captions };
     const { images, missing } = await loadFrameImages(project, store);
     if (hooks.strict && missing.length) {
       const i = project.scenes.findIndex((s) => [...pictureAssets({ ...project, scenes: [s] })].some((id) => missing.includes(id)));

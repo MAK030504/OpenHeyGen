@@ -97,3 +97,24 @@ npm run test -- apps/web/src/test/flow.test.tsx apps/web/src/editor/state.test.m
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/recording.browser.mjs --workers=1
 ```
+
+## Captions and subtitle files
+
+We compared the [public caption guide](https://help.heygen.com/en/articles/8305536-how-to-use-captions) side by side with Chrome at both widths. It shows a desktop editor with a script column, upright preview, timeline and a tool rail. The local inspector adds a safe margin and a burn-in switch. Close it to enlarge the canvas. On narrow screens the same controls move into Tools and the picture into Canvas. The guide does not show a separate mobile design.
+
+| Screen | 1440 × 860 | 390 × 860 |
+| --- | --- | --- |
+| Style, size and margins | [Desktop](screens/studio-captions-controls-1440.jpg) | [Phone](screens/studio-captions-controls-390.jpg) |
+| Upright canvas | [Desktop](screens/studio-captions-canvas-1440.jpg) | [Phone](screens/studio-captions-canvas-390.jpg) |
+| Imported MP4 and subtitles | [Desktop](screens/studio-captions-tool-1440.jpg) | [Phone](screens/studio-captions-tool-390.jpg) |
+
+- Select **Captions** and a style, then set the size and position. Long words wrap at complete characters. The safe margin limits placement on every side. **Burn into video** controls the exported picture independently of the editor preview.
+- **Project menu** downloads SRT or WebVTT. The timing follows the actual take where available. Word boundaries for recordings and voices without alignment data are estimates. Regenerate stale scenes and check timing before publication.
+- For an existing video, open the caption tool. Import, split, merge, seek and edit timed lines. On desktop, cues now sit left of the video as in the guide's second example. On phones they follow it vertically. Playback controls moved below the video because the browser controls covered the bottom caption. Move the caption position to avoid existing text. Switch back to browser controls for browser-specific playback options.
+- Chrome loaded the local [Kokoro recording](local-runs/speech.wav) and exported two WebM videos with and without burn-in. Each kept audible speech. The checker decodes a frame at one second, detects the selected background only on the burned copy, and checks the 5.485 second end time in both subtitle downloads. The separate MP4 test uses the [local postcard](local-runs/postcard.mp4), checks overlapping cues and reimports its WebVTT. These tests reuse saved media. They do not run a transcription model.
+
+```sh
+npm run test -- packages/studio-core/test/compose.test.ts packages/studio-core/test/text.test.ts apps/web/src/pages/test/speech.test.ts apps/web/src/pages/test/pages.test.mts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/captions.browser.mjs --workers=1
+```

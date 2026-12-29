@@ -72,7 +72,17 @@ export interface Scene {
   motionPrompt: string; background: Background; layout: AvatarLayout; elements: SceneElement[]; take: SceneTake | null;
 }
 
-export interface CaptionSettings { enabled: boolean; styleId: string; y: number }
+export interface CaptionSettings {
+  enabled: boolean;
+  styleId: string;
+  y: number;
+  /** Include the visible preview captions in the exported picture. Defaults to true. */
+  burnIn?: boolean;
+  /** Size relative to the frame's shorter side, independent of aspect. */
+  scale?: number;
+  /** Clear margin on each edge as a portion of frame width or height. */
+  margin?: number;
+}
 export interface MusicTrack { assetId: string; name: string; volume: number }
 /** A reminder for the people making the video. It is never drawn, spoken or sent to an AI source. */
 export interface SceneNote { author?: string; replyTo?: string; id: string; sceneId: string; text: string; createdAt: number; done: boolean }
