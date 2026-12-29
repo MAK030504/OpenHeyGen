@@ -266,4 +266,6 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 OpenHeyGen is an independent project licensed under [Apache-2.0](LICENSE). It has no affiliation with HeyGen. Forks can change the studio name in [brand.ts](packages/ui-theme/src/brand.ts). Fonts and libraries in the built app are listed in the [third-party notices](apps/web/public/third-party-notices.txt).
 
+The five showcase images and three starter portraits are generated examples. [Sample image credits](docs/production-dependencies.md#sample-images) describe how we made them and link to the prompts and file hashes.
+
 See [Studio workflows and upstream modules](docs/implemented-modules.md) for supported inputs, credits and limits. The [model guide](docs/architecture/stages-and-providers.md#results-recorded-on-29-december-2026) links to results from local runs.
