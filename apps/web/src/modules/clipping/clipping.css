@@ -12,3 +12,13 @@
 .cl-more { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .cl-more button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--accent-text); font-size: 14px; line-height: 20px; font-weight: 600; } .cl-more button svg { color: var(--accent); } .cl-more button:hover { background: var(--accent-soft); } .cl-set textarea { height: 96px; }
 @media (max-width: 1240px) { .cl { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .cl-video { height: 460px; padding: 16px; } .cl-drop { height: 350px; } .cl-row { grid-template-columns: minmax(0, 1fr); } .cl-row .md-switch button { padding: 0 8px; } .cl-styles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cl-edit fieldset{display:grid;min-width:0;gap:12px;border:0;padding:0;margin:0}
+.cl-edit fieldset>button{justify-self:start}
+.cl-edit label{display:grid;gap:6px;min-width:0;font-size:14px}
+.cl-edit input{min-width:0;max-width:100%}
+.cl-edit p{font-size:13px;line-height:1.5;color:var(--ink-3)}
+.cl-edit .pg-row,.cl-picks,.cl-words{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cl-edit .md-btn{height:auto;min-height:34px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.cl-words{gap:4px;max-height:230px;overflow:auto}
+.cl-words button{font-size:14px;border:0;border-radius:6px;background:var(--surface-2);padding:6px 8px;text-align:left;overflow-wrap:anywhere}
+.cl-words [aria-pressed=true]{text-decoration:line-through;color:var(--ink-3);background:#db424221}
