@@ -1,6 +1,6 @@
 import type { Reference } from '../common/face-edit.tsx';
 import { images, inspect, type Media } from '../common/files.tsx';
-import { clearGrants } from './grants.ts';
+import { clearGrants, type SourceIds } from './grants.ts';
 import { paintModels, type PaintModel } from './style.ts';
 
 export type Tab = 'restyle' | 'recast';
@@ -15,11 +15,12 @@ export type Draft = {
   tab: Tab;
   result?: Blob;
   at?: number;
+  sources?: { clip?: SourceIds; portraits: Array<SourceIds | undefined> };
 };
 
 /** Re-read media metadata before replacing the current edit. Reopening a paid
  * result only needs local permission review, never another provider request. */
-export async function reopen(draft: Draft) {
+export async function reopen(draft: Draft, sources?: WeakMap<Blob, SourceIds>) {
   const media = await inspect(draft.media.blob, draft.media.name);
   const settings = { ...initial, ...draft.settings };
   if (!['restyle', 'recast'].includes(draft.tab) ||
@@ -37,6 +38,11 @@ export async function reopen(draft: Draft) {
     if (person.portrait) person.portrait = await inspect(person.portrait.blob, person.portrait.name, images);
   }
   const edit: Edit = { ...settings, media, people };
+  if (draft.sources?.clip) sources?.set(media.blob, draft.sources.clip);
+  people.forEach(({ portrait }, index) => {
+    const links = draft.sources?.portraits[index];
+    if (portrait && links) sources?.set(portrait.blob, links);
+  });
   const at = Number.isFinite(draft.at) ? Math.max(0, Math.min(media.seconds, draft.at!)) : 0;
   const result = draft.result?.type.startsWith('video/') && draft.result.size ? draft.result : undefined;
   return { edit, at, result };

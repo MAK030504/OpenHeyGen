@@ -42,7 +42,7 @@ export function useFaceEdit() {
   const [link, setLink] = useState('');
   const [elapsed, setElapsed] = useState<number>();
   const [result, setResult] = useState<Blob>();
-  const run = (media: Media, edit: Edit) =>
+  const run = (media: Media, edit: Edit, beforeUpload?: () => Promise<void>) =>
     task.run(async ({ signal }) => {
       validateFaceEdit(media, edit);
       if (
@@ -80,6 +80,7 @@ export function useFaceEdit() {
         { ...input, video: await encoded(media.blob), rights: true },
         signal,
         setMessage,
+        beforeUpload,
       );
       signal.throwIfAborted();
       setElapsed((performance.now() - started) / 1000);
@@ -102,14 +103,14 @@ export function useFaceEdit() {
         </div>
       )}
       {task.error && <Notice tone="danger">{task.error}</Notice>}
-      {link && (
+      {!task.busy && link && (
         <a className="btn" href={link} target="_blank" rel="noreferrer">
           Open provider video
         </a>
       )}
     </>
   );
-  const status = <>{feedback}{result && <Output blob={result} title="Edited video" />}</>;
+  const status = <>{feedback}{!task.busy && result && <Output blob={result} title="Edited video" />}</>;
   const reset = () => {
     setElapsed(undefined);
     task.cancel();

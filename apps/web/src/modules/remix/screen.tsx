@@ -11,7 +11,7 @@ import { usePortraitService } from '../../pages/avatars/portrait-service.tsx';
 import { EditBar, OpenEdit, useEdits } from '../common/edits.tsx';
 import { ExampleFile } from '../common/example-file.tsx';
 import { Compare } from './compare.tsx';
-import { checkFrameRate, clearGrants, reviewReferences, watchReview, type Review } from './grants.ts';
+import { checkFrameRate, clearGrants, reviewReferences, watchReview, type Review, type SourceIds } from './grants.ts';
 import { filterClip, paintModels, restyle, type PaintModel } from './style.ts';
 import { initial, reopen, type Draft, type Edit, type Tab } from './draft.ts';
 import credits from '../common/vision.LICENSE.txt?url';
@@ -54,6 +54,7 @@ export default function RemixScreen() {
   const edit = useFaceEdit(), service = usePortraitService(tab === 'recast');
   const review = useTask(), job = useRender('Restyled video');
   const [grants, grant] = useState(new Set<Reference>());
+  const [sources] = useState(() => new WeakMap<Blob, SourceIds>());
   const [checked, setChecked] = useState<Review>();
   const [saved, setSaved] = useState<Saved>();
   const [restored, setRestored] = useState<Blob>();
@@ -100,6 +101,11 @@ export default function RemixScreen() {
       toast('Permission expired or changed. Review the clip and portraits before continuing.');
     });
   }, [checked, store]);
+  // Keep the last successful render available after Undo or a tab switch.
+  // Opening it still goes through the same permission checks as a saved draft.
+  useLayoutEffect(() => {
+    if (result) setSaved({ edit: value, tab, blob: result, at });
+  }, [result, at]);
 
   const confirmPerson = (person: Reference, allowed: boolean) => {
     const next = new Set(grants);
@@ -112,7 +118,7 @@ export default function RemixScreen() {
     patch({ people: people.map(p => p === person ? { ...p, ...field } : p) });
 
   const restore = async (draft: Draft) => {
-    const opened = await reopen(draft);
+    const opened = await reopen(draft, sources);
     withdraw();
     edits.reset(opened.edit);
     setSaved(opened.result ? { edit: opened.edit, tab: draft.tab, blob: opened.result, at: opened.at } : undefined);
@@ -148,7 +154,9 @@ export default function RemixScreen() {
         throw Error('Permission is required. Nothing was sent.');
       }
       signal.throwIfAborted();
-      const reviewed = await reviewReferences(store, assignments, media, signal);
+      const reviewed = await reviewReferences(store, assignments, media, signal, {
+        sources, share: tab === 'recast' && !existing,
+      });
       signal.throwIfAborted();
       setChecked(reviewed);
       if (existing) {
@@ -156,7 +164,7 @@ export default function RemixScreen() {
         seek(existing.at);
         return;
       }
-      if (tab === 'recast') await edit.run(media, request);
+      if (tab === 'recast') await edit.run(media, request, reviewed.verify);
       else await job.render(async (stop, progress) => {
         if (paint) return restyle(media, paint, amount / 100, stop, progress);
         if (!selected) throw Error('Choose a filter from the gallery.');
@@ -201,6 +209,7 @@ export default function RemixScreen() {
               <video controls playsInline aria-label="Original clip" className="mg-preview" src={original || undefined} />
               <p className="mg-hint">{media.name} · {media.width} × {media.height} · {media.seconds.toFixed(2)} s</p>
               <button className="md-btn" onClick={file.choose}>Replace</button>
+              {original && <a className="md-btn" href={original} download={media.name}>Download original</a>}
             </div> : <button className="rx-drop" {...file.drop} onClick={file.choose}>
               <b>Add the clip to remix</b><small>One short scene works best</small>
               <span className="md-glass"><CloudUp size={16} />Upload a clip</span>
@@ -301,6 +310,7 @@ export default function RemixScreen() {
         {media && <>
           <EditBar edits={edits} id="remix" disabled={busy} onChange={withdraw}
             data={{ media, tab, settings: { ...settings, people: clearGrants(people) },
+              sources: { clip: sources.get(media.blob), portraits: people.map(p => p.portrait && sources.get(p.portrait.blob)) },
               result: result ?? pending?.blob, at: result ? at : pending?.at } satisfies Draft} />
           <div className="pg-row">
             <button className="md-btn" onClick={restoreOriginal}>Restore original</button>
