@@ -17,7 +17,7 @@ export default function CaptionsPanel() {
       <b style={{ '--word': s.highlight, color: s.color, background: s.background ?? undefined, fontWeight: s.weight, textTransform: s.uppercase ? 'uppercase' : undefined, WebkitTextStroke: s.outline ? '3px #000' : undefined, paintOrder: 'stroke fill' } as CSSProperties}>{SAMPLE.map((line, i) => <span key={i}>{line.map((w) => <i key={w}>{w} </i>)}</span>)}</b></button>)}</div>
     {captions.enabled && <>
       <Slider label="Height on screen" min={0.05} max={0.95} step={0.01} value={captions.y} format={(v) => `${percent(v)} down`} onChange={(y) => set({ y }, 'caption-y')} />
-      <Slider label="Caption size" min={.6} max={1.8} step={.05} value={captions.scale ?? 1} format={percent} onChange={scale=>set({scale},'caption-scale')}/>
+      <Slider label="Subtitle size" min={.6} max={1.8} step={.05} value={captions.scale ?? 1} format={percent} onChange={scale=>set({scale},'caption-scale')}/>
       <Slider label="Safe margin" min={.05} max={.2} step={.01} value={captions.margin ?? .05} format={percent} onChange={margin=>set({margin},'caption-margin')}/>
       <label className="ed-switch"><span><b>Burn into video</b><span className="small muted">Keep captions visible in the exported picture</span></span>
         <input type="checkbox" role="switch" aria-label="Burn into video" checked={captions.burnIn!==false} onChange={e=>set({burnIn:e.target.checked})}/>

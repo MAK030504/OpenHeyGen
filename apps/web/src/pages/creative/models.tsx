@@ -70,11 +70,11 @@ export const MODELS: Record<Kind, { title: string; groups: Array<{ name?: string
   video: {
     title: 'Video models',
     groups: [
-      { name: 'On this computer', list: [model('Wan · Free', 'blue', 'Text to Video')] },
+      { name: 'On this computer', list: [model('Wan · Free', 'blue', 'From a prompt')] },
       {
         name: 'fal · paired runner · paid',
         list: [
-          model('Wan 2.2 A14B', 'own', 'Text to Video', key),
+          model('Wan 2.2 A14B', 'own', 'From a prompt', key),
           model('Wan 2.2 5B', 'green', 'First Frame to Video', key),
         ],
       },

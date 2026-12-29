@@ -3,7 +3,7 @@
   "model": "Z-Image Turbo",
   "modelUrl": "https://huggingface.co/Comfy-Org/Z-Image-Turbo",
   "modelLicense": "Apache-2.0",
-  "method": "Six images were generated locally through OpenHeyGen and ComfyUI from text. The eight uses below include two exact copies. The sourceFile field identifies the first use of each generation. Chrome exported the JPEGs at their source dimensions. Each sha256 identifies the distributed JPEG.",
+  "method": "Seven images were generated locally through OpenHeyGen and ComfyUI from text. The eight uses below include one exact copy. The sourceFile field identifies the first use of each generation. Chrome exported the JPEGs at their source dimensions. Each sha256 identifies the distributed JPEG.",
   "images": [
     {
       "file": "apps/web/public/showcase/avatar-presenter.jpg",
@@ -67,13 +67,13 @@
     },
     {
       "file": "apps/web/public/presenters/jo.jpg",
-      "sourceFile": "apps/web/public/showcase/hero-studio.jpg",
-      "width": 1024,
-      "height": 576,
-      "prompt": "A cinematic documentary still. A friendly fictional 36 year old male craft entrepreneur with short dark hair in a cobalt blue work shirt in a bright loft ceramics workshop, facing the camera, naturally smiling. Medium waist-up shot of the person in the center of the frame. White shelves with colorful pottery, warm window light. Photorealistic editorial portrait.",
-      "seconds": 79.499,
-      "originalPngSha256": "0c159a6524d086b79da19e90fe83fed8391885b942189b999d8151ba3321aad2",
-      "sha256": "6b2892e655ac8e37e7e3a7fbc3d6618ec55405bf506822cf22b1977b532d871a"
+      "sourceFile": "apps/web/public/presenters/jo.jpg",
+      "width": 512,
+      "height": 512,
+      "prompt": "Photographic portrait of a fictional androgynous adult East Asian person aged 33 with short dark pixie cut and yellow cotton shirt. Calm expression, soft closed mouth smile, facing straight at the camera, entire head and shoulders in frame, room above the hair, simple muted sky blue backdrop, diffused natural studio daylight.",
+      "seconds": 67.709,
+      "originalPngSha256": "53439db06e6a01ec7da7d608c4f6713a5794c1f124bb9dc0020f98a94bae3e4a",
+      "sha256": "2859e2f10b0564f479378076a0f578a88e58fbd02363bf08a7bb73fe23035994"
     },
     {
       "file": "apps/web/public/presenters/mina.jpg",

@@ -30,7 +30,7 @@
 
 ## From a brief to an editable video
 
-[Browse desktop and mobile screens](https://imagine-art.github.io/OpenHeyGen/screen-guide/) or [run a local copy](#quick-start) to try the storyboard editor, Identity Vault and video export.
+[Browse desktop and mobile screens](https://imagine-art.github.io/OpenHeyGen/screen-guide/) or [run a local copy](#quick-start) to try the storyboard editor, portrait permissions and video export.
 
 [![OpenHeyGen homepage with the script composer and example gallery](docs/screens/preview/landing-1440.jpg)](docs/local-screen-check.md)
 
@@ -40,15 +40,15 @@
 | --- | --- |
 | ![Sample project with script and scene thumbnails](docs/screens/preview/platform-ai-studio-1440.jpg) | ![Studio for agents with the client picker](docs/screens/preview/platform-mcp-1440.jpg) |
 | [Portrait permissions](docs/screens/preview/platform-identity-vault-1440.jpg) | [Browser export tests](docs/screens/preview/platform-research-1440.jpg) |
-| ![Identity Vault and its local permission controls](docs/screens/preview/platform-identity-vault-1440.jpg) | ![Browser video encoding experiment](docs/screens/preview/platform-research-1440.jpg) |
+| ![Local portrait permissions](docs/screens/preview/platform-identity-vault-1440.jpg) | ![Browser video encoding experiment](docs/screens/preview/platform-research-1440.jpg) |
 
 - **Try it without an API key.** Choose **MCP → Load example**, preview three scenes and open them in Studio. To use your own script, paste it on the homepage with blank lines between scenes. Attach a picture, document or reference clip.
-- **Edit a featured example.** Choose **Use this example template in Studio** under the homepage carousel. Each of the eight examples includes a local picture, three original narration sections and editable titles. With an empty composer and no script writer, **Plan my video** opens the same storyboard in Video Agent for review.
+- **Edit a featured example.** Choose **Use this example template in Studio** under the homepage carousel. Each of the eight examples includes a local picture, three original narration sections and editable titles. With an empty composer and no script writer, **Plan my video** opens the same storyboard in Scene planner for review.
 - **Create slides from notes.** [Summarize your notes](https://imagine-art.github.io/OpenHeyGen/#/slides?write=1) in the browser with [MiniSearch](https://github.com/lucaong/minisearch) (MIT). For a topic alone, choose a script writer. [Review and reorder](docs/creator-workflows.md#review-a-presentation) slides, then edit the headings, text and narration in Studio.
-- **Clean up a take.** [Speech Cleanup](https://imagine-art.github.io/OpenHeyGen/#/apps/ai-speech-cleanup) finds long pauses, trims retakes and reduces steady noise with [SpeexDSP](https://github.com/xiph/speexdsp) (BSD-3-Clause) and its [WebAssembly wrapper](https://github.com/sapphi-red/speex-preprocess-wasm) (MIT). Review English fillers from timed captions. Save a WAV or export the trimmed video. In Studio, choose **Clean up recording** to edit a copy. [Workflow, module licenses and limits](docs/creator-workflows.md#clean-up-a-take).
+- **Clean up a take.** [Recording cleanup](https://imagine-art.github.io/OpenHeyGen/#/apps/ai-speech-cleanup) finds long pauses, trims retakes and reduces steady noise with [SpeexDSP](https://github.com/xiph/speexdsp) (BSD-3-Clause) and its [WebAssembly wrapper](https://github.com/sapphi-red/speex-preprocess-wasm) (MIT). Review English fillers from timed captions. Save a WAV or export the trimmed video. In Studio, choose **Clean up recording** to edit a copy. [Workflow, module licenses and limits](docs/creator-workflows.md#clean-up-a-take).
 - **Make an illustrated presenter talk.** Open [Talking Avatar](https://imagine-art.github.io/OpenHeyGen/#/tool/talking-avatar), choose one of 12 characters and record or upload your voice. Preview the animation, export a video or edit the scene in Studio. This runs in your browser without a model download.
 - **Bring a plan from chat.** Copy the prompt from Studio for agents and paste the resulting JSON back. A [standalone MCP server](apps/web/public/openheygen-mcp.mjs) checks storyboards in compatible desktop clients. The user reviews the plan before Studio saves a project.
-- **Manage a presenter.** Capture a portrait, save alternate looks and use Identity Vault to review or withdraw local photo permissions. Existing exports remain unchanged.
+- **Manage a presenter.** Capture a portrait, save alternate looks and use Portrait permissions to review or withdraw local photo permissions. Existing exports remain unchanged.
 - **Finish locally.** Add narration, check captions and export. The [video tools](https://imagine-art.github.io/OpenHeyGen/#/tool) support direct video creation, subtitle editing and captioned exports. Translation drafts keep completed languages when you retry.
 
 [Walk through the workflows](docs/creator-workflows.md) · [Browse desktop and mobile screenshots](docs/local-screen-check.md)
@@ -106,7 +106,7 @@ The picker uses these starting estimates for a single image. Only Z-Image Turbo 
 
 ## Work directly with your own media
 
-Open **Tools** from the public page. [Audio to Video](https://imagine-art.github.io/OpenHeyGen/#/tool/audio-to-video-converter) and [Image to Video](https://imagine-art.github.io/OpenHeyGen/#/tool/image-to-video) can render MP4 or WebM in a compatible browser. [Captions](https://imagine-art.github.io/OpenHeyGen/#/tool/ai-captions) edits timed text, exports SRT and VTT and burns subtitles into a video. [Text to Video](https://imagine-art.github.io/OpenHeyGen/#/tool/text-to-video) starts a Studio project with one scene per paragraph. These links point to the Pages deployment and require a build containing these routes.
+Open **Tools** from the public page. [Narrated picture](https://imagine-art.github.io/OpenHeyGen/#/tool/audio-to-video-converter) and [Photo in motion](https://imagine-art.github.io/OpenHeyGen/#/tool/image-to-video) can render MP4 or WebM in a compatible browser. [Captions](https://imagine-art.github.io/OpenHeyGen/#/tool/ai-captions) edits timed text, exports SRT and VTT and burns subtitles into a video. [Scripted scenes](https://imagine-art.github.io/OpenHeyGen/#/tool/text-to-video) starts a Studio project with one scene per paragraph. These links point to the Pages deployment and require a build containing these routes.
 
 ## Animate a character with a voice recording
 
@@ -266,6 +266,6 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 OpenHeyGen is an independent project licensed under [Apache-2.0](LICENSE). It has no affiliation with HeyGen. Forks can change the studio name in [brand.ts](packages/ui-theme/src/brand.ts). Fonts and libraries in the built app are listed in the [third-party notices](apps/web/public/third-party-notices.txt).
 
-The five showcase images and three starter portraits are generated examples. [Sample image credits](docs/production-dependencies.md#sample-images) describe how we made them and link to the prompts and file hashes.
+The five showcase images and three starter portraits are generated examples. The [media inventory](docs/media-sources.md) covers the samples, artwork, captures and demonstration files. It links to the prompts and file hashes.
 
 See [Studio workflows and upstream modules](docs/implemented-modules.md) for supported inputs, credits and limits. The [model guide](docs/architecture/stages-and-providers.md#results-recorded-on-29-december-2026) links to results from local runs.

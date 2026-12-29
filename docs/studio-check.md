@@ -89,7 +89,7 @@ The [public screen recording guide](https://help.heygen.com/en/articles/14251628
 
 * Choose **Screen Recorder**. Enable the microphone if wanted, then choose **Record screen**. Pause, resume or stop to review. Discard creates no media. Add stores the video and its poster. The optional microphone goes into one audio track in that clip. It does not replace the scene narration. Mute either source separately in the editor.
 * Keep Studio visible while capturing. Hiding the browser tab, switching away from Tools in the phone layout, leaving the recorder or cancelling a pending request stops capture. If the browser reports a sharing denial, choose another source or upload a video.
-* **Record your voice** records narration separately. Play a take before using it. Cancelling a retake keeps the previous take available.
+* **Record narration** records narration separately. Play a take before using it. Cancelling a retake keeps the previous take available.
 * Chrome ran real media capture, recording, decoding and playback using a dedicated test tab and a virtual microphone. The tests separately exercise simulated denial, a late permission callback and a hidden tab. No personal desktop, microphone or account was used. A narrow viewport does not establish mobile OS support for screen capture.
 
 ```sh

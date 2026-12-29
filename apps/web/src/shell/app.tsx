@@ -63,7 +63,7 @@ function Layout({ page, id }: { page: string; id: string | null }) {
   const wide = open && !narrow && Boolean(section?.title);
   return <FrameContext value={frame}><div className={`sh-app ${wide ? 'sh-wide' : ''}`} data-page={page} data-settled={settled || undefined}>
     {page === 'apps' ? <Glow area="middle" /> : page === 'home' ? <Glow key={String(settled)} area={settled || narrow ? 'full' : 'low'} /> : null}
-    <button type="button" className="btn sh-skip" onClick={() => main.current?.focus()}>Skip to content</button>
+    <button type="button" className="btn sh-skip" onClick={() => main.current?.focus()}>Jump to workspace</button>
     {narrow ? <><TopBar onMenu={() => setDrawer(true)}><SourcesPill current={page === 'settings'} /></TopBar><Drawer open={drawer} onClose={() => setDrawer(false)} page={page} id={id} section={section} settled={settled} /></>
       : <><Sidebar page={page} id={id} section={section} settled={settled} open={open} still={still} onToggle={toggle} /><TopActions current={page === 'settings'} /></>}
     <div className="sh-body">

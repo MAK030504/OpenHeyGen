@@ -149,7 +149,7 @@ function Translator({
   };
 
   return (
-    <AppPage title="Translate your videos into any language" name="Translate Videos" className="tr">
+    <AppPage title="Give a project a second language" name="Language versions" className="tr">
       <nav className="tr-pills" aria-label="Translation">
         <a href="#/translate" aria-current="page">
           Translate
@@ -301,7 +301,7 @@ function Translator({
         <>
           <section
             className={`tr-drop ${over ? 'tr-over' : ''}`}
-            aria-label="Video to translate"
+            aria-label="Source clip"
             onDragOver={(e) => {
               e.preventDefault();
               setOver(true);
@@ -421,7 +421,7 @@ function Chooser({ projects, onPick }: { projects: Project[]; onPick: (id: strin
         <p>There are no projects to translate yet. Create one first.</p>
         <div className="pg-row">
           <a className="btn" href="#/home">
-            Create a video
+            Start a project
           </a>
         </div>
       </>

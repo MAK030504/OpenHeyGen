@@ -45,15 +45,15 @@ export function IdentityVault() {
           </i>
           Review permissions
         </button>
-        <span>Identity Vault</span>
-        <h1>Your likeness. Your choice.</h1>
+        <span>Portrait permissions</span>
+        <h1>Check where a portrait can appear</h1>
         <p>
           Check which portraits have permission for animation in this browser. Withdraw permission for a look or confirm
           a new one before generating a video.
         </p>
         <div>
           <a href="#/avatars?new=video" className="hg-btn-cyan">
-            Create a personal avatar <ArrowRight size={17} />
+            Use a portrait in Studio <ArrowRight size={17} />
           </a>
           <button onClick={focus} className="hg-btn-soft">
             Manage permissions <ArrowRight size={17} />

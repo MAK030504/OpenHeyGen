@@ -9,7 +9,7 @@ export default function CardScreen() {
   return <div className="af md bc"><BackToApps /><div className="bc-shapes" aria-hidden="true"><i /><i /><i /><i /></div>
     <h1>Your card, ready to&nbsp;answer&nbsp;people</h1><p className="bc-sub">Build a downloadable profile with a spoken greeting, FAQ answers and a direct email link.</p>
     <Show />
-    <button onClick={()=>show(true)} className="md-dark bc-go">Create my Personal Avatar</button>{open?<CreateCard close={()=>show(false)}/>:null}
+    <button onClick={()=>show(true)} className="md-dark bc-go">Build my profile card</button>{open?<CreateCard close={()=>show(false)}/>:null}
     <p className="bc-sub">Your card opens as an HTML file. Share or host it yourself when ready. No public page is created here.</p>
   </div>;
 }

@@ -43,7 +43,7 @@ export function interactivePage(project: Project, video: string) {
   if (!/^data:video\/(webm|mp4);base64,[A-Za-z0-9+/=]+$/.test(video)) throw Error('Unsupported video format.');
   const data = JSON.stringify(branches(project)).replaceAll('<', '\\u003c');
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>Interactive video</title><style>
+ <title>Viewer choices</title><style>
  body{margin:0;background:#111216;color:white;font:16px system-ui;display:grid;justify-items:center;min-height:100vh}
  main{width:min(100%,1040px);text-align:center;align-self:center}video{width:100%;max-height:55vh}section{padding:16px;overflow-wrap:anywhere}
  button,a{display:inline-block;background:#88e2ff;color:#0a1822;border:none;border-radius:30px;padding:10px 20px;margin:5px;font:inherit;cursor:pointer;text-decoration:none}

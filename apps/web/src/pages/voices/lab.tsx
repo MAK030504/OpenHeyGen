@@ -36,7 +36,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
       if (!source || !lab || (!design && (!grant || !file))) return;
       const confirmed = window.confirm(
         'Send ' +
-          (design ? 'your voice design' : 'your recording') +
+          (design ? 'the voice description' : 'your recording') +
           ' to ' +
           source.adapter.manifest.name +
           '? This action may cost credits.' +

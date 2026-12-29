@@ -14,7 +14,7 @@ const clients = [
   ['Claude', Bot],
   ['Cursor', Terminal],
   ['Codex', Terminal],
-  ['Other agent', Bot],
+  ['Another assistant', Bot],
 ] as const;
 export function Computer() {
   const app = useApp(),
@@ -28,7 +28,7 @@ export function Computer() {
   const [status, report] = useState('');
   const [index, pick] = useState(0);
   const [project, preview] = useState<ReturnType<typeof storyboardProject>>();
-  const local = ['Cursor', 'Codex', 'Claude', 'Other agent'].includes(client);
+  const local = ['Cursor', 'Codex', 'Claude', 'Another assistant'].includes(client);
   const config =
     client === 'Codex'
       ? `[mcp_servers.openheygen]\ncommand = "node"\nargs = [${JSON.stringify(path)}]`
