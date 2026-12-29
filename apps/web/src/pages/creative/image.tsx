@@ -7,7 +7,7 @@ import { makeSprite } from '../../lib/pixel/client.js';
 import { useApp, useAssetUrl } from '../../services.tsx';
 import { download, fileName, money } from '../common/format.ts';
 import { draftProject, openNew } from '../common/projects.ts';
-import { DataNote } from '../common/sources.tsx';
+import { confirmNewCharge, approveImage, DataNote } from '../common/sources.tsx';
 import { useTabDraft } from '../common/tab-draft.ts';
 import { progressText, useTask } from '../common/use-task.ts';
 
@@ -43,9 +43,9 @@ export function ImageCard({ active, id, text, onText, pixel, onPixel }:Props) {
         onProgress:(percent,label)=>ctx.onProgress({phase:'running',note:label+' · '+percent+'%'})});
     }else{
       if(!source || !stage) throw Error('Set up an image source or choose Pixel art.');
-      if (source.adapter.manifest.location==='remote' &&
-          !window.confirm('Send this description to '+source.adapter.manifest.name+'? Your account may be charged. '+money(stage.estimate()))) return;
-      image=(await stage.create({prompt,aspect,...(full && {quality:'full'})},{ credentials:source.credentials,...ctx })).image;
+      const approved=approveImage(source);
+      if (!approved) return;
+      image=(await stage.create({prompt,aspect,approved,confirmNewCharge,...(full && {quality:'full'})},{ credentials:source.credentials,...ctx })).image;
       if (full) {
         const result=await createImageBitmap(image);
         const {width,height}=result;

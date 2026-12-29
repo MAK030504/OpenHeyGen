@@ -1,3 +1,4 @@
+import { confirmNewCharge } from './common/sources.tsx';
 /** Scene planner: a brief goes in, a storyboard comes out that you can change, and the studio opens with it. */
 import type { Aspect, VoiceChoice } from '@openheygen/contracts';
 import { estimateSpeechSeconds, hasConsent } from '@openheygen/studio-core';
@@ -162,7 +163,7 @@ export default function VideoAgent() {
     const cost = quote(rows.length);
     if (!confirm('Send the selected scene text to ' + manifest.name + ' for ' + plural(rows.length,'picture') + '? ' +
       manifest.dataSent + ' Estimated total ' + cost + '. Finished pictures are saved in drafts.' +
-      (manifest.location==='remote'?' Requests already sent may incur charges.':''))) return;
+      (manifest.location==='remote'?' Continue only if you have permission to share all selected text and accept any charges.':''))) return;
     const checkpoint = {id:crypto.randomUUID(),title:'Pictures · '+(title.trim()||titleFrom(rows[0]!.text))};
     let current = board.rows;
     await store.storyboards.put({...checkpoint,createdAt:Date.now(),content:board});
@@ -171,7 +172,7 @@ export default function VideoAgent() {
       signal.throwIfAborted();
       const prompt = 'Background illustration, no lettering. ' + (film ? 'Cinematic light. ' : '') +
         (look.clip ? 'Palette near '+look.clip.color+'. ' : '') + r.text;
-      const result = await image.create({prompt,aspect:aspect ?? '16:9'},{
+      const result = await image.create({prompt,aspect:aspect ?? '16:9',approved:true,confirmNewCharge},{
         credentials:provider.credentials,signal,
         onProgress:p=>onProgress({...p,note:'Picture '+(index+1)+' of '+rows.length+' · '+progressText(p,'Drawing')}),
       });

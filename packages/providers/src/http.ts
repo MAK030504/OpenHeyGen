@@ -61,7 +61,11 @@ export function createClient(o: ClientOptions) {
   const fail = (code: ProviderErrorCode, message: string, retryAfterSec?: number) => new ProviderError(id, code, message, retryAfterSec);
   const cancelled = () => fail('cancelled', 'Cancelled.');
   /** Vendor text can echo a key or a signed link, so drop both and keep it short. */
-  const clean = (s: string) => (o.secret ? s.replaceAll(o.secret, '[key]') : s).replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1').trim().slice(0, 240);
+  const clean = (s: string) => {
+    const text=s.replace(/https?:\/\/\S+/gi, '[link]').replace(/data:[^\s,]+,[^\s]+/gi,'[file]');
+    return (o.secret ? text.replaceAll(o.secret,'[key]').replaceAll(encodeURIComponent(o.secret),'[key]') : text)
+      .replace(/[\r\n\t]+/g,' ').trim().slice(0,240);
+  };
 
   async function toError(res: Response): Promise<HttpError> {
     const raw = await res.text().catch(() => '');
@@ -93,7 +97,7 @@ export function createClient(o: ClientOptions) {
   }
 
   const offline = o.unreachable ?? `Could not reach ${name}. Check your internet connection, then try again.`;
-  const authed = (init: RequestInit): RequestInit => ({ ...init, headers: { ...o.headers, ...(init.headers as Record<string, string> | undefined) } });
+  const authed = (init: RequestInit): RequestInit => ({ ...init, redirect:'error', cache:'no-store', headers: { ...o.headers, ...(init.headers as Record<string, string> | undefined) } });
   const api = <T>(path: string, init: RequestInit, read: (r: Response) => Promise<T>) => send(o.base + path, authed(init), read, offline, o.timeoutMs ?? 120_000);
   const asJson = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -110,19 +114,19 @@ export function createClient(o: ClientOptions) {
     postForm: (path: string, body: FormData): Promise<unknown> => api(path, { method: 'POST', body }, (r) => r.json()),
     postFormForBlob: (path: string, body: FormData, type: string) => api(path, { method: 'POST', body }, (r) => media(r, type)),
     postForBlob: (path: string, body: unknown, type: string) => api(path, asJson(body), (r) => media(r, type)),
-    getBlob: (path: string, type: string) => send(o.base + path, authed({}), (r) => media(r, type), offline),
+    getBlob: (path: string, type: string) => api(path, {}, (r) => media(r, type)),
     /** Tells the vendor to stop. Runs after the user's signal has fired, so it must not use that signal. */
     tellToStop(path: string, method: string): void {
-      void Promise.resolve().then(() => doFetch(o.base + path, { credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true, method, headers: { ...o.headers } })).catch(() => {});
+      void Promise.resolve().then(() => doFetch(o.base + path, authed({ credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true, method, signal:AbortSignal.timeout(15_000) }))).catch(() => {});
     },
     /** Sends bytes to an address the vendor gave us. Never carries the key. */
     putFile: (url: string, file: Blob, type: string) =>
-      send(secure(url), { method: 'PUT', headers: { 'Content-Type': type }, body: file }, async () => {}, `The upload to ${name} was interrupted. Check your internet connection, then try again.`),
+      send(secure(url), { method: 'PUT', redirect:'error', headers: { 'Content-Type': type }, body: file }, async () => {}, `The upload to ${name} was interrupted. Check your internet connection, then try again.`, o.timeoutMs ?? 300_000),
     /** Fetches a finished file without the key. Retries, because the work has already been paid for. */
     async download(url: string, type: string): Promise<Blob> {
       for (let tries = 1; ; tries++) {
         try {
-          return await send(secure(url), {}, (r) => media(r, type), ctx.job ? `The result is ready but could not be downloaded from ${name}. Try again to fetch it. You will not pay for it twice.` : `The result is ready but could not be downloaded from ${name}. Look for it in your ${name} account before you pay to make it again.`);
+          return await send(secure(url), {}, (r) => media(r, type), ctx.job ? `The result is ready but could not be downloaded from ${name}. Try again to fetch it. You will not pay for it twice.` : `The result is ready but could not be downloaded from ${name}. Look for it in your ${name} account before you pay to make it again.`, o.timeoutMs ?? 300_000);
         } catch (e) {
           if (tries >= 3 || !isTransient(e)) throw e;
           await client.sleep(2000 * tries);
@@ -162,14 +166,21 @@ export function isTransient(e: unknown): boolean {
 }
 
 /** Refused outright, so nothing was started. A gateway error or a lost answer proves nothing. */
-const wasRefused = (e: unknown): boolean => e instanceof HttpError && ![408, 502, 504].includes(e.status);
+const wasRefused = (e: unknown): boolean => e instanceof HttpError && e.status >= 400 && e.status < 500 && e.status !== 408;
 /** Sends the one request that can cost money. If no answer comes back, the job log still says it may have been sent. */
 export async function submit<T>(ctx: RunContext, id: string, name: string, send: () => Promise<T>): Promise<T> {
   if (globalThis.navigator?.onLine === false) throw new ProviderError(id, 'network', `You are offline, so nothing was sent to ${name}. Connect to the internet, then try again.`);
   await ctx.job?.sending();
-  if (ctx.signal.aborted) await ctx.job?.over();
+  if (ctx.signal.aborted) {
+    await ctx.job?.over();
+    throw new ProviderError(id,'cancelled','Cancelled before sending.');
+  }
   try { return await send(); } catch (e) {
     if (wasRefused(e)) await ctx.job?.over();
+    else if (!ctx.job && e instanceof ProviderError && (['network','timeout','cancelled'].includes(e.code) ||
+        (e instanceof HttpError && e.status>=500))) {
+      throw new ProviderError(id,e.code,`The request to ${name} was interrupted. It may still finish and incur a charge. Check the account before sending it again.`);
+    }
     throw e;
   }
 }

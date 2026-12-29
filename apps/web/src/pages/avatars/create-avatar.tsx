@@ -8,7 +8,7 @@ import { CameraPortrait } from './camera.tsx';
 import { VideoPortrait } from './looks.tsx';
 import { money } from '../common/format.ts';
 import { cleanPicture, PICTURE_TYPES } from '../common/photo.ts';
-import { DataNote, SetupNotice, sourceState } from '../common/sources.tsx';
+import { confirmNewCharge, approveImage, DataNote, SetupNotice, sourceState } from '../common/sources.tsx';
 import { progressText, useTask } from '../common/use-task.ts';
 import { VoiceDialog } from '../voices/dialog.tsx';
 import { PhotoScene } from './art.tsx';
@@ -41,7 +41,9 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
   const generate = () => making.run(async (ctx) => {
     const stage = image?.adapter.image;
     if (!image || !stage) throw new Error('Choose an image source in AI sources first.');
-    const result = await stage.create({ prompt: `Photo portrait of a fictional adult who does not exist. Head and shoulders, facing the camera, mouth closed, even light, plain background. ${prompt.trim()}`, aspect: '1:1' }, { credentials: image.credentials, ...ctx });
+    const approved=approveImage(image);
+    if (!approved) return;
+    const result = await stage.create({ prompt: `Photo portrait of a fictional adult who does not exist. Head and shoulders, facing the camera, mouth closed, even light, plain background. ${prompt.trim()}`, aspect: '1:1', approved, confirmNewCharge }, { credentials: image.credentials, ...ctx });
     return cleanPicture(result.image);
   }).then((b) => accept(b, true));
   const save = () => saving.run(async () => {

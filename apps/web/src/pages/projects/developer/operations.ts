@@ -4,6 +4,7 @@ import type {AppServices} from '../../../services.tsx';
 import type {Client,Job} from './client.ts';
 import type {DubCue} from '../../translate/dubbing.ts';
 import {draftProject} from '../../common/projects.ts';
+import {confirmNewCharge, approveImage} from '../../common/sources.tsx';
 
 type Voice = {model:string; voiceId:string; speed:number};
 type Operation =
@@ -158,7 +159,11 @@ async function execute(app:AppServices, api:Client, job:Review,signal:AbortSigna
     if(output.texts.length!==op.texts.length || output.texts.some(s=>!s.trim()))throw Error('The translation was incomplete. Try a shorter request.');
     return asJson({texts:output.texts});
   }
-  if(op.kind==='image' && adapter.image) return (await adapter.image.create({prompt:op.prompt,aspect:op.aspect},ctx)).image;
+  if(op.kind==='image' && adapter.image) {
+    const approved=approveImage(plan.source);
+    if (!approved) throw Error('Permission was declined. No picture was requested.');
+    return (await adapter.image.create({prompt:op.prompt,aspect:op.aspect,approved,confirmNewCharge},ctx)).image;
+  }
   throw Error('That operation is unavailable for this source. Check AI Sources.');
 }
 
