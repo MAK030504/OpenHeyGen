@@ -5,6 +5,9 @@ const read = () => location.hash || '#/';
 export function parseRoute(hash: string): Route {
   const [path = '', q = ''] = hash.replace(/^#\/?/, '').split('?');
   const [page = '', id] = path.split('/');
+  // Existing links open the workspace tool or account directly.
+  if (page==='platform' && id==='mcp') return {page:'mcp',id:null,query:new URLSearchParams(q)};
+  if (page==='pricing' || (page==='platform' && id==='pricing')) return {page:'account',id:null,query:new URLSearchParams(q)};
   return { page: page || 'landing', id: id ? decodeURIComponent(id) : null, query: new URLSearchParams(q) };
 }
 function subscribe(onChange: () => void) {
