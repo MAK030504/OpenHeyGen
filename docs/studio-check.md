@@ -221,3 +221,19 @@ To refresh the long comparison and both screenshots, run
 ```sh
 RECORD_LONG=yes RECORD_RUNNER=yes PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/video-versions.browser.mjs --workers=1 -g "local render runner"
 ```
+
+## Keyframes and saved motion
+
+Select a picture, shape, text layer or avatar. Choose **Animate this layer → Edit keyframes**, or open **AI Tools → Keyframes**. Move the playhead to a percentage of the layer’s visible time and add a keyframe. Use the controls to set horizontal and vertical offsets, scale, point opacity and the curve to the next point. Add a second point and preview. The layer opacity multiplies the point opacity, so either one can fade it.
+
+**Motion Designer** recognizes a small local vocabulary. For example, “move right 20% and back linear” creates three points. Try left, right, up, down, bounce, reset, fade, slide, rise, pop or zoom. The **Saved motion** section keeps up to 24 named effects in the project. Applying a saved effect copies the motion and leaves the destination media, size and script timing intact.
+
+On December 29 we compared the [Studio overview](https://help.heygen.com/en/articles/11049655-overview-our-new-ai-studio) beside the [1440 px](screens/studio-motion-1440.jpg) and [390 px](screens/studio-motion-390.jpg) layouts. The signed-in desktop guide anchors the script, canvas, thumbnail strip and tools. Our time controls use the existing right inspector and the phone’s Tools view. The keyframe diamonds, named effects, curve choices and keyword interpreter are local additions.
+
+The [measured export](local-runs/motion.json) tracks two shapes at four points in the recording. Chrome checked the layer bounds, midpoint thumbnail, paused frame, live playback, saved effects after reload and decoded WebM. The markers move at constant speed for the first half, expand to 150%, fade to 60% and hold until the final point. This is a Studio composition test.
+
+```sh
+npm run test -- apps/web/src/editor/motion.test.ts apps/web/src/editor/directions.test.ts packages/studio-core/test/compose.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/motion.browser.mjs --workers=1
+```

@@ -1,3 +1,4 @@
+import { motionAt } from './motion.ts';
 /** Paints one frame. The canvas, thumbnails, preview and export all use drawFrame, so they always match. */
 import { FRAME_SIZE, type Aspect, type AvatarLayout, type LayerEffects, type CaptionSettings, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
 import { visibleLayers, layerTiming } from './layer-timing.ts';
@@ -148,12 +149,14 @@ export function layerFrame(effect: LayerEffects, time: number, length: number) {
   const entering = time < duration;
   const style = entering ? effect.enter : effect.exit;
   const remaining = !style || style === 'none' ? 0 : (1 - clamp((entering ? time : length - time) / duration, 0, 1)) ** 2;
-  const pan = effect.zoom ? clamp(time / Math.max(0.001, length), 0, 1) : 0;
+  const progress = clamp(time / Math.max(0.001, length), 0, 1);
+  const pan = effect.zoom ? progress : 0;
+  const key = motionAt(effect.keyframes, progress);
   return {
-    alpha: (effect.opacity ?? 1) * (1 - remaining),
-    x: (style === 'slide' ? (entering ? -1 : 1) * remaining * 0.12 : 0) - pan * 0.015,
-    y: style === 'rise' ? (entering ? 1 : -1) * remaining * 0.1 : 0,
-    scale: 1 + pan * 0.12 - (style === 'grow' ? remaining * 0.35 : 0),
+    alpha: key.opacity * (effect.opacity ?? 1) * (1 - remaining),
+    x: key.dx + (style === 'slide' ? (entering ? -1 : 1) * remaining * 0.12 : 0) - pan * 0.015,
+    y: key.dy + (style === 'rise' ? (entering ? 1 : -1) * remaining * 0.1 : 0),
+    scale: key.scale * (1 + pan * 0.12 - (style === 'grow' ? remaining * 0.35 : 0)),
   };
 }
 function applyEffects(ctx: Ctx, e: LayerEffects, frame: Size, x: number, y: number, time: number, length: number) {

@@ -85,7 +85,7 @@ export function VoiceDirector() {
   );
 }
 export function MotionDesigner() {
-  const { state, scene, element } = useEditor();
+  const { state, scene, element, openTool } = useEditor();
   const { toast } = useApp();
   const [words, setWords] = useState('');
   const motion = motionDirection(words);
@@ -110,7 +110,7 @@ export function MotionDesigner() {
         Combine local motion keywords and a duration in seconds. Play the scene to review it.
       </p>
       <Direction
-        examples={['Slow rise, fade out', 'Slide in 0.4s', 'Pop in, zoom', 'Fade in, fade out', 'Reset']}
+        examples={['Move right 20% and back', 'Slow rise, fade out', 'Slide in 0.4s', 'Pop in, zoom', 'Fade in, fade out', 'Reset']}
         words={words}
         setWords={setWords}
       />
@@ -118,10 +118,11 @@ export function MotionDesigner() {
         <p className="small">
           Enter {motion.enter} · Exit {motion.exit}
           {motion.zoom ? ' · Zoom' : ''}
+          {motion.keyframes?.length ? ' · '+motion.keyframes.length+' keyframes' : ''}
           {motion.transitionMs ? ' · ' + motion.transitionMs + ' ms' : ''}
         </p>
       ) : (
-        words && <p className="small">Try fade, slide, rise, grow or zoom.</p>
+        words && <p className="small">Try “move up 15%”, fade, slide, rise, grow or zoom.</p>
       )}
       <Button
         variant="primary"
@@ -135,6 +136,7 @@ export function MotionDesigner() {
       >
         Apply motion
       </Button>
+      <Button onClick={()=>openTool('ai','keyframes')}>Edit keyframes</Button>
     </div>
   );
 }
