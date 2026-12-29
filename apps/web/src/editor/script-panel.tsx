@@ -85,6 +85,7 @@ function SceneBlock({ scene, index, cursors }: { scene: Scene; index: number; cu
     <div className="ed-scene-body">
       {timed ? <TimedScript scene={scene} element={timed} words={words} label={label} onEdit={edit} />
         : <div className="ed-write"><GrowingText id={scriptId(scene.id)} className="ed-text" aria-label={label} dir="auto" placeholder={scene.audioAssetId ? 'Type what the recording says, for captions' : 'Type what the avatar says, or upload a recording'} value={scene.script}
+          onBlur={(e) => { cursors.current.set(scene.id, e.currentTarget.selectionEnd); }}
           onSelect={(e) => { cursors.current.set(scene.id, e.currentTarget.selectionEnd); }} onChange={(e) => { cursors.current.set(scene.id, e.target.selectionEnd); state.updateScene(scene.id, { script: e.target.value }, { key: `script:${scene.id}`, caret:e.target.selectionEnd }); }} /><PencilLine size={17} aria-hidden="true" /></div>}
       {empty ? null : warnings}
       {empty ? <><div className="ed-start"><button type="button" onClick={audio.upload}><CloudFull size={15} />Upload audio</button><button type="button" onClick={() => { state.select(scene.id); openTool('ai', 'script'); }}><Sparkles size={14} fill="currentColor" aria-hidden="true" />Script Writer</button></div>{warnings}</>
