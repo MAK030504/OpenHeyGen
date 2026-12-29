@@ -3,7 +3,10 @@ import { keepRanges, RATE } from '../../pages/cleanup/speech.ts';
 import { toCues, type SpeechPart } from '../../pages/common/transcribe.ts';
 
 export type Word = Cue & { speaker?: string };
-export type ClipPreview = {position:number; volume:number; muted:boolean; rate:number};
+export type ClipPreview = {
+  position:number; volume:number; muted:boolean; rate:number;
+  wordsScroll?:number; transcriptScroll?:number;
+};
 export type Shot = {
   start:number; end:number; width:number; height:number; style:number; mp4?:boolean;
   words:Word[]; removed:Set<number>; positions:Map<string,number>; focus:number;
@@ -70,7 +73,7 @@ export function focusAt(shot:Pick<Shot,'words'|'removed'|'positions'|'focus'>,ti
 }
 
 export const initialClips = {
-  length:'Auto (0–3 min)', shape:'9:16 Vertical', style:'None', notes:'',
+  length:'Auto (0–3 min)', shape:'9:16 Vertical', style:'None', notes:'', speaker:'',
   start:0, end:0, words:[] as Word[], removed:new Set<number>(),
   focus:50, mp4:false, positions:new Map<string,number>(), queue:[] as Shot[],
 };

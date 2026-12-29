@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../services.tsx';
 import { transcribeWords } from '../../pages/common/transcribe.ts';
 import { useTask } from '../../pages/common/use-task.ts';
@@ -12,22 +12,32 @@ import { RATE } from '../../pages/cleanup/speech.ts';
 interface Options {
   media:Media; max:number; minimum:number; style:number;
   edits:Omit<ReturnType<typeof useEdits<typeof initialClips>>, 'reset'>; player:ClipPreview;
+  readPlayer:()=>ClipPreview;
   seek:(time:number)=>void; lock:(active:boolean)=>void; preview:()=>void; pause:()=>void; disabled:boolean;
 }
 
-export function EditClips({media,max,minimum,edits,style,seek,player,lock,preview,pause,disabled}:Options) {
-  const {position} = player;
+export function EditClips({media,max,minimum,edits,style,seek,player,readPlayer,lock,preview,pause,disabled}:Options) {
   const {store}=useApp();
   const task = useTask();
   const {patch,value} = edits;
-  const [speaker,nameSpeaker]=useState('');
+  const wordList=useRef<HTMLDivElement>(null);
+  const transcript=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    if (wordList.current) wordList.current.scrollTop=player.wordsScroll ?? 0;
+    if (transcript.current) transcript.current.scrollTop=player.transcriptScroll ?? 0;
+  },[media,player.wordsScroll,player.transcriptScroll]);
+  const snapshot=()=>{
+    edits.finishGesture();
+    return {media,settings:value,...readPlayer(),
+      wordsScroll:wordList.current?.scrollTop, transcriptScroll:transcript.current?.scrollTop};
+  };
   useEffect(()=>{lock(task.busy);return ()=>lock(false);},[task.busy,lock]);
-  const {start,end,words,removed,focus,positions,queue,shape,notes,mp4} = value;
+  const {start,end,words,removed,focus,positions,queue,shape,notes,mp4,speaker} = value;
   const [result,show]=useState<Blob[]>([]);
   const [status,report]=useState(''), [progress,tick]=useState<number>();
   const speakers = useMemo(()=>[...new Set(words.flatMap(w=>w.speaker ? [w.speaker] : []))],[words]);
   const picks=useMemo(()=>highlights(phrases(words,removed),notes,media.seconds,max,minimum),[words,removed,notes,media,max,minimum]);
-  useEffect(()=>{task.cancel();show([]);report('');nameSpeaker('');},[media,task.cancel]);
+  useEffect(()=>{task.cancel();show([]);report('');},[media,task.cancel]);
   useEffect(()=>{show([]);},[value]);
   const {width,height,axis}=frame({shape,media,crop:focus});
   const shot:Shot={start,end,style,words,removed,positions,focus,width,height,mp4};
@@ -72,8 +82,9 @@ export function EditClips({media,max,minimum,edits,style,seek,player,lock,previe
   });
   return <>
     <section className="mg-result cl-edit">
-      <EditBar edits={edits} id="clipping" data={{media,settings:value,...player}} disabled={task.busy || disabled}/>
-      <fieldset disabled={task.busy || disabled}>
+      <EditBar edits={edits} id="clipping" snapshot={snapshot} onSaving={lock}
+        closeTo="#/apps" disabled={task.busy || disabled}/>
+      <fieldset disabled={task.busy || disabled} onBlurCapture={edits.finishGesture} onPointerUp={edits.finishGesture}>
         {media.seconds<=3600 ? <>
           <p>Transcribe on this device with Whisper Tiny, a 44 MB download on first use, or add your own subtitles.</p>
           <button className="md-btn" onClick={()=>{if(confirm('Load the speech model from Hugging Face? The recording stays on this device. This replaces the current transcript.'))load();}}>Automatic transcription</button>
@@ -85,40 +96,40 @@ export function EditClips({media,max,minimum,edits,style,seek,player,lock,previe
             #{i+1} · {p.start.toFixed(2)}s · {p.text.slice(0,64)}</button>)}</div>
           <h3>Transcript</h3>
           <p>Click a word to cut or restore it. A line with one timestamp is edited as a whole. Use speaker names followed by a colon to follow their turns.</p>
-          <div className="cl-words">{words.map((word,i)=><button key={i} aria-pressed={removed.has(i)} title={word.start.toFixed(2)+'s'} onClick={()=>{
+          <div className="cl-words" ref={wordList}>{words.map((word,i)=><button key={i} aria-pressed={removed.has(i)} title={word.start.toFixed(2)+'s'} onClick={()=>{
             const next=new Set(removed);if(next.has(i))next.delete(i);else next.add(i);patch({removed:next});seek(word.start);
           }}>{word.speaker && word.speaker+': '}{word.text}</button>)}</div>
           <h3>Edit captions</h3>
-          <div className="cl-transcript">{words.map((word,i)=>
+          <div className="cl-transcript" ref={transcript}>{words.map((word,i)=>
             <div key={i} className="cl-line">
               <button className="md-btn" onClick={()=>seek(word.start)}>{word.start.toFixed(2)}s</button>
               <div className="md-box"><input type="text" aria-label={'Caption '+(i+1)} value={word.text}
-                onChange={e=>patch({words:words.map((w,j)=>j===i?{...w,text:e.target.value}:w)})}/></div>
+                onChange={e=>patch({words:words.with(i,{...word,text:e.target.value})},'caption-'+i)}/></div>
             </div>)}</div>
           <button disabled={!removed.size} className="md-btn" onClick={()=>patch({removed:new Set()})}>Restore all words</button>
         </>}
         <h3>Framing</h3>
         <p>Choose where to crop, from left to right or top to bottom. Speaker positions switch automatically at each named cue.</p>
         {axis && <label>{axis==='horizontal'?'Horizontal framing':'Vertical framing'} · {focus}%
-          <input type="range" value={focus} onChange={e=>patch({focus:+e.target.value})}/></label>}
+          <input type="range" value={focus} onChange={e=>patch({focus:+e.target.value},'focus')}/></label>}
         {axis && speakers.map(s=><label key={s}>{s} · {positions.get(s)??focus}%<input type="range" aria-label={'Follow '+s} value={positions.get(s)??focus} onChange={e=>{
-          patch({positions:new Map(positions).set(s,+e.target.value)});seek(words.find(w=>w.speaker===s)!.start);
+          patch({positions:new Map(positions).set(s,+e.target.value)},'speaker-'+s);seek(words.find(w=>w.speaker===s)!.start);
         }}/></label>)}
         <div className="pg-row">
-          <label>Start (s)<input className="input" type="number" step=".01" min={0} max={media.seconds} value={start} onChange={e=>patch({start:Number(e.target.value)})}/></label>
-          <label>End (s)<input className="input" type="number" step=".01" min={0} max={media.seconds} value={end} onChange={e=>patch({end:Number(e.target.value)})}/></label>
+          <label>Start (s)<input className="input" type="number" step=".001" min={0} max={media.seconds} value={start} onChange={e=>patch({start:Number(e.target.value)},'start')}/></label>
+          <label>End (s)<input className="input" type="number" step=".001" min={0} max={media.seconds} value={end} onChange={e=>patch({end:Number(e.target.value)},'end')}/></label>
           <label>File type<select className="input" value={mp4?'MP4':'WebM'} onChange={e=>patch({mp4:e.target.value==='MP4'})}>
             <option>WebM</option><option>MP4</option>
           </select></label>
           <strong>{duration ? duration.toFixed(2)+'s after cuts' : 'Keep at least 0.1 seconds inside the clip.'}</strong>
         </div>
         <div className="pg-row">
-          <button className="md-btn" onClick={()=>patch({start:position})}>Set start here</button>
-          <button className="md-btn" onClick={()=>patch({end:position})}>Set end here</button>
+          <button className="md-btn" onClick={()=>patch({start:readPlayer().position})}>Set start here</button>
+          <button className="md-btn" onClick={()=>patch({end:readPlayer().position})}>Set end here</button>
           <button className="md-btn" disabled={!duration} onClick={preview}>Preview clip</button>
         </div>
         {!!words.length && <div className="pg-row">
-          <label>Speaker for this range<input className="input" value={speaker} onChange={e=>nameSpeaker(e.target.value)} maxLength={40} placeholder="Name"/></label>
+          <label>Speaker for this range<input className="input" value={speaker} onChange={e=>patch({speaker:e.target.value},'speaker')} maxLength={40} placeholder="Name"/></label>
           <button className="md-btn" disabled={!duration || !words.some(w=>w.start<end && w.end>start)}
             onClick={()=>patch({words:words.map(w=>w.start<end && w.end>start ? {...w,speaker:speaker.trim() || undefined} : w)})}>
             {speaker.trim()?'Assign speaker':'Clear speakers'}

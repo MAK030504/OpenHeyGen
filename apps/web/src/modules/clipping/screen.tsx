@@ -28,7 +28,6 @@ function Sample({style}:{style:number}) {
   return <canvas width={240} height={132} ref={canvas} className="cl-sample" aria-hidden="true"/>;
 }
 
-const ideas = ['surprise', 'laugh', 'secret', 'lesson', 'why'];
 type Draft = {media:Media; settings:typeof initialClips; position:number} & Partial<ClipPreview>;
 const defaultPlayer: ClipPreview = {position:0,volume:1,muted:false,rate:1};
 
@@ -38,9 +37,11 @@ export default function ClippingScreen() {
   const media = choosing ? undefined : history.value.media;
   const edits = {
     ...history, value:history.value.settings,
-    patch:(fields:Partial<typeof initialClips>)=>history.patch({settings:{...history.value.settings,...fields}}),
+    patch:(fields:Partial<typeof initialClips>,key?:string)=>history.patch({settings:{...history.value.settings,...fields}},key),
   };
   const {length, shape, notes, start, end, words, removed} = edits.value;
+  const keywords = useMemo(()=>[...new Set(words.flatMap((word,i)=>
+    removed.has(i) ? [] : word.text.match(/[\p{L}\p{N}]{3,}/gu) ?? []))],[words,removed]);
   const style = styles.indexOf(edits.value.style);
   const max = limit(length);
   const total = media?.seconds ?? 0;
@@ -77,6 +78,7 @@ export default function ClippingScreen() {
     const position = Math.max(0,Math.min(draft.position || 0,media.seconds));
     select(media,{...initialClips,...draft.settings},{
       position,volume:draft.volume ?? 1, muted:draft.muted ?? false, rate:draft.rate ?? 1,
+      wordsScroll:draft.wordsScroll, transcriptScroll:draft.transcriptScroll,
     });
   };
   const file = useVideoInput(open);
@@ -86,10 +88,15 @@ export default function ClippingScreen() {
   const previewing = useRef<number | undefined>(undefined);
   const reader = useTask();
   const busy = locked || reader.busy;
+  const readPlayer = (): ClipPreview => {
+    const el = video.current;
+    if (!el?.readyState) return player;
+    return {...player,position:el.currentTime,volume:el.volume,muted:el.muted,rate:el.playbackRate};
+  };
   const remember = (seconds:number) => {
     const el = video.current;
     if (!media || !el?.readyState) return;
-    const next = {position:seconds,volume:el.volume,muted:el.muted,rate:el.playbackRate};
+    const next = {...playheads.get(media),position:seconds,volume:el.volume,muted:el.muted,rate:el.playbackRate};
     playheads.set(media,next);
     setPlayer(next);
   };
@@ -150,7 +157,7 @@ export default function ClippingScreen() {
   return <AppPage title="AI Clipping" className="md">
     <p className="md-sub">Choose a moment, frame the shot and export short clips with optional captions.</p>
     {!media && <OpenEdit<Draft> id="clipping" load={restore} disabled={busy}/>}
-    <fieldset className="cl-controls" disabled={busy}>
+    <fieldset className="cl-controls" disabled={busy} onBlurCapture={edits.finishGesture} onPointerUp={edits.finishGesture}>
       <div className="cl">
         <section className="cl-video" aria-label="Your video" {...(!busy && file.drop)}>
           {file.input}
@@ -168,14 +175,14 @@ export default function ClippingScreen() {
                   }}
                   onVolumeChange={e=>remember(e.currentTarget.currentTime)}
                   onRateChange={e=>remember(e.currentTarget.currentTime)}
-                  onPause={stopPreview}
+                  onPause={e=>{stopPreview();remember(e.currentTarget.currentTime);}}
                   onSeeked={e=>remember(e.currentTarget.currentTime)}
                   onTimeUpdate={e=>remember(e.currentTarget.currentTime)}/>
                 <canvas ref={overlay} width={width} height={height} aria-hidden="true"/>
               </div>
               <small>{media.name} · {total.toFixed(2)}s</small>
               <div className="cl-buttons">
-                <button className="md-btn" onClick={()=>choose(true)}>Replace</button>
+                <button className="md-btn" onClick={()=>{playheads.set(media,readPlayer());choose(true);}}>Replace</button>
                 <button className="md-btn" onClick={file.library}>Library</button>
               </div>
             </> : <>
@@ -216,19 +223,21 @@ export default function ClippingScreen() {
           </div>
           <div className="cl-more">
             <label className="md-label" htmlFor="cl-notes">Find moments by keyword</label>
-            <button type="button" onClick={()=>patch({notes:ideas[(ideas.indexOf(notes)+1)%ideas.length]!})}>
-              <WandSparkles size={16} aria-hidden="true"/>Surprise me
-            </button>
+            {!!keywords.length && <button type="button" disabled={keywords.length===1 && keywords[0]===notes} onClick={()=>{
+              const options=keywords.filter(word=>word!==notes);
+              patch({notes:options[Math.floor(Math.random()*options.length)]!});
+            }}><WandSparkles size={16} aria-hidden="true"/>Surprise me</button>}
           </div>
           <div className="md-box"><textarea id="cl-notes" placeholder="For example, waves or fresh air"
-            value={notes} onChange={e=>patch({notes:e.target.value})}/></div>
+            value={notes} onChange={e=>patch({notes:e.target.value},'notes')}/></div>
           <p className="mg-hint">Transcribe or add subtitles for suggestions based on keywords, length and punctuation.</p>
         </fieldset>
       </div>
     </fieldset>
     {reader.busy && <div role="status">Opening… <Button onClick={reader.cancel}>Cancel</Button></div>}
     {reader.error && <Notice tone="danger">{reader.error}</Notice>}
-    {media && <EditClips lock={lock} disabled={reader.busy || !url} media={media} max={max} minimum={minimum(length)}
-      player={player} edits={edits} style={style} seek={seek} preview={()=>void preview()} pause={()=>video.current?.pause()}/>}
+    {media && <EditClips lock={lock} disabled={busy || !url} media={media} max={max} minimum={minimum(length)}
+      player={player} readPlayer={readPlayer} edits={edits} style={style} seek={seek}
+      preview={()=>void preview()} pause={()=>video.current?.pause()}/>}
   </AppPage>;
 }
