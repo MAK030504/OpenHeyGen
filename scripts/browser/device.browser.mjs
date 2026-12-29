@@ -288,3 +288,58 @@ test('an older launcher returning a small picture never reports full resolution'
   await button(page,'Generate').click();
   await expect(button(page,'Download image')).toBeVisible();
 });
+
+for(const width of [1440,390]) {
+  test('Choose a model explains private provider setup without collecting credentials at '+width,async({page})=>{
+    await page.setViewportSize({width,height:860});
+    await page.goto('./#/settings?stage=image');
+    await button(page,'Choose a model').click();
+    const card=page.getByRole('region',{name:'Use your own provider'});
+    await expect(card).toContainText('Start with provider');
+    await expect(card).toContainText('arrow keys');
+    await expect(card).toContainText('may charge');
+    await expect(card.locator('input')).toHaveCount(0);
+    await expect(card.getByRole('link')).toHaveAttribute('href','https://github.com/imagine-art/OpenHeyGen/releases/latest');
+    await expect(page.locator('main')).not.toContainText(/terminal|localhost|pairing token|FAL_KEY/i);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    if(process.env.RECORD_PROVIDER==='yes')await page.screenshot({path:'docs/screens/provider-manual-'+width+'.jpg',quality:88});
+  });
+  for(const name of ['fal','Replicate','ImagineArt']) {
+    test('private launcher selects '+name+' without making a paid request at '+width,async({page})=>{
+      await page.setViewportSize({width,height:860});
+      const preferredProvider=name.toLowerCase();
+      const ready=name==='Replicate';
+      const calls=await launch(page,ready,{first:true,override:{preferredProvider,providers:['imagineart','fal','replicate'],comfy:ready}});
+      await expect(page.getByRole('heading',{name:'Use '+name+' for images?'})).toBeVisible();
+      await expect(page.getByText(/may charge your account/)).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      if(process.env.RECORD_PROVIDER==='yes' && ready)await page.screenshot({path:'docs/screens/provider-ready-'+width+'.jpg',quality:88});
+      await page.getByRole('link',{name:'Create an image',exact:true}).click();
+      await expect(page.getByRole('link',{name:name+' via image runner',exact:true})).toBeVisible();
+      await expect(page.getByText(/may be charged to your account/)).toBeVisible();
+      await page.getByLabel('Describe your image').fill('A barn at sunrise');
+      await expect(button(page,'Generate')).toBeEnabled();
+      expect(calls.map(([path])=>path)).toEqual(['/status']);
+      const stored=await page.evaluate(()=>JSON.stringify([sessionStorage,localStorage]));
+      expect(stored).not.toContain('launcher-test');
+      expect(stored).not.toContain('image-runner-'+preferredProvider);
+      if(ready) {
+        await page.goBack();
+        await button(page,'Use the best model for my computer').click();
+        await expect(page.getByRole('link',{name:recommended,exact:true})).toBeVisible();
+        expect(calls.map(([path])=>path)).toEqual(['/status','/status']);
+      }
+    });
+  }
+}
+for(const preferredProvider of [undefined,'fal','other']) {
+  test('provider preselection requires an explicit supported and available choice ('+preferredProvider+')',async({page})=>{
+    const calls=await launch(page,false,{first:true,override:{preferredProvider,providers:['replicate','other'],comfy:false}});
+    await expect(page.getByRole('heading',{name:'Which image model would you like to use?'})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Create an image',exact:true})).toHaveCount(0);
+    await button(page,'Choose a model').click();
+    await button(page,'Choose Replicate').click();
+    await expect(page.getByRole('heading',{name:'Use Replicate for images?'})).toBeVisible();
+    expect(calls.map(([path])=>path)).toEqual(['/status']);
+  });
+}

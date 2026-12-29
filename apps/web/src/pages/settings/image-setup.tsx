@@ -27,6 +27,12 @@ export function DownloadModel({pick,busy,install}:{
   </div>;
 }
 
+export function ProviderStart() {
+  return <p>On your computer, open <strong>Start with provider</strong> in the unzipped OpenHeyGen folder.
+    Use the arrow keys to pick fal, Replicate or ImagineArt and press Enter. Paste your key in the hidden prompt.
+    Keep that window open for this session. Your provider may charge for each image.</p>;
+}
+
 function modelChoices(device:ImageRunnerStatus) {
   const picks = [device.recommendation,...(device.manualOptions ?? [])];
   return picks.filter((p,i): p is ImageModel => !!p && picks.findIndex(r=>r?.id===p.id)===i);
@@ -59,6 +65,7 @@ export function ImageSetup({first=false,advanced}:{first?:boolean; advanced:()=>
   const pair = saved.token ? {token:saved.token, origin:saved.origin!} : launcher;
   const canLaunch = !!launcher && pair?.token===launcher.token && pair.origin===launcher.origin && !!local?.imageRunner?.startDesktop;
   const source = app.bound('image');
+  const provider = source?.adapter.imageRunner?.keyVariable ? source.adapter.manifest.name.replace(' via image runner','') : '';
   const active = source && source.adapter===local ? saved.model : '';
   const [mode,choose] = useState<'auto'|'manual'>();
   const [message,say] = useState('');
@@ -132,17 +139,30 @@ export function ImageSetup({first=false,advanced}:{first?:boolean; advanced:()=>
 
   return <section className="qs-main">
     <span className="qs-state"><Laptop size={17}/>{app.checking?'Checking your computer…':device?'Connected to this computer':'In your browser'}</span>
-    {first ? <h1>Which image model would you like to use?</h1> : <h2>Images</h2>}
-    {first ? <p>Start with a free model that fits your computer, or choose one yourself.</p>
+    {first && provider ? <h1>Use {provider} for images?</h1> : first ? <h1>Which image model would you like to use?</h1> : <h2>Images</h2>}
+    {provider ? <>
+      <p>{provider} is selected for this session. When you generate an image, {provider} receives your description and may charge your account. Check your price first.</p>
+      <a className="btn btn-primary" href="#/creative/image">Create an image<ArrowRight size={16}/></a>
+    </> : first ? <p>Start with a free model that fits your computer, or choose one yourself.</p>
       : <p>{active?'Using '+modelLabel(active)+' on your computer.':source?source.adapter.manifest.name+' is selected. Your account may be charged when you generate.':'Automatic selection checks this device. It never chooses a paid service or starts a download.'}</p>}
     <div className="qs-inline">
-      <Button variant="primary" disabled={locked} onClick={()=>{choose('auto');check('auto');}}>
+      <Button variant={provider?'default':'primary'} disabled={locked} onClick={()=>{choose('auto');check('auto');}}>
         <Sparkles size={16}/>{first?'Use the best model for my computer':'Pick the best available model'}
       </Button>
       <Button aria-expanded={manual} disabled={locked} onClick={()=>{choose(manual?undefined:'manual');say('');}}>
         Choose a model <ChevronDown size={16}/>
       </Button>
     </div>
+    {manual && <section className="qs-download" aria-label="Use your own provider">
+      <strong>Use your own provider</strong>
+      <ProviderStart/>
+      {!launcher && <a href="https://github.com/imagine-art/OpenHeyGen/releases/latest" target="_blank" rel="noreferrer">Get the desktop download</a>}
+      {app.providers.filter(p=>p.imageRunner?.keyVariable && app.isReady(p) && p!==source?.adapter).map(p=>
+        <Button key={p.manifest.id} disabled={locked} onClick={()=>{
+          app.updateSettings({sources:{...settings.sources,image:p.manifest.id}});
+          choose(undefined); say('');
+        }}>Choose {p.manifest.name.replace(' via image runner','')}</Button>)}
+    </section>}
     {opening ? <p role="status">Opening ComfyUI… Finish any setup in its window. We’ll check again automatically.</p>
       : busy && !device?.installing && <p role="status">Checking your computer…</p>}
     {message && !task.error && <p role="status">{message}</p>}
@@ -150,7 +170,7 @@ export function ImageSetup({first=false,advanced}:{first?:boolean; advanced:()=>
       <Notice tone="warn">{device && !device.comfy ? 'Open ComfyUI separately on this computer, then check again.' : 'The computer did not finish this request. Check your connection and available space, then try again.'}</Notice>
       <Button disabled={busy} onClick={()=>check(target?'poll':'auto')}>Check again</Button>
     </>}
-    {showDetails && device && (device.installing ?
+    {showDetails && device && (!provider || mode || device.installing) && (device.installing ?
       <div className="qs-transfer" role="status">
         <strong>Downloading {target ? modelLabel(target) : 'model'} · {Math.round(device.progress)}%</strong>
         <progress aria-label="Download progress" max={100} value={device.progress}/>
@@ -175,7 +195,7 @@ export function ImageSetup({first=false,advanced}:{first?:boolean; advanced:()=>
     </>)}
     {manual && !device && <Button onClick={advanced}>More options and paid services</Button>}
     {(!first || manual || showDetails) && !device?.installing && <a className="qs-next" href="#/creative/image?mode=pixel">Make pixel art in this browser · 36 MB<ArrowRight size={16}/></a>}
-    {!first && source && !device?.installing && <a className="qs-next" href="#/creative/image">Create an image<ArrowRight size={16}/></a>}
+    {!first && source && !provider && !device?.installing && <a className="qs-next" href="#/creative/image">Create an image<ArrowRight size={16}/></a>}
   </section>;
 }
 
