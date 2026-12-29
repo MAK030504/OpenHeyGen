@@ -68,3 +68,24 @@ test('local score polling stays on loopback and returns an audio blob', async ()
   expect((await runScore({ original: true }, new AbortController().signal)).type).toBe('audio/mpeg')
   expect(call).toHaveBeenCalledTimes(2)
 })
+
+test('stopping during a paid submission keeps the ticket and cancels it on the original computer', async () => {
+  const stop = new AbortController()
+  const actions: string[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const input = JSON.parse(String(init.body))
+    expect(url).toBe('http://127.0.0.1:8789/media')
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer local-fixture')
+    actions.push(input.action)
+    if (input.action === 'submit') {
+      stop.abort()
+      setPairing('second-computer', 'http://127.0.0.1:9000')
+      init.signal?.throwIfAborted()
+      return Response.json({ requestId: 'original-ticket' })
+    }
+    expect(input.requestId).toBe('original-ticket')
+    return Response.json({ error: 'Not stopped' }, { status: 409 })
+  })
+  await expect(runMedia('film', {}, stop.signal)).rejects.toThrow(/queue to stop this job/)
+  expect(actions).toEqual(['submit', 'cancel'])
+})
