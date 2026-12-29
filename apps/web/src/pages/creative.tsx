@@ -1,4 +1,5 @@
 import { Colab } from './common/colab.tsx'
+import { LocalVideo } from './creative/local-video.tsx'
 import { VideoCard } from './creative/video.tsx'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Halo } from '../modules/common/parts.tsx'
@@ -146,13 +147,14 @@ export default function CreativeStudio() {
               />
           </div>
           <div hidden={kind !== 'video'}>
-            <VideoCard
+            {models.video===0?<LocalVideo active={kind==='video'} id={field+'-shot'} text={texts.video}
+              onText={video=>setTexts(t=>({...t,video}))}/>:<VideoCard
               id={field + '-shot'}
               text={texts.video}
               onText={(video) => setTexts((t) => ({ ...t, video }))}
-              model={models.video}
-              onModel={(video) => setModels((m) => ({ ...m, video }))}
-            />
+              model={models.video-1}
+              onModel={(video) => setModels((m) => ({ ...m, video:video+1 }))}
+            />}
           </div>
           {kind === 'voice' ? <VoiceCard {...props} /> : kind === 'music' ? <MusicCard {...props} /> : null}
           {kind === 'image' || kind === 'video' ? <Colab /> : null}
