@@ -1,9 +1,11 @@
 import { Button, Notice } from '@openheygen/ui-theme';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ModuleSetup, runModule } from '../../lib/local-module.tsx';
 import { EditBar, OpenEdit, useEdits } from '../../modules/common/edits.tsx';
 import { useFaceEdit } from '../../modules/common/face-edit.tsx';
 import { Output, useFile, useUrl, type Media } from '../../modules/common/files.tsx';
+import { reviewReferences, watchReview, type Review as Permission, type SourceIds } from '../../modules/remix/grants.ts';
+import { useApp } from '../../services.tsx';
 import { usePortraitService } from '../avatars/portrait-service.tsx';
 import { useTask } from '../common/use-task.ts';
 
@@ -17,9 +19,33 @@ type Review = { fps: number; total: number; missed: number[]; review: number | n
 type Take = { blob: Blob; elapsed: number; frames?: Review; verdict?: string };
 type Versions = Partial<Record<Mode, Take>>;
 type Draft = { clip?: Media; audio?: File; mode: Mode; versions: Versions };
+type Saved = Draft & { time: number; sources?: SourceIds };
 const draftId = 'translation.lipsync';
 
+function validReview(value: Review) {
+  const index = (i: number) => Number.isInteger(i) && i >= 0 && i < value.total;
+  return [15, 25].includes(value.fps) && Number.isInteger(value.total)
+    && value.total >= value.fps && value.total <= 30 * value.fps
+    && Array.isArray(value.missed) && value.missed.every(index)
+    && (value.review === null || index(value.review));
+}
+
+function fileLimit(clip: Media | undefined, audio: File | undefined, paid: boolean) {
+  const mb = 1024 ** 2;
+  if (!clip) return '';
+  if (!paid) {
+    if (clip.seconds < 1 || clip.seconds > 30) return 'Choose a video between 1 and 30 seconds for local lip sync.';
+    if (audio && clip.blob.size + audio.size > 512 * mb) return 'Choose files under 512 MB combined.';
+  } else {
+    if (audio && audio.size > 32 * mb) return 'Choose a recording or dubbed video under 32 MB.';
+    const recordingSize = audio && !audio.type.startsWith('video/') ? audio.size : 0;
+    if (clip.blob.size + recordingSize > 11 * mb) return 'The clip and extracted audio must fit within 11 MB.';
+  }
+  return '';
+}
+
 export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?: File }) {
+  const { store, toast } = useApp();
   const edits = useEdits<Draft>({ clip: media, audio: dubbed, mode: 'quick', versions: {} });
   const { clip, audio, mode, versions } = edits.value;
   const original = useFile();
@@ -27,7 +53,17 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
   const [time, seek] = useState(0);
   const [ready, setReady] = useState(false);
   const [useAllowed, allowUse] = useState(false);
-  const [rights, setRights] = useState(false);
+  const [permission, setPermission] = useState<Permission>();
+  // Track the linked Studio records for each pair independently, including across undo.
+  const [links] = useState(() => new WeakMap<File, WeakMap<Blob, SourceIds>>());
+  const linksFor = (recording: File) => {
+    let sources = links.get(recording);
+    if (!sources) {
+      sources = new WeakMap<Blob, SourceIds>();
+      links.set(recording, sources);
+    }
+    return sources;
+  };
   const [status, report] = useState('');
   const local = useTask();
   const remote = useFaceEdit();
@@ -35,22 +71,33 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
   const service = usePortraitService(paid);
   const busy = remote.busy || local.busy;
 
-  useEffect(() => {
+  const withdraw = () => {
+    setPermission(undefined);
+    remote.reset();
+    local.cancel();
+  };
+  useLayoutEffect(() => {
     if (original.media) {
       seek(0);
       edits.patch({ clip: original.media, versions: {} });
+      original.reset();
     }
   }, [original.media]);
+  // A draft or undo step restores the files, never the permission to use them.
+  useLayoutEffect(() => { withdraw(); }, [clip, audio]);
+  useLayoutEffect(() => { if (paid) setReady(false); }, [paid]);
+  useLayoutEffect(() => {
+    if (!permission) return;
+    return watchReview(store, permission, () => {
+      withdraw();
+      toast('Permission changed. Review the presenter and recording in Avatars before continuing.');
+    });
+  }, [store, permission]);
   useEffect(() => {
-    setRights(false);
-    remote.reset();
-    local.cancel();
-  }, [clip, audio]);
-  useEffect(() => {
-    if (!remote.result || remote.elapsed === undefined) return;
+    if (local.busy || local.error || !permission || !remote.result || remote.elapsed === undefined) return;
     edits.patch({ versions: { ...versions, paid: { blob: remote.result, elapsed: remote.elapsed } } });
     remote.reset();
-  }, [remote.result]);
+  }, [local.busy, local.error, permission, remote.result]);
 
   const example = () => local.run(async ({ signal }) => {
     report('Opening the postcard narration…');
@@ -60,23 +107,47 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
     signal.throwIfAborted();
     edits.patch({ audio: file, versions: {} });
   });
+  const review = async (signal: AbortSignal, share = false) => {
+    if (!clip || !audio) throw Error('Choose a clip and recording first.');
+    report('Checking permissions for both files…');
+    const checked = await reviewReferences(store, [], clip, signal, { recording: audio, share, sources: linksFor(audio) });
+    signal.throwIfAborted();
+    setPermission(checked);
+    return checked;
+  };
   const submit = () => local.run(async ({ signal }) => {
-    if (!clip || !audio || !rights || !useAllowed || paid) return;
+    if (!clip || !audio || !permission || (!paid && !useAllowed)) return;
+    const checked = paid ? await review(signal, true) : permission;
+    const verify = async () => {
+      signal.throwIfAborted();
+      try { await checked.verify(); }
+      catch (error) {
+        if (!signal.aborted) { setPermission(undefined); remote.reset(); }
+        throw error;
+      }
+      signal.throwIfAborted();
+    };
+    if (paid) {
+      await remote.run(clip, { kind: 'lipsync', audio }, verify);
+      await verify();
+      return;
+    }
+    await verify();
     report('Preparing lip sync…');
     const start = performance.now();
-    const result = await runModule('lipsync', { mode, rights }, {
+    const result = await runModule('lipsync', { mode, rights: true }, {
       files: { video: clip.blob, audio }, signal, progress: report,
     });
-    signal.throwIfAborted();
+    const elapsed = (performance.now() - start) / 1000;
+    await verify();
     if (!result.blob?.size || result.blob.type !== 'video/mp4') throw Error('No video received. Reconnect and try again.');
-    const take = { blob: result.blob, elapsed: (performance.now() - start) / 1000, frames: result.meta as Review };
+    const frames = result.meta as Review | undefined;
+    if (!frames || !validReview(frames)) throw Error('The frame review is incomplete. Update the local runner and try again.');
+    const take = { blob: result.blob, elapsed, frames };
     edits.patch({ versions: { ...versions, [mode]: take } });
   });
-  const limit = !paid && clip && (clip.seconds < 1 || clip.seconds > 30)
-    ? 'Choose a video between 1 and 30 seconds for local lip sync.'
-    : !paid && clip && audio && clip.blob.size + audio.size > 512 * 1024 ** 2
-      ? 'Choose files under 512 MB combined.' : '';
-  const allowed = paid ? service.ready : ready && useAllowed && rights;
+  const limit = fileLimit(clip, audio, paid);
+  const allowed = !!permission && (paid ? service.ready : ready && useAllowed);
   return <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'minmax(0,1fr)', overflowWrap: 'anywhere' }}>
     <p>Use a clip with one visible speaker and a recording or dubbed video. Your original stays unchanged.</p>
     <div className="pg-row">
@@ -113,7 +184,7 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
     </label>
     {paid ? <>
       <p className="small">
-        We extract audio from dubbed videos in your browser. Video and audio together must fit within 11 MB.
+        Choose a dub up to 32 MB. We extract its sound in your browser. The original clip and new audio must fit within 11 MB.
         Confirm permission and charges before sending both to fal. Cancelling may still cost money.
       </p>
       {service.setup}
@@ -134,33 +205,46 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
         </label>
       </div>
       <ModuleSetup id="lipsync" onReady={setReady} disabled={!useAllowed || busy} />
-      <label className="pg-check">
-        <input type="checkbox" checked={rights} disabled={!clip || !audio || busy} onChange={e => setRights(e.target.checked)} />
-        I have permission from everyone in these files to change their appearance and use their voice.
-      </label>
     </>}
+    <label className="pg-check">
+      <input type="checkbox" checked={!!permission} disabled={!clip || !audio || (busy && !permission)}
+        onChange={e => {
+          if (e.target.checked) void local.run(({ signal }) => review(signal));
+          else withdraw();
+        }} />
+      I have permission from everyone in these files to change their appearance and use their voice.
+    </label>
+    {!permission && Object.keys(versions).length > 0 &&
+      <small>Confirm permission again to review saved versions. This won’t run a model or send your files.</small>}
+    {permission && <small>Uncheck to stop the edit and hide the results. Previously shared or downloaded copies cannot be recalled.</small>}
     {limit && <Notice tone="warn">{limit}</Notice>}
     <div className="pg-row">
-      <Button variant="primary" disabled={busy || !clip || !audio || !allowed || !!limit} onClick={() => {
-        if (paid && clip && audio) void remote.run(clip, { kind: 'lipsync', audio });
-        else void submit();
-      }}>Match lip movements</Button>
-      {local.busy && <><span role="status">{status}</span><Button onClick={local.cancel}>Cancel</Button></>}
+      <Button variant="primary" disabled={busy || !clip || !audio || !allowed || !!limit}
+        onClick={() => void submit()}>Match lip movements</Button>
+      {local.busy && !remote.busy && <><span role="status">{status}</span>
+        <Button onClick={() => { local.cancel(); remote.reset(); }}>Cancel</Button></>}
       {local.error && <Notice tone="danger">{local.error}</Notice>}
-      {remote.feedback}
+      {permission && (remote.busy || (!local.busy && !local.error)) && remote.feedback}
     </div>
     <div className="pg-row">
-      <EditBar id={draftId} data={{ ...edits.value, time }} edits={edits} disabled={busy}
+      <EditBar id={draftId} data={{ ...edits.value, time, sources: clip && audio && links.get(audio)?.get(clip.blob) }}
+        edits={edits} disabled={busy}
         onChange={() => { local.cancel(); remote.reset(); }} />
-      <OpenEdit<Draft & { time: number }> id={draftId} disabled={busy} load={saved => {
-        if (!Object.hasOwn(modes, saved.mode) || !saved.versions || (saved.clip && !(saved.clip.blob instanceof Blob))
-          || (saved.audio && !(saved.audio instanceof File))) throw Error('This lip sync draft is damaged.');
-        edits.reset(saved);
-        seek(saved.time);
+      <OpenEdit<Saved> id={draftId} disabled={busy} load={({ clip, audio, mode, versions, time, sources }) => {
+        if (!Object.hasOwn(modes, mode) || !versions || !Number.isFinite(time)
+          || (clip && (!(clip.blob instanceof Blob) || !clip.video || !Number.isFinite(clip.seconds) || clip.seconds <= 0))
+          || (audio && !(audio instanceof File)) || (sources && (!Array.isArray(sources.avatars) || !Array.isArray(sources.recordings)))
+          || Object.entries(versions).some(([name, take]) => !clip || !audio || !Object.hasOwn(modes, name)
+            || !(take.blob instanceof Blob) || !take.blob.type.startsWith('video/') || !take.blob.size
+            || !Number.isFinite(take.elapsed) || (take.frames && !validReview(take.frames)))) throw Error('This lip sync draft is damaged.');
+        if (clip && audio && sources) linksFor(audio).set(clip.blob, sources);
+        withdraw();
+        edits.reset({ clip, audio, mode, versions });
+        seek(Math.max(0, Math.min(time, clip?.seconds ?? 0)));
       }} />
     </div>
     <small className="muted">Save before closing to keep both files and all versions in this browser. Closing stops a running edit.</small>
-    {clip && <ReviewTakes clip={clip} versions={versions} time={time} seek={seek} disabled={busy}
+    {clip && <ReviewTakes clip={clip} versions={permission ? versions : {}} time={time} seek={seek} disabled={busy}
       update={(key, verdict) => edits.patch({ versions: { ...versions, [key]: { ...versions[key]!, verdict } } })} />}
   </div>;
 }
@@ -171,13 +255,22 @@ function ReviewTakes({ clip, versions, time, seek, disabled, update }: {
 }) {
   const original = useUrl(clip.blob);
   const holder = useRef<HTMLElement>(null);
+  const following = useRef(new WeakSet<HTMLVideoElement>());
   const entries = Object.entries(versions) as [Mode, Take][];
+  const align = (video: HTMLVideoElement, seconds: number) => {
+    if (!Number.isFinite(video.duration)) return;
+    const at = Math.min(seconds, video.duration);
+    if (Math.abs(video.currentTime - at) < 0.0001) return;
+    following.current.add(video);
+    video.currentTime = at;
+  };
   const move = (seconds: number, source?: HTMLVideoElement) => {
-    seek(seconds);
+    const at = Math.min(seconds, clip.seconds);
+    seek(at);
     holder.current?.querySelectorAll('video').forEach(video => {
       if (video === source) return;
       video.pause();
-      if (Number.isFinite(video.duration)) video.currentTime = Math.min(seconds, video.duration);
+      align(video, at);
     });
   };
   return <section ref={holder} aria-label="Compare lip movements"
@@ -187,8 +280,12 @@ function ReviewTakes({ clip, versions, time, seek, disabled, update }: {
     onTimeUpdateCapture={e => {
       if (e.target instanceof HTMLVideoElement && !e.target.paused) move(e.target.currentTime, e.target);
     }}
+    onSeekedCapture={e => {
+      const video = e.target;
+      if (video instanceof HTMLVideoElement && !following.current.delete(video) && video.paused) move(video.currentTime, video);
+    }}
     onLoadedMetadataCapture={e => {
-      if (e.target instanceof HTMLVideoElement) e.target.currentTime = Math.min(time, e.target.duration);
+      if (e.target instanceof HTMLVideoElement) align(e.target, time);
     }}>
     {entries.length > 0 && <>
       <h3>Compare timing</h3>
@@ -206,6 +303,7 @@ function ReviewTakes({ clip, versions, time, seek, disabled, update }: {
         <Output blob={blob} title={'Lip sync · ' + modes[key].split(' · ')[0]} />
         <p className="small">{elapsed.toFixed(1)} s {frames ? 'total · ' + frames.fps + ' frames per second' : 'to provider result'}</p>
         {frames && <>
+          <FrameStep frames={frames} time={time} move={move} />
           {frames.review !== null &&
             <Button onClick={() => move(frames.review! / frames.fps)}>Inspect face angle</Button>}
           {frames.missed.length > 0 && <div>
@@ -228,4 +326,14 @@ function ReviewTakes({ clip, versions, time, seek, disabled, update }: {
       </div>)}
     </div>
   </section>;
+}
+
+function FrameStep({ frames, time, move }: { frames: Review; time: number; move: (seconds: number) => void }) {
+  const { total, fps } = frames;
+  const index = Math.min(total - 1, Math.floor(time * fps + 0.0001));
+  return <div className="pg-row">
+    <Button disabled={index === 0} onClick={() => move((index - 1) / fps)}>Previous frame</Button>
+    <small>{index + 1} of {total}</small>
+    <Button disabled={index === total - 1} onClick={() => move((index + 1) / fps)}>Next frame</Button>
+  </div>;
 }
