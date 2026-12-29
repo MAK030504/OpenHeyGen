@@ -4,7 +4,7 @@ import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Copy, FileDown, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
 import { useState } from 'react';
 import { download, fileName } from '../pages/common/format.ts';
-import { templateCopy,duplicateProject, openNew, patchProjects } from '../pages/common/projects.ts';
+import { duplicateProject, openNew, patchProjects } from '../pages/common/projects.ts';
 import { ASPECTS } from '../pages/common/ui.tsx';
 import { messageOf } from '../pages/common/use-task.ts';
 import { go } from '../router.ts';
@@ -71,7 +71,13 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
       <MenuItem icon={<Search size={15}/>} onClick={then(find.show)}>Search workspace</MenuItem>
       <MenuItem icon={<Pencil size={15} />} onClick={then(rename)}>Rename</MenuItem>
       <MenuItem icon={<Copy size={15} />} onClick={then(() => { if (generator.busy) toast('Wait for the current work to finish, then duplicate.'); else void duplicate(); })}>Duplicate</MenuItem>
-      <MenuItem icon={<Copy size={15}/>} onClick={then(()=>{void state.flush().then(()=>store.projects.put(templateCopy(project))).then(()=>toast('Saved in My Templates')).catch(e=>toast(messageOf(e)))})}>Save as template</MenuItem>
+      <MenuItem icon={<Copy size={15}/>} onClick={then(()=>{void state.flush().then(async()=>{
+        const current=state.getSnapshot();
+        if (current.conflict || current.save!=='saved') throw Error('Save your changes before creating a template.');
+        const {saveRevision}=await import('../pages/templates/variables.ts');
+        await saveRevision(store,current.project);
+        toast('Saved in My Templates');
+      }).catch(e=>toast(messageOf(e)))})}>Save as template</MenuItem>
       <MenuItem icon={<Languages size={15} />} onClick={then(() => leave(`translate?project=${encodeURIComponent(project.id)}`))}>Make a translated copy</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions())}>Export captions (SRT)</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions(true))}>Export WebVTT (.vtt)</MenuItem>
