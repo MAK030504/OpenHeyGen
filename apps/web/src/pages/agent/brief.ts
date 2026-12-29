@@ -3,7 +3,8 @@ import type { Attachment } from '../common/attachments.tsx';
 import type { Aspect, RunContext, VoiceChoice } from '@openheygen/contracts';
 import type { BoundProvider } from '@openheygen/studio-core';
 import { go } from '../../router.ts';
-import { chunkSentences, parseScript } from '../common/script-text.ts';
+import { parseScript } from '../common/script-text.ts';
+import { storyboard } from '../common/storyboard.ts';
 
 export const STYLES = [
   { id: 'explainer', name: 'Explainer', guide: 'Clear hook, three concise points, friendly close.' },
@@ -26,7 +27,7 @@ export interface PlanRequest { text: string; style: (typeof STYLES)[number]['id'
 export async function planScenes({ text, style, seconds }: PlanRequest, source: BoundProvider | null, ctx: Omit<RunContext, 'credentials'>): Promise<string[]> {
   const brief = text.trim(); const writer = source?.adapter.script;
   if (!writer) {
-    const parts = parseScript(brief); const divided = parts.length > 1 ? parts : chunkSentences(brief, 35);
+    const parts = parseScript(brief); const divided = parts.length > 1 ? parts : storyboard(brief, 'auto');
     return divided.length ? divided : [brief];
   }
   const { name, guide } = STYLES.find((s) => s.id === style)!;
