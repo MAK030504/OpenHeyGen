@@ -57,6 +57,13 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
     return db;
   };
   const listeners = new Set<(collection: string) => void>();
+  const notify = (collection: string) => { for (const listener of [...listeners]) listener(collection); };
+  // Other tabs share the database, so they must hear about writes too.
+  const tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(`${name}.changes`);
+  if (tabs) tabs.onmessage = (e: MessageEvent<string>) => notify(e.data);
+  // Node, unlike a browser, would stay running while the channel is open.
+  (tabs as { unref?(): void } | null)?.unref?.();
+  const announce = (collection: string) => { notify(collection); tabs?.postMessage(collection); };
 
   function collection<T extends { id: string; createdAt: number; updatedAt?: number }>(store: CollectionName, read: (raw: T) => T = (v) => v): Collection<T> {
     const write = async (action: (s: IDBObjectStore) => void) => {
@@ -66,7 +73,7 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
         tx.onabort = () => reject(writeError(tx.error));
         action(tx.objectStore(store));
       });
-      for (const listener of [...listeners]) listener(store);
+      announce(store);
     };
     const reader = async () => (await connection()).transaction(store).objectStore(store);
     return {
@@ -113,7 +120,7 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
           }
         };
       });
-      if (changed) for (const listener of [...listeners]) listener('projects');
+      if (changed) announce('projects');
     },
     storyboards: collection<StoredBoard>('storyboards'),
     projects: collection<Project>('projects', migrateProject), avatars: collection<Avatar>('avatars'), assets,

@@ -112,12 +112,15 @@ test('upgrading a version three workspace keeps existing work and stores indepen
 });
 
 test('two connections check revisions and write in the same transaction', async () => {
-  const first = await openStore('draft-race'), second = await openStore('draft-race');
+  const first = await openStore('draft-race');
   const project = { ...createProject(), updatedAt: 9 };
   await first.projects.put(project);
+  const second = await openStore('draft-race');
+  // Each tab hears its own write at once and the other tab's write a moment later.
   const writes: string[] = [];
-  first.subscribe(c => writes.push(c));
-  second.subscribe(c => writes.push(c));
+  const heard = (...expected: string[]) => vi.waitFor(() => expect([...writes].sort()).toEqual(expected));
+  first.subscribe(c => writes.push('first ' + c));
+  second.subscribe(c => writes.push('second ' + c));
   const results = await Promise.allSettled([first, second].map((store, i) => store.changeProject!(project.id, p => {
     if (p?.updatedAt !== 9) throw new Error('Another tab has saved changes.');
     return { ...p, updatedAt: 10, title: 'Draft ' + i };
@@ -130,8 +133,16 @@ test('two connections check revisions and write in the same transaction', async 
   await expect(second.changeProject!(project.id, () => ({ ...project, id: 'different' }))).rejects.toThrow('another project');
   expect(await second.projects.get(project.id)).toEqual(latest);
   expect(await second.projects.get('different')).toBeUndefined();
-  expect(writes).toEqual(['projects']);
+  await heard('first projects', 'second projects');
   await first.changeProject!(project.id, () => null);
   expect(await second.projects.get(project.id)).toBeUndefined();
-  expect(writes).toEqual(['projects','projects']);
+  // An edit that was refused or changed nothing would have been heard before this one.
+  await heard('first projects', 'first projects', 'second projects', 'second projects');
+});
+test('tells other tabs about writes', async () => {
+  const here = await openStore('tabs'); const there = await openStore('tabs'); const seen: string[] = [];
+  there.subscribe((c) => seen.push(c));
+  await here.projects.put({ ...createProject(), id: 'p' });
+  await here.projects.remove('p');
+  await vi.waitFor(() => expect(seen).toEqual(['projects', 'projects']));
 });
