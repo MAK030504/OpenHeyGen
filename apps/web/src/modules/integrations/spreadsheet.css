@@ -1,14 +1,26 @@
 .hp-integrations .modal { text-align: left; }
 .hp-integrations .modal-head h2 { font-size: 22px; }
 .hp-integrations .sheet-intake p { font-size: 15px; }
-.sheet-intake { min-width: 0; overflow-wrap: anywhere; }
+.hp-directory.hp-integrations { max-width: 1248px; }
+.hp-integrations .hp-grid > a { overflow-wrap: anywhere; }
+.hp-integrations .hp-grid > a:hover { border-color: #00a9d6; }
+@media (min-width: 1180px) {
+  .hp-integrations .hp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hp-integrations .hp-grid b { font-size: 24px; }
+}
+.sheet-intake { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.sheet-intake :is(.btn, details, .bt-results) { min-width: 0; max-width: 100%; }
+.sheet-intake .btn { white-space: normal; height: auto; padding-block: 6px; }
+.sheet-intake summary { font-weight: 600; cursor: pointer; padding-block: 8px; }
+.sheet-intake pre { font-size: 12px; white-space: pre-wrap; user-select: all; }
 .sheet-intake label {
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
-.sheet-intake :is(input, select) { min-width: 0; max-width: 100%; }
+.sheet-intake :is(input, select) { min-width: 0; max-width: 100%; width: 100%; }
+.hp-integrations .sheet-intake :is(input, select) { height: auto; color: #191919; }
 .sheet-columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
@@ -22,7 +34,7 @@
 }
 .hp-integrations > .sheet-actions { justify-content: center; }
 .hp-integrations > .sheet-actions .hg-btn-soft { margin: 0; }
-.sheet-intake ol {
+.sheet-intake > ol {
   margin: 0;
   padding: 12px 14px 12px 36px;
   max-height: 26vh;
@@ -31,7 +43,9 @@
   border-radius: var(--r-m);
   line-height: 1.5;
 }
-.sheet-intake li + li { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.sheet-intake > ol li + li { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.sheet-intake .bt-results ol { max-height: 32vh; overflow: auto; }
 @media (max-width: 480px) {
-  .sheet-actions button { flex: 1 1 100%; }
+  .sheet-actions button { flex: 1 1 100%; min-height: 42px; }
+  .sheet-intake .bt-results .pg-row > button { width: 100%; }
 }
