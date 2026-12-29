@@ -4,6 +4,7 @@ import { useApp } from '../../services.tsx';
 import { useFile, type Media } from '../../modules/common/files.tsx';
 import type { Cue } from '../../modules/clipping/segments.ts';
 import type { DubCue } from './dubbing.ts';
+import { SourceTiming } from './source.tsx';
 import { Proofread } from './proofread.tsx';
 import { LANGUAGES } from '../common/languages.ts';
 import { protectTranslation } from '../glossary/apply.ts';
@@ -101,17 +102,18 @@ export function useVideoTranslation(original: string, languages: string[], initi
     </>
   );
   const view = media ? (
-    <section className="tr-card">
+    <section className="tr-card" aria-label="Source video">
       <div className="tr-top">
         <h2>{media.name}</h2>
         <Button disabled={task.busy} onClick={remove}>
           Choose something else
         </Button>
       </div>
+      <SourceTiming media={media} />
       <video
         controls
         playsInline
-        src={f.url}
+        src={f.url || undefined}
         ref={video}
         style={{ width: '100%', maxHeight: 360, background: '#111', borderRadius: 12 }}
       />

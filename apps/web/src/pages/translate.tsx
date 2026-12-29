@@ -314,8 +314,8 @@ function Translator({
             }}
           >
             <h2>Drop your video here to translate it</h2>
-            <p>A project from this browser is copied into every language you choose.</p>
-            <p>Your original stays as it is, with its voice and its pictures.</p>
+            <p>Choose a video you have permission to use. MP4, MOV or WebM, up to 512 MB.</p>
+            <p>The original stays untouched. Direct links need to allow browser access.</p>
             <div>
               <button type="button" onClick={video.choose} className="btn btn-primary">
                 Browse local files
