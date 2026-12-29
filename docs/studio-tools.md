@@ -1,6 +1,6 @@
 # Studio, avatars and voice tools
 
-See the [creator workflow guide](creator-workflows.md) for browser checks, illustrated presenters, appearance editing, branching quizzes, dubbing and the Colab file handoff.
+See the [creator workflow guide](creator-workflows.md) for illustrated presenters, appearance editing, branching quizzes, dubbing and the Colab file handoff.
 
 ## Working in Studio
 
@@ -25,6 +25,4 @@ Pair the local runner and configure its provider key. The browser asks before se
 - **Video Remix → Recast** uses [Kling O1 video editing](https://fal.ai/models/fal-ai/kling-video/o1/video-to-video/edit/api). Describe each target and supply one to three authorized reference portraits. Confirm permission separately for each reference and for all faces and voices in the clip. Use a 3–10 second MP4 or MOV, 720–2160 pixels per side at 24–60 fps. Reference prompts guide the replacement and results may vary.
 - **Translate → Lip sync** uses [Sync Lipsync v2](https://fal.ai/models/fal-ai/sync-lipsync/v2/api). Select the original clip and a translated recording or dubbed video. The browser extracts WAV audio from a dubbed clip. This is a separate postprocessing action after translation. Use one visible speaker. Both face-edit tools have an 11 MiB combined file limit for the paired runner's JSON request.
 
-The shared media runner uses the [fal JavaScript client](https://github.com/fal-ai/fal-js) behind the versioned media adapter. Model names and provider keys stay in the runner. The provider tests use simulated replies, and the browser checks cover local media and consent controls. No paid provider generation was performed during development.
-
-Run `npm test -- packages/providers apps/web/src/editor apps/web/src/pages/voices packages/studio-core project-file face-edit` and `node --test runtime/tests/media.test.mjs` for the focused tests.
+The shared media runner uses the [fal JavaScript client](https://github.com/fal-ai/fal-js) behind the versioned media adapter. Model names and provider keys stay in the runner.

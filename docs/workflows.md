@@ -11,22 +11,9 @@ Click **Run workflow** to start over. Each step shows its own status, preview an
 
 Changes save in this browser on this address. Names and links use local storage, media uses IndexedDB. **Save a copy** duplicates the recipe without the outputs. Clearing site data removes both. Running another workflow in the same browser is blocked while a run is active when Web Locks is available.
 
-## Verification
+## Examples
 
-[Desktop](screens/workflow-1440.jpg) and [phone](screens/workflow-390.jpg) show the editor. The browser suite covers input routing, moving, duplicating and deleting steps, persistence, an offline resize with a real PNG download, cancellation, invalid responses and retry. Image service responses in those recovery tests are simulated. Model evidence is recorded independently.
+See the editor on [desktop](screens/workflow-1440.jpg) or [phone](screens/workflow-390.jpg).
 
-```sh
-npm run test -- apps/web/src/pages/test/workflows.test.ts
-npm run build
-PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/workflows.browser.mjs --workers=1
-```
-
-The editor reuses OpenHeyGen's React controls and Studio store. Rendering uses the Studio compositor, browser recording, and its existing illustrated avatar module. Image resizing uses [Pica](https://github.com/nodeca/pica) under MIT. The model adapters remain separate from the editor and runner.
-
-## Local examples
-
-The [Pixel sticker run](local-runs/workflow.jpg) made a new 16 × 16 sprite, applied a filter and downloaded a [512 × 512 PNG](local-runs/workflow.png). Its [run record](local-runs/workflow.json) lists the three installed files read by Chrome.
-
-The [Narrated postcard run](local-runs/postcard.jpg) generated new English speech with Kokoro-82M, adjusted its level, and rendered an illustrated presenter to a [5.38 second MP4](local-runs/postcard.mp4). Chrome opened the saved result after a reload and opened the linked project in Studio. The [run record](local-runs/postcard.json) includes the model, sample text, file digest and elapsed time. Presenter animation follows audio volume. The voice comes from a model, while the video uses local browser composition.
-
-Use `node scripts/prove-browser-model.mjs workflow` and `node scripts/prove-browser-model.mjs postcard` to verify the examples offline. The postcard check decodes speech and compares frames in the presenter region. Both commands support an explicit `--record` with shared files available and the production app built.
+* Compare the [Pixel sticker preview](local-runs/workflow.jpg) with the [512 × 512 PNG](local-runs/workflow.png). The workflow filters the sprite and enlarges it with sharp edges.
+* Open the [Narrated postcard preview](local-runs/postcard.jpg) or [download the MP4](local-runs/postcard.mp4). Kokoro-82M reads the script and the illustrated presenter moves its mouth in response to the volume. Studio composes the video in your browser.

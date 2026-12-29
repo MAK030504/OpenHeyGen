@@ -1,20 +1,21 @@
 # Creator workflows
 
-These workflows run from a static project path on GitHub Pages. Projects, saved portraits and imported assets belong to the current browser profile. The comparisons use public help guides. The commercial signed-in application was unavailable for direct measurement.
+Use the [web studio](https://imagine-art.github.io/OpenHeyGen/) or a local copy. Projects, portraits and media stay in the browser profile and site where you saved them. Export a project file before moving to another browser or computer.
 
-| Public reference | OpenHeyGen entry | Included | Remaining differences |
-| --- | --- | --- | --- |
-| [Photo avatars](https://help.heygen.com/en/articles/10034438-how-to-get-started-with-photo-avatars) | `#/avatars?tab=public`, `#/avatars?tab=mine`, `#/avatars?tab=how` | Personal and public tabs, local search, grid and list controls, webcam capture, photo and video frame import, Studio handoff | The bundled catalog contains 12 illustrated DiceBear presenters. A real portrait requires permission. |
-| [Avatar Looks](https://help.heygen.com/en/articles/9964694-avatar-looks-explained) | `#/avatars/<avatar-id>` or Studio → Avatar → Edit appearance | Grouped versions, before and after comparison, three color presets, manual tonal controls, zoom, positioning, mirroring, save as new | Local image adjustments preserve the face. Training a digital twin, inferring new angles and face-specific retouching need different models. |
-| [Interactivity](https://help.heygen.com/en/articles/13538881-how-to-use-heygen-s-interactivity-for-branching-and-clickable-videos) | `#/studio/<project-id>` → Interactivity | Single or multiple correct answers, feedback, retries, stable scene destinations, HTTPS actions, click pauses, interactive HTML | The trial uses scene thumbnails. Playback has native seek controls. Answers are in the file. There is no grading service or LMS integration. |
-| [Video translation](https://help.heygen.com/en/articles/10029081-how-to-get-started-with-video-translation) and [voice assignment](https://help.heygen.com/en/articles/9834925-how-to-get-started-with-voices) | `#/translate` → Browse local files | Independent manual language copies, split and merge, timed text, per-cue voices or recordings, audio preview, WAV and WebM export, optional caption burn-in | Browser dubbing replaces the entire original soundtrack. Speaker identification, voice cloning and automatic lip movement are separate capabilities. |
-| GPU media | `#/settings?stage=image`, `#/creative/image`, `#/creative/video` or Studio → Media | Download the bundled notebook and import the resulting image or clip into a new or current project | File transfer is manual. The notebook runs inside Google Colab. There is no tunnel or persistent GPU session. |
+| Start with | Next step |
+| --- | --- |
+| A slide deck, PDF or notes | [Review the slides](#review-a-presentation) before sending them to Studio. |
+| A script or storyboard | [Start on the homepage](#start-on-the-public-page) or [import a storyboard](#bring-a-storyboard-from-a-chat). |
+| A recording | [Clean up the sound](#clean-up-a-take) and [animate an illustration](#animate-an-illustrated-presenter). |
+| A photo | [Create an avatar video](#create-an-avatar-video) or [save a new look](#start-with-an-editable-presenter). |
+| An editable project | [Time a layer](#time-a-layer-to-a-spoken-word), [add interactions](#build-and-test-interactions) or [translate the script](#translate-an-editable-project). |
+| A finished clip | [Edit its captions](#use-the-video-tools) or [record a dub](#dub-a-video-on-this-device). |
 
 ## Choose a model
 
 Start in [AI Sources](https://imagine-art.github.io/OpenHeyGen/#/settings). Choose **Images**, **Voice**, **Animation**, **Writing** or **Translation**. Browser links open tools that work with your recordings, illustrations, notes or translations. They remain available without an account or installed weights.
 
-These steps use the [current launcher](../README.md#run-the-latest-launcher-from-source). The studio-2026.12.29 package has an earlier model list and lacks the private provider shortcut.
+For local image generation, [run the launcher from source](local-models.md#run-the-latest-launcher-from-source) or use a download with the model picker.
 
 - The desktop launcher opens the model picker before the editor. **Use the best model for my computer** checks for [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo), licensed under Apache-2.0. If it is installed and fits, Creative Studio opens directly. **Continue without a model** opens Home.
 - If the model is missing, review the size, then select **Download model**. The launcher displays progress while the local service checks the files. An interrupted download needs another click. Automatic selection never enables a paid service. [Desktop](screens/setup-1440.jpg) and [phone](screens/setup-390.jpg) examples use a simulated hardware report.
@@ -23,8 +24,6 @@ These steps use the [current launcher](../README.md#run-the-latest-launcher-from
 - **Pick the best available model** in AI Sources repeats the check. For voice and animation, connected local sources can report available stages. A still photo does not produce lip sync. **Use Google Colab** can import a finished file.
 
 ## Review a presentation
-
-The [public PPT/PDF workflow](https://help.heygen.com/en/articles/13007313-ppt-pdf-to-video) and [issue 83](https://github.com/imagine-art/OpenHeyGen/issues/83) informed these controls.
 
 1. Open **Apps → Narrated slides**. Upload a PPTX or PDF up to 80 pages and 50 MB. PPTX retains editable text, the first supported image and available speaker notes. PDF pages are images with editable narration.
 2. Alternatively, [generate a presentation](https://imagine-art.github.io/OpenHeyGen/#/slides?write=1). **From notes** needs at least two sentences. Use blank lines to separate sections, or import TXT, Markdown, SRT or VTT. The [extractor](../apps/web/src/pages/slides/outline.ts) ranks sentences with [MiniSearch](https://github.com/lucaong/minisearch) 7.3.0 (MIT). It selects text from the notes and retains the full sentences for narration. Long sections split every five sentences. The ranking function is replaceable.
@@ -68,13 +67,13 @@ Under **Research → Test browser exports**, the browser uses WebCodecs to encod
 
 **Tools** opens the searchable directory at `#/tool`. These tools reuse the editor’s recording and consent controls, the [browser converter](media-conversion.md), Web Audio and the timed subtitle reader.
 
-| Public reference | Local tool | What to try |
+| Tool | Route | What to try |
 | --- | --- | --- |
-| [Speech Cleanup](https://www.heygen.com/apps/ai-speech-cleanup) | `#/apps/ai-speech-cleanup` | Drop in an audio or video take, review suggested cuts, remove retakes, reduce noise and export a new copy. |
-| [Audio to video](https://www.heygen.com/tool/audio-to-video-converter) | `#/tool/audio-to-video-converter` | Upload a voice recording or record in the browser. Add a picture, waveform and title. Confirm permission, choose a shape and export. |
-| [Image to video](https://www.heygen.com/tool/image-to-video) | `#/tool/image-to-video` | Choose a photo, library item or the ocean example. Select a camera move, scrub the preview and export. Optional audio sets the duration. |
-| [Text to video](https://www.heygen.com/tool/text-to-video) | `#/tool/text-to-video` | Try a sample or paste text. Blank lines divide the script into scenes. Choose caption styling, then edit the scenes in Studio or review the script with Agent. |
-| [AI captions](https://www.heygen.com/tool/ai-captions) | `#/tool/ai-captions` | Upload a clip, import timed subtitles, add cues at the playhead or opt into local Whisper transcription. Seek, split, merge or retime cues and select one of five styles. Download SRT or VTT, or burn captions into the video. |
+| [Speech Cleanup](https://imagine-art.github.io/OpenHeyGen/#/apps/ai-speech-cleanup) | `#/apps/ai-speech-cleanup` | Drop in an audio or video take, review suggested cuts, remove retakes, reduce noise and export a new copy. |
+| [Audio to video](https://imagine-art.github.io/OpenHeyGen/#/tool/audio-to-video-converter) | `#/tool/audio-to-video-converter` | Upload a voice recording or record in the browser. Add a picture, waveform and title. Confirm permission, choose a shape and export. |
+| [Image to video](https://imagine-art.github.io/OpenHeyGen/#/tool/image-to-video) | `#/tool/image-to-video` | Choose a photo, library item or the ocean example. Select a camera move, scrub the preview and export. Optional audio sets the duration. |
+| [Text to video](https://imagine-art.github.io/OpenHeyGen/#/tool/text-to-video) | `#/tool/text-to-video` | Try a sample or paste text. Blank lines divide the script into scenes. Choose caption styling, then edit the scenes in Studio or review the script with Agent. |
+| [AI captions](https://imagine-art.github.io/OpenHeyGen/#/tool/ai-captions) | `#/tool/ai-captions` | Upload a clip, import timed subtitles, add cues at the playhead or opt into local Whisper transcription. Seek, split, merge or retime cues and select one of five styles. Download SRT or VTT, or burn captions into the video. |
 
 Audio and image exports support landscape, portrait and square at 24 frames per second. The picture is a still with an optional camera movement. For generated motion use Creative Studio and a compatible source. **Edit in Studio** transfers the image, recording and editable title. The waveform, camera move and clip timing belong to the direct export. Audio uploads are limited to 50 MB and ten minutes. Images are limited to 20 MB.
 
@@ -97,7 +96,7 @@ The [replaceable filter interface](../apps/web/src/pages/cleanup/speech.ts) take
 3. Select **Export WebM** or **Export MP4**, then **Download** or **Save to library**. A compatible WebCodecs implementation is required.
 4. To keep editing, choose **Edit in Studio**. Studio saves the presenter, voice recording, framing, title and animation setting. Keep **Still photo** in Motion Engine for browser-only animation. Select **Generate** to prepare the scene and preview it. For an existing public illustration open **Avatar → Voice animation** and choose a strength or **Off**. Changing the strength reuses the same generated narration.
 
-DiceBear draws six poses per character from Pablo Stanley’s Avataaars. The browser estimates speech energy across audio channels 24 times per second, picks a mouth position and blinks on the scene clock. This responds to any sound, so use a clean voice recording. It cannot recognize phonemes or infer the face of a real person. Uploaded portraits and edited looks remain static in this mode. If you choose another motion engine, its generated video takes priority. Studio project files retain the animation setting and illustration, with fresh permission required on a new device.
+DiceBear draws six poses per character using [Avataaars](https://www.dicebear.com/styles/avataaars/). The browser estimates speech energy across audio channels 24 times per second, picks a mouth position and blinks on the scene clock. This responds to any sound, so use a clean voice recording. It cannot recognize phonemes or infer the face of a real person. Uploaded portraits and edited looks remain static in this mode. If you choose another motion engine, its generated video takes priority. Studio project files retain the animation setting and illustration, with fresh permission required on a new device.
 
 ## Create an avatar video
 
@@ -107,9 +106,10 @@ Open **Avatar → Avatar Shots** or `#/avatar`. Choose an illustration or use **
 * Under **Audio**, upload an MP3, WAV or M4A up to 100 MB, listen to it and confirm whose voice it contains. You can also reuse a recording with permission already on file. Add optional caption text, then choose **Open in Studio**. A recording creates one scene. The file and permission are saved with the upload when you open the project.
 * In Studio, review the inputs and cost, then generate the take. **Recent Creations** opens an existing project so you can edit it again.
 
-The [public guide to avatar creation](https://help.heygen.com/en/articles/11269603-heygen-avatar-iv-complete-guide) includes a script pane with a presenter gallery and a separate photo workflow. We compared its desktop frames with both local widths. The [desktop script view](screens/create-script-1440.jpg) puts the presenter gallery beside the script. [On a phone](screens/create-script-390.jpg) it becomes a horizontal strip below the text. [Desktop audio](screens/create-audio-1440.jpg) and [phone audio](screens/create-audio-390.jpg) use the same gallery beside or below the recording controls. OpenHeyGen retains its local avatar sidebar and recent projects. These examples use our illustrated presenters. No private account or separate phone reference was available.
-
-The browser checks reuse a previously generated, permitted 5.5-second recording, create an illustrated take, reload it, and check recovery when a recording or portrait permission changes. They also check that invalid recordings and unconfirmed uploads cannot proceed. They do not establish photorealistic lip sync, live camera access or provider billing.
+| Input | Desktop | Phone |
+| --- | --- | --- |
+| Script | [Presenter gallery beside the script](screens/create-script-1440.jpg) | [Presenter strip below the script](screens/create-script-390.jpg) |
+| Audio | [Recording controls and gallery](screens/create-audio-1440.jpg) | [Recording controls and gallery](screens/create-audio-390.jpg) |
 
 ## Start with an editable presenter
 
@@ -158,45 +158,7 @@ Choose **Use Google Colab** and **Make a picture or clip**, download the noteboo
 
 Return to the same dialog and select **Import Colab result**. Review the preview. The Studio Media dialog applies an image as a background or inserts a video as a silent layer in the current scene. Creative Studio and AI Sources offer **Open in a new video**. The Vite build includes the notebook and its licence and attribution files under `notebooks/`, so the download uses the same revision as the site.
 
-## Verification on 29 December 2026
-
-Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
-
-Chrome exercised [slide review](../scripts/browser/slides.browser.mjs) from local notes, manual text, a PPTX and a simulated response through the connected writer. A separate phone check rendered a two-page PDF, reordered the pages, changed narration and verified the result in Studio. [Launcher checks](../scripts/browser/device.browser.mjs) used a simulated device at a nondefault loopback port. They verified model choice, manual override, generation payload, credentials outside browser storage and disabled downloads without license approval. No paid generation or model installation was exercised.
-
-The [cleanup tests](../apps/web/src/pages/test/cleanup.test.ts) exercised the real WebAssembly filter with stationary noise and a late transient. [Chrome](../scripts/browser/cleanup.browser.mjs) shortened a three-second synthetic recording to 2.20 seconds, reviewed a timed filler on a phone, decoded exported WAV and WebM audio and verified Studio undo, redo and reload. These checks used no weights or paid services. A separate Chrome check opened Recording cleanup from Tools and decoded a trimmed 1280 × 720 MP4. Both video and audio measured 2.26 seconds. Optional Whisper inference remains unverified.
-
-| Flow | Desktop 1440 × 860 | Phone 390 × 860 |
-| --- | --- | --- |
-| Open the espresso example directly in Studio. Choose Canvas on mobile to inspect the image and editable title. | [Studio](screens/creator/featured-studio-1440.jpg) | [Studio](screens/creator/featured-studio-390.jpg) |
-| Review the ocean example in Agent before opening Studio | [Agent](screens/creator/featured-agent-1440.jpg) | [Agent](screens/creator/featured-agent-390.jpg) |
-| Compare model choices and browser tools | [AI Sources](screens/preview/settings-1440.jpg) | [AI Sources](screens/preview/settings-390.jpg) |
-| Choose notes, a script writer or manual slides | [Create slides](screens/preview/slides-write-1-1440.jpg) | [Create slides](screens/preview/slides-write-1-390.jpg) |
-| Import a recording for local edits | [Recording cleanup](screens/preview/apps-ai-speech-cleanup-1440.jpg) | [Recording cleanup](screens/preview/apps-ai-speech-cleanup-390.jpg) |
-| Choose an illustrated presenter and inspect the recording and animation controls | [Talking Avatar](screens/preview/tool-talking-avatar-1440.jpg) | [Talking Avatar](screens/preview/tool-talking-avatar-390.jpg) |
-| Download and run the MCP server, import its JSON result, inspect the second scene and open an editable vertical project | [Storyboard](screens/creator/storyboard-1440.png) | [Storyboard](screens/creator/storyboard-390.png) |
-| Load a simulated HTTPS text response, select a public avatar, attach Markdown and an image and open the generated storyboard in Studio | [Attachments](screens/creator/oh-tools-attachments-1440.png) | [Attachments](screens/creator/oh-tools-attachments-390.png) |
-| Export the ocean example as a three-second 1280 × 720 MP4 and save to Media | [Preview](screens/creator/oh-tools-image-1440.png) | [Preview](screens/creator/oh-tools-image-390.png) |
-| Import subtitles, split and merge, edit, restyle, seek and download SRT, WebVTT, WebM and MP4 | [Caption editor](screens/creator/oh-tools-captions-1440.png) | [Caption editor](screens/creator/oh-tools-captions-390.png) |
-| Translate Spanish, simulate an incomplete German provider response, edit Spanish, reload and retry German alone before saving both projects | [Review](screens/creator/translation-retry-1440.png) | [Review](screens/creator/translation-retry-390.png) |
-| Move a layer on the second “river” from word 6 to word 11 by editing the script. Reload, export and check decoded MP4 frames | [Picker](screens/creator/layer-1440.png) | [Picker](screens/creator/layer-390.png) |
-| Capture a synthetic camera frame, retake it, verify access ends and check the avatar and look permission prompts | [Review](screens/creator/oh-webcam-1440.png) | [Review](screens/creator/oh-webcam-390.png) |
-| Select a presenter, adjust the image, mirror the crop, save, reload and start Studio | [Appearance](screens/creator/appearance-1440.png) · [Looks](screens/creator/looks-1440.png) | [Appearance](screens/creator/appearance-390.png) · [Looks](screens/creator/looks-390.png) |
-| Test an incorrect and correct response, follow a replay and reopen the edited project | [Quiz](screens/creator/quiz-1440.png) | [Quiz](screens/creator/quiz-390.png) |
-| Download the same notebook bytes as the repository, import a local image and add a WebM to the new scene | [Import](screens/creator/colab-1440.png) | [Import](screens/creator/colab-390.png) |
-| Make an independent Spanish copy, split and rejoin cues, attach two silent WAV fixtures and download WAV, SRT and WebM | [Render](screens/creator/rendered-1440.png) | [Render](screens/creator/rendered-390.png) |
-
-In the repeated-word check from [upstream PR 27](https://github.com/imagine-art/OpenHeyGen/pull/27), the direct Studio path retained the submitted script and illustrated presenter. A silent four-second recording set the duration. The marker was visible at 3.19 seconds and absent at 2.35 and 3.75 seconds in both desktop and phone exports.
-
-The audio tool captured a synthetic Web Audio stream through MediaRecorder, released the track and allowed removal. A separate silent WAV fixture produced MP4 and WebM clips with decodable audio. Chrome played all direct video exports and opened an audio project in Studio. Physical microphone access and transcription model inference were not tested.
-
-The interactive export check also generated a still-presenter scene with a silent test track and opened its self-contained HTML in Chrome. A two-scene player test checked multiple correct answers, feedback, automatic pause, next scene and replay. The checks used synthetic media and measured playback and file output. They did not evaluate speech quality, signed-in accounts, hosted generation, model downloads or GPU inference.
-
-## Colab handoff checks
-
-The packaged notebook and licence files match the local runtime. The browser never signs in to Google, opens a tunnel, supplies a project to a hosted session or starts a paid request. The owner opens [Google Colab](https://colab.research.google.com/) separately. Review [Google’s access and usage guidance](https://research.google.com/colaboratory/faq.html) before using a hosted GPU. Under Advanced, the default picture option is Z-Image Turbo, approximately 12.17 GB in the hosted runtime. Keep the optional Drive cache off for a temporary session. If no free GPU is offered, disconnect and use the local tools.
-
-On December 29, we compared the [public Studio media guide](https://help.heygen.com/en/articles/7951425-add-media-in-ai-studio) side by side at both sizes. The signed-in guide shows the destination media layer and trim controls. It does not show a notebook handoff. Our dialog adds two actions for creating and importing, a preview, file size guidance and optional setup details. At phone width the actions stack above the preview.
+Open [Google Colab](https://colab.research.google.com/) separately. The studio uses a manual file transfer. Review [Google’s usage guidance](https://research.google.com/colaboratory/faq.html) before selecting a hosted GPU. Keep the optional Drive cache off for a temporary session. If a free GPU is unavailable, disconnect and use the local tools.
 
 | Step | Desktop | Phone |
 | --- | --- | --- |
@@ -205,12 +167,24 @@ On December 29, we compared the [public Studio media guide](https://help.heygen.
 | Picture | [1440 px](screens/colab-picture-1440.jpg) | [390 px](screens/colab-picture-390.jpg) |
 | Video | [1440 px](screens/colab-video-1440.jpg) | [390 px](screens/colab-video-390.jpg) |
 
-The offline check exercises the notebook’s actual graph construction, result lookup, display and download code with earlier local PNG and MP4 files supplied at the inference boundary. The Google interface is simulated. Chrome downloads the notebook, credits and licence, checks their contents and imports the returned files. The saved background and silent clip survive reload in Studio. The clip also opens in a separate draft. A failed replacement clears the earlier preview. The video test uses a QuickTime fixture with AVC and AAC streams. Other MOV codecs depend on browser support.
+## Workflow screenshots
 
-```sh
-python3 -B runtime/tests/colab_test.py
-npm run build
-PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/colab.browser.mjs scripts/browser/editor-media.browser.mjs --workers=1
-```
-
-The remaining live check requires the owner's Google account. From **AI Sources → Images → Use Google Colab**, choose **Make a picture or clip**. Download and upload the notebook, select an available free GPU, run steps 1 through 3 with the default picture and a non-sensitive prompt, then save the result. Run step 4 and disconnect and delete the runtime. Return to the same dialog, import the picture, open it in Studio and reload to verify the background.
+| Flow | Desktop 1440 × 860 | Phone 390 × 860 |
+| --- | --- | --- |
+| Edit the espresso example in Studio | [Studio](screens/creator/featured-studio-1440.jpg) | [Studio](screens/creator/featured-studio-390.jpg) |
+| Review the ocean example in Video Agent | [Agent](screens/creator/featured-agent-1440.jpg) | [Agent](screens/creator/featured-agent-390.jpg) |
+| Choose a model or browser tool | [AI Sources](screens/preview/settings-1440.jpg) | [AI Sources](screens/preview/settings-390.jpg) |
+| Start from notes, a writer or manual slides | [Create slides](screens/preview/slides-write-1-1440.jpg) | [Create slides](screens/preview/slides-write-1-390.jpg) |
+| Clean up a recording | [Speech Cleanup](screens/preview/apps-ai-speech-cleanup-1440.jpg) | [Speech Cleanup](screens/preview/apps-ai-speech-cleanup-390.jpg) |
+| Animate an illustrated presenter | [Talking Avatar](screens/preview/tool-talking-avatar-1440.jpg) | [Talking Avatar](screens/preview/tool-talking-avatar-390.jpg) |
+| Import a storyboard and preview a scene | [Storyboard](screens/creator/storyboard-1440.png) | [Storyboard](screens/creator/storyboard-390.png) |
+| Add files to a prompt | [Attachments](screens/creator/oh-tools-attachments-1440.png) | [Attachments](screens/creator/oh-tools-attachments-390.png) |
+| Turn the ocean image into a clip | [Preview](screens/creator/oh-tools-image-1440.png) | [Preview](screens/creator/oh-tools-image-390.png) |
+| Edit captions and export subtitles | [Caption editor](screens/creator/oh-tools-captions-1440.png) | [Caption editor](screens/creator/oh-tools-captions-390.png) |
+| Review an incomplete translation | [Review](screens/creator/translation-retry-1440.png) | [Review](screens/creator/translation-retry-390.png) |
+| Choose the word that reveals a layer | [Picker](screens/creator/layer-1440.png) | [Picker](screens/creator/layer-390.png) |
+| Review a webcam portrait | [Review](screens/creator/oh-webcam-1440.png) | [Review](screens/creator/oh-webcam-390.png) |
+| Adjust a portrait and save a new look | [Appearance](screens/creator/appearance-1440.png) · [Looks](screens/creator/looks-1440.png) | [Appearance](screens/creator/appearance-390.png) · [Looks](screens/creator/looks-390.png) |
+| Preview a quiz | [Quiz](screens/creator/quiz-1440.png) | [Quiz](screens/creator/quiz-390.png) |
+| Import a Colab result | [Import](screens/creator/colab-1440.png) | [Import](screens/creator/colab-390.png) |
+| Save a translated soundtrack | [Render](screens/creator/rendered-1440.png) | [Render](screens/creator/rendered-390.png) |

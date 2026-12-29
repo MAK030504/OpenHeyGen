@@ -23,12 +23,9 @@ The web package pins each browser module. The lockfile records the dependency tr
 - [MiniSearch](https://github.com/lucaong/minisearch) 7.3.0 (MIT) ranks original sentences for [local presentation summaries](creator-workflows.md#review-a-presentation).
 - [Mozilla PDF.js](https://github.com/mozilla/pdf.js) 6.5.438 renders PDF pages with a local worker.
 - [fflate](https://github.com/101arrowz/fflate) 0.8.4 reads the PPTX archive. The slide module resolves internal relationships.
-- [DiceBear](https://github.com/dicebear/dicebear) core and avataaars 9.4.3 render synthetic avatars using [Pablo Stanley’s Avataaars design](https://www.dicebear.com/styles/avataaars/).
+- [DiceBear](https://github.com/dicebear/dicebear) core and avataaars 9.4.3 render synthetic avatars using [the Avataaars design](https://www.dicebear.com/styles/avataaars/).
 - [Fuse.js](https://github.com/krisk/Fuse) 7.5.0 ranks available voice descriptions.
 - [Driver.js](https://github.com/nilbuild/driver.js) 1.14.0 powers the glossary tour.
-
-Run `npm run check` for contract checks, browser component tests, runner tests and the production build. The [unfinished control inventory](todo.md) is generated from the registered stubs. It does not measure complete product parity.
-
 
 ## Media tools
 
@@ -60,7 +57,7 @@ Motion presets use Studio’s existing entrance and exit effects. Openings and e
 
 ## Public pages and workspace navigation
 
-The [public inventory](public-screen-inventory.md) identifies the reference pages. OpenHeyGen uses a separate hash namespace to preserve existing workspace links. The public pages share the landing header and footer. The counters read this browser’s projects, avatars and exports.
+Public pages use the `#/platform/` prefix so you can share their links separately from your workspace. See the [screenshot gallery](screens/README.md) for desktop and phone layouts. The public pages share the landing header and footer. The counters read this browser’s projects, avatars and exports.
 
 | Hash route | Working handoff |
 | --- | --- |

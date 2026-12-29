@@ -1,14 +1,14 @@
 # Creative Studio
 
-Open **Apps → Creative Studio**. The browser stores imported media and completed files in the current origin. A downloaded copy survives removal of browser storage. [Desktop and mobile screens](local-screen-check.md) show the public home, studio and app routes.
+Open **Apps → Creative Studio**. The browser stores imported media and completed files in the current origin. A downloaded copy survives removal of browser storage. [Desktop and mobile screens](screens/README.md) show the public home, studio and app routes.
 
 | Tab | Source and controls | Limits |
 |---|---|---|
-| [Local video](screens/video-setup.jpg) | The default is Wan 2.1 VACE 1.3B with a local launcher and a separate ComfyUI installation. Choose 3, 4 or 5 seconds, a shape and optionally one PNG, JPEG or WebP reference up to 4 MiB. The scene may differ from your reference. | Silent MP4. The readiness check used the local runtime. Tests simulated generation and verified handoff with an existing video. A model run is still pending. |
+| [Local video](screens/video-setup.jpg) | The default is Wan 2.1 VACE 1.3B with a local launcher and a separate ComfyUI installation. Choose 3, 4 or 5 seconds, a shape and optionally one PNG, JPEG or WebP reference up to 4 MiB. The scene may differ from your reference. | Requires [local video setup](../runtime/workflows/VIDEO.md). The target format is silent MP4. Generation with the model is unverified. |
 | [Paid video](screens/preview/creative-video-1440.jpg) | Choose [Wan A14B text to video](https://fal.ai/models/fal-ai/wan/v2.2-a14b/text-to-video/api) or [Wan 5B first frame](https://fal.ai/models/fal-ai/wan/v2.2-5b/image-to-video/api). Upload a picture, choose an authorized avatar or reuse a saved image. Set aspect ratio, resolution and approximate duration. | Charges apply. A reference requires permission. Clips are silent. The choices request 49, 81, 129 or 161 frames at 16 fps. Outputs are fetched into Media if the provider permits browser downloads. Otherwise save the provider file directly. |
 | [Image](screens/preview/creative-image-1440.jpg) | Use **Pixel art** for local sprites. For full detail pick a source under **AI Sources → Image creation**. ComfyUI runs your installed checkpoint. fal, Replicate and ImagineArt accept your own keys. Send saved images to a Studio scene. | Full detail needs weights and a running engine. Check the model license before installation. |
 | [Voice](screens/preview/creative-voice-1440.jpg) | Import a script or use the configured writing stage. Listen to up to three voices from the selected source at different speeds. Select a delivery speed, adjust volume, normalize peak levels and save defaults. Download the WAV or find it in Media. | Previews can be billable. Measured and brisk delivery change pace. Video-adaptive duration reads the length locally and resamples the speech, which also changes pitch. |
-| [Music](screens/preview/creative-music-1440.jpg) | Follow three steps or use the Pro controls. Choose instruments, energy, length and optional tempo. Supply your own original lyrics for vocals. Confirm before sending the track description to your local [ACE-Step API](https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md). | Requires a separately installed ACE-Step instance and suitable weights. Stopping the wait leaves the local job running. Results are stored as MP3. The local API contract was tested with fixtures. |
+| [Music](screens/preview/creative-music-1440.jpg) | Follow three steps or use the Pro controls. Choose instruments, energy, length and optional tempo. Supply your own original lyrics for vocals. Confirm before sending the track description to your local [ACE-Step API](https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md). | Requires a separately installed ACE-Step instance and suitable weights. Stopping the wait leaves the local job running. Results are stored as MP3. Live generation requires your own service and remains unverified. |
 
 ## Keep a draft and return to saved results
 
@@ -20,7 +20,7 @@ The current browser tab keeps the four main text fields through a reload. **Clea
 
 ## Pairing
 
-Use the [desktop launcher](../README.md#pick-an-image-model) to connect this computer. The studio-2026.12.29 package predates the provider shortcut and automatic Z-Image setup. If the shortcut is missing, [use the current source build](../README.md#run-the-latest-launcher-from-source) or a newer package that lists those additions. For a provider account open **Start with provider** where available, choose an account with the arrow keys and paste the key in the masked launcher prompt. The launcher keeps that key for the session. The hosted video tools here require fal. Image generation also supports Replicate and ImagineArt.
+Use the [desktop launcher](local-models.md#pick-an-image-model) to connect this computer. For a provider account, open [Start with provider](provider-keys.md#use-your-own-provider-account), choose an account with the arrow keys and paste the key into the masked prompt. The launcher keeps that key for the session. If the shortcut is missing, [run the launcher from source](local-models.md#run-the-latest-launcher-from-source). Hosted video requires fal. Image generation also supports Replicate and ImagineArt.
 
 <details>
 <summary>Advanced setup for a manual runner and optional local scores</summary>
@@ -33,15 +33,7 @@ Paste the temporary pairing token in **AI Sources → Advanced → Image creatio
 
 ## Separate voice runner
 
-The optional [voice and talking-photo runner](../apps/runner/README.md) serves the built app on port 7717. It uses its own access token. On macOS it can list and render installed system voices. For talking photos, install an appropriate plugin or configure a separate source. A local check rendered a short WAV with a system voice and imported a two-page PDF into Studio from the production build. ONNX and PDF module workers load from the same origin.
-
-## Modules and tests
-
-The [tab container](../apps/web/src/pages/creative.tsx) composes independent [cards](../apps/web/src/pages/creative). The [paired browser client](../apps/web/src/lib/media.ts) calls the runner's [media adapter](../runtime/adapters/media.mjs) and [local score adapter](../runtime/adapters/score.mjs). [Runner contracts](runner-modules.md) list versions, methods and update steps. The project uses the [fal JS SDK](https://github.com/fal-ai/fal-js) for queue operations.
-
-Run `npm run check` and `npm test --prefix runtime`. Tests cover pairing, rejected charges, frame settings, queue cancellation and local score response handling with simulated providers. The browser checks did not purchase generations or install third-party weights.
-
-See [Studio and voice tools](studio-tools.md), [browser workflows](browser-workflows.md) and [other implemented modules](implemented-modules.md) for the editor, presentations, branding, transcription, review, sharing and batch limits.
+The optional [voice and talking-photo runner](../apps/runner/README.md) serves the built app on port 7717. It uses its own access token. On macOS it can list and render installed system voices. For talking photos, install an appropriate plugin or configure a separate source.
 
 ## Local English speech
 
@@ -51,15 +43,13 @@ The Q8 [Kokoro-82M weights](https://huggingface.co/onnx-community/Kokoro-82M-v1.
 
 The browser worker adapts the Apache-2.0 [OpenHiggsfield speech implementation](https://github.com/imagine-art/OpenHiggsfield/tree/main/browser-studio/packages/on-device/src/voice) and the MIT [massless](https://github.com/ChuckGPTX/massless) file verifier. It uses the existing [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) dependency and same-origin WebAssembly. See [bundled notices](../apps/web/public/third-party-notices.txt). The original PCM signal is mono at 24 kHz. Creative Studio converts it to 44.1 kHz for gain and timing controls.
 
+Listen to a [Heart voice sample](local-runs/speech.wav) or see the [Voice controls](local-runs/speech-screen.jpg).
+
 ## Pixel art
 
 **Image → Pixel art** runs [AnticPan mini-pixel-art](https://github.com/AnticPan/mini-pixel-art) with [l-p1 ONNX weights](https://huggingface.co/AnticPan/mini-pixel-art) in a browser worker. The code and weights carry MIT terms. The [upstream notice](../scripts/licenses/mini-pixel-art.txt) describes the synthetic training set and its use policies. The initial model, palette and vocabulary are about 36 MB. They are verified by size and SHA-256 before use. The desktop launcher can serve existing local files. Other installations need network access on first use. The prompt stays in the worker.
 
-Describe a small object in up to 12 English words. Change **Variation** for a different seed. The file is a 16 × 16 PNG, shown larger in the page. [The downloaded sample](local-runs/pixel.png) and [its browser screen](local-runs/pixel.jpg) were recorded on an Apple Silicon Mac. The independent [workflow run](local-runs/workflow.jpg) then tested another generation, a monochrome filter, sharp enlargement, a 512 × 512 [PNG download](local-runs/workflow.png) and reopening the saved results.
-
-Verify the original downloads offline with `node scripts/prove-browser-model.mjs pixel` and `node scripts/prove-browser-model.mjs workflow`. Adding `--record` runs production Chrome against the shared, already installed files. This command refuses hosted requests and requires the local runtime and a production build.
-
-[The sample WAV](local-runs/speech.wav) was generated with the Heart voice in [the production screen](local-runs/speech-screen.jpg) on this Mac. A Chrome run synthesized English, played the result, and downloaded 5.485 seconds of mono speech. The worker synthesizes at 24 kHz. The voice page exports the edited result at the browser audio context rate, 44.1 kHz in this run. Use `node scripts/prove-speech.mjs` to check the recorded file and its digest offline.
+Describe a small object in up to 12 English words. Change **Variation** for a different seed. The file is a 16 × 16 PNG, shown larger in the page. Compare the [sprite](local-runs/pixel.png) with its [preview](local-runs/pixel.jpg). Use the [Pixel sticker workflow](workflows.md) to apply a filter and enlarge it to 512 × 512 pixels.
 
 ## Edit a reference
 
@@ -67,24 +57,15 @@ Choose **Edit a reference** on the Image tab, **Edit this picture** on a generat
 
 The browser option guides Mini Pixel Art with a 16 × 16 copy of the reference. It mixes the reference with noise according to strength and keeps the surrounding pixels during sampling. The local full-detail option sends a square-padded reference to the selected local image service. Its mask is applied after generation. Both paths replace only the selection in the saved result. The full-detail service receives the entire reference, so avoid sensitive pictures.
 
-[The local edit](local-runs/edit.jpg) used the [original apple](local-runs/pixel.png), a rectangular 8 × 8 selection and 95% change strength. In [the downloaded copy](local-runs/edit.png), 60 selected pixels changed and all 192 pixels outside the selection were identical. `node scripts/prove-edit.mjs` verifies those pixels offline. The browser suite also tests undo, repeat edits, phone controls, Studio handoff and a simulated full-detail service.
+See how a [rectangular selection](local-runs/edit.jpg) changes the [original apple](local-runs/pixel.png) in the [edited copy](local-runs/edit.png).
 
-## Test the local video workflow
+## Local video
 
 The free video card uses a separate local installation of Wan 2.1 VACE 1.3B. It offers three, four or five seconds of silent video in landscape, square or portrait. One optional reference guides the appearance. It does not guarantee a matching first frame. **Edit as B-roll in Studio** puts the result on an editable layer.
 
-The browser tests simulate a model service to check cancellation, handling invalid files and inserting an existing clip. The real recorder opens the production video card, confirms a supported Apache-2.0 model and sends one three-second text prompt through the app. It checks a 512 × 288 MP4, compares three decoded frames and verifies identical bytes in the model response, download and Studio after reopening. The recorder never installs models.
+## Drafts and history
 
-```sh
-npm run build
-node scripts/prove-video.mjs --inspect
-```
-
-Use `node scripts/prove-video.mjs --record` only with the verified model installed and no other generation running. Run `node scripts/prove-video.mjs` to check existing local evidence without running a model. A composed postcard and the browser tests alone do not establish a successful video-model run.
-
-## Draft and history checks
-
-The [public Creative Studio guide](https://help.heygen.com/en/articles/17680953-how-to-create-b-roll-with-heygen-creative-studio) shows a signed-in desktop workspace. We reviewed its video composer and image picker side by side with the production build at both widths. OpenHeyGen keeps the tab strip, a right-aligned source control, reference and prompt area, generation options and results below. The image picker now opens in place. It groups available models by how they run. Pricing depends on your own account. OpenHeyGen includes a separate Music tab and a local notebook option. The desktop app also keeps the workspace sidebar. Phones collapse the sidebar and give the picker its own row. No signed-in phone reference was available.
+These screens use sample data to show where to find each control.
 
 | State | Desktop | Phone |
 |---|---|---|
@@ -92,9 +73,8 @@ The [public Creative Studio guide](https://help.heygen.com/en/articles/17680953-
 | Available image sources | [1440 px](screens/creative-sources-1440.jpg) | [390 px](screens/creative-sources-390.jpg) |
 | Reopened saved picture | [1440 px](screens/creative-recent-1440.jpg) | [390 px](screens/creative-recent-390.jpg) |
 
-Chrome simulated a failed image request and a successful retry using an earlier pixel-art edit as the returned file. It compared the downloaded bytes after reload and opened a new Studio project. The screenshots show test data. They do not show a new full-detail model run. These tests also cover malformed drafts, permission reset, source switching, cost cancellation and removal of inactive controls from the document.
+## How the tools connect
 
-```sh
-npm run build
-PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/creative.browser.mjs scripts/browser/edits.browser.mjs scripts/browser/local-video.browser.mjs scripts/browser/pixel.browser.mjs scripts/browser/voice.browser.mjs --workers=1
-```
+The [tab container](../apps/web/src/pages/creative.tsx) composes independent [cards](../apps/web/src/pages/creative). The [paired browser client](../apps/web/src/lib/media.ts) calls the runner's [media adapter](../runtime/adapters/media.mjs) and [local score adapter](../runtime/adapters/score.mjs). [Runner contracts](runner-modules.md) list versions, methods and update steps. The project uses the [fal JS SDK](https://github.com/fal-ai/fal-js) for queue operations.
+
+See [Studio and voice tools](studio-tools.md), [browser workflows](browser-workflows.md) and [other implemented modules](implemented-modules.md) for the editor, presentations, branding, transcription, review, sharing and batch limits.
