@@ -84,6 +84,7 @@ test('first visit: photo, consent, script, recording and a finished scene, with 
   expect((await named('dialog button', 'Use this recording') as HTMLButtonElement).disabled).toBe(true); expect((await project()).scenes[0]!.audioAssetId).toBeNull();
   await click(await named('dialog label', 'This is my voice')); await click(await one('dialog input[type=checkbox]')); await press('Use this recording');
   await named('button', 'Remove the recording');
+  const recording = (await store.assets.list()).find((a) => a.consent); expect(recording?.ownerId).toBe((await project()).id);
   await press('Generate'); await named('dialog b', 'Estimated cost: free');
   await press('Generate 1 scene'); await press('Export video'); // this browser cannot record, so it must say so
   await named('dialog [role=alert]', /cannot record video/);

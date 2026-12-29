@@ -46,6 +46,18 @@ test('permission for a recording from the first release moves to the recording',
   expect((await next.assets.get(unasked.id))!.consent).toBeUndefined(); expect(await next.projects.list()).toHaveLength(1);
 });
 
+test('finds the files made for a project without reading them, in a database from before too', async () => {
+  const v1: DbMigration = (db) => { for (const n of ['projects', 'avatars', 'assets', 'brandKits', 'exports']) db.createObjectStore(n, { keyPath: 'id' }); };
+  const old = await openStore('owned', [v1]); const blob = new Blob(['abc'], { type: 'audio/wav' });
+  const file = (id: string, ownerId?: string) => ({ id, kind: 'audio' as const, name: id, blob, createdAt: 1, ...(ownerId ? { ownerId } : {}) });
+  for (const a of [file('mine', 'p1'), file('other', 'p2'), file('free')]) await old.assets.put(a);
+  const next = await openStore('owned'); await next.assets.put(file('later', 'p1'));
+  const reads = [vi.spyOn(IDBObjectStore.prototype, 'getAll'), vi.spyOn(IDBObjectStore.prototype, 'get')];
+  expect((await next.ownedAssetIds('p1')).sort()).toEqual(['later', 'mine']); expect(await next.ownedAssetIds('nobody')).toEqual([]);
+  for (const read of reads) { expect(read).not.toHaveBeenCalled(); read.mockRestore(); }
+  expect(await (await next.assets.get('mine'))!.blob.text()).toBe('abc');
+});
+
 test('one unreadable project does not hide the others', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const store = await openStore('future');

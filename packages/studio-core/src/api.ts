@@ -21,6 +21,8 @@ export interface StudioStore {
   /** Paid work that was sent and not collected yet. */
   jobs: Collection<PendingJob>;
   addAsset(input: { kind: AssetKind; name: string; blob: Blob; creative?: Asset['creative']; sound?: Asset['sound'] }): Promise<Asset>;
+  /** Files whose ownerId is this project. Reads only their ids, never the media. */
+  ownedAssetIds(projectId: string): Promise<string[]>;
   /** Fires after any write, in this tab or another, with the collection name. Returns an unsubscribe function. */
   subscribe(listener: (collection: string) => void): () => void;
 }

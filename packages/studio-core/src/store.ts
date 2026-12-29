@@ -25,6 +25,8 @@ const DB_MIGRATIONS: DbMigration[] = [
     } };
   },
   (db) => { db.createObjectStore('storyboards', {keyPath:'id'}); },
+  // Finds the files of a project without reading the files themselves.
+  (_db, tx) => { tx.objectStore('assets').createIndex('ownerId', 'ownerId'); },
 ];
 
 const request = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
@@ -129,6 +131,10 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
       const asset: Asset = { id: crypto.randomUUID(), kind, name: assetName, blob, ...(creative && {creative}), ...(kind === 'audio' && sound && {sound}), ...await probeMedia(kind, blob), createdAt: Date.now() };
       await assets.put(asset);
       return asset;
+    },
+    async ownedAssetIds(projectId) {
+      const index = (await connection()).transaction('assets').objectStore('assets').index('ownerId');
+      return await request(index.getAllKeys(projectId)) as string[];
     },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
