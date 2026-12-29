@@ -40,7 +40,23 @@ describe('project files', () => {
     expect(await isReady(got)).toBe(true);
     for (const id of projectAssetIds(got)) expect(await other.assets.get(id)).toBeDefined();
   });
-  it('never exports the consent record', async () => { expect(await edit(() => undefined)).not.toContain('attestedAt'); });
+  it('never exports the consent record', async () => {
+    const text = await edit((f) => { f.project.aiLabel = false; });
+    expect(text).not.toContain('attestedAt');
+    expect(parseProjectFile(text).project.aiLabel).toBe(false);
+    const { project } = await sample(store);
+    const rec = await store.addAsset({ kind: 'audio', name: 'rec', blob: new Blob(['abc'], { type: 'audio/wav' }) });
+    project.scenes[0]!.audioAssetId = rec.id;
+    project.scenes[0]!.captionTiming = { durationSec: 1, ranges: [{ start: 0.1, end: 0.9 }] };
+    const exported = await (await exportProject(store, project)).text();
+    expect(exported).not.toContain('attestedAt');
+    const other = await openStore(`other-audio-${n}`);
+    const { project: imported } = await importProject(other, exported);
+    expect(imported.scenes[0]!.captionTiming).toEqual(project.scenes[0]!.captionTiming);
+    const damaged = JSON.parse(exported);
+    damaged.project.scenes[0].captionTiming.ranges[0].end = 2;
+    expect(() => parseProjectFile(JSON.stringify(damaged))).toThrow(/caption range/);
+  });
   it('keeps a confirmed avatar when its photo is identical, and never replaces it otherwise', async () => {
     const text = await edit(() => undefined);
     expect((await importProject(store, text)).unconfirmed).toHaveLength(0);
