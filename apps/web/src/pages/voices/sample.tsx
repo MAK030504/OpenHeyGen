@@ -46,10 +46,11 @@ export function PlayVoice({
         className={className}
         onClick={play}
         disabled={!text.trim() || (!voice && !onChoose)}
-        aria-label={label}
-        title={label}
+        aria-busy={preview.loading === key}
+        aria-label={preview.loading === key ? 'Cancel sample' : preview.playing === key ? 'Stop sample' : label}
+        title={preview.loading === key ? 'Cancel sample' : preview.playing === key ? 'Stop sample' : label}
       >
-        {preview.playing === key ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
+        {preview.loading === key ? <i className="pg-spin" /> : preview.playing === key ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
       </button>
       {preview.error ? (
         <span role="alert" className="small">
