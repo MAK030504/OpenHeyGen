@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../services.tsx';
 import { useTask } from '../common/use-task.ts';
 import { installed } from '../../lib/device.ts';
-import { DownloadModel } from './image-setup.tsx';
+import { DownloadModel, ProviderStart } from './image-setup.tsx';
 
 export function ImageRunnerConnection({ provider, runner }: { provider: ProviderAdapter; runner: ImageRunner }) {
   const app = useApp(); const id = provider.manifest.id; const saved = app.credentialsFor(id);
@@ -51,6 +51,7 @@ export function ImageRunnerConnection({ provider, runner }: { provider: Provider
     task.cancel(); setToken(''); setStatus(undefined); setRequested(''); app.setCredentials(id, {}, false);
   }
   return <div className="pg-stack pg-runner">
+    {!local && !saved.token && <ProviderStart/>}
     <p className="small">{local ? <>Start ComfyUI. Set <code>COMFYUI_DIR</code> to its folder before downloading a model.</> :
       <>Set <code>{runner.keyVariable}</code> in your terminal. <a href={provider.manifest.keyUrl} target="_blank" rel="noopener noreferrer">Get an API key</a>.</>} From the project folder, run <code>npm ci --prefix runtime</code> once, then <code>node runtime/server.mjs</code>.</p>
     {!saved.token ? <Field label="Pairing token" help="Paste the token printed by the image runner. It clears on reload.">

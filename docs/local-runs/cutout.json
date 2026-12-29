@@ -1,0 +1,16 @@
+{
+  "model": "U²-Net small",
+  "licence": "Apache-2.0",
+  "seconds": 1.85,
+  "source": "/__models/u2net/u2netp.onnx",
+  "width": 512,
+  "height": 512,
+  "transparent": 71482,
+  "solid": 179821,
+  "partial": 10841,
+  "gray": true,
+  "difference": 0.8545989990234375,
+  "sha256": "b5421b7a6e73de1d88679cd9bf4edc48ffda47fdfefce60af296a4cbf30b8ba0",
+  "maskSha256": "52d3db5c456dd76bdf6768bce87c713a2d515f4e7a6df066a33f287aff480f11",
+  "refinedSha256": "74be75f294bb3991be6d17d8952cc3e0218b380993e09fc49b9f5d4ba790fcd8"
+}

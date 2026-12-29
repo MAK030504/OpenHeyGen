@@ -28,7 +28,9 @@ const Ctx = createContext<AppServices | null>(null);
 export function useApp(): AppServices { const v = useContext(Ctx); if (!v) throw new Error('useApp needs AppProvider'); return v; }
 
 export function AppProvider({ store, children }: { store: StudioStore; children: ReactNode }) {
-  const [settings, setSettings] = useState(loadSettings);
+  const [stored, setSettings] = useState(loadSettings);
+  const [shortcut, prefer] = useState<string>();
+  const settings = useMemo(()=>shortcut ? {...stored,sources:{...stored.sources,image:shortcut}} : stored,[stored,shortcut]);
   const [keys, setKeys] = useState<Record<string, Record<string, string>>>(() => Object.fromEntries(providers.map((p) => [p.manifest.id, p.imageRunner ? {} : loadCredentials(p.manifest.id)])));
   const [device,setDevice] = useState<ImageRunnerStatus>();
   const [checking,check] = useState(false);
@@ -56,7 +58,12 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
     void local.imageRunner.status({credentials:{...pair},signal}).then(status=>{
       if (signal.aborted) return;
       connectDevice(status,pair);
-      if (installed(status)) setSettings(prev=>{
+      // Only the initial launcher connection can carry an explicit shortcut choice.
+      // Manual pairing and later status refreshes cannot switch to a paid source.
+      const picked = providers.find(p=>p.imageRunner?.keyVariable &&
+        p.imageRunner.provider===status.preferredProvider && status.providers.includes(p.imageRunner.provider));
+      if (picked) prefer(picked.manifest.id);
+      else if (installed(status)) setSettings(prev=>{
         if (prev.sources.image) return prev;
         // The automatic choice belongs to this launcher session only.
         return {...prev,sources:{...prev.sources,image:local.manifest.id}};
@@ -79,10 +86,20 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
     const isReady = (p: ProviderAdapter) => { const c = credentialsFor(p.manifest.id); return p.manifest.credentials.every((f) => !f.required || c[f.key]); };
     return {
       store, providers, settings, toast, device, connectDevice, checking, connectionFailed, credentialsFor, isReady,
-      updateSettings: (patch) => setSettings((s) => { const next = { ...s, ...patch }; saveSettings(next); return next; }),
+      updateSettings: (patch) => {
+        const keepShortcut = shortcut && patch.sources && patch.sources.image===shortcut;
+        if (patch.sources && !keepShortcut) prefer(undefined);
+        setSettings((s) => {
+          const next = { ...s, ...patch };
+          // Saving unrelated preferences must never persist the shortcut.
+          if (keepShortcut) next.sources = {...next.sources,image:s.sources.image};
+          saveSettings(next);
+          return next;
+        });
+      },
       setCredentials: (id, values, remember) => {
         if (getProvider(id)?.imageRunner) {
-          if (!values.token) setDevice(undefined);
+          if (!values.token) { setDevice(undefined); prefer(undefined); }
           setPairing(values.token ?? '', values.origin);
           // One loopback token. Never persist it, even in sessionStorage.
           const paired = providers.filter((p) => p.imageRunner).map((p) => {
@@ -100,7 +117,7 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
         return p && p.manifest.stages.includes(stage) && isReady(p) ? { adapter: p, credentials: credentialsFor(p.manifest.id) } : null;
       },
     };
-  }, [store, settings, keys, toast, device, connectDevice, checking, connectionFailed]);
+  }, [store, settings, shortcut, keys, toast, device, connectDevice, checking, connectionFailed]);
   return <Ctx.Provider value={value}>{children}<div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast">{t.message}</div>)}</div></Ctx.Provider>;
 }
 

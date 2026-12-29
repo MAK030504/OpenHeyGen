@@ -45,3 +45,16 @@ export const clock = (sec: number): string => {
   const s = Math.max(0, Math.floor(Math.round(sec * 1000) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+type Placement={x:number;y:number;scale:number};
+/** Match the compositor's translate, scale around the centre, translate back sequence. */
+export function motionBounds(box:Box,shift:Placement,undo=false):Box{
+  if(shift.x===0&&shift.y===0&&shift.scale===1)return box;
+  const k=undo?1/shift.scale:shift.scale;
+  const sign=undo?-1:1;
+  return {
+    x:box.x+sign*shift.x+box.w*(1-k)/2,
+    y:box.y+sign*shift.y+box.h*(1-k)/2,
+    w:box.w*k,h:box.h*k,
+  };
+}
