@@ -10,7 +10,7 @@ export function TranscribeButton({ media, onCues, disabled, language, onWords, o
   onCues: (rows: Cue[]) => void;
   disabled?: boolean;
   language?: string;
-  onWords?: (words: SpeechPart[], language:string) => void;
+  onWords?: (words: SpeechPart[], language:string, rows:Cue[]) => void;
   onBusy?: (busy:boolean)=>void;
 }) {
   const task = useTask(),
@@ -32,8 +32,8 @@ export function TranscribeButton({ media, onCues, disabled, language, onWords, o
       const data = toCues(words,media.seconds);
       if (!data.length) throw Error('No speech detected. Try importing timed subtitles.');
       signal.throwIfAborted();
-      onCues(data);
-      onWords?.(words, spoken);
+      if (onWords) onWords(words, spoken, data);
+      else onCues(data);
     });
   };
   return (
