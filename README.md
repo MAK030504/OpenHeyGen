@@ -15,6 +15,7 @@
   <a href="https://imagine-art.github.io/OpenHeyGen/"><strong>Open the deployed version</strong></a> ·
   <a href="#quick-start">Run locally</a> ·
   <a href="docs/architecture/stages-and-providers.md">Supported models</a> ·
+  <a href="#models-and-rates">Models and rates</a> ·
   <a href="#pick-an-image-model">Image model picker</a> ·
   <a href="apps/runner/README.md">Avatar runner</a> ·
   <a href="docs/todo.md">What is left to build</a>
@@ -53,6 +54,33 @@
 
 [Walk through the workflows](docs/creator-workflows.md) · [Browse desktop and mobile screenshots](docs/local-screen-check.md)
 
+## Models and rates
+
+ImagineArt makes OpenHeyGen. [Compare all models and rates](https://imagine-art.github.io/OpenHeyGen/#/rates) or open **Rates** in your local app. The calculator uses matching resolution, mode and billing unit. Running a supported model on your own computer has no provider fee.
+
+<!-- openheygen-rates -->
+Ten lowest ImagineArt rates for one 1K image on 2026-12-29, in US dollars. A dash means no matching public quote was found.
+
+| Model | ImagineArt · Official | Other providers at 1K |
+| --- | ---: | --- |
+| GPT Image 2.5 Flare | $0.012 | — |
+| GPT Image 2.5 Sunburst | $0.012 | — |
+| Seedream 5.0 Flash | $0.018 | — |
+| Seedream 5.5 | $0.018 | fal $0.03 |
+| Grok Imagine 2.0 | $0.021 | — |
+| Nano Banana 2.1 | $0.024 | fal $0.0396 |
+| GPT Image 2.6 Flare | $0.042 | — |
+| GPT Image 2.6 Sunburst | $0.042 | — |
+| Nano Banana 3 | $0.045 | — |
+| GPT Image 2 | $0.048 | — |
+<!-- /openheygen-rates -->
+
+The [public catalogue](https://api.imagine.art/v1/models), [model costs](https://api.imagine.art/v1/cost) and [credit rate](https://api.imagine.art/v1/cost/rate) supply the live quotes. If a refresh fails, the app shows the date of its saved rates. [Provider sources](packages/providers/src/rates.json) accompany the bundled copy.
+
+In **Model studio**, choose a task and a model to create or edit images, enhance photos, generate or upscale videos, or animate a portrait with a recording. Review the price before generating. [Get your API key](https://platform.imagine.art/) and [start the desktop launcher](#use-your-own-provider-account) to use it. Only the local runner handles the ImagineArt key. The hosted editor can display prices without an account.
+
+Inputs and results are saved on this device. Choose **Resume job** to collect an accepted request after an interruption. Cancel stops the local wait. A job already accepted by the provider can still finish and incur a charge. Failed jobs are refunded. For results in a private storage bucket, use the provider account to download the file.
+
 ## Pick an image model
 
 Launch OpenHeyGen and choose **Use the best model for my computer**. If prompted, click **Start ComfyUI** and finish any setup in its window. OpenHeyGen checks for it every two seconds, up to 30 times. If you need to [install ComfyUI](https://www.comfy.org/download), open the separate program after installation and click **Check again**. Reopen OpenHeyGen if the screen asks you to.
@@ -65,7 +93,7 @@ The app checks whether [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-
 
 ### Use your own provider account
 
-Open **Choose a model → Use your own provider** for the instructions. If your extracted package includes a second shortcut, close any previous launch window and open **Start with provider.command** on macOS, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. If it is missing, use a newer package that includes it or [start from source](#run-the-latest-launcher-from-source). Use the arrow keys to pick fal, Replicate or ImagineArt, press Enter and paste your API key in the masked launcher prompt. Keep that window open for this session.
+Open **Choose a model → Use your own provider** for the instructions. If your extracted package includes a second shortcut, close any previous launch window and open **Start with provider.command** on macOS, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. If it is missing, use a newer package that includes it or [start from source](#run-the-latest-launcher-from-source). Use the arrow keys to pick ImagineArt, fal or Replicate, press Enter and paste your API key in the masked launcher prompt. Keep that window open for this session.
 
 OpenHeyGen selects the provider you picked. Choose **Create an image**, check the provider and price, then enter a description and click **Generate**. The provider receives your prompt and may charge you. Setup alone does not validate a key, check credits or send an image request. Close the launcher to end the session.
 
@@ -79,9 +107,8 @@ Open **AI Sources → Advanced → Image creation → ComfyUI** to check model f
 Open **AI Sources → Advanced → Image creation** to make scene backgrounds and illustrations. GitHub Pages serves the editor. Your computer or a provider you choose runs the image model.
 
 - **ComfyUI** uses your own computer. Start ComfyUI and set `COMFYUI_DIR` to its folder if the runner cannot find `models/checkpoints`.
-- **fal, Replicate or ImagineArt via image runner** use the API key you set in your terminal as `FAL_KEY`, `REPLICATE_API_TOKEN` or `IMAGINEART_API_KEY`. The selected provider receives the prompt and may charge you. These options work without ComfyUI.
+- **ImagineArt, fal and Replicate** use the API key you set in your terminal as `IMAGINEART_API_KEY`, `FAL_KEY` or `REPLICATE_API_TOKEN`. The selected provider receives the prompt and may charge you. These options work without ComfyUI.
 - **Google Colab** can create backgrounds and clips in the [interactive notebook](runtime/Studio-Colab.ipynb). Choose **Google Colab GPU** in Creative Studio, AI Sources → Image creation or Studio → Media. Download the notebook, run it interactively in Colab, then choose **Import Colab result** in the same dialog.
-- **ImagineArt directly** uses a key entered in AI Sources. You can skip the runner steps below for this option.
 
 From the [project folder](#quick-start), use a separate terminal for the [image runner](runtime/README.md).
 
@@ -90,7 +117,7 @@ npm ci --prefix runtime  # Once, for model downloads
 node runtime/server.mjs
 ```
 
-1. Use the official web studio and only pair with a runner you started. Select **ComfyUI** or a provider marked **via image runner**. Paste the terminal's **Pairing token** and click **Connect image runner**. Allow local network access if the browser asks. If you declined, allow it in site settings and connect again, or open the desktop studio directly. A restarted runner issues a new token. Disconnect or reload the hosted page to clear its pairing.
+1. Use the official web studio and only pair with a runner you started. Select **ComfyUI**, **ImagineArt** or a provider marked **via image runner**. Paste the terminal's **Pairing token** and click **Connect image runner**. Allow local network access if the browser asks. If you declined, allow it in site settings and connect again, or open the desktop studio directly. A restarted runner issues a new token. Disconnect or reload the hosted page to clear its pairing.
 2. For ComfyUI, review your GPU, memory and free disk space. Select an **Installed checkpoint** or review the suggested model and its licence. Click **Download model** to approve the download. Restricted models require separate licence approval and are never chosen automatically. The runner verifies each file size and SHA-256 digest before installing it. The picker selects it when ComfyUI reports it installed.
 3. Open **Creative Studio → Image**, describe the picture and click **Generate**. The result is saved in Media. Choose **Download image** or **Use as background in a new video**. In an existing project, use **AI Tools → Image Generator → Create picture**, then **Use as background** or **Add to scene**.
 
@@ -257,7 +284,7 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 - Read [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`docs/architecture/`](docs/architecture/) for layer boundaries, stage contracts, model licence audits, and the v1-to-v2 roadmap.
 - Projects, photos, and videos stay in your browser. Clearing the site's data deletes them, so export a project file to keep a copy. Each web address has its own storage, and `localhost` and `127.0.0.1` count as different addresses.
-- Provider API keys entered in the web app stay in `sessionStorage` by default (cleared when the tab closes). Use keys with spend limits and origin restrictions where your provider supports them, or run through the local runner on your own machine.
+- ImagineArt keys stay with your local launcher. For other services, keys entered in the web app stay in `sessionStorage` by default (cleared when the tab closes). Use keys with spend limits and origin restrictions where your provider supports them, or run through the local runner on your own machine.
 - For tracked scene jobs, the app records work before sending it. After a lost connection or a reload, the app collects the same job where the provider allows it. Otherwise it asks before sending again. For image runner requests, check your provider history before retrying after a disconnect.
 - The app records your permission answers but cannot check them. Only use people who have agreed. If you turn the AI label off, it is up to you to follow the rules that apply where you publish.
 - Every model and voice has its own licence. Apple's built-in voices are for personal, non-commercial use only, and not for public sharing.

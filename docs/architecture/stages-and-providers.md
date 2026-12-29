@@ -25,7 +25,7 @@ The [adapter registry](../../packages/providers/src/index.ts) connects these sou
 | Kokoro English | English | | | | | Generate a new take |
 | SmolLM2 English | | | English draft | | | Start a new draft |
 | Local avatar runner | Through a plugin, or macOS voices | Through a plugin | | | | Collects the same job |
-| Image runner | | | | | ComfyUI or a session with fal, Replicate or ImagineArt | Check provider history before retrying a paid request |
+| Image runner | | | | | ComfyUI or a session with fal or Replicate | Check provider history before retrying a paid request |
 | ImagineArt | | 1 to 60 seconds, 480p or 720p | | | Yes | Collects the same video job |
 | ElevenLabs | Yes, with word timing | | | | | Asks before sending again |
 | OpenAI-compatible server | Yes | | Yes | Yes | | Asks before sending again |
@@ -35,20 +35,20 @@ SmolLM2 English may need a 367 MB download. The selection, cancellation and Stud
 
 ## Prices we found
 
-These examples came from public documents on 25 and 26 December 2026. Check your provider’s current price and model availability before submitting work.
+See [Models and rates](../../README.md#models-and-rates) for live quotes and the date of the saved copy. Other examples below came from public documents on 25 and 26 December 2026. Check your provider’s current price and model availability before submitting work.
 
 | Work | Price | Source |
 |---|---|---|
-| ImagineArt `imagineart-frame-1.0`, 720p | $0.036 per second in its documents, $0.035 on its marketing page. 480p is about half | [ImagineArt documents](https://docs.imagine.art/api/introduction) |
+| ImagineArt `imagineart-frame-1.0`, 720p | Based on recording length and resolution | [ImagineArt documents](https://platform.imagine.art/docs) |
 | fal `veed/fabric-1.0` | $0.08 per second at 480p, $0.15 at 720p | [fal model page](https://fal.ai/models/veed/fabric-1.0/api) |
 | fal `fal-ai/kokoro/american-english` | $0.02 per 1,000 characters | [fal model page](https://fal.ai/models/fal-ai/kokoro/american-english) |
 | fal `fal-ai/elevenlabs/tts/turbo-v2.5` | $0.05 per 1,000 characters | [fal model page](https://fal.ai/models/fal-ai/elevenlabs/tts/turbo-v2.5) |
 
-One minute of talking photo at 720p is therefore about $2.16 with ImagineArt and $9.00 with fal's default model. The voice costs extra.
+Voice generation is charged separately.
 
 ## Known limits
 
-- **ImagineArt** finished files can be fetched for 166 hours, so the app copies them at once. Jobs cannot be stopped once they start.
+- **ImagineArt** uses the [official SDK](https://github.com/imagine-art/imagine-js) inside the paired local runner. The browser reads public prices without a key and stores returned media. Cancel stops polling. Accepted jobs can still be billed.
 - **fal's default model** ignores movement directions. The app says so and leaves them out.
 - **OpenAI-compatible servers** vary in their speech models and available voices. Choose a model your server offers.
 - **Replicate** uses the [image runner adapter](../../packages/providers/src/adapters/image-runner.ts). Use [Start with provider](../../README.md#use-your-own-provider-account) in packages that include the shortcut or [launch from source](../../README.md#run-the-latest-launcher-from-source). Choose Replicate for that session.
