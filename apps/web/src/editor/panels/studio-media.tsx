@@ -1,6 +1,9 @@
 import {hasConsent} from '@openheygen/studio-core';
 import { Button, Slider, Notice } from '@openheygen/ui-theme';
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { LocalVideo } from '../../pages/creative/local-video.tsx';
+import { saveShot } from '../../pages/creative/local-video-result.tsx';
+import '../../pages/creative/creative.css';
 import { runMedia } from '../../lib/media.ts';
 import { useApp, useAssetUrl } from '../../services.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
@@ -10,7 +13,34 @@ import { useEditor } from '../context.tsx';
 import { videoLayer, dataUrl } from '../video-layer.ts';
 
 export function VideoGenerator() {
-  return <StudioMedia mode="video" />;
+  const id = useId();
+  const { page, scene, sceneIndex, project, state, element } = useEditor();
+  const { store, toast } = useApp();
+  const [prompt, write] = useState('');
+  const [paid, select] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const selectedPicture = element?.type === 'image' && !element.clipAssetId ? element.assetId : undefined;
+  return <div className="ed-stack">
+    <p>Make a silent clip for this scene from a description or a photo.</p>
+    <label className="field">
+      Make the clip with
+      <select className="input" value={paid ? 'paid' : 'local'} onChange={e=>select(e.target.value==='paid')} disabled={busy}>
+        <option value="local">This computer · Free model</option>
+        <option value="paid">fal · Paid, needs your key</option>
+      </select>
+    </label>
+    {paid ? <StudioMedia mode="video" onBusy={setBusy}/> : <>
+      <Button disabled={busy} onClick={()=>write('A folded paper sailboat glides across a pond in the morning light.')}>Try a paper boat example</Button>
+      <LocalVideo id={id} active={page==='video'} text={prompt} onText={write} onBusy={setBusy}
+        aspect={project.aspect} selectedPicture={selectedPicture} insert={async (asset,signal)=>{
+          if (!await store.assets.get(asset.id)) throw Error('This clip was removed. Generate it again.');
+          const clip=await videoLayer(store,project,asset.name,asset.blob,asset.id);
+          if(signal.aborted) { await store.assets.remove(clip.assetId); return; }
+          state.addElements(scene.id,[clip]);
+          toast('Added to scene ' + (sceneIndex + 1));
+        }}/>
+    </>}
+  </div>;
 }
 export function ImageEditor() {
   return <StudioMedia mode="edit" />;
@@ -24,7 +54,7 @@ export function Cutout() {
   </div>;
 }
 
-function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
+function StudioMedia({ mode,onBusy }: { mode: 'video' | 'edit' | 'remove'; onBusy?:(busy:boolean)=>void }) {
   const { scene, sceneIndex, project, state, element, avatars } = useEditor();
   const app = useApp();
   const { store, toast } = app;
@@ -34,6 +64,8 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
   const [status, setStatus] = useState('');
   const [link, setLink] = useState('');
   const [animate, setAnimate] = useState(false);
+  const [approved, approve] = useState<string>();
+  useEffect(()=>{onBusy?.(task.busy);},[onBusy,task.busy]);
   const edit = mode === 'edit',
     video = mode === 'video';
   const layer = element?.type === 'image' && !element.clipAssetId ? element : null;
@@ -41,11 +73,16 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
   const id = layer?.assetId ?? avatar?.photoAssetId;
   const photo = useAssetUrl(id);
   const local = app.bound('image');
+  const runner = app.providers.find(p=>p.imageRunner?.provider==='fal');
+  const configured = edit ? !!local?.adapter.image?.edit : !!runner && app.isReady(runner);
   const run = () =>
     task.run(async (ctx) => {
       setStatus('Preparing…');
       setLink('');
       if(avatar&&!hasConsent(avatar))throw new Error('Confirm photo permission in Avatars first.');
+      if (video && animate && (!id || approved !== id ||
+          (await store.avatars.list()).some(a=>a.photoAssetId===id && !hasConsent(a))))
+        throw Error('Confirm permission to animate the selected picture.');
       const source = id && (!video || animate) ? await store.assets.get(id) : null;
       if ((!video || animate) && !source) throw new Error('Select a picture first.');
       const image = source ? await dataUrl(source.blob) : '';
@@ -64,7 +101,7 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
       } else {
         const { url } = await runMedia(
           video ? (animate ? 'animate' : 'film') : 'remove',
-          video ? { prompt, source: image, ratio: project.aspect } : { source: image },
+          video ? { prompt, source: image, ratio: project.aspect, frames:81 } : { source: image },
           ctx.signal,
           setStatus,
         );
@@ -76,7 +113,9 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
       }
       ctx.signal.throwIfAborted();
       if (video) {
-        const clip = await videoLayer(store, project, prompt, blob);
+        const asset = await saveShot(store,blob,prompt,project.aspect,5,ctx.signal);
+        const clip = await videoLayer(store, project, asset.name, blob,asset.id);
+        ctx.signal.throwIfAborted();
         state.addElements(scene.id, [clip]);
       } else {
         const check = await createImageBitmap(blob);
@@ -127,6 +166,11 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
           <textarea className="input" maxLength={2000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
         </label>
       )}
+      {video && animate && id && <label>
+        <input type="checkbox" disabled={task.busy} checked={approved===id}
+          onChange={e=>approve(e.target.checked?id:undefined)}/>
+        I have permission to upload and animate this picture and everyone in it.
+      </label>}
       {edit && (
         <Slider
           label="Change strength"
@@ -142,8 +186,11 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
         {edit
           ? 'Local image editing uses your selected checkpoint at no provider charge. The result is fitted to the scene aspect ratio.'
           : 'A paid media provider receives the selected inputs after confirmation. Check your provider dashboard for current rates. Cancelling can still incur charges.'}{' '}
-        {video ? 'Clips start muted. Select a clip to trim it or adjust audio in Media.' : ''}
+        {video ? 'The clip lasts about five seconds. Select it to adjust timing in Media.' : ''}
       </p>
+      {!configured && <a className="ed-link" href="#/settings?stage=image">
+        {edit ? 'Choose an image model that can edit pictures' : 'Set up your fal key on this computer'}
+      </a>}
       {task.busy ? (
         <>
           <p role="status">{status}</p>
@@ -153,13 +200,14 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
         <Button
           block
           variant="primary"
-          disabled={((!video || animate) && !id) || (mode !== 'remove' && !prompt.trim())}
+          disabled={!configured || ((!video || animate) && !id) || (mode !== 'remove' && !prompt.trim()) || (video && animate && approved!==id)}
           onClick={run}
         >
           {video ? 'Make clip' : edit ? 'Edit picture' : 'Remove background'}
         </Button>
       )}
       {task.error && <Notice tone="danger">{task.error}</Notice>}
+      {task.warning && <Notice tone="warn">{task.warning}</Notice>}
       {link && (
         <a className="ed-link" href={link} target="_blank" rel="noreferrer">
           Open original result

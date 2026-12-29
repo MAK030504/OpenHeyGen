@@ -2,7 +2,7 @@ import type {Asset} from '@openheygen/contracts';
 import {Button,Notice} from '@openheygen/ui-theme';
 import {ChevronDown,Download,FolderOpen} from 'lucide-react';
 import {useState} from 'react';
-import {videoLayer} from '../../editor/video-layer.ts';
+import {openShot} from './local-video-result.tsx';
 import {useApp,useAssetUrl,useCollection} from '../../services.tsx';
 import {fileName} from '../common/format.ts';
 import {draftProject,openNew} from '../common/projects.ts';
@@ -15,12 +15,12 @@ function Result({asset}:{asset:Asset}) {
   const task=useTask();
   const extension=asset.blob.type.split(/[;/]/)[1]?.replace('mpeg','mp3').replace('jpeg','jpg')||'bin';
   const reuse=()=>task.run(async({signal})=>{
+    if(asset.kind==='video') return openShot(store,asset,signal);
     const ratio=(asset.width??1)/(asset.height??1);
     const aspect=asset.creative?.aspect ?? (ratio>1.3?'16:9':ratio<.78?'9:16':'1:1');
     const project=draftProject({aspect,title:asset.name});
     const scene=project.scenes[0]!;
     if(asset.kind==='image') scene.background={kind:'image',assetId:asset.id};
-    else if(asset.kind==='video') scene.elements.push(await videoLayer(store,project,asset.name,asset.blob,asset.id));
     else return;
     signal.throwIfAborted();
     await openNew(store,project);
