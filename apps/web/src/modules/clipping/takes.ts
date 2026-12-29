@@ -1,0 +1,65 @@
+import { captions, type Cue } from './segments.ts';
+import { keepRanges, RATE } from '../../pages/cleanup/speech.ts';
+import { toCues, type SpeechPart } from '../../pages/common/transcribe.ts';
+
+export type Word = Cue & { speaker?: string };
+export type Shot = {
+  start:number; end:number; width:number; height:number; style:number;
+  words:Word[]; removed:Set<number>; positions:Map<string,number>; focus:number;
+};
+
+/** Accept named WebVTT voices and SRT speaker prefixes. Keep original timings for restoration. */
+export function importWords(text:string, total:number): Word[] {
+  const words = captions(text.replace(/<v\s+([^>]+)>/gi,'$1: ')).map(cue=>{
+    const actor = /^([\p{L}\p{N} ._-]{1,40}):\s+(.+)/u.exec(cue.text);
+    return actor ? {...cue, speaker:actor[1]!.trim(), text:actor[2]!} : cue;
+  }).sort((a,b)=>a.start-b.start);
+  if (!words.length || words.length>20000 || words.some(c=>!c.text || c.end>total+.05 || c.start>=total))
+    throw Error('Choose word or sentence subtitles timed to this recording.');
+  return words;
+}
+
+export function timedWords(parts:SpeechPart[],total:number): Word[] {
+  const words = parts.flatMap((p,i) => {
+    const [from,to] = p.timestamp;
+    const start = from ?? parts[i-1]?.timestamp[1];
+    if (start == null) return [];
+    return toCues([{text:p.text, timestamp:[start,to ?? parts[i+1]?.timestamp[0] ?? null]}], total);
+  }).sort((a,b)=>a.start-b.start);
+  if (!words.length) throw Error('No spoken words found. Try importing timed subtitles.');
+  return words;
+}
+
+/** Join adjacent words of one speaker for ranking and legible captions. */
+export function phrases(words: Word[], removed: Set<number>) {
+  const rows:Word[]=[];
+  for (const [i,word] of words.entries()) {
+    if (removed.has(i)) continue;
+    const last = rows.at(-1);
+    if (!last || last.speaker !== word.speaker || word.start-last.end>.6 || word.end-last.start>5 ||
+        /[.!?。？！]$/u.test(last.text) || last.text.length+word.text.length>56) rows.push({...word});
+    else {
+      last.end = Math.max(last.end,word.end);
+      last.text += (/^[,;.!?]/.test(word.text) ? '' : ' ') + word.text;
+    }
+  }
+  return rows;
+}
+
+export function shotTimeline({start,end,words,removed}:Shot, total:number) {
+  if (!(start>=0 && end>start && end<=total+.001)) throw Error('Choose an interval inside this video.');
+  const cuts = words.flatMap((word,i) => removed.has(i) && word.start<end && word.end>start ?
+    [{label:word.text,start:Math.max(0,word.start-start),end:Math.min(end,word.end)-start}] : []);
+  return keepRanges(cuts,Math.round((end-start)*RATE));
+}
+
+export function focusAt(shot:Pick<Shot,'words'|'removed'|'positions'|'focus'>,time:number) {
+  const speaker = shot.words.findLast((word,i)=>word.start<=time && !shot.removed.has(i))?.speaker;
+  return (speaker ? shot.positions.get(speaker) : undefined) ?? shot.focus;
+}
+
+export const initialClips = {
+  length:'Auto (0–3 min)', shape:'9:16 Vertical', style:'None', notes:'',
+  start:0, end:0, words:[] as Word[], removed:new Set<number>(),
+  focus:50, positions:new Map<string,number>(), queue:[] as Shot[],
+};
