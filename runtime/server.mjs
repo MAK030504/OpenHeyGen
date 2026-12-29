@@ -44,6 +44,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   }
   return createServer(async (req, res) => {
     const reply = (code, obj) => {
+      if (res.destroyed) return;
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(obj));
     };
@@ -113,10 +114,28 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         const { result } = await status();
         input.model ||= result.recommendation?.installed ? result.recommendation.name : '';
         if (!result.comfy || !result.models.includes(input.model)) return reply(409, { error: 'Start ComfyUI and select an installed checkpoint.' });
+      } else if (input.confirmed !== true || input.rights !== true) {
+        return reply(400, { error: 'Confirm permission to share the description and accept the provider charges before sending.' });
       }
       if (busy || state.installing) return reply(409, { error: 'Wait for the current job to finish.' });
+      if (res.destroyed) return;
+      const controller = new AbortController();
+      res.once('close', () => {
+        if (!res.writableFinished) controller.abort();
+      });
       busy = true;
-      try { return reply(200, { image: await deps.generate(input) }); }
+      try {
+        const image = await deps.generate(input, undefined, {
+          signal: controller.signal,
+          scope: origin,
+          onDelivered: done => res.once('finish', done)
+        });
+        return reply(200, { image });
+      }
+      catch (error) {
+        if (error.unconfirmed) return reply(200, { error: error.message, unconfirmed: true });
+        throw error;
+      }
       finally { busy = false; }
     } catch (e) { return reply(400, { error: e.message || 'Request failed.' }); }
   });
