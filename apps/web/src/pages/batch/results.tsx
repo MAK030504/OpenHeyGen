@@ -1,11 +1,12 @@
 import type { StudioStore } from '@openheygen/studio-core';
+import type { Asset } from '@openheygen/contracts';
 import { Button } from '@openheygen/ui-theme';
 import { useApp, useCollection } from '../../services.tsx';
 import { download, fileName } from '../common/format.ts';
 import { extension, videoBlob } from '../videos/file.ts';
 import type { BatchRow } from './state.ts';
 
-async function downloadBatch(store: StudioStore, rows:BatchRow[], signal:AbortSignal) {
+async function downloadBatch(store: StudioStore, rows:BatchRow[], signal:AbortSignal, missing: Set<string>) {
   const { Zip, ZipPassThrough, strToU8 }=await import('fflate');
   const chunks:BlobPart[]=[];
   const archive=new Zip((err,data)=>{
@@ -22,8 +23,8 @@ async function downloadBatch(store: StudioStore, rows:BatchRow[], signal:AbortSi
   for(const [index,row] of rows.entries()){
     signal.throwIfAborted();
     const number=index+1;
-    if(row.status!=='done'){
-      files.push({number,status:row.status});
+    if(row.status!=='done' || missing.has(row.id)){
+      files.push({number,status:missing.has(row.id) ? 'missing' : row.status});
       continue;
     }
     const video=await store.exports.get(row.output);
@@ -47,32 +48,40 @@ async function downloadBatch(store: StudioStore, rows:BatchRow[], signal:AbortSi
 }
 
 interface Props {
+  assets: Asset[] | undefined;
   rows:BatchRow[]; busy:boolean; retry:(id?:string)=>void; clear:()=>void;
   save:(work:(signal:AbortSignal)=>Promise<void>)=>void;
 }
-export function BatchResults({rows,busy,retry,clear,save}:Props){
+export function BatchResults({rows,assets,busy,retry,clear,save}:Props){
   const {store}=useApp();
   const projects=useCollection('projects');
-  const count=rows.filter(r=>r.status==='done').length;
+  const exports=useCollection('exports');
   if(!rows.length) return null;
+  if (!assets || !exports) return <p>Checking saved videos…</p>;
+  const ids = new Set(assets.map(a=>a.id));
+  const available = new Map(exports.filter(v=>ids.has(v.assetId)).map(v=>[v.id,v]));
+  const finished = rows.filter(r=>r.status==='done');
+  const missing = new Set(finished.filter(r=>available.get(r.output)?.projectId !== r.id).map(r=>r.id));
+  const count=finished.length-missing.size;
   return <section className="bt-card bt-results" aria-label="Batch results">
     <h2>{count} of {rows.length} videos saved</h2>
-    {count<rows.length && <p>Keep this tab open during rendering. Stop and resume here at any time. Providers may charge for work already sent.</p>}
+    {finished.length<rows.length && <p>Keep this tab open during rendering. Stop and resume here at any time. Providers may charge for work already sent.</p>}
+    {missing.size>0 && <p>Missing videos are excluded from the ZIP. Open their projects to export them again.</p>}
     <ol>{rows.map((row,index)=>{
       const project=projects?.find(p=>p.id===row.id);
-      const title=project?.title||'Video '+(index+1);
+      const title=available.get(row.output)?.title||project?.title||'Video '+(index+1);
       return <li key={row.id}>
         <b>{index+1}. {title}</b>
-        <span>{row.status==='done'?'Saved':row.status==='failed'?'Failed':row.status==='paused'?'Paused':'Pending'}</span>
-        {row.status==='done'?<a href={'#/watch/'+encodeURIComponent(row.output)}>Review video</a>:<>
+        <span>{missing.has(row.id)?'Missing':row.status==='done'?'Saved':row.status==='failed'?'Failed':row.status==='paused'?'Paused':'Pending'}</span>
+        {row.status==='done' && !missing.has(row.id)?<a href={'#/watch/'+encodeURIComponent(row.output)}>Review video</a>:<>
           {project&&!project.trashedAt?<a href={'#/studio/'+encodeURIComponent(row.id)}>Edit project</a>:<a href="#/projects">Review projects</a>}
-          <Button disabled={busy} onClick={()=>retry(row.id)}>{row.status==='failed'?'Retry':'Resume'} video {index+1}</Button>
+          {row.status!=='done' && <Button disabled={busy} onClick={()=>retry(row.id)}>{row.status==='failed'?'Retry':'Resume'} video {index+1}</Button>}
         </>}
       </li>;
     })}</ol>
     <div className="pg-row">
-      {count>0&&<Button disabled={busy} onClick={()=>save(signal=>downloadBatch(store,rows,signal))}>Download saved videos (.zip)</Button>}
-      {count<rows.length&&<Button disabled={busy} onClick={()=>retry()}>Review and resume</Button>}
+      {count>0&&<Button disabled={busy} onClick={()=>save(signal=>downloadBatch(store,rows,signal,missing))}>Download saved videos (.zip)</Button>}
+      {finished.length<rows.length&&<Button disabled={busy} onClick={()=>retry()}>Review and resume</Button>}
       <Button disabled={busy} onClick={clear}>Clear queue</Button>
     </div>
   </section>;
