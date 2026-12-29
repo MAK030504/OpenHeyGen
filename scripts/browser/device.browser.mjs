@@ -1,8 +1,9 @@
+import {readFile} from 'node:fs/promises';
 import {button,expect,test} from './fixtures.mjs';
 
 const recommended='Z-Image Turbo';
 const legacy='sd_xl_base_1.0.safetensors';
-async function launch(page,ready,{restricted=false,first=false,override={},afterInstall=[],afterStart=[],startError=false}={}) {
+async function launch(page,ready,{picture,restricted=false,first=false,override={},afterInstall=[],afterStart=[],startError=false}={}) {
   let installing = false, starting = false;
   const calls=[];
   const origin='http://127.0.0.1:51891';
@@ -24,7 +25,7 @@ async function launch(page,ready,{restricted=false,first=false,override={},after
       installing = true;
       return route.fulfill({status:202,headers,json:{installing:true,progress:0}});
     }
-    if (path==='/generate') return route.fulfill({headers,json:{image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}});
+    if (path==='/generate') return route.fulfill({headers,json:{image:picture??'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}});
     const part = installing ? afterInstall.shift() : starting ? afterStart.shift() ?? {desktop:'opening'} : {};
     const installed = ready || !!part?.ready;
     const limit = {id:'sdxl',name:legacy,gb:6.9,license:'CreativeML Open RAIL++-M',url:'https://example.org',installed:installed&&restricted};
@@ -228,4 +229,62 @@ test('leaving the first screen stops checking and never starts a download',async
   await page.getByRole('link',{name:'Continue without a model'}).click();
   await page.waitForTimeout(2200);
   expect(calls.map(([path])=>path)).toEqual(['/status','/status']);
+});
+
+for(const width of [1440,390])test('full resolution from first launch preserves the received PNG through download and Studio at '+width,async({page})=>{
+  await page.setViewportSize({width,height:860});
+  // Marked synthetic response for protocol checks only. Never written to the real-run folder.
+  const picture=await page.evaluate(()=>{
+    const c=document.createElement('canvas');
+    c.width=768;c.height=768;
+    const ctx=c.getContext('2d');
+    ctx.fillStyle='#ca5273';ctx.fillRect(0,0,768,768);
+    ctx.fillStyle='white';ctx.fillText('Fixture',20,20);
+    return c.toDataURL();
+  });
+  const calls=await launch(page,true,{first:true,picture});
+  await button(page,'Use the best model for my computer').click();
+  await expect(page).toHaveURL(/#\/creative\/image$/);
+  await expect(button(page,'Full detail')).toHaveAttribute('aria-pressed','true');
+  await expect(button(page,'Draft')).toHaveAttribute('aria-pressed','true');
+  await button(page,'1:1').click();
+  await expect(page.getByText(/512 × 512 px/)).toBeVisible();
+  await button(page,'Full resolution').click();
+  await expect(page.getByText(/768 × 768 px/)).toBeVisible();
+  await button(page,'9:16').click();
+  await expect(page.getByText(/576 × 1024 px/)).toBeVisible();
+  await button(page,'1:1').click();
+  await page.getByLabel('Describe your image').fill('A ceramic teapot');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+  if(process.env.RECORD_SETUP==='1')await page.screenshot({path:'docs/screens/full-resolution-'+width+'.jpg',type:'jpeg',quality:87});
+  await button(page,'Generate').click();
+  const ready=page.locator('.cr-image figure img');
+  await expect(ready).toHaveJSProperty('naturalWidth',768);
+  await expect(ready).toHaveJSProperty('naturalHeight',768);
+  expect(calls.filter(([p])=>p==='/generate')).toEqual([['/generate',{provider:'comfyui',model:recommended,prompt:'A ceramic teapot',quality:'full',width:768,height:768}]]);
+  const event=page.waitForEvent('download');
+  await button(page,'Download image').click();
+  const file=await event;
+  expect((await readFile(await file.path())).toString('base64')).toBe(picture.split(',')[1]);
+  await button(page,'Use as background in a new video').click();
+  await expect(page).toHaveURL(/#\/studio\/[^/]+$/);
+  await page.reload();
+  if(width===390)await button(page,'Canvas').click();
+  await expect(button(page,'Square 1:1')).toHaveAttribute('aria-pressed','true');
+  const stage=page.locator('.ed-stage canvas');
+  await expect.poll(()=>stage.evaluate(c=>Array.from(c.getContext('2d').getImageData(100,100,1,1).data))).toEqual([202,82,115,255]);
+});
+
+test('an older launcher returning a small picture never reports full resolution',async({page})=>{
+  await launch(page,true,{first:true});
+  await button(page,'Use the best model for my computer').click();
+  await button(page,'1:1').click();
+  await button(page,'Full resolution').click();
+  await page.getByLabel('Describe your image').fill('A pear');
+  await button(page,'Generate').click();
+  await expect(page.getByText(/did not return the requested size/)).toBeVisible();
+  await expect(button(page,'Download image')).toHaveCount(0);
+  await button(page,'Draft').click();
+  await button(page,'Generate').click();
+  await expect(button(page,'Download image')).toBeVisible();
 });

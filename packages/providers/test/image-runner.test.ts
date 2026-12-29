@@ -80,3 +80,15 @@ it('rejects invalid status and non-image data without fetching a second URL', as
   await expect(local.image!.create({ prompt: 'A lake', aspect: '1:1' }, ctx)).rejects.toMatchObject({ code: 'unknown' });
   expect(s.calls).toHaveLength(2);
 });
+
+it('requests full settings only for the selected local Z-Image model', async()=>{
+  const s=server({['POST '+base+'/generate']:json({image:'data:image/png;base64,aW1hZ2U='})});
+  const model='Z-Image Turbo';
+  const request={prompt:'Quiet studio',aspect:'1:1',quality:'full'} as const;
+  await local.image!.create(request,context(s.fetch,{...keys, model}).ctx);
+  expect(s.calls[0]?.body).toEqual({provider:'comfyui',prompt:'Quiet studio',width:768,height:768,quality:'full',model});
+  await expect(local.image!.create(request,context(s.fetch,keys).ctx)).rejects.toMatchObject({code:'invalid-input'});
+  for (const source of imageRunners.filter(p=>p!==local))
+    await expect(source.image!.create(request,context(s.fetch,{...keys,model}).ctx)).rejects.toMatchObject({code:'invalid-input'});
+  expect(s.calls).toHaveLength(1);
+});

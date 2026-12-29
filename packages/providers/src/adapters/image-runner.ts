@@ -37,7 +37,7 @@ function adapter(provider: string, title: string, keyVariable?: string, keyUrl?:
       id, name: 'Image runner', base: origin, ctx, secret, timeoutMs,
       headers: { Authorization: 'Bearer ' + secret },
       detail: (body) => textAt(body, 'error'),
-      unreachable: 'Could not reach the image runner. Start node runtime/server.mjs and allow local network access in your browser.',
+      unreachable: 'Could not reach the local app. Reopen it and allow this browser to connect to your computer.',
     });
   }
   return {
@@ -86,15 +86,18 @@ function adapter(provider: string, title: string, keyVariable?: string, keyUrl?:
         const bytes = Uint8Array.from(atob(data.split(',')[1]!), s => s.charCodeAt(0));
         return { image: new Blob([bytes], { type: data.slice(5,data.indexOf(';')) }) };
       } }),
-      async create({ prompt, aspect }, ctx) {
+      async create({ prompt, aspect, quality }, ctx) {
         const c = connect(ctx, 20 * 60_000); const model = setting(ctx, 'model');
         if (!prompt.trim() || prompt.length > 2000) throw c.fail('invalid-input', 'Describe the image in 1 to 2,000 characters.');
+        if (quality && (keyVariable || model !== 'Z-Image Turbo' || quality !== 'full')) {
+          throw c.fail('invalid-input', 'Choose the recommended local model to use full resolution.');
+        }
         if (!keyVariable && !model) throw c.fail('invalid-input', 'Select a local checkpoint in AI Sources.');
         const [width, height] = SIZES[aspect];
         ctx.onProgress?.({ phase: 'running', note: 'Creating the image with ' + title + '…' });
         let result: unknown;
         try {
-          result = await c.post('/generate', { provider, prompt: prompt.trim(), width, height, ...(!keyVariable && { model }) });
+          result = await c.post('/generate', { provider, prompt: prompt.trim(), width, height, ...(quality && { quality }), ...(!keyVariable && { model }) });
         } catch (error) {
           if (ctx.signal.aborted && keyVariable) throw c.fail('cancelled', 'You stopped waiting. The provider may still finish and charge your account.');
           throw error;

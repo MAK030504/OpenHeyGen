@@ -101,7 +101,7 @@ export interface ScriptStage { write(req: { instruction: string; language?: stri
 export interface TranslateStage { translate(req: { texts: string[]; sourceLanguage?: string; targetLanguage: string }, ctx: RunContext): Promise<{ texts: string[] }> }
 export interface ImageStage {
   edit?(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1'; image: string; strength: number }, ctx: RunContext): Promise<{ image: Blob }>;
-  create(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1' }, ctx: RunContext): Promise<{ image: Blob }>;
+  create(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1'; quality?: 'full' }, ctx: RunContext): Promise<{ image: Blob }>;
   estimate(): Estimate;
 }
 
