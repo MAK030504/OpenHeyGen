@@ -19,13 +19,13 @@ test('two names become the host and the guest, in the order they speak', () => {
 });
 
 test('scripts with host and guest, with one voice or without labels stay as they are', () => {
-  for (const script of ['Host: Hi.\nGuest: Hello.\nTip: drink water.', 'Ada: Only me.', 'No labels here.\nJust words.'])
+  for (const script of ['Host: Hi.\nGuest: Hello.\nTip: drink water.', 'Ada: Only me.', 'No labels here.\nJust words.', 'Monday: Run.\nTuesday: Swim.\nFriday: Rest.'])
     expect(namedDialogue(script)).toEqual({ text: script, names: [] });
   expect(turns('Host: Hi.\nGuest: Hello.\nTip: drink water.')).toHaveLength(2);
 });
 
 test('says when a script has more than two speakers', () => {
-  expect(() => turns('A: 1\nB: 2\nC: 3')).toThrow(/more than two speakers: A, B, C/);
+  expect(() => turns('A: one\nB: two\nC: three\nA: four')).toThrow(/more than two speakers: A, B, C/);
 });
 
 test('the names of the script are on the scenes, and the roles are not', () => {
