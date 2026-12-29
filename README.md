@@ -22,7 +22,11 @@
 
 [Open the web studio](https://imagine-art.github.io/OpenHeyGen/) for recording, slide editing and video export. For local models, [download OpenHeyGen](https://github.com/imagine-art/OpenHeyGen/releases/latest), unzip it and open the **Start OpenHeyGen** file. The launcher includes Node.js. Full-detail image generation needs a compatible local image service and model.
 
+**Check the download version.** The [studio-2026.12.29 release](https://github.com/imagine-art/OpenHeyGen/releases/tag/studio-2026.12.29) has the [original launcher](https://github.com/imagine-art/OpenHeyGen/blob/8951fb4/runtime/portable.py) and [older model list](https://github.com/imagine-art/OpenHeyGen/blob/8951fb4/runtime/models.mjs). Automatic Z-Image setup and **Start with provider** need a package that lists those additions or [the current source build](#run-the-latest-launcher-from-source). The following feature descriptions cover the current source.
+
 **Try a free model.** Open **Creative Studio → Image → Pixel art**, describe one small object and click **Generate**. The first use may download 36 MB. See the [16 × 16 result](docs/local-runs/pixel.jpg) from this browser. In **Apps → Workflows**, try [Pixel sticker](docs/local-runs/workflow.jpg) to run generation, a color filter and sharp enlargement in sequence. [Save and edit your own workflow](docs/workflows.md).
+
+**Hear a voice and export a clip.** Open [Workflows](https://imagine-art.github.io/OpenHeyGen/#/workflows), choose **Narrated postcard** and select **Run workflow**. The English voice can download about 97 MB on first use. [Listen to a locally generated recording](docs/local-runs/speech.wav) or [watch the sample postcard](docs/local-runs/postcard.mp4). The browser combines narration, artwork and an illustrated presenter. The clip uses no video generation model.
 
 ## From a brief to an editable video
 
@@ -55,11 +59,13 @@ Launch OpenHeyGen and choose **Use the best model for my computer**. If prompted
 
 The app checks whether [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo) fits. It runs locally under Apache-2.0. If it is missing, review the size and click **Download model**. When the verified files are available, Creative Studio opens. Enter a description and choose **Generate**. For a native 768 × 768 picture, choose **1:1** and **Full resolution** before generating. **Draft** uses a 512 px long edge. Both modes require the local app. See the [resolution checks](docs/local-screen-check.md#draft-and-full-resolution) for what has been tested.
 
+**Verified on this Mac.** From the launcher in Chrome, the [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) model produced a [768 × 768 PNG](docs/local-runs/image.png) in 58.9 seconds. The [run record](docs/local-runs/image.json) shows matching SHA-256 hashes for the download and the background reopened in Studio. [See the result in Creative Studio](docs/local-runs/image-screen.jpg). Speed varies with the computer.
+
 **Choose a model** shows installed alternatives and manual downloads. **Continue without a model** opens the editor. You can revisit the picker in **AI Sources → Images**. The hosted web editor needs a separate connection to use local models.
 
 ### Use your own provider account
 
-Open **Choose a model → Use your own provider** for the instructions. [Download OpenHeyGen](https://github.com/imagine-art/OpenHeyGen/releases/latest), unzip it and close any previous launch window. Open **Start with provider.command** on macOS, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. Use the arrow keys to pick fal, Replicate or ImagineArt, press Enter and paste your API key in the masked launcher prompt. Keep that window open for this session.
+Open **Choose a model → Use your own provider** for the instructions. If your extracted package includes a second shortcut, close any previous launch window and open **Start with provider.command** on macOS, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. If it is missing, use a newer package that includes it or [start from source](#run-the-latest-launcher-from-source). Use the arrow keys to pick fal, Replicate or ImagineArt, press Enter and paste your API key in the masked launcher prompt. Keep that window open for this session.
 
 OpenHeyGen selects the provider you picked. Choose **Create an image**, check the provider and price, then enter a description and click **Generate**. The provider receives your prompt and may charge you. Setup alone does not validate a key, check credits or send an image request. Close the launcher to end the session.
 
@@ -84,7 +90,7 @@ npm ci --prefix runtime  # Once, for model downloads
 node runtime/server.mjs
 ```
 
-1. Select **ComfyUI** or a provider marked **via image runner**. Paste the terminal's **Pairing token** and click **Connect image runner**. The token stays in memory until you disconnect or reload.
+1. Use the official web studio and only pair with a runner you started. Select **ComfyUI** or a provider marked **via image runner**. Paste the terminal's **Pairing token** and click **Connect image runner**. Allow local network access if the browser asks. If you declined, allow it in site settings and connect again, or open the desktop studio directly. A restarted runner issues a new token. Disconnect or reload the hosted page to clear its pairing.
 2. For ComfyUI, review your GPU, memory and free disk space. Select an **Installed checkpoint** or review the suggested model and its licence. Click **Download model** to approve the download. Restricted models require separate licence approval and are never chosen automatically. The runner verifies each file size and SHA-256 digest before installing it. The picker selects it when ComfyUI reports it installed.
 3. Open **Creative Studio → Image**, describe the picture and click **Generate**. The result is saved in Media. Choose **Download image** or **Use as background in a new video**. In an existing project, use **AI Tools → Image Generator → Create picture**, then **Use as background** or **Add to scene**.
 
@@ -114,21 +120,21 @@ This mode animates Avataaars by Pablo Stanley through DiceBear. Sound levels dri
 
 The [creator guide](docs/creator-workflows.md) shows how to take a webcam portrait, edit an avatar look, add a quiz, dub a clip from recordings and import Colab results.
 
-1. **Start with a script.** Paste a product update, a lesson, or a welcome message into Video agent. Review the storyboard and edit each scene in the studio.
-2. **Choose a presenter and voice.** Use a photo you have permission to animate. Record your own narration, upload audio, or connect a text-to-speech provider.
-3. **Choose how to animate the photo.** Preview the timing with a still portrait, then connect a talking-photo model if you want lip sync.
-4. **Finish the edit.** Style the captions, add music and titles, and export the video. You can also download SRT subtitles or translate a copy of the project.
+1. Open [Avatar Shots](https://imagine-art.github.io/OpenHeyGen/#/avatar) and choose an illustrated presenter.
+2. Under **Script**, enter your words and select a voice. **Generate** opens a Studio project. Under **Audio**, choose a permitted recording and click **Open in Studio**.
+3. In Studio, review the scenes and the cost, then generate the take. An illustration can move with speech. Photos stay still unless you connect a separate talking-photo model.
+4. Edit the captions and titles, then export your video. See the [avatar workflow and screen checks](docs/creator-workflows.md#create-an-avatar-video).
 
 ## Choose where your video runs
 
 | Mode | What you can do | What you need |
 | --- | --- | --- |
-| **Browser only** | Animate a bundled illustration with narration or play recorded audio over a still photo. | A compatible browser and a recording. No API key required. |
+| **Browser only** | Make pixel art, synthesize English speech, animate an illustration and export a video. | A compatible browser and the first download for each model. You can use your own media without model downloads. |
 | **Image runner** | Create images with a local ComfyUI checkpoint or a hosted API. | [Image runner setup](runtime/README.md) and either ComfyUI or your provider key. |
 | **Avatar runner** | Generate speech or animate a portrait on your own machine. | Node.js 22.18 or later and a [local model plugin](apps/runner/README.md). On a Mac, the built-in voices work without one. |
 | **Hosted APIs** | Animate a portrait with ImagineArt or fal, generate speech with ElevenLabs or fal, create pictures with ImagineArt, or use an OpenAI-compatible service for scripts, speech, and translation. | Your own API keys. Providers may charge for generation. |
 
-You can choose a different provider for each step in **AI sources**. The desktop launcher can select a local image model if you have no existing image provider. Use **Advanced** for manual connections. The studio shows what data will leave your browser before a paid request, with an estimated cost where the provider has a known price. It reuses unchanged takes when you edit a scene.
+You can choose a different provider for each step in **AI sources**. The desktop launcher suggests a local model. The provider shortcut uses the account you explicitly chose for that session. Use **Advanced** for manual connections. The studio shows what data will leave your browser before a paid request, with an estimated cost where the provider has a known price. It reuses unchanged takes when you edit a scene.
 
 OpenHeyGen asks you to confirm that you have permission to use each photo and voice recording. It removes image metadata and labels exported videos as AI-generated by default. When you import a project backup, you’ll need to confirm consent again.
 
@@ -138,10 +144,11 @@ This is an early version, 0.1.0.
 
 | State | Parts |
 | --- | --- |
-| **Works** | Video agent (brief to storyboard to studio), scene editor with undo and autosave, avatars from a photo, voices, recordings, speech cleanup, captions and SRT, music, templates, brand systems, translated copies of a project, folders and trash, export as MP4 or WebM, Creative Studio image generation, local runners |
-| **Not tried yet** | Real hosted accounts, full checkpoint downloads and GPU inference, a talking-photo plugin, Windows and Linux runner setups, and hosted-to-local pairing. Tests simulate model results |
+| **Checked in Chrome** | Scene editing, undo, autosave and recovery, captions, project copies, MP4 and WebM export, workflow save and retry, script and recording handoff, batch rendering and provider setup with test replies. See [Studio checks](docs/studio-check.md). |
+| **Local model runs** | [Native 768 × 768 image](docs/local-runs/image.png), [pixel art](docs/local-runs/pixel.json), [picture editing](docs/local-runs/edit.json), [subject cutout](docs/local-runs/cutout.json) and [speech](docs/local-runs/speech.json). |
+| **Still unverified** | Native video generation on the desktop runner, local SmolLM2 writing, Whisper transcription, live provider accounts, a talking-photo plugin, Colab GPU execution, Windows and Linux launcher behavior, and real site permissions. The [hosted pairing tests](docs/local-screen-check.md#pairing-the-hosted-editor) used a simulated site and a real runner. |
 | **Browser extensions** | Import and review presentations, summarize notes, trim and caption videos, assemble interactive players and business cards, run a batch and send an approved integration event. [Browser workflows](docs/browser-workflows.md) explains project copies, sharing and the open-tab requirement. |
-| **Optional engines** | [Creative Studio](docs/creative-studio.md) supports Wan video, voice comparisons and a local ACE-Step service. [Studio tools](docs/studio-tools.md) covers voice and face permissions. [Implemented modules](docs/implemented-modules.md) covers transcription, translation, brand assets and exports. |
+| **Optional engines** | [Creative Studio](docs/creative-studio.md) offers voice comparisons and connections for Wan video and a separate ACE-Step service. Tests for those two services used simulated replies. [Studio tools](docs/studio-tools.md) covers voice and face permissions. [Implemented modules](docs/implemented-modules.md) covers transcription, translation, brand assets and exports. |
 
 The [control registry](docs/todo.md) has no remaining placeholders. Public cloud accounts, a live hosted talking-avatar service and synchronized multiuser reviews are outside this browser build.
 
@@ -149,7 +156,7 @@ The [control registry](docs/todo.md) has no remaining placeholders. Public cloud
 
 1. [Try the web studio](https://imagine-art.github.io/OpenHeyGen/) or [download the desktop package](https://github.com/imagine-art/OpenHeyGen/releases/latest) for Mac, Windows or Linux.
 2. For desktop, unzip it and open **Start OpenHeyGen.command** on Mac, **Start OpenHeyGen.cmd** on Windows or **Start OpenHeyGen.sh** on Linux. The app opens in your browser and pairs automatically.
-3. Choose **Sources → Images → Pick the best available model**. When a model is ready, select **Create an image**. If you have no local image service, choose **Turn a photo into a video** to start with an existing image.
+3. Choose **Use the best model for my computer**. To work with your own media, select **Continue without a model**. You can return to the picker from **AI Sources → Images**.
 
 <details>
 <summary>Developer setup from source and optional avatar plugins</summary>
@@ -163,7 +170,7 @@ npm ci
 npm run dev
 ```
 
-Open [the development server](http://127.0.0.1:5183). For local speech or talking-photo plugins, start the studio with its built-in runner from the project root.
+Open [the development server](http://127.0.0.1:5183). For local speech or talking-photo plugins, start the studio with its built-in avatar runner from the project root.
 
 ```bash
 npm run local
@@ -173,9 +180,27 @@ Open `http://127.0.0.1:7717`, go to **AI sources → Advanced → Voice → Loca
 
 </details>
 
+### Run the latest launcher from source
+
+<details>
+<summary>Advanced setup for local image generation or a private provider session</summary>
+
+Use Node.js 22.18 or later. From a checkout of the current main branch, run these commands in the project folder.
+
+```bash
+npm ci
+npm ci --prefix runtime
+npm run build
+node runtime/launch.mjs
+```
+
+The last command opens the local editor. For a provider session, close the previous launcher and use `node runtime/launch.mjs --with-provider` in its place. Enter your key only in the masked prompt. Providers can charge for generation. To update the interface after source changes, build the app again before starting the launcher.
+
+</details>
+
 ## Verification
 
-On 29 December 2026, all 556 checks passed, including 477 web and core tests, 30 avatar runner tests, 20 image runtime tests and 29 Playwright tests in Chrome. [See the workflows and limits](docs/creator-workflows.md#verification-on-29-december-2026).
+The build [checks the browser distribution](docs/production-dependencies.md) for worker files, licence notices and native dependencies. The automated suites exercise separate parts of the product. They use test replies for hosted accounts, model downloads and hardware unavailable to the browser. [See the workflows and limits](docs/creator-workflows.md#verification-on-29-december-2026).
 
 ```bash
 # TypeScript strict check, module boundaries and vendor neutrality, stub list, Vitest, runner tests, and the production build
@@ -188,7 +213,7 @@ npm test -w @openheygen/runner
 npm test --prefix runtime
 
 # Run the browser suite against the build from npm run check using installed Chrome
-PLAYWRIGHT_CHANNEL=chrome npm run test:browser
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- --workers=1
 ```
 
 If Playwright Chromium is already installed, run `npm run test:browser` without the channel setting. The suite serves the production build locally under `/OpenHeyGen/`.
@@ -241,4 +266,4 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 OpenHeyGen is an independent project licensed under [Apache-2.0](LICENSE). It has no affiliation with HeyGen. Forks can change the studio name in [brand.ts](packages/ui-theme/src/brand.ts). Fonts and libraries in the built app are listed in the [third-party notices](apps/web/public/third-party-notices.txt).
 
-See [Studio workflows and upstream modules](docs/implemented-modules.md) for supported inputs, credits and limits.
+See [Studio workflows and upstream modules](docs/implemented-modules.md) for supported inputs, credits and limits. The [model guide](docs/architecture/stages-and-providers.md#results-recorded-on-29-december-2026) links to results from local runs.

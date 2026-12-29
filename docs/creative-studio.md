@@ -10,11 +10,26 @@ Open **Apps → Creative Studio**. The browser stores imported media and complet
 | [Voice](screens/preview/creative-voice-1440.jpg) | Import a script or use the configured writing stage. Listen to up to three voices from the selected source at different speeds. Select a delivery speed, adjust volume, normalize peak levels and save defaults. Download the WAV or find it in Media. | Previews can be billable. Measured and brisk delivery change pace. Video-adaptive duration reads the length locally and resamples the speech, which also changes pitch. |
 | [Music](screens/preview/creative-music-1440.jpg) | Follow three steps or use the Pro controls. Choose instruments, energy, length and optional tempo. Supply your own original lyrics for vocals. Confirm before sending the track description to your local [ACE-Step API](https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md). | Requires a separately installed ACE-Step instance and suitable weights. Stopping the wait leaves the local job running. Results are stored as MP3. The local API contract was tested with fixtures. |
 
+## Keep a draft and return to saved results
+
+Select the arrow beside the current image model to see **Mini Pixel Art**, installed local models and any connected provider accounts. Each row explains the cost or the hardware it uses. **Set up more image models** opens the full picker. Paid image prompts require confirmation before submission.
+
+The current browser tab keeps the four main text fields through a reload. **Clear text** affects the active field. Picture shape, quality and variation, explicit pixel mode, local clip length, shape and variation also survive a reload. Uploaded references and permission checks must be entered again. A draft never resumes a running job or chooses a paid video model on reload. With session storage blocked, drafts last only while the page stays open.
+
+**Recent results** shows up to eight recent files for the current tool. Expand one to preview or download it. For a picture or clip, choose **Open in a new Studio project** to start editing a copy. Removing a file from Media also removes it here. Older files created before this history feature are still in Media. Score files have their own list on the Music tab.
+
 ## Pairing
 
-From the repository root install the helper with `npm ci --prefix runtime` and run `node runtime/server.mjs`. A running OpenFal helper can serve the same paths. Set `FAL_KEY` in its terminal for hosted jobs. For optional local tracks start the ACE-Step API at 127.0.0.1 on port 8001. If it requires a secret, set `ACESTEP_API_KEY` in the runner terminal as well. Never put provider keys in the pairing field.
+Use the [desktop launcher](../README.md#pick-an-image-model) to connect this computer. The studio-2026.12.29 package predates the provider shortcut and automatic Z-Image setup. If the shortcut is missing, [use the current source build](../README.md#run-the-latest-launcher-from-source) or a newer package that lists those additions. For a provider account open **Start with provider** where available, choose an account with the arrow keys and paste the key in the masked launcher prompt. The launcher keeps that key for the session. The hosted video tools here require fal. Image generation also supports Replicate and ImagineArt.
 
-Paste the helper’s temporary token in AI Sources or when the media tool prompts you. Restarting invalidates the token. The browser client sends media only after confirmation. If a job is interrupted, check provider history before retrying. Cancellation may arrive after billing starts.
+<details>
+<summary>Advanced setup for a manual runner and optional local scores</summary>
+
+From the repository root install the helper with `npm ci --prefix runtime` and run `node runtime/server.mjs`. A running OpenFal helper can serve the same paths. Set `FAL_KEY` in its terminal for hosted video jobs. For optional local tracks start the ACE-Step API at 127.0.0.1 on port 8001. If it requires a secret, set `ACESTEP_API_KEY` in the runner terminal as well.
+
+Paste the temporary pairing token in **AI Sources → Advanced → Image creation**. Never put provider keys in this field. Restarting the runner invalidates the token. If a paid job is interrupted, check the provider history before retrying. Cancellation may arrive after billing starts.
+
+</details>
 
 ## Separate voice runner
 
@@ -66,3 +81,20 @@ node scripts/prove-video.mjs --inspect
 ```
 
 Use `node scripts/prove-video.mjs --record` only with the verified model installed and no other generation running. Run `node scripts/prove-video.mjs` to check existing local evidence without running a model. A composed postcard and the browser tests alone do not establish a successful video-model run.
+
+## Draft and history checks
+
+The [public Creative Studio guide](https://help.heygen.com/en/articles/17680953-how-to-create-b-roll-with-heygen-creative-studio) shows a signed-in desktop workspace. We reviewed its video composer and image picker side by side with the production build at both widths. OpenHeyGen keeps the tab strip, a right-aligned source control, reference and prompt area, generation options and results below. The image picker now opens in place. It groups available models by how they run. Pricing depends on your own account. OpenHeyGen includes a separate Music tab and a local notebook option. The desktop app also keeps the workspace sidebar. Phones collapse the sidebar and give the picker its own row. No signed-in phone reference was available.
+
+| State | Desktop | Phone |
+|---|---|---|
+| Restored clip settings | [1440 px](screens/creative-draft-1440.jpg) | [390 px](screens/creative-draft-390.jpg) |
+| Available image sources | [1440 px](screens/creative-sources-1440.jpg) | [390 px](screens/creative-sources-390.jpg) |
+| Reopened saved picture | [1440 px](screens/creative-recent-1440.jpg) | [390 px](screens/creative-recent-390.jpg) |
+
+Chrome simulated a failed image request and a successful retry using an earlier pixel-art edit as the returned file. It compared the downloaded bytes after reload and opened a new Studio project. The screenshots show test data. They do not show a new full-detail model run. These tests also cover malformed drafts, permission reset, source switching, cost cancellation and removal of inactive controls from the document.
+
+```sh
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/creative.browser.mjs scripts/browser/edits.browser.mjs scripts/browser/local-video.browser.mjs scripts/browser/pixel.browser.mjs scripts/browser/voice.browser.mjs --workers=1
+```

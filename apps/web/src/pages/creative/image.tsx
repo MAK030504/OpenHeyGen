@@ -8,6 +8,7 @@ import { useApp, useAssetUrl } from '../../services.tsx';
 import { download, fileName, money } from '../common/format.ts';
 import { draftProject, openNew } from '../common/projects.ts';
 import { DataNote } from '../common/sources.tsx';
+import { useTabDraft } from '../common/tab-draft.ts';
 import { progressText, useTask } from '../common/use-task.ts';
 
 const sizes = {
@@ -16,15 +17,15 @@ const sizes = {
   '9:16': { draft: [288,512], full: [576,1024] },
 } as const;
 const shapes = (['16:9', '9:16', '1:1'] as const).map((value) => ({ value, label: value }));
-interface Props { id:string; text:string; onText:(text:string)=>void; pixel:boolean; onPixel:(pixel:boolean)=>void }
+const initialPicture = {quality:'draft' as 'draft'|'full',aspect:'16:9' as Aspect,seed:'42'};
+interface Props { active:boolean; id:string; text:string; onText:(text:string)=>void; pixel:boolean; onPixel:(pixel:boolean)=>void }
 
 /** Stays mounted during tab changes so an accepted generation can still finish. */
-export function ImageCard({ id, text, onText, pixel, onPixel }:Props) {
+export function ImageCard({ active, id, text, onText, pixel, onPixel }:Props) {
   const app = useApp(); const source = app.bound('image'); const task = useTask();
-  const [quality, setQuality] = useState<'draft'|'full'>('draft');
-  const [aspect, setAspect] = useState<Aspect>('16:9');
+  const {draft:{quality,aspect,seed},patch} = useTabDraft('creative-picture',initialPicture,
+    d=>['draft','full'].includes(d.quality) && shapes.some(o=>o.value===d.aspect) && /^\d{0,9}$/.test(d.seed));
   const [editing,edit]=useState<'new'|'result'>();
-  const [seed, setSeed] = useState('42');
   const [made, setMade] = useState<{ asset: Asset; aspect: Aspect; pixel:boolean }>();
   const url = useAssetUrl(made?.asset.id);
   const stage = source?.adapter.image;
@@ -42,6 +43,8 @@ export function ImageCard({ id, text, onText, pixel, onPixel }:Props) {
         onProgress:(percent,label)=>ctx.onProgress({phase:'running',note:label+' · '+percent+'%'})});
     }else{
       if(!source || !stage) throw Error('Set up an image source or choose Pixel art.');
+      if (source.adapter.manifest.location==='remote' &&
+          !window.confirm('Send this description to '+source.adapter.manifest.name+'? Your account may be charged. '+money(stage.estimate()))) return;
       image=(await stage.create({prompt,aspect,...(full && {quality:'full'})},{ credentials:source.credentials,...ctx })).image;
       if (full) {
         const result=await createImageBitmap(image);
@@ -53,7 +56,7 @@ export function ImageCard({ id, text, onText, pixel, onPixel }:Props) {
       }
     }
     ctx.signal.throwIfAborted();
-    const asset = await app.store.addAsset({ kind: 'image', name: prompt.slice(0, 60), blob: image });
+    const asset = await app.store.addAsset({ kind: 'image', name: prompt.slice(0, 60), blob: image, creative:{kind:'image',aspect:pixel?'1:1':aspect} });
     setMade({ asset, aspect:pixel?'1:1':aspect, pixel });
   });
   const usePicture = () => task.run(async () => {
@@ -62,6 +65,7 @@ export function ImageCard({ id, text, onText, pixel, onPixel }:Props) {
     project.scenes[0]!.background = { kind: 'image', assetId: made.asset.id };
     await openNew(app.store, project);
   });
+  if (!active) return null;
   return <div className="cr-image">
     <div className="cr-card">
       <div className="cr-image-kind">
@@ -75,13 +79,13 @@ export function ImageCard({ id, text, onText, pixel, onPixel }:Props) {
       {pixel?<p className="small muted">Free in this browser · 16 × 16 PNG. Describe one object in up to 12 English words. First use may download 36 MB. Your prompt stays here.</p>
         : <><DataNote stage="image" /><p className="small muted">{stage && money(stage.estimate())}</p></>}
       {calibrated && <div className="cr-image-quality">
-        <Segmented label="Image resolution" value={quality} onChange={v=>{if(!task.busy) setQuality(v);}}
+        <Segmented label="Image resolution" value={quality} onChange={v=>{if(!task.busy) patch({quality:v});}}
           options={[{value:'draft',label:'Draft'},{value:'full',label:'Full resolution'}]}/>
         <span className="small muted" aria-live="polite">{size.join(' × ')} px · {full?'More detail, takes longer':'Faster preview'}</span>
       </div>}
       <div className="cr-foot">
-        {pixel?<label className="cr-variant">Variation <input inputMode="numeric" disabled={task.busy} value={seed} onChange={e=>setSeed(e.target.value)} maxLength={9}/></label>
-          : <Segmented label={source?.adapter.imageRunner?.keyVariable ? 'Video shape' : 'Image shape'} value={aspect} options={shapes} onChange={v=>{if(!task.busy)setAspect(v);}} />}
+        {pixel?<label className="cr-variant">Variation <input inputMode="numeric" disabled={task.busy} value={seed} onChange={e=>patch({seed:e.target.value})} maxLength={9}/></label>
+          : <Segmented label={source?.adapter.imageRunner?.keyVariable ? 'Video shape' : 'Image shape'} value={aspect} options={shapes} onChange={v=>{if(!task.busy)patch({aspect:v});}} />}
         {task.busy ? <><span role="status">{progressText(task.progress, 'Working')}</span><Button onClick={task.cancel}>Stop waiting</Button></>
           : <button type="button" className="cr-go" disabled={!text.trim()||app.checking} onClick={() => void make()}>Generate</button>}
       </div>

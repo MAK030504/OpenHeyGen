@@ -125,7 +125,7 @@ export function VideoCard({
       const blob = await response.blob()
       if (!blob.type.startsWith('video/'))
         throw Error('The result is not a video. Open the provider link to inspect it.')
-      const asset = await app.store.addAsset({ kind: 'video', name: prompt.slice(0, 60), blob })
+      const asset = await app.store.addAsset({ kind: 'video', name: prompt.slice(0, 60), blob, creative:{kind:'video',aspect:ratio==='9:16'||ratio==='1:1'?ratio:'16:9'} })
       save(asset.id)
     })
   return (

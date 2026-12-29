@@ -13,12 +13,8 @@ import { clock } from './geometry.ts';
 import { playSound, stopSound, usePlaying } from './sound.ts';
 
 const RecordingCleaner = lazy(async () => ({default:(await import('../pages/cleanup/workspace.tsx')).RecordingCleaner}));
-const MAX_MB = 100;
-export async function checkAudio(file: File): Promise<void> {
-  if (file.size > MAX_MB * 1024 * 1024) throw new Error(`${file.name} is over ${MAX_MB} MB. Choose a shorter or smaller file.`);
-  const ok = await decodeAudio(file).then((a) => a.durationSec > 0, () => false);
-  if (!ok) throw new Error(`${file.name} could not be read as audio. Use an MP3, WAV or M4A file.`);
-}
+import { checkAudio } from '../pages/common/check-audio.ts';
+export { checkAudio };
 
 /** A cloned or borrowed voice can harm someone as much as a borrowed face, so both need an answer first. */
 function VoiceConsent({ name, action, onAgree }: { name: string; action: string; onAgree: (consent: Consent) => Promise<void> }) {

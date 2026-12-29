@@ -37,6 +37,8 @@ function adapter(provider: string, title: string, keyVariable?: string, keyUrl?:
       id, name: 'Image runner', base: origin, ctx, secret, timeoutMs,
       headers: { Authorization: 'Bearer ' + secret },
       detail: (body) => textAt(body, 'error'),
+      explain: status => status===401 ? {code:'auth',message:'The local app rejected this pairing token. Copy the current one from the open runner and connect again.'}
+        : status===403 ? {code:'auth',message:'This site cannot connect to the local app. Use the official web studio or open the studio on your computer.'} : undefined,
       unreachable: 'Could not reach the local app. Reopen it and allow this browser to connect to your computer.',
     });
   }

@@ -14,6 +14,8 @@ These workflows run from a static project path on GitHub Pages. Projects, saved 
 
 Start in [AI Sources](https://imagine-art.github.io/OpenHeyGen/#/settings). Choose **Images**, **Voice**, **Animation**, **Writing** or **Translation**. Browser links open tools that work with your recordings, illustrations, notes or translations. They remain available without an account or installed weights.
 
+These steps use the [current launcher](../README.md#run-the-latest-launcher-from-source). The studio-2026.12.29 package has an earlier model list and lacks the private provider shortcut.
+
 - The desktop launcher opens the model picker before the editor. **Use the best model for my computer** checks for [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo), licensed under Apache-2.0. If it is installed and fits, Creative Studio opens directly. **Continue without a model** opens Home.
 - If the model is missing, review the size, then select **Download model**. The launcher displays progress while the local service checks the files. An interrupted download needs another click. Automatic selection never enables a paid service. [Desktop](screens/setup-1440.jpg) and [phone](screens/setup-390.jpg) examples use a simulated hardware report.
 - **Choose a model** lists installed models and compatible downloads. SDXL and Stable Diffusion 1.5 have usage restrictions. They require a manual selection and downloading either requires explicit licence approval.
@@ -97,6 +99,18 @@ The [replaceable filter interface](../apps/web/src/pages/cleanup/speech.ts) take
 
 DiceBear draws six poses per character from Pablo Stanley’s Avataaars. The browser estimates speech energy across audio channels 24 times per second, picks a mouth position and blinks on the scene clock. This responds to any sound, so use a clean voice recording. It cannot recognize phonemes or infer the face of a real person. Uploaded portraits and edited looks remain static in this mode. If you choose another motion engine, its generated video takes priority. Studio project files retain the animation setting and illustration, with fresh permission required on a new device.
 
+## Create an avatar video
+
+Open **Avatar → Avatar Shots** or `#/avatar`. Choose an illustration or use **Browse all** to select a portrait you have permission to animate. The illustrated presenters support **Gentle** and **Lively** mouth movements in the browser. They use the recording’s volume. A photo remains still unless a compatible animation source is configured separately.
+
+* Under **Script**, enter the words you want spoken. A blank line starts another scene. Choose a voice and video shape. **Generate** opens an editable Studio project. You can opt into prompt enhancement if a writing source is configured.
+* Under **Audio**, upload an MP3, WAV or M4A up to 100 MB, listen to it and confirm whose voice it contains. You can also reuse a recording with permission already on file. Add optional caption text, then choose **Open in Studio**. A recording creates one scene. The file and permission are saved with the upload when you open the project.
+* In Studio, review the inputs and cost, then generate the take. **Recent Creations** opens an existing project so you can edit it again.
+
+The [public guide to avatar creation](https://help.heygen.com/en/articles/11269603-heygen-avatar-iv-complete-guide) includes a script pane with a presenter gallery and a separate photo workflow. We compared its desktop frames with both local widths. The [desktop script view](screens/create-script-1440.jpg) puts the presenter gallery beside the script. [On a phone](screens/create-script-390.jpg) it becomes a horizontal strip below the text. [Desktop audio](screens/create-audio-1440.jpg) and [phone audio](screens/create-audio-390.jpg) use the same gallery beside or below the recording controls. OpenHeyGen retains its local avatar sidebar and recent projects. These examples use our illustrated presenters. No private account or separate phone reference was available.
+
+The browser checks reuse a previously generated, permitted 5.5-second recording, create an illustrated take, reload it, and check recovery when a recording or portrait permission changes. They also check that invalid recordings and unconfirmed uploads cannot proceed. They do not establish photorealistic lip sync, live camera access or provider billing.
+
 ## Start with an editable presenter
 
 An empty library opens Public Avatars. Choose an illustration, or use **New avatar** to add a permitted portrait. On a personal card, the look count opens all versions. The photo starts a video. In **Edit appearance**, choose a preset or adjust brightness, contrast, saturation, warmth, shadows and highlights. Under **Framing**, zoom in to enable horizontal and vertical positioning. Compare before and after, name the look and select **Save as new**.
@@ -146,7 +160,7 @@ Return to the same dialog and select **Import Colab result**. Review the preview
 
 ## Verification on 29 December 2026
 
-All 556 automated checks passed, including 477 web, core and storyboard tests, 30 avatar runner tests, 20 image runtime tests and 29 Playwright tests in Chrome. Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
+Playwright checked the composer at 320, 390 and 1440 pixels, portrait confirmation, storyboard split and undo after reload, conflicting saves, translated copies and the timing of an overlay in decoded WebM frames. Chrome loaded the production build at a local `/OpenHeyGen/` path. A clean profile at each viewport exercised the following flows.
 
 Chrome exercised [slide review](../scripts/browser/slides.browser.mjs) from local notes, manual text, a PPTX and a simulated response through the connected writer. A separate phone check rendered a two-page PDF, reordered the pages, changed narration and verified the result in Studio. [Launcher checks](../scripts/browser/device.browser.mjs) used a simulated device at a nondefault loopback port. They verified model choice, manual override, generation payload, credentials outside browser storage and disabled downloads without license approval. No paid generation or model installation was exercised.
 

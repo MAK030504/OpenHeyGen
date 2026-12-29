@@ -1,0 +1,18 @@
+{
+  "model": "Z-Image Turbo",
+  "licence": "Apache-2.0",
+  "prompt": "Product photograph of a single orange ceramic teapot on a sky blue table, afternoon window light, soft shadow, minimalist studio",
+  "quality": "full",
+  "width": 768,
+  "height": 768,
+  "colors": 58555,
+  "seconds": 58.868,
+  "sha256": "614a0d6d26068413c9b73c6f6a9c3d9842c9f16e2be1d222e6f0bf8b1e7f47d0",
+  "mediaHash": "614a0d6d26068413c9b73c6f6a9c3d9842c9f16e2be1d222e6f0bf8b1e7f47d0",
+  "started": "2026-12-29T05:40:55.548Z",
+  "route": "#/creative/image",
+  "provider": "comfyui",
+  "platform": "darwin",
+  "arch": "arm64",
+  "browser": "159.0.8154.113"
+}
