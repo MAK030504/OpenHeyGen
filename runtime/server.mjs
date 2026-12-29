@@ -63,6 +63,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     if (req.method === 'OPTIONS') return reply(204);
     if (!token || req.headers.authorization !== 'Bearer ' + token) return reply(401, { error: 'Enter the pairing token printed by the local runner.' });
     try {
+      if (req.url?.startsWith('/imagine/')) {
+        const { imagineRequest } = await import('./adapters/imagine-sdk.mjs');
+        return await imagineRequest(req, res, env, reply);
+      }
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result);
