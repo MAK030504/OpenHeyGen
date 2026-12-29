@@ -52,6 +52,17 @@ export async function checkAudioSource(store: StudioStore, source: AudioSource) 
     throw Error('The recording or its permission changed. Choose the recording again from Media.');
   if (asset.consent) await checkPermission(store, asset);
 }
+export async function checkPictureSource(store: StudioStore, id: string) {
+  const asset = await store.assets.get(id);
+  if (asset?.kind !== 'image') throw Error('This picture was removed from Media. Choose a different picture.');
+  for (const avatar of await store.avatars.list()) {
+    if (avatar.photoAssetId === id) await checkPermission(store, avatar);
+  }
+}
+export async function checkClipSources(store: StudioStore, v: VideoOptions) {
+  if (v.audioSource) await checkAudioSource(store, v.audioSource);
+  if (v.picture?.assetId) await checkPictureSource(store, v.picture.assetId);
+}
 export function path(w: number, h: number, pw: number, ph: number, move: string, t: number) {
   const zoom = move === 'Push in' ? t : move === 'Pull back' ? 1 - t : move === 'Pan right' ? 1 : 0;
   const scale = Math.max(w / pw, h / ph) * (1 + zoom * 0.16);
@@ -143,14 +154,16 @@ export async function renderQuick(v: VideoOptions, mp4: boolean, signal: AbortSi
 }
 export async function editSources(store: StudioStore, v: VideoOptions, signal: AbortSignal) {
   check(v);
-  if (v.audioSource) await checkAudioSource(store, v.audioSource);
+  await checkClipSources(store, v);
   const title = v.title.trim() || v.picture?.name || v.recording!.file.name;
   const project = draftProject({ title, aspect: v.aspect });
   const scene = project.scenes[0]!;
   if (!v.recording) scene.silentDurationSec = v.seconds;
   const created: string[] = [];
   try {
-    if (v.picture) {
+    if (v.picture?.assetId) {
+      scene.background = { kind: 'image', assetId: v.picture.assetId };
+    } else if (v.picture) {
       const blob = await cleanPicture(v.picture.blob);
       signal.throwIfAborted();
       const asset = await store.addAsset({ kind: 'image', blob, name: v.picture.name });
