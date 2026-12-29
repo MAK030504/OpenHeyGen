@@ -88,3 +88,19 @@ export function dubPlan(rows: DubCue[], fallback: VoiceChoice | null, sourceId: 
     return { request: { voiceId: voice.voiceId, speed: voice.speed, text: cue.locked ? cue.text : say(cue.text) } };
   });
 }
+
+export async function mixDub(seconds: number, cues: Cue[], clips: Blob[], signal: AbortSignal) {
+  const context = new OfflineAudioContext(1, Math.ceil(seconds * 48000), 48000);
+  for (const [i, cue] of cues.entries()) {
+    signal.throwIfAborted();
+    const audio = await context.decodeAudioData(await clips[i]!.arrayBuffer())
+      .catch(() => { throw Error('Cannot read the audio for cue ' + (i + 1) + '. Try a WAV recording.'); });
+    const node = context.createBufferSource();
+    node.buffer = audio;
+    node.playbackRate.value = Math.max(1, audio.duration / (cue.end - cue.start));
+    node.connect(context.destination);
+    node.start(cue.start);
+    node.stop(cue.end);
+  }
+  return context.startRendering();
+}
