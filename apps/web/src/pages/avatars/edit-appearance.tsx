@@ -1,4 +1,7 @@
 import type { Avatar } from '@openheygen/contracts';
+import { checkPermission, permitted } from '@openheygen/studio-core';
+import { EditBar, OpenEdit, useEdits } from '../../modules/common/edits.tsx';
+import { download, fileName } from '../common/format.ts';
 import { Button, Modal, Notice, Segmented, Slider } from '@openheygen/ui-theme';
 import { FlipHorizontal2, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -18,11 +21,12 @@ export function EditAppearance({ avatar, close, onSaved }: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [image, setImage] = useState<ImageBitmap>();
   const [error, fail] = useState('');
-  const [name, rename] = useState(avatar.name.slice(0, 66) + ' · New look');
-  const [settings, set] = useState<Appearance>({ ...neutral, ...frame });
+  const draftId = 'portrait-light-' + avatar.id;
+  const edits = useEdits({ name: avatar.name.slice(0, 66) + ' · New look', settings: { ...neutral, ...frame } });
+  const { name, settings } = edits.value;
   const [view, select] = useState<'Before' | 'After'>('After');
   const [tab, show] = useState<'Light & color' | 'Framing'>('Light & color');
-  const change = (patch: Partial<Appearance>) => { select('After'); set({ ...settings, ...patch }); };
+  const change = (patch: Partial<Appearance>) => { select('After'); edits.patch({settings:{ ...settings, ...patch }}); };
   useEffect(() => {
     let active = true;
     let bitmap: ImageBitmap | undefined;
@@ -42,13 +46,15 @@ export function EditAppearance({ avatar, close, onSaved }: {
     });
     return () => cancelAnimationFrame(id);
   }, [settings, image, view]);
-  const save = () => task.run(async ({ signal }) => {
+  const save = (exportPng = false) => task.run(async ({ signal }) => {
+    await checkPermission(store, avatar, 'derive');
     if (!image) return;
     const result = document.createElement('canvas');
     paintLook(result, image, settings);
     const blob = await new Promise<Blob | null>((done) => result.toBlob(done, 'image/png'));
     if (!blob) throw Error('Could not save this portrait.');
     signal.throwIfAborted();
+    if (exportPng) { download(blob, fileName(name,'png')); return; }
     const next = await saveLook(store, avatar, name, blob);
     signal.throwIfAborted();
     onSaved(next);
@@ -62,7 +68,7 @@ export function EditAppearance({ avatar, close, onSaved }: {
         <Segmented label="Compare" value={view} options={[{ value: 'Before', label: 'Before' }, { value: 'After', label: 'After' }]} onChange={select}/>
       </section>
       <section className="look-tools">
-        <label className="field">Look name<input className="input" maxLength={80} value={name} onChange={e => rename(e.target.value)} /></label>
+        <label className="field">Look name<input className="input" maxLength={80} value={name} onChange={e => edits.patch({name:e.target.value})} /></label>
         <Segmented label="Adjust" value={tab} options={[{ value: 'Light & color', label: 'Light & color' }, { value: 'Framing', label: 'Framing' }]} onChange={show} />
         {tab === 'Light & color' ? <>
           <div className="look-presets">
@@ -79,9 +85,13 @@ export function EditAppearance({ avatar, close, onSaved }: {
           <Button aria-pressed={settings.mirror} onClick={() => change({ mirror: !settings.mirror })}><FlipHorizontal2 size={16}/> {settings.mirror ? 'Undo mirror' : 'Mirror portrait'}</Button>
         </>}
         {(error || task.error) && <Notice tone="danger">{error || task.error}</Notice>}
+        <EditBar edits={edits} id={draftId} data={edits.value} disabled={task.busy} onChange={() => select('After')}/>
+        <OpenEdit<typeof edits.value> id={draftId} disabled={task.busy} load={data=>{edits.reset(data);select('After');}}/>
+        {!permitted(avatar,'derive') && <p>Allow edited versions under <a href="#/avatars" onClick={close}>Avatars → Permissions</a> to save or download.</p>}
         <div className="look-save">
+          <Button disabled={!image || !!error || task.busy || !name.trim() || !permitted(avatar,'derive')} onClick={()=>void save(true)}>Download PNG</Button>
           <Button variant="quiet" onClick={() => change({ ...neutral, ...frame })}><RotateCcw size={15}/> Reset</Button>
-          <Button variant="primary" disabled={!image || !!error || task.busy || !name.trim()} onClick={save}>Save as new</Button>
+          <Button variant="primary" disabled={!image || !!error || task.busy || !name.trim() || !permitted(avatar,'derive')} onClick={()=>void save()}>Save as new</Button>
         </div>
       </section>
     </div>
