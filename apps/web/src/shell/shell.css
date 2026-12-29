@@ -110,6 +110,10 @@
 }
 @media (max-width: 480px) { .sh-flyout-in { grid-template-columns: minmax(0, 1fr); } .sh-col + .sh-col { border-left: 0; border-top: 1px solid var(--line); } }
 .sh-answer { padding: 0 20px; display: grid; align-content: start; overflow: auto; gap: 12px; overflow-wrap: anywhere; white-space: pre-line; }
+.sh-activity { grid-template-columns: minmax(0, 1fr); }
+.sh-activity li a { height: auto; min-height: 56px; }
+.sh-activity li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-activity li small { display: block; color: var(--ink-2); font-size: 12px; line-height: 18px; }
 
 .sh-top .sr-only:focus {position:fixed;left:9px;top:9px;z-index:1000;clip-path:none;width:auto;height:auto;padding:12px 14px;background:var(--surface);color:var(--ink);border-radius:10px}
 
