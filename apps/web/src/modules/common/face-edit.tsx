@@ -78,6 +78,7 @@ export function useFaceEdit() {
         signal,
         setMessage,
       );
+      signal.throwIfAborted();
       setLink(url);
       setMessage('Downloading video…');
       const response = await fetch(url, { signal, credentials: 'omit' });
@@ -85,6 +86,7 @@ export function useFaceEdit() {
       const blob = await response.blob();
       if (!blob.size || !blob.type.startsWith('video/'))
         throw Error('Open the provider link below to download the result.');
+      signal.throwIfAborted();
       setResult(blob);
     });
   const status = (
@@ -104,5 +106,11 @@ export function useFaceEdit() {
       {result && <Output blob={result} title="Edited video" />}
     </>
   );
-  return { run, busy: task.busy, status, cancel: task.cancel };
+  const reset = () => {
+    task.cancel();
+    setResult(undefined);
+    setLink('');
+    setMessage('');
+  };
+  return { run, busy: task.busy, status, cancel: task.cancel, reset };
 }
