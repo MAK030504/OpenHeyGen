@@ -8,6 +8,7 @@ import { SetupNotice, useVoices, voiceChoice } from '../pages/common/sources.tsx
 import { SearchBox } from '../pages/common/ui.tsx';
 import { messageOf, progressText, useTask } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
+import { localPreview, localVoiceId } from '../lib/voice/local.ts';
 import { directionIssue, narration, voiceSourceKey } from '../lib/voice/narrate.ts';
 import { SpeakerControls } from '../pages/voices/tuning.tsx';
 import { useEditor } from './context.tsx';
@@ -40,7 +41,14 @@ export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { s
   useEffect(() => () => { cancel(); stopSoundFor(playback); }, [playback, cancel]);
   if (!stage || !source || directionIssue(source, voice)) return null;
   const { name, location } = source.adapter.manifest; const { estimate: cost, make: speak } = narration(stage, voice, text);
-  const play = (blob: Blob) => playSound(playback, blob, voice.volume).catch((e: unknown) => toast(messageOf(e)));
+  const play = (blob: Blob) => {
+    if (stage.lab?.isRevoked?.(voice.voiceId)) {
+      samples.delete(key);
+      toast('This voice was withdrawn. Choose another voice.');
+      return;
+    }
+    return playSound(playback, blob, voice.volume).catch((e: unknown) => toast(messageOf(e)));
+  };
   const make = async (close?: () => void) => {
     const made = await run((ctx) => speak({ credentials: source.credentials, ...ctx }));
     if (made) { samples.set(key, made); close?.(); await play(made); }
@@ -105,19 +113,29 @@ export function VoicePicker({ value, onPick }: { value: VoiceChoice | null; onPi
   const id = source.adapter.manifest.id; const range = voiceSpeedRange(source); const licences = voices ? source.adapter.notices?.() ?? [] : []; const q = query.trim().toLowerCase();
   const shown = voices?.filter((v) => !q || [v.name, v.language, v.gender, v.description].some((x) => x?.toLowerCase().includes(q))) ?? [];
   return <div className="ed-stack">
+    {id === localVoiceId && <a href="#/voices">Set up or manage local voices</a>}
     {error ? <Notice tone="danger">{error} <Button onClick={reload}>Try again</Button></Notice> : null}
     {loading ? <p className="small muted" role="status">Getting voices from {source.adapter.manifest.name}</p> : null}
     {licences.map((n) => <Notice key={n} tone="warn">{n}</Notice>)}
     {voices ? <><SearchBox label="Search voices" value={query} onChange={setQuery} />
-      {shown.length ? <ul className="ed-voices">{shown.slice(0, limit).map((v) => <VoiceRow key={v.id} voice={v} chosen={value?.providerId === id && value.voiceId === v.id}
+      {shown.length ? <ul className="ed-voices">{shown.slice(0, limit).map((v) => <VoiceRow key={v.id} provider={id} voice={v} chosen={value?.providerId === id && value.voiceId === v.id}
         onPick={() => onPick({ ...voiceChoice(id, v), speed: Math.min(range.max, Math.max(range.min, value?.speed ?? 1)), volume: value?.volume ?? 1, pitch: value?.pitch, pauseSec: value?.pauseSec, tuning: id === value?.providerId && source.adapter.voice?.tuning?.(source.credentials) ? value.tuning : undefined })} />)}</ul> : <p className="small muted">{voices.length ? 'No voices match. Try another word.' : 'This source has no voices yet.'}</p>}
       {shown.length > limit ? <Button block onClick={() => setLimit((l) => l + 60)}>Show more voices</Button> : null}</> : null}
   </div>;
 }
-function VoiceRow({ voice, chosen, onPick }: { voice: Voice; chosen: boolean; onPick: () => void }) {
-  const { toast } = useApp(); const key = `voice:${voice.id}`; const playing = usePlaying(key); const { previewUrl } = voice;
+function VoiceRow({ voice, provider, chosen, onPick }: { voice: Voice; provider: string; chosen: boolean; onPick: () => void }) {
+  const { toast } = useApp(); const key = `voice:${provider}:${voice.id}`; const playing = usePlaying(key);
+  const { busy, run, cancel, error } = useTask();
+  useEffect(() => () => stopSoundFor(key), [key]);
+  const preview = async () => {
+    if (playing) return stopSound();
+    if (busy) return cancel();
+    const clip = provider === localVoiceId ? await run(() => localPreview(voice.id)) : voice.previewUrl;
+    if (clip) await playSound(key, clip).catch((e: unknown) => toast(messageOf(e)));
+  };
   return <li>
-    {previewUrl ? <IconButton label={playing ? `Stop ${voice.name}` : `Play the free sample of ${voice.name}`} onClick={() => (playing ? stopSound() : void playSound(key, previewUrl).catch((e: unknown) => toast(messageOf(e))))}>{playing ? <Pause size={15} /> : <Play size={15} />}</IconButton> : <AudioLines size={15} className="ed-voice-icon" aria-hidden="true" />}
+    {voice.previewUrl || provider === localVoiceId ? <IconButton label={playing || busy ? `Stop ${voice.name}` : `Play the free sample of ${voice.name}`} onClick={() => void preview()}>{playing || busy ? <Pause size={15} /> : <Play size={15} />}</IconButton> : <AudioLines size={15} className="ed-voice-icon" aria-hidden="true" />}
+    {error && <span role="alert" className="small">{error}</span>}
     <button type="button" className="ed-voice" aria-pressed={chosen} onClick={onPick}><span><b>{voice.name}</b><span className="small muted">{[voice.language, voice.gender, voice.description].filter(Boolean).join(', ')}</span></span>{chosen ? <Check size={15} /> : null}</button>
   </li>;
 }
