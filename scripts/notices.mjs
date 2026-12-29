@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 
 const OUT = 'apps/web/public/third-party-notices.txt';
 /** What ends up in the built page. Build and test tools are not shipped, so they are not listed. */
-const bundled = ['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/albert-sans', '@fontsource-variable/outfit', 'driver.js', 'fflate', 'fuse.js', 'pdfjs-dist', '@dicebear/core', '@dicebear/avataaars', 'mediabunny','pica','papaparse','glur','multimath','@huggingface/transformers','@huggingface/jinja','@huggingface/tokenizers','onnxruntime-web','@sapphi-red/speex-preprocess-wasm', 'minisearch'];
+const bundled = ['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/albert-sans', '@fontsource-variable/outfit', 'driver.js', 'fflate', 'fuse.js', 'pdfjs-dist', '@dicebear/core', '@dicebear/avataaars', 'mp4-muxer','webm-muxer','mp4box','pica','papaparse','glur','multimath','@huggingface/transformers','@huggingface/jinja','@huggingface/tokenizers','onnxruntime-web','@sapphi-red/speex-preprocess-wasm', 'minisearch'];
 const known = new Set([...bundled]);
 for (const [name] of Object.entries(JSON.parse(readFileSync('apps/web/package.json', 'utf8')).dependencies ?? {}).concat(Object.entries(JSON.parse(readFileSync('packages/ui-theme/package.json', 'utf8')).dependencies ?? {})))
   if (!name.startsWith('@openheygen/') && !known.has(name)) { console.error(`Add ${name} to scripts/notices.mjs, because it is shipped in the page.`); process.exit(1); }
@@ -14,6 +14,7 @@ const parts = bundled.map((name) => {
   return `${name} ${version} (${license})\n\n${readFileSync(name==='@sapphi-red/speex-preprocess-wasm'?'scripts/licenses/speex.txt':name==='onnxruntime-web'?'scripts/licenses/onnxruntime.txt':`node_modules/${name}/${name === 'driver.js' ? 'license' : name === 'minisearch' ? 'LICENSE.txt' : 'LICENSE'}`, 'utf8').replace(/[ \t]+$/gm, '').trim()}\n`;
 });
 for (const [name,notice] of [
+  ['OpenFal media export adapter (adapted), Apache-2.0','openfal'],
   ['OpenHiggsfield browser-studio speech worker (adapted), Kokoro-82M and its English token vocabulary (Apache-2.0)','kokoro'],
   ['Hugging Face SmolLM2-360M-Instruct (Apache-2.0), local writing model','smollm2'],
   ['AnticPan mini-pixel-art (MIT), local ONNX sampling and model weights','mini-pixel-art'],

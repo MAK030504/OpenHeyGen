@@ -14,6 +14,6 @@ export { AI_LABEL, assetKey, avatarBox, avatarKey, drawFrame, wrapText, FRAME_FO
 export { buildTimeline, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 export { canExport, exportFormats, createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProblems, renderProject } from './render.ts';
 
-export { addWebmDuration } from './webm.ts';
+export { addWebmDuration, readWebmElement } from './webm.ts';
 export { FrameVideo } from './media.ts';
 export { videoDefaults, videoAt } from './video-timing.ts';
