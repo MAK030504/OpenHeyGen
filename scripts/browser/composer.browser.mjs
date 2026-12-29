@@ -21,7 +21,7 @@ test('both brand links return to the composer without clearing a draft', async (
 test('a pointer click pins each open navigation menu until dismissed', async ({ page }) => {
   await page.goto('./');
   const nav = page.getByRole('navigation', { name: 'Primary' });
-  for (const name of ['Platform', 'Use cases', 'Developers', 'Resources']) {
+  for (const name of ['Platform', 'Project ideas', 'Developer links', 'Resources']) {
     const trigger = button(nav, name);
     await trigger.hover();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -89,7 +89,7 @@ test('the storyboard preserves a draft across reload and undoes a split at the c
   await page.goto('./');
   await script(page).fill('North side. South side.\n\nFollow the river.');
   await button(page, 'Plan my video').click();
-  await button(page, 'Generate video').click();
+  await button(page, 'Draft scenes').click();
   const scene = (number) => page.getByLabel('Script of scene ' + number);
   await expect(scene(2)).toHaveValue('Follow the river.');
   await page.reload();
@@ -174,7 +174,7 @@ test('mobile Agent preserves example pictures, edited titles and scene order aft
   await page.goto('./');
   await button(page, 'Visual explainer').click();
   await button(page, 'Plan my video').click();
-  await button(page, 'Generate video').click();
+  await button(page, 'Draft scenes').click();
   await expect(page.getByLabel('Script of scene 1')).toHaveValue(/submersible/);
   await page.getByLabel('Scene title', {exact:true}).first().fill('Our midnight dive');
   await button(page, 'Move scene 1 down').click();

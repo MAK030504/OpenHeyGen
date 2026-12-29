@@ -50,7 +50,7 @@ export function Composer({ initialMode = 'script' }: { initialMode?: 'script' | 
       <div className="hm-chips">
         <Pick label={`Avatar: ${avatar?.name ?? 'none'}`} className="hm-chip" trigger={<><i className="hm-round">{face ? <img src={face} alt="" /> : <UserRound size={18} aria-hidden="true" />}</i><Words title={avatar?.name ?? 'No avatar'} text="Avatar" /></>}>{(close) => <>
           <Row title="No avatar" on={!avatar} onClick={() => { patch({avatarId:'none'}); close(); }} />
-          {avatars.map((a) => <Row key={a.id} title={a.name} on={a.id === avatar?.id} onClick={() => { patch({avatarId:a.id}); choose({voiceId:'',providerId:'',name:'',later:false}); close(); }} />)}<a className="hm-row" href="#/avatars?new=1">Create an avatar</a></>}</Pick>
+          {avatars.map((a) => <Row key={a.id} title={a.name} on={a.id === avatar?.id} onClick={() => { patch({avatarId:a.id}); choose({voiceId:'',providerId:'',name:'',later:false}); close(); }} />)}<a className="hm-row" href="#/avatars?new=1">Add a portrait</a></>}</Pick>
         <Pick label={`Voice: ${voice?.name ?? 'none'}`} className="hm-chip" trigger={<><i className="hm-round hm-tint"><AudioLines size={18} aria-hidden="true" /></i><Words title={voice?.name ?? 'Choose later'} text="Voice" /></>}>{(close) => <VoiceRows value={voice} onPick={(v) => { setVoiceOverride(v); close(); }} />}</Pick>
         <Pick opener={brandButton} label={`Brand system: ${kit?.name ?? 'none'}`} className="hm-chip" trigger={<><i>{kit ? <span className="hm-swatch">{kit.colors.slice(0, 3).map((c, i) => <span key={i} style={{ background: c }} />)}</span> : <SwatchBook size={18} aria-hidden="true" />}</i><Words title={kit?.name ?? 'None'} text="Brand System" /></>}>{(close) => <>
           <Row title="None" on={!kit} onClick={() => { patch({kitId:''}); close(); }} />
@@ -72,7 +72,7 @@ export function Composer({ initialMode = 'script' }: { initialMode?: 'script' | 
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <ul className="hm-pills">
       {STARTERS.map(({ label, template }) => { const found = templates.find((t) => t.id === template); return found ? <li key={label}><button type="button" onClick={() => add(found.scenes.map((s) => s.script).join('\n\n'))}>{label}</button></li> : null; })}
-      <li><a href="#/brand">Use Brand System</a></li><li><button type="button" aria-haspopup="dialog" onClick={openImport}>Script to Video</button></li><li><a href="#/translate">Translate Video</a></li></ul>
+      <li><a href="#/brand">Use Brand System</a></li><li><button type="button" aria-haspopup="dialog" onClick={openImport}>Import script</button></li><li><a href="#/translate">Make a translation</a></li></ul>
   </>;
 }
 function Words({ title, text }: { title: string; text: string }) { return <span><b>{title}</b><small>{text}</small></span>; }

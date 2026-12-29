@@ -66,7 +66,7 @@ function Presenter({ avatar }: { avatar: Avatar | undefined }) {
   const many = project.scenes.length > 1; const manifest = face?.adapter.manifest; const toggle = (d: Drawer) => setOpen(open === d ? null : d); const sample = voice && voiceFor(scene)?.adapter.voice;
   const position = (label: string, axis: 'x' | 'y') => <Slider label={label} min={0} max={1} step={0.01} value={layout[axis]} format={percent} onChange={(v) => setLayout({ [axis]: v }, `layout-${axis}`)} />;
   return <>
-    <Part title="Avatar"><button type="button" className="ed-chosen" onClick={() => openTool('avatar', 'replace')}><i>{photo ? <img src={photo} alt="" /> : <UserRound size={20} />}</i><span><b>{avatar?.name ?? 'No avatar yet'}</b>{avatar ? 'Change avatar' : 'Choose an avatar'}</span><ChevronRight size={16} aria-hidden="true" /></button></Part>
+    <Part title="Avatar"><button type="button" className="ed-chosen" onClick={() => openTool('avatar', 'replace')}><i>{photo ? <img src={photo} alt="" /> : <UserRound size={20} />}</i><span><b>{avatar?.name ?? 'No avatar yet'}</b>{avatar ? 'Change avatar' : 'Pick a presenter'}</span><ChevronRight size={16} aria-hidden="true" /></button></Part>
 
     {avatar && hasConsent(avatar) && <Button onClick={() => edit(true)}>Edit appearance</Button>}
     {avatar && editing && <EditAppearance key={avatar.id} avatar={avatar} close={() => edit(false)} onSaved={a => set({ avatarId: a.id })} />}

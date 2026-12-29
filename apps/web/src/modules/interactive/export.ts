@@ -30,7 +30,7 @@ export async function exportPlayer(
     choices.push({ ...c, url: file ? await dataUrl(file) : undefined });
   }
   return page(
-    'Interactive video',
+    'Viewer choices',
     '<video id="player" controls playsinline></video><section hidden id="box"><h2 id="question"></h2></section><button id="restart">Restart</button>',
     { url: await dataUrl(blob), choices, ask, side, when },
     `

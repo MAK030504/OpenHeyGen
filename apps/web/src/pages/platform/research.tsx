@@ -11,7 +11,7 @@ const articles = [
     image: 'hero-ocean',
     href: '#/tool/image-to-video',
     action: 'Make an image video',
-    text: 'Studio draws scenes onto a canvas. The browser encodes the frames and MediaBunny packages them for playback. Test a one-second, 640 × 360 clip with a silent audio track on this device.',
+    text: 'Studio draws scenes onto a canvas. The browser encodes the frames and combines them with audio in an MP4 or WebM file. Test a one-second, 640 × 360 clip with a silent audio track on this device.',
   },
   {
     name: 'Avatars',

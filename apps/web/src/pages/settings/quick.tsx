@@ -10,9 +10,9 @@ import { useTask } from '../common/use-task.ts';
 const jobs = {
   image: ['Images','Turn a photo into a video','#/tool/image-to-video','Create an image','#/creative/image'],
   voice: ['Voice','Record narration','#/tool/audio-to-video-converter','Create a voiceover','#/creative/voice'],
-  'talking-photo': ['Animation','Animate an illustration','#/tool/talking-avatar','Choose an avatar','#/avatars'],
+  'talking-photo': ['Animation','Animate an illustration','#/tool/talking-avatar','Pick a presenter','#/avatars'],
   script: ['Writing','Summarize your notes','#/slides?write=1','Draft a script','#/agent'],
-  translate: ['Translation','Add a translation','#/translate','Translate a video','#/translate'],
+  translate: ['Translation','Start a language version','#/translate','Make a translation','#/translate'],
 } as const;
 const stages = Object.keys(jobs) as Stage[];
 const release = 'https://github.com/imagine-art/OpenHeyGen/releases/latest';

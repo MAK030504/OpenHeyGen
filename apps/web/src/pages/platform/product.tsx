@@ -88,7 +88,7 @@ function Translate() {
         void submit();
       }}
     >
-      <h2>Translate video</h2>
+      <h2>Set up a language version</h2>
       {f.input}
       {f.media ? (
         <div className="hp-video">
@@ -137,7 +137,7 @@ function Translate() {
           </button>
         ) : (
           <button className="hg-btn-cyan" type="submit" disabled={!f.media && !url.trim()}>
-            Translate video <ArrowRight size={17} />
+            Review the source <ArrowRight size={17} />
           </button>
         )}
       </div>
@@ -152,28 +152,28 @@ function Split({ agent }: { agent: boolean }) {
         <nav aria-label="Breadcrumb">
           <a href="#/">Home</a>
           <ArrowRight size={15} />
-          {agent ? 'AI Agent' : 'AI Video Translator'}
+          {agent ? 'AI Agent' : 'Translate a recording'}
         </nav>
         <h1>
           {agent ? (
             <>
-              Transform any <br/>idea into a <br/><em>compelling video</em>
+              Sketch your <br/>next video <br/><em>scene by scene</em>
             </>
           ) : (
             <>
-              AI Video <br />
-              Translator
+              A new language <br />
+              for your video
             </>
           )}
         </h1>
         <p>
           {agent
-            ? 'Choose a length and format. Review your brief with Video Agent, then edit each scene in Studio.'
+            ? 'Choose a length and format. Review your brief with the scene planner, then edit each scene in Studio.'
             : 'Start with a video on your device or a project in this browser. Import subtitles or transcribe locally, then choose a source for translation.'}
         </p>
         {agent&&<a className="hg-btn-soft hx-agent-link" href="#/platform/mcp">Connect an agent</a>}
         <a className="hg-btn-cyan" href={agent ? '#/agent' : '#/translate'}>
-          {agent ? 'Open Video Agent' : 'Open translator'}
+          {agent ? 'Start a storyboard' : 'Open translator'}
           <ArrowRight size={18} />
         </a>
       </div>

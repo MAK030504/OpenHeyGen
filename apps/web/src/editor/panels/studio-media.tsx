@@ -107,8 +107,8 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
             value={animate ? 'image' : 'text'}
             onChange={(e) => setAnimate(e.target.value === 'image')}
           >
-            <option value="text">Text to video</option>
-            <option value="image">Image to video</option>
+            <option value="text">From a prompt</option>
+            <option value="image">From a picture</option>
           </select>
         </label>
       )}
@@ -156,7 +156,7 @@ function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {
           disabled={((!video || animate) && !id) || (mode !== 'remove' && !prompt.trim())}
           onClick={run}
         >
-          {video ? 'Generate video' : edit ? 'Edit picture' : 'Remove background'}
+          {video ? 'Make clip' : edit ? 'Edit picture' : 'Remove background'}
         </Button>
       )}
       {task.error && <Notice tone="danger">{task.error}</Notice>}

@@ -3,6 +3,7 @@ import type { Pair } from './device.ts';
 
 const model='wan-t2v';
 export interface VideoStatus {
+  supportsReference?:boolean; referenceMode?:'guide'|'first-frame'|'none';
   model:string; name:string; canInstall?:boolean; ready:boolean; installed:boolean; gb:number; license:string; reason:string;
 }
 export interface VideoRequest { prompt:string; ratio:Aspect; seconds:3|4|5; seed:number; images?:[string] }
@@ -70,6 +71,7 @@ export async function localVideo(pair:Pair,request:VideoRequest,signal:AbortSign
       !/^data:image\/(png|jpeg|webp);base64,/.test(request.images[0]))) throw Error('Choose a smaller JPEG, PNG or WebP reference.');
   note('Checking your computer…');
   const status=await inspectVideo(pair,signal);
+  if(request.images?.length && status.supportsReference===false) throw Error('Remove the picture or update ComfyUI and check again.');
   if(!status.ready || !status.installed) throw Error('Finish setting up the local video model first.');
   note('Starting the video…');
   // Finish reading the submission ticket even after Stop so the new job can be cancelled by id.

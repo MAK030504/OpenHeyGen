@@ -21,7 +21,7 @@ import { Drop, Item, Switch } from './creative/drop.tsx';
 
 interface Script { recording?: string; id: string; text: string; avatars: string[] }
 const newScript = (): Script => ({ id: crypto.randomUUID(), text: '', avatars: [] });
-const SHAPES = [{ value: '9:16' as const, label: 'Portrait (9:16)', icon: Smartphone }, { value: '16:9' as const, label: 'Landscape (16:9)', icon: Lying }];
+const SHAPES = [{ value: '9:16' as const, label: 'Tall (9:16)', icon: Smartphone }, { value: '16:9' as const, label: 'Wide (16:9)', icon: Lying }];
 /** For generating here. A saved project takes any length. */
 const LIMIT = 2000; const FIRST = 2;
 

@@ -1,6 +1,6 @@
 import {button,createVideo,expect,test} from './fixtures.mjs';
 
-// Chrome supplies its own virtual microphone and virtual tab. Only the permission error and delay tests intercept a result.
+// Chrome supplies its own virtual microphone and virtual tab. Fault cases intercept permission or track metadata.
 test.use({launchOptions:{args:['--use-fake-device-for-media-stream=display-media-type=browser','--use-fake-ui-for-media-stream']}});
 
 async function open(page,width=1440){
@@ -9,6 +9,7 @@ async function open(page,width=1440){
     window.tracks=[];
     window.tried=[];
     window.recordings=[];
+    window.recordedBytes=0;
     const media=navigator.mediaDevices;
     for(const method of ['getUserMedia','getDisplayMedia']){
       const request=media[method].bind(media);
@@ -17,9 +18,18 @@ async function open(page,width=1440){
         if(window.denied===method)throw new DOMException('No permission','NotAllowedError');
         const stream=await request(options);
         for(const track of stream.getTracks()){
-          const settings=track.getSettings();
+          // A freshly reopened tab can initially report the pre-emulation viewport.
+          // Require a single exact settings snapshot before any recorder sees a stream.
+          let settings=track.getSettings();
+          const matches=()=>settings.width===innerWidth && settings.height===innerHeight;
+          const deadline=performance.now()+1000;
+          while(track.kind==='video' && settings.displaySurface==='browser' && !matches() &&
+              track.readyState==='live' && performance.now()<deadline){
+            await new Promise(resolve=>setTimeout(resolve,25));
+            settings=track.getSettings();
+          }
           const fake=track.kind==='audio'?/fake/i.test(track.label):
-            track.getSettings().displaySurface==='browser' && track.getSettings().width===innerWidth && track.getSettings().height===innerHeight;
+            track.kind==='video' && track.readyState==='live' && settings.displaySurface==='browser' && matches();
           if(!fake){stream.getTracks().forEach(t=>t.stop());throw Error('Only virtual device streams may be used in this test. '+JSON.stringify([track.kind,settings.displaySurface,settings.width,settings.height,innerWidth,innerHeight]));}
           window.tracks.push(track);
         }
@@ -30,6 +40,7 @@ async function open(page,width=1440){
     const start=MediaRecorder.prototype.start;
     MediaRecorder.prototype.start=function(...args){
       const since=performance.now();
+      this.addEventListener('dataavailable',event=>{window.recordedBytes+=event.data.size;});
       this.addEventListener('stop',()=>{window.wallSeconds=(performance.now()-since)/1000;},{once:true});
       window.recordings.push(this.stream.getTracks().map(t=>t.kind).sort());
       return start.apply(this,args);
@@ -117,7 +128,7 @@ for(const width of [1440,390]){
 
 test('standalone microphone playback, second take cancellation and preservation of the original preview',async({page})=>{
   await open(page);
-  await button(page,'Record your voice').click();
+  await button(page,'Record narration').click();
   const dialog=page.getByRole('dialog');
   await button(dialog,'Start recording').click();
   await expect(dialog.getByRole('timer')).toHaveText(/0:01|0:02/);
@@ -151,7 +162,7 @@ test('denial releases an already acquired display and offers another try',async(
 
 test('a late microphone grant after cancelling cannot start a recording',async({page})=>{
   await open(page);
-  await button(page,'Record your voice').click();
+  await button(page,'Record narration').click();
   await page.evaluate(()=>{window.delay='getUserMedia';});
   await button(page,'Start recording').click();
   await page.waitForFunction(()=>!!window.approve);
@@ -168,7 +179,7 @@ for(const kind of ['screen','microphone']) test('hiding the page ends '+kind+' c
     await record(page);
     await button(page,'Record screen').click();
   }else{
-    await button(page,'Record your voice').click();
+    await button(page,'Record narration').click();
     await button(page,'Start recording').click();
   }
   await expect(button(page,'Cancel recording')).toBeVisible();
@@ -184,6 +195,8 @@ test('discard, changing phone tabs and leaving the panel all release the virtual
   await record(page,390);
   await button(page,'Record screen').click();
   await expect(page.getByRole('timer')).toHaveText(/0:01|0:02/);
+  // The timer tracks wall time. A busy encoder may still be waiting for the first frame.
+  await expect.poll(()=>page.evaluate(()=>window.recordedBytes)).toBeGreaterThan(0);
   await button(page,'Stop and review').click();
   await button(page,'Discard recording').click();
   await expect.poll(()=>tracks(page)).toEqual(['ended']);
@@ -200,4 +213,35 @@ test('discard, changing phone tabs and leaving the panel all release the virtual
   await button(page,'Media').click();
   await expect.poll(()=>tracks(page)).toEqual(['ended','ended','ended','ended']);
   expect(await saved(page)).toEqual({audio:null,volumes:[],stored:[]});
+});
+
+for(const transient of [true,false]) test('a virtual tab with '+(transient?'initial':'persistent')+' stale dimensions is checked before recording',async({page})=>{
+  await open(page,390);
+  await record(page,390);
+  await page.evaluate(transient=>{
+    const settings=MediaStreamTrack.prototype.getSettings;
+    let until;
+    window.checked=[];
+    MediaStreamTrack.prototype.getSettings=function(){
+      const actual=settings.call(this);
+      if(this.kind!=='video'||actual.displaySurface!=='browser')return actual;
+      window.checkedTrack=this;
+      until??=performance.now()+100;
+      const height=transient&&performance.now()>=until?actual.height:innerHeight-190;
+      window.checked.push(height);
+      return {...actual,height};
+    };
+  },transient);
+  await button(page,'Record screen').click();
+  if(transient){
+    await expect(button(page,'Cancel recording')).toBeVisible();
+    await button(page,'Cancel recording').click();
+    expect(await page.evaluate(()=>window.checked.at(-1))).toBe(860);
+    expect(await page.evaluate(()=>window.recordings)).toEqual([['video']]);
+  }else{
+    await expect(page.getByRole('alert')).toContainText('Only virtual device streams');
+    expect(await page.evaluate(()=>window.recordings)).toEqual([]);
+  }
+  expect(await page.evaluate(()=>window.checked[0])).toBe(670);
+  await expect.poll(()=>page.evaluate(()=>window.checkedTrack.readyState)).toBe('ended');
 });

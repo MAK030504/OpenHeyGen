@@ -11,7 +11,7 @@ const THEMES: Array<{ value: Settings['theme']; title: string; Icon: typeof Sun 
 export function Preferences({ phone, onNavigate }: { /** The rail of a phone has no room for Brand, so it is here. */ phone: boolean; onNavigate: () => void }) {
   const { settings, updateSettings } = useApp(); const { openCreate } = useFrame(); const rows = useSourceRows(); const [marks, setOn] = useState(marksOn);
   return <div className="sh-prefs">
-    <button type="button" className="sh-source" aria-haspopup="dialog" onClick={() => { onNavigate(); openCreate(); }}><Plus size={17} aria-hidden="true" /><span>Create a video</span><kbd>Alt C</kbd></button>
+    <button type="button" className="sh-source" aria-haspopup="dialog" onClick={() => { onNavigate(); openCreate(); }}><Plus size={17} aria-hidden="true" /><span>Start a project</span><kbd>Alt C</kbd></button>
     {phone ? <a className="sh-source" href="#/brand" onClick={onNavigate}><SwatchBook size={17} aria-hidden="true" /><span>Brand Systems</span><ChevronRight className="sh-end" size={15} aria-hidden="true" /></a> : null}
     <h2>Theme</h2><Segmented label="Theme" value={settings.theme} onChange={(theme) => updateSettings({ theme })} options={THEMES.map(({ value, title, Icon }) => ({ value, title, label: <Icon size={16} /> }))} />
     <h2>AI Sources</h2>{rows.map(({ stage, label, Icon, ok, text }) => <a key={stage} className="sh-source" href={`#/settings?stage=${stage}`} onClick={onNavigate}><i className={ok ? 'sh-ok' : 'sh-todo'}><Icon size={17} /></i><span>{label}</span><b className={ok ? undefined : 'sh-warn'}>{text}</b><ChevronRight size={15} aria-hidden="true" /></a>)}

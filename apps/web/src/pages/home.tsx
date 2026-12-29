@@ -16,9 +16,9 @@ import './home/home.css';
 
 
 const APPS = [
-  { label: 'Prompt to video', text: 'Describe it, check the plan, then make it', href: '#/agent', Icon: WandSparkles },
-  { label: 'PPT/PDF to video', text: 'Give a presentation a voice and a face', href: '#/slides', Icon: ScrollText },
-  { label: 'Translate a video', text: 'The same video in another language', href: '#/translate', Icon: Languages },
+  { label: 'Plan from a brief', text: 'Describe it, check the plan, then make it', href: '#/agent', Icon: WandSparkles },
+  { label: 'Narrated slides', text: 'Give a presentation a voice and a face', href: '#/slides', Icon: ScrollText },
+  { label: 'Make a translation', text: 'The same video in another language', href: '#/translate', Icon: Languages },
 ];
 export default function Home() {
   const narrow = useMedia(PHONE); const progress = useProgress();
@@ -31,7 +31,7 @@ export default function Home() {
 function FirstHome() {
   const { store } = useApp(); const task = useTask();
   return <div className="hm hm-dashboard">
-    <h1>Bring your idea to life with Video Agent</h1>
+    <h1>What should happen in the first scene?</h1>
     <Composer initialMode="agent" />
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <RecentCreations />

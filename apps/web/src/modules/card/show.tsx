@@ -9,13 +9,13 @@ const PHASES = [['row', 2800], ['page', 5400], ['call', 5800]] as const;
 const ANSWER = "Hi, I'm the avatar on this card. I can answer your questions about my work, or pass on your message to the person …";
 
 function Card({ look }: { look: Look }) {
-  return <div className="bc-card" data-look={look}><div className="bc-face"><Pic of="presenter" at="49% 26%" zoom={1.2} /></div><span className="bc-tag"><i />Personal Avatar</span>
+  return <div className="bc-card" data-look={look}><div className="bc-face"><Pic of="presenter" at="49% 26%" zoom={1.2} /></div><span className="bc-tag"><i />Profile card</span>
     <b className="bc-name">Your Name</b><span className="bc-role">Your job · Your company</span><span className="bc-city">Your city</span><span className="bc-mail">you@example.com</span><span className="bc-links"><Globe size={17} /><Share2 size={17} /></span>
-    <span className="bc-talk"><i />Talk to my Personal Avatar</span></div>;
+    <span className="bc-talk"><i />Ask a question</span></div>;
 }
 function Call({ on }: { on: boolean }) {
   return <div className="bc-call"><span className="bc-live"><i />Live</span><span className="bc-x"><X size={12} /></span><div className="bc-glow" /><div className="bc-ring" /><div className="bc-talking"><Pic of="presenter" at="49% 26%" zoom={1.2} /></div>
-    <b>Your Name</b><small>Personal Avatar · Your job</small><em>{on ? 'Speaking' : 'Listening'}</em><p>{ANSWER.split(' ').map((w, i) => <span key={i} style={{ animationDelay: `${.9 + i * .13}s` }}>{w} </span>)}</p>
+    <b>Your Name</b><small>Profile · Your job</small><em>{on ? 'Speaking' : 'Listening'}</em><p>{ANSWER.split(' ').map((w, i) => <span key={i} style={{ animationDelay: `${.9 + i * .13}s` }}>{w} </span>)}</p>
     <div className="bc-keys"><i><Mic size={18} /></i><i><Keyboard size={18} /></i><i><Phone size={22} /></i></div></div>;
 }
 const Mark = ({ n, children }: { n: string; children: string }) => <span className="bc-mark">{n}<i />{children}</span>;

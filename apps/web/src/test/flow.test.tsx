@@ -110,7 +110,7 @@ test('a key entered in AI sources lasts for the tab, then makes a long script in
   await act(async () => { location.hash = '#/avatars?new=1'; }); await createAvatar(); await press('New video with Ada');
   const script = 'This is the first sentence of a longer script. Here comes the second one, a little longer. And this is the third and last sentence.';
   await type(await one('textarea.ed-text'), script);
-  await press('Choose voice'); await press('Choose a voice'); await press('Robin');
+  await press('Pick a voice'); await press('Choose a voice'); await press('Robin');
   await press('Generate'); await press('Generate 1 scene'); await named('dialog button', /^Make scene 1 again/);
 
   expect(fake.prepared).toBeGreaterThan(0); expect(fake.spoken.length).toBeGreaterThan(1); expect(fake.spoken.every((t) => t.length <= 60)).toBe(true);

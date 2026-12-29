@@ -20,5 +20,5 @@ export function FrameArt({ kind, colors, logo }: { kind: FrameKind; colors: stri
   return <span className={`bf bf-${kind}`} style={paint(colors)} aria-hidden="true">{
     kind === 'cover' ? <>{person('presenter', 124, 0, -4)}<small>Your topic</small><b>A strong opening</b></> : kind === 'claim' ? <b>Say one thing,<br />and say it well</b>
       : kind === 'compare' ? <><span><small>Before</small><b>The old way</b></span><span><small>After</small><b>The new way</b></span></> : kind === 'lower' ? <>{person('maker', 124, 0, -3)}<span><b>Name</b><small>What they do</small></span></>
-        : kind === 'steps' ? <><b>How it works</b><ol><li>First step</li><li>Second step</li><li>Third step</li></ol></> : <>{mark}<b>Thank you</b><small>Where to find you</small></>}</span>;
+        : kind === 'steps' ? <><b>Three steps to try</b><ol><li>First step</li><li>Second step</li><li>Third step</li></ol></> : <>{mark}<b>Thank you</b><small>Where to find you</small></>}</span>;
 }

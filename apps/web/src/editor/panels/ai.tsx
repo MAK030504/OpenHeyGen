@@ -25,8 +25,8 @@ const TOOLS = [
   { id: 'motion', name: 'Motion Designer', about: 'Direct the entrance and exit of a layer', icon: Zigzag, Tool: MotionDesigner },
   { id: 'keyframes', name: 'Keyframes', about: 'Move, resize and fade a layer over time', icon: Zigzag, Tool: Keyframes },
   { id: 'composition', name: 'Motion compositions', about: 'Design animated titles and shapes, or edit HTML', icon: PencilRuler, Tool: CompositionTool },
-  { id: 'video', name: 'Video Generator', about: 'Create a clip from text or a picture', icon: SquarePlay, Tool: VideoGenerator },
-  { id: 'voice', name: 'Voice director', about: 'Set pace and volume with keywords', icon: AudioLines, Tool: VoiceDirector },
+  { id: 'video', name: 'Clip maker', about: 'Create a clip from text or a picture', icon: SquarePlay, Tool: VideoGenerator },
+  { id: 'voice', name: 'Voice controls', about: 'Set pace and volume with keywords', icon: AudioLines, Tool: VoiceDirector },
   { id: 'edit', name: 'AI Edit', about: 'Rework an image with a local checkpoint', icon: PencilRuler, Tool: ImageEditor },
   { id: 'remove', name: 'Remove background', about: 'Cut out an avatar or a picture', icon: ImageMinus, Tool: Cutout },
 ] as const;
@@ -37,7 +37,7 @@ export default function AiPanel() {
   // Tools stay mounted, because leaving one must not lose a draft or stop work that is already paid for.
   return <>{open ? null : <div className="ed-cards">{TOOLS.map(({ id, name, about, icon }) => <Fragment key={id}><button type="button" className="ed-toolcard" onClick={() => openTool('ai', id)}>{body(icon, name, about)}</button>
     </Fragment>)}
-    <a className="ed-toolcard" href={`#/translate?project=${encodeURIComponent(project.id)}`}>{body(Languages, 'Translate Video', 'A copy in another language, made on its own page')}</a></div>}
+    <a className="ed-toolcard" href={`#/translate?project=${encodeURIComponent(project.id)}`}>{body(Languages, 'Make a translation', 'A copy in another language, made on its own page')}</a></div>}
     {TOOLS.map(({ id, Tool }) => <div key={id} hidden={id !== page}><Tool /></div>)}</>;
 }
 

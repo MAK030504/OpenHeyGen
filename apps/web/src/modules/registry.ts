@@ -11,11 +11,11 @@ export interface ModuleSlot { title: string; /** What the main button of the scr
 /** The key is the page name in features.ts. */
 export const modules: Record<string, ModuleSlot> = {
   podcast: { title: 'Video Podcast', Screen: lazy(() => import('./podcast/screen.tsx')) },
-  cinematic: { title: 'Cinematic Shots', Screen: lazy(() => import('./cinematic/screen.tsx')) },
+  cinematic: { title: 'Camera moves', Screen: lazy(() => import('./cinematic/screen.tsx')) },
   card: { title: 'AI Business Card', Screen: lazy(() => import('./card/screen.tsx')) },
   remix: { title: 'Video Remix', Screen: lazy(() => import('./remix/screen.tsx')) },
   upscale: { title: 'Upscale Images and Videos', Screen: lazy(() => import('./upscale/screen.tsx')) },
-  interactive: { title: 'Interactive Video', Screen: lazy(() => import('./interactive/screen.tsx')) },
+  interactive: { title: 'Viewer choices', Screen: lazy(() => import('./interactive/screen.tsx')) },
   clipping: { title: 'AI Clipping', Screen: lazy(() => import('./clipping/screen.tsx')) },
   integrations: { title: 'Integrations', Screen: lazy(() => import('./integrations/screen.tsx')) },
 };

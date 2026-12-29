@@ -50,7 +50,7 @@ npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/navigation.browser.mjs --workers=1
 ```
 
-## Video Agent
+## Scene planner
 
 The [public planning guide](https://help.heygen.com/en/articles/12402907-how-to-get-started-with-video-agent) shows the brief and the options for continuing it. We compared its two illustrations side by side with Chrome at both sizes. The guide shows a desktop dialog. The planner here is a separate workspace, so you can edit the storyboard and conversation on the same page. The screenshots use this studio’s own media and text.
 

@@ -137,7 +137,7 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
         <div className="cr-who">
           <PlayVoice label="Preview voice" voice={voice} onChoose={() => choose(true)} />
           <button type="button" onClick={() => choose(true)}>
-            <b>{voice?.name ?? 'Choose voice'}</b>
+            <b>{voice?.name ?? 'Pick a voice'}</b>
           </button>
         </div>
         <input

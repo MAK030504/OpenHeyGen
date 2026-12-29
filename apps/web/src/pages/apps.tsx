@@ -23,7 +23,7 @@ export default function Apps() {
   return <div className="ap">
     <h1>App Library</h1>
     <a className="ap-workflows" href="#/workflows"><Workflow size={16} />Workflows<ArrowRight size={15} /></a>
-    <section className="ap-banner"><div><h2>Prompt to Video</h2><p>Say what the video is about, who watches it and how it feels.{' '}<br />The agent writes a plan, a script and scenes that you can change.</p><a className="ap-glass" href="#/agent">Try Video Agent<ArrowRight size={16} aria-hidden="true" /></a></div><BannerArt /></section>
+    <section className="ap-banner"><div><h2>From a brief to a storyboard</h2><p>Say what the video is about, who watches it and how it feels.{' '}<br />The agent writes a plan, a script and scenes that you can change.</p><a className="ap-glass" href="#/agent">Sketch the scenes<ArrowRight size={16} aria-hidden="true" /></a></div><BannerArt /></section>
     <div className="ap-filter" role="group" aria-label="Show">{[{ id: 'all' as const, label: 'All Apps' }, ...groups].map((g) => <button key={g.id} type="button" style={{ '--w': `${TABS[g.id]}px` } as CSSProperties} aria-pressed={shown === g.id} onClick={() => setShown(g.id)}>{g.label}</button>)}</div>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {only ? <section className="ap-group ap-alone"><h2 className="sr-only">{only.label}</h2>{cards(only.alone)}</section> : <>

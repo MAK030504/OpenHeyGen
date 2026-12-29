@@ -25,15 +25,15 @@ function Start({ page, onNavigate }: { page: string; onNavigate?: () => void }) 
   const { store, toast } = useApp();
   const scene = () => { onNavigate?.(); openNew(store, draftProject({ aspect: '16:9' })).catch((e: unknown) => toast(`The project was not created. ${messageOf(e)}`)); };
   const link = (to: string, Icon: LucideIcon, label: string) => <li><a className="sh-link" href={`#/${to}`} aria-current={page === to ? 'page' : undefined} onClick={onNavigate}><Icon size={18} aria-hidden="true" /><span>{label}</span></a></li>;
-  return <ul>{link('home', Home, 'Home')}{link('agent', WandSparkles, 'Video agent')}<li><button type="button" className="sh-link" onClick={scene}><Image size={18} aria-hidden="true" /><span>Single scene</span></button></li>{link('translate', Languages, 'Translate')}</ul>;
+  return <ul>{link('home', Home, 'Home')}{link('agent', WandSparkles, 'Scene planner')}<li><button type="button" className="sh-link" onClick={scene}><Image size={18} aria-hidden="true" /><span>Single scene</span></button></li>{link('translate', Languages, 'Translate')}</ul>;
 }
 function Recent({ start, onNavigate }: { start: ReactNode; onNavigate?: () => void }) {
   const { openCreate } = useFrame(); const projects = useProjects();
   const recent = [...projects ?? []].sort((a, b) => b.updatedAt - a.updatedAt);
   return <>{start ?? <button type="button" className="sh-link sh-new" aria-haspopup="dialog" onClick={(e) => { const at = e.currentTarget; onNavigate?.(); openCreate(at); }}><Home size={18} aria-hidden="true" /><span>Create New</span></button>}
-    {start || recent.length ? null : <ul className="sh-quick"><li><a className="sh-link" href="#/agent"><WandSparkles size={16} />Video Agent</a></li><li><a className="sh-link" href="#/creative/image"><Image size={16} />Creative Studio</a></li><li><a className="sh-link" href="#/translate"><Languages size={16} />Translate</a></li></ul>}
+    {start || recent.length ? null : <ul className="sh-quick"><li><a className="sh-link" href="#/agent"><WandSparkles size={16} />Scene planner</a></li><li><a className="sh-link" href="#/creative/image"><Image size={16} />Creative Studio</a></li><li><a className="sh-link" href="#/translate"><Languages size={16} />Translate</a></li></ul>}
     {groupByDate(recent.slice(0, LONGEST)).map(({ title, items }) => <section key={title} className="sh-group"><h3>{title}</h3><ul>{items.map((p) => <li key={p.id}><a className="sh-recent" href={`#/studio/${p.id}`} title={p.title} onClick={onNavigate}><b>{p.title}</b><small>{relativeTime(p.updatedAt)}</small></a></li>)}</ul></section>)}
-    {recent.length > LONGEST ? <a className="sh-link sh-system" href="#/projects" onClick={onNavigate}>All Projects</a> : null}</>;
+    {recent.length > LONGEST ? <a className="sh-link sh-system" href="#/projects" onClick={onNavigate}>Browse projects</a> : null}</>;
 }
 function Systems({ id, onNavigate }: { id: string | null; onNavigate?: () => void }) {
   const kits = useCollection('brandKits');

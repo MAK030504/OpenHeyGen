@@ -61,7 +61,7 @@ export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { s
 export function VoicePill({ scene }: { scene: Scene }) {
   const { state, openTool, voiceFor } = useEditor(); const { voice } = scene;
   return <span className="ed-pill">
-    <button type="button" className="ed-pill-name" title={voice ? 'Change the voice' : 'Choose a voice'} onClick={() => { state.select(scene.id); openTool('avatar'); }}>{voice ? voice.name : 'Choose voice'}</button>
+    <button type="button" className="ed-pill-name" title={voice ? 'Change the voice' : 'Choose a voice'} onClick={() => { state.select(scene.id); openTool('avatar'); }}>{voice ? voice.name : 'Pick a voice'}</button>
     {voice ? <VoiceSample scene={scene} voice={voice} source={voiceFor(scene)} /> : null}
   </span>;
 }

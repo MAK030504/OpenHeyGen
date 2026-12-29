@@ -12,13 +12,13 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-type Kind = 'Start a video' | 'Send it on' | 'For developers';
-export const KINDS = ['All', 'Start a video', 'Send it on', 'For developers'] as const;
+type Kind = 'Start a video' | 'Send it on' | 'Code and APIs';
+export const KINDS = ['All', 'Start a video', 'Send it on', 'Code and APIs'] as const;
 export const TOOLS: Array<{ name: string; text: string; kind: Kind; Icon: LucideIcon; tint: string; href?: string }> = [
   {
     name: 'AI Sources',
     text: 'The services and local models that make voices, pictures and movement.',
-    kind: 'For developers',
+    kind: 'Code and APIs',
     Icon: Blocks,
     tint: '#00c4ff',
     href: '#/settings',
@@ -60,14 +60,14 @@ export const TOOLS: Array<{ name: string; text: string; kind: Kind; Icon: Lucide
     name: 'Web Interface',
     href: '#/projects?code=1',
     text: 'Render completed projects from trusted code in this tab.',
-    kind: 'For developers',
+    kind: 'Code and APIs',
     Icon: Braces,
     tint: '#a1eed5',
   },
   {
     name: 'Webhooks',
     text: 'Send a video.ready event for a finished export.',
-    kind: 'For developers',
+    kind: 'Code and APIs',
     Icon: Webhook,
     tint: '#8b93ff',
   },
