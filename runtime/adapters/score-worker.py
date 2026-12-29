@@ -20,13 +20,28 @@ else:
     job = json.load(sys.stdin)
 
 
-def stage(name, fraction=None, **_):
-    print("STUDIO:" + json.dumps({"stage": name, "fraction": fraction}), flush=True)
+last_stage = None
+
+
+def stage(name):
+    global last_stage
+    if name != last_stage:
+        last_stage = name
+        print("STUDIO:" + json.dumps({"stage": name}), flush=True)
 
 
 def report(value, *args, **kwargs):
-    if isinstance(value, (int, float)) and 0 <= value <= 1:
-        stage("generating", value)
+    # The background diffusion estimator repeats the same description with
+    # time-based fractions. Only relay transitions that the worker has reached.
+    desc = kwargs.get("desc", "")
+    if desc.startswith("Preparing inputs"):
+        stage("preparing")
+    elif desc.startswith("Generating music"):
+        stage("generating")
+    elif desc.startswith("Decoding audio"):
+        stage("decoding")
+    elif desc.startswith("Preparing audio data"):
+        stage("saving")
 
 
 stage("loading")
@@ -49,7 +64,7 @@ params = GenerationParams(
     instrumental=not job["lyrics"].strip(), bpm=job["tempo"], duration=job["seconds"],
     thinking=False, use_cot_metas=False, use_cot_caption=False, use_cot_language=False,
 )
-stage("generating")
+stage("preparing")
 result = generate_music(
     handler, None, params, GenerationConfig(batch_size=1, audio_format="mp3"),
     save_dir=str(output), progress=report,

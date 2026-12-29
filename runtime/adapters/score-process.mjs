@@ -12,13 +12,14 @@ import { fileURLToPath } from 'node:url'
 export const script = fileURLToPath(new URL('score-worker.py', import.meta.url))
 export const offline = {
   HF_HUB_OFFLINE:'1', TRANSFORMERS_OFFLINE:'1', HF_HUB_DISABLE_TELEMETRY:'1',
-  GRADIO_ANALYTICS_ENABLED:'False', DO_NOT_TRACK:'1',
+  GRADIO_ANALYTICS_ENABLED:'False', DO_NOT_TRACK:'1', PYTORCH_ENABLE_MPS_FALLBACK:'1',
 }
 const model = 'acestep-v15-turbo'
 const jobs = new Map()
 const failed = 'Music creation stopped. Check the local installation and free memory, then try again.'
 const missing = 'Install ACE-Step 1.5 with all default model files, then check again.'
 let active = false
+export const scoreBusy = () => active
 
 // ACE-Step uses the ffmpeg executable on PATH for MP3 export.
 export async function requireEncoder(path) {
@@ -54,7 +55,7 @@ export function workerProgress(line) {
   if (!line.startsWith('STUDIO:')) return
   let reply
   try { reply = JSON.parse(line.slice(7)) } catch { return }
-  if (!['loading','generating','saving','missing'].includes(reply?.stage)) return
+  if (!['loading','preparing','generating','decoding','saving','missing'].includes(reply?.stage)) return
   const { stage, fraction } = reply
   return { stage, ...(Number.isFinite(fraction) && fraction>=0 && fraction<=1 && { fraction }) }
 }
@@ -66,12 +67,13 @@ function remove(id, job) {
 }
 
 async function start(input, env) {
-  const { cwd, python, weights, path } = await prepare(env)
   if (active) throw Error('Finish or cancel the current music job first.')
+  // Hold the shared runner lock before any asynchronous file checks.
   active = true
-  const id = 'local-' + randomUUID()
   let directory
   try {
+    const { cwd, python, weights, path } = await prepare(env)
+    const id = 'local-' + randomUUID()
     directory = await mkdtemp(join(tmpdir(), 'studio-score-'))
     const group = process.platform !== 'win32'
     const child = spawn(python, [script, directory], {
@@ -127,10 +129,10 @@ async function start(input, env) {
     child.stdin.on('error',()=>{})
     child.stdin.end(JSON.stringify({ prompt, lyrics, tempo, seconds }))
     return { requestId:id, cancellable:true }
-  } catch {
+  } catch (error) {
     active = false
     if (directory) await rm(directory, {force:true,recursive:true}).catch(()=>{})
-    throw Error(failed)
+    throw directory || error.code ? Error(failed) : error
   }
 }
 

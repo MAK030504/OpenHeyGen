@@ -29,6 +29,8 @@ for index, component in enumerate(components, start=1):
         revision=revision,
         local_dir=folder,
         allow_patterns=[f"{component}/*", "README.md"],
+        # ACE-Step synchronizes its pinned Turbo source into the model folder.
+        ignore_patterns=["*.py"],
         max_workers=1,
         token=False,
     )

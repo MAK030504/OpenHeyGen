@@ -1,27 +1,32 @@
 // Studio-managed installation. ACE-Step and its weights stay in a private runner environment.
 // MIT notice in LICENSE-acestep.txt. The separate HTTP and manual paths use score.mjs.
-import { writeFile } from 'node:fs/promises'
+import { cp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { scoreParameters } from './score.mjs'
 import { offline, requireEncoder, script, workerProgress } from './score-process.mjs'
 
-const commit = '2e59c9d00d62c86ddb3d3b779203a20663f001f7'
+const source = fileURLToPath(new URL('../vendor/acestep/', import.meta.url))
 const installer = fileURLToPath(new URL('acestep-install.py', import.meta.url))
 export const info = {
   name:'ACE-Step 1.5 Turbo',
   size:'10.1 GB of model files plus Python packages',
   memory:'Use a Mac with 24 GB of shared memory or a graphics card with 12 GB or more for longer tracks.',
-  requirements:'Python 3.11, Git and FFmpeg with MP3 support. Both the software and the model pack use the MIT license.',
+  requirements:'Python 3.11, FFmpeg with MP3 support and internet access for setup. Both the software and the model pack use the MIT license.',
 }
 
 export async function install(ctx) {
   await requireEncoder(ctx.env.PATH)
-  ctx.progress('Getting the music software')
-  const cwd = await ctx.checkout('ACE-Music/ACE-Step-1.5', commit, 'source')
+  ctx.progress('Preparing the music software')
+  const cwd = join(ctx.dir,'source')
+  await rm(cwd,{force:true,recursive:true})
+  await cp(source,cwd,{recursive:true})
+  ctx.signal.throwIfAborted()
   ctx.progress('Installing the music tools')
   await ctx.pip('uv==0.10.9')
-  await ctx.exec(ctx.python, ['-m','uv','sync','--python',ctx.python,'--frozen','--inexact','--no-dev'], {
+  // Import the vendored source from cwd. Installing the project itself would
+  // build the upstream web interface, which isn't included in this runner.
+  await ctx.exec(ctx.python, ['-m','uv','sync','--python',ctx.python,'--frozen','--inexact','--no-dev','--no-install-project'], {
     cwd,
     env:{UV_PROJECT_ENVIRONMENT:ctx.env.VIRTUAL_ENV, UV_PYTHON_DOWNLOADS:'never'},
   })
@@ -49,8 +54,9 @@ export async function run(ctx, input) {
         if (!next) return
         status = next.stage
         if (status==='loading') ctx.progress('Loading the music model')
-        if (status==='generating') ctx.progress('Creating music' +
-          (next.fraction===undefined ? '' : ' · '+Math.round(next.fraction*100)+'%'))
+        if (status==='preparing') ctx.progress('Preparing your description')
+        if (status==='generating') ctx.progress('Creating music')
+        if (status==='decoding') ctx.progress('Converting the result to audio')
         if (status==='saving') ctx.progress('Preparing your MP3')
       },
     })
