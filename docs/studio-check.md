@@ -181,3 +181,23 @@ npm run test -- packages/studio-core/test/store.test.ts apps/web/src/pages/test/
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/projects.browser.mjs scripts/browser/saving.browser.mjs --workers=1
 ```
+
+## Saved videos
+
+On December 29 we placed the public [download guide](https://help.heygen.com/en/articles/9834825-how-to-download-or-export-a-video) and [sharing guide](https://help.heygen.com/en/articles/11788079-how-to-share-your-videos) beside Chrome at 1440 and 390 px. These signed-in views were reconstructed from desktop guidance. The first available gallery frame has dark surfaces and the sharing guide has light ones. The app uses its existing theme and locally generated media. The [workspace guide](https://help.heygen.com/en/articles/13016632-how-to-organize-your-workspace-folders-collections-more) describes grouping videos in collections. The playlist arrangement and narrow layouts are local adaptations.
+
+| Screen | Desktop | Phone | Result |
+| --- | --- | --- | --- |
+| Exported videos | [1440](screens/videos-gallery-1440.jpg) | [390](screens/videos-gallery-390.jpg) | Cards show the saved frame, duration, name, format and local actions. Collection shortcuts sit above them. |
+| Collection | [1440](screens/videos-collection-1440.jpg) | [390](screens/videos-collection-390.jpg) | The saved captions travel with each version into the playlist. Removing an entry leaves the video in the gallery. |
+| Review | [1440](screens/videos-downloads-1440.jpg) | [390](screens/videos-downloads-390.jpg) | The menu now offers a WAV soundtrack, the current frame as a PNG and WebVTT. The player keeps optional captions clear of text already burned into a frame. The actions move under the player on phones. |
+
+**Download** keeps the original video. To save a still image, pause on the frame you want and use the menu next to **Share**. **Translate** opens the exact saved clip and its timed text. If the source is still available, **Translate source draft** in that menu opens the editable project. Older exports without saved subtitles may need a caption file.
+
+The browser test creates a real export from the saved local picture and voice, permanently deletes its draft in a fresh browser profile, then checks collection playback, search, download bytes, frame dimensions, WAV duration, and both original and manually translated cues. A separate revision test checks landscape, portrait and square files after changes to the source. No model is called for this check.
+
+```sh
+npm run test -- apps/web/src/pages/test/video-store.test.ts apps/web/src/pages/test/video-backup.test.ts apps/web/src/pages/test/reviews.test.ts apps/web/src/pages/test/library.test.tsx
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/videos.browser.mjs scripts/browser/video-versions.browser.mjs --workers=1
+```

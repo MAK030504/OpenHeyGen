@@ -30,3 +30,23 @@ test('a failed catalog save releases just the incomplete media entry',async()=>{
   await expect(storeVideo(blocked,p,result)).rejects.toThrow('Disk full');
   expect((await store.assets.list()).map(a=>a.id)).toEqual([existing.assetId]);
 });
+
+test('the playback line stays clear of burned captions and never changes the downloadable WebVTT',async()=>{
+  const {playbackText}=await import('../videos/track.ts');
+  const store=await openStore('video-track');
+  const p=createProject();
+  p.scenes[0]!.script='First line.';
+  p.captions={...p.captions,enabled:true,burnIn:true,y:.84};
+  const bottom=await storeVideo(store,p,result);
+  const {vtt,linePercent}=bottom.subtitles!;
+  expect(vtt).not.toContain('line:');
+  expect(playbackText(vtt,linePercent)).toContain('line:16%');
+  expect(playbackText(vtt,-1)).toContain('line:80%');
+  p.captions.y=.2;
+  const top=await storeVideo(store,p,result);
+  expect(playbackText(vtt,top.subtitles?.linePercent)).toContain('line:80%');
+  p.captions.y=.9;
+  p.captions.burnIn=false;
+  const clean=await storeVideo(store,p,result);
+  expect(playbackText(vtt,clean.subtitles?.linePercent)).toContain('line:80%');
+});

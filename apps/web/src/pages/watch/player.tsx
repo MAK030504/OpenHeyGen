@@ -4,18 +4,16 @@ import { Notice } from '@openheygen/ui-theme';
 import { ClosedCaption, Maximize, Minimize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useAssetUrl } from '../../services.tsx';
+import { useSavedTrack } from '../videos/track.ts';
 import { Loading } from '../common/ui.tsx';
 
 const SPEEDS = [1, 1.25, 1.5, 2, 0.5];
 const time = (seconds: number) => { const s = Math.max(0, Math.floor(seconds)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-/** Captions as the browser wants them, high enough to stay clear of the bar. */
-const toTrack = (vtt: string) => vtt.replace(/^(\d+:\d\d:\d\d\.\d{3} --> \d+:\d\d:\d\d\.\d{3})$/gm, '$1 line:80%');
-
 export function Player({ video, captions }: { video: ExportedVideo; /** WebVTT, or null when there is none. */ captions: string | null }) {
   const url = useAssetUrl(video.assetId); const box = useRef<HTMLDivElement>(null); const film = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false); const [playing, setPlaying] = useState(false); const [at, setAt] = useState(0); const [length, setLength] = useState(video.durationSec);
-  const [muted, setMuted] = useState(false); const [speed, setSpeed] = useState(1); const [words, setWords] = useState(false); const [full, setFull] = useState(false); const [track, setTrack] = useState<string | null>(null);
-  useEffect(() => { if (!captions) { setTrack(null); return; } const made = URL.createObjectURL(new Blob([toTrack(captions)], { type: 'text/vtt' })); setTrack(made); return () => URL.revokeObjectURL(made); }, [captions]);
+  const [muted, setMuted] = useState(false); const [speed, setSpeed] = useState(1); const [words, setWords] = useState(false); const [full, setFull] = useState(false);
+  const track = useSavedTrack(captions, video.subtitles?.linePercent);
   useEffect(() => { const text = film.current?.textTracks[0]; if (text) text.mode = words ? 'showing' : 'hidden'; }, [words, track, url]);
   useEffect(() => { const change = () => setFull(Boolean(box.current) && document.fullscreenElement === box.current); document.addEventListener('fullscreenchange', change); return () => document.removeEventListener('fullscreenchange', change); }, []);
   if (failed) return <Notice tone="danger">This browser could not play the file. Download it and open it in a video player.</Notice>;
