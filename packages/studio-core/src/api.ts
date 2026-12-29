@@ -20,7 +20,7 @@ export interface StudioStore {
   brandKits: Collection<BrandKit>; exports: Collection<ExportedVideo>;
   /** Paid work that was sent and not collected yet. */
   jobs: Collection<PendingJob>;
-  addAsset(input: { kind: AssetKind; name: string; blob: Blob }): Promise<Asset>;
+  addAsset(input: { kind: AssetKind; name: string; blob: Blob; creative?: Asset['creative'] }): Promise<Asset>;
   /** Fires after any write, with the collection name. Returns an unsubscribe function. */
   subscribe(listener: (collection: string) => void): () => void;
 }

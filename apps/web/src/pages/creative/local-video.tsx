@@ -9,6 +9,8 @@ import { draftProject,openNew } from '../common/projects.ts';
 import { cleanPicture,PICTURE_TYPES } from '../common/photo.ts';
 import { progressText,useTask } from '../common/use-task.ts';
 
+import { useTabDraft } from '../common/tab-draft.ts';
+const initialShot = {seconds:3 as 3|4|5,ratio:'16:9' as Aspect,seed:'42'};
 interface Props { id:string; text:string; onText:(text:string)=>void; active:boolean }
 export function LocalVideo({id,text,onText,active}:Props){
   const app=useApp(), task=useTask();
@@ -17,9 +19,8 @@ export function LocalVideo({id,text,onText,active}:Props){
   const [status,report]=useState<VideoStatus>();
   const [error,fail]=useState('');
   const [retry,check]=useState(0);
-  const [seconds,length]=useState<3|4|5>(3);
-  const [ratio,shape]=useState<Aspect>('16:9');
-  const [seed,setSeed]=useState('42');
+  const {draft:{seconds,ratio,seed},patch}=useTabDraft('creative-shot',initialShot,
+    d=>[3,4,5].includes(d.seconds) && ['16:9','9:16','1:1'].includes(d.ratio) && /^\d{0,10}$/.test(d.seed));
   const [transfer,showTransfer]=useState<number>();
   const [image,setImage]=useState('');
   const [rights,confirmRights]=useState(false);
@@ -71,7 +72,7 @@ export function LocalVideo({id,text,onText,active}:Props){
     if(Math.abs(video.width/video.height-expected)>.12 || Math.abs(video.seconds-seconds)>.6)
       throw Error('The video came back with a different length or shape. Check this model in the local studio.');
     signal.throwIfAborted();
-    const asset=await app.store.addAsset({kind:'video',blob,name});
+    const asset=await app.store.addAsset({kind:'video',blob,name,creative:{kind:'video',aspect:ratio}});
     save({asset,ratio,duration:video.seconds});
   });
   const edit=()=>task.run(async({signal})=>{
@@ -83,6 +84,7 @@ export function LocalVideo({id,text,onText,active}:Props){
     project.scenes[0]!.elements.push(layer);
     await openNew(app.store,project);
   });
+  if(!active) return null;
   return <div className="cr-card cr-local-video">
     <div className="cr-image-kind">
       <strong>{status?.name??'Local video'} · Free</strong>
@@ -108,9 +110,9 @@ export function LocalVideo({id,text,onText,active}:Props){
     <label htmlFor={id}>Describe your shot</label>
     <textarea id={id} maxLength={2000} placeholder="A folded paper sailboat glides across a pond in the morning light." value={text} onChange={e=>onText(e.target.value)}/>
     <div className="cr-foot">
-      <label className="cr-variant">Variation <input inputMode="numeric" maxLength={10} value={seed} onChange={e=>setSeed(e.target.value)}/></label>
-      <Segmented label="Length" value={String(seconds)} options={[3,4,5].map(value=>({value:String(value),label:value+'s'}))} onChange={v=>length(Number(v) as 3|4|5)}/>
-      <Segmented label="Shape" value={ratio} options={(['16:9','9:16','1:1'] as const).map(value=>({value,label:value}))} onChange={shape}/>
+      <label className="cr-variant">Variation <input inputMode="numeric" maxLength={10} value={seed} onChange={e=>patch({seed:e.target.value})}/></label>
+      <Segmented label="Length" value={String(seconds)} options={[3,4,5].map(value=>({value:String(value),label:value+'s'}))} onChange={v=>patch({seconds:Number(v) as 3|4|5})}/>
+      <Segmented label="Shape" value={ratio} options={(['16:9','9:16','1:1'] as const).map(value=>({value,label:value}))} onChange={ratio=>patch({ratio})}/>
       <button className="cr-go" disabled={transfer!==undefined || !task.busy && (!ready || !text.trim() || !!image && !rights)} onClick={task.busy?task.cancel:()=>void run()}>{transfer!==undefined?'Downloading…':task.busy?'Stop':'Generate'}</button>
     </div>
     <p role="status" className="small muted">{task.busy && transfer===undefined?progressText(task.progress,'Starting…'):'Silent clip · Add narration in Studio'}</p>

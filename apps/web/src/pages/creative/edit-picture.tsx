@@ -52,7 +52,7 @@ export function EditPicture({initial,saved,close}:Props) {
     slide(50);
   });
   const save=()=>task.run(async()=>{
-    const asset=await app.store.addAsset({name:(name.slice(0,52)+' · Edit'),kind:'image',blob:edits.at(-1)!});
+    const asset=await app.store.addAsset({name:(name.slice(0,52)+' · Edit'),kind:'image',blob:edits.at(-1)!,creative:{kind:'image'}});
     saved(asset);
     close();
   });
