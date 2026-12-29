@@ -48,13 +48,14 @@ export interface ScriptTrack {
 }
 
 export const wordKey = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\p{P}/gu, '') || text;
-const tracks = new WeakMap<Scene, { words: Word[]; source: ScriptTrack['source']; duration: number }>();
+const tracks = new WeakMap<Scene, { words: Word[]; source: ScriptTrack['source']; duration: number; script: string; take: Scene['take']; recording: Scene['audioAssetId'] }>();
 
 /** Scenes are immutable editor snapshots. Resolve once, even when painting many layers per frame. */
 function resolveTrack(scene: Scene) {
   const cached = tracks.get(scene);
-  if (cached) return cached;
   const duration = sceneDuration(scene);
+  // Wrong captions are worse than a second look, so also check what they were made from.
+  if (cached && cached.script === scene.script && cached.take === scene.take && cached.recording === scene.audioAssetId && cached.duration === duration) return cached;
   let words = scene.take?.words.length && !scene.audioAssetId ? scene.take.words : estimateWords(scene.script, duration);
   let source: ScriptTrack['source'] = 'estimated';
   if (words === scene.take?.words) {
@@ -69,7 +70,7 @@ function resolveTrack(scene: Scene) {
       words = words.map((w, i) => ({ ...w, text: tokens[i]!.text, end: Math.min(duration, w.end) }));
     } else words = estimateWords(scene.script, duration);
   }
-  const track = { duration, words, source };
+  const track = { duration, words, source, script: scene.script, take: scene.take, recording: scene.audioAssetId };
   tracks.set(scene, track);
   return track;
 }

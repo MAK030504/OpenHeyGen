@@ -17,7 +17,7 @@ export const LIMITS = { json: 256 * 1024, photo: 20 * MB, upload: 120 * MB, prom
 export const CSP = [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self' blob: data:",
   "img-src 'self' blob: data:", "media-src 'self' blob: data: https:",
-  "connect-src 'self' blob: data: https: http://127.0.0.1:* http://localhost:*",
+  "connect-src 'self' blob: data: https: wss://api.simli.ai http://127.0.0.1:* http://localhost:*",
   "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 const SECURITY_HEADERS = {

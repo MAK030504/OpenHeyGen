@@ -9,7 +9,7 @@ import { baseUrl } from '../src/http.ts';
 import { blob, bytes, context, failure, json, server, settle, useFastClock } from './helpers.ts';
 
 useFastClock();
-const API = 'https://api.imagine.art/v1'; const Q = 'https://queue.fal.run'; const JOB = '/veed/fabric-1.0/requests/r1'; const RUN = 'http://127.0.0.1:7717/v1';
+const APP = 'http://127.0.0.1:8789/imagine'; const Q = 'https://queue.fal.run'; const JOB = '/veed/fabric-1.0/requests/r1'; const RUN = 'http://127.0.0.1:7717/v1';
 const DROP = new TypeError('Failed to fetch');
 const request = { photo: blob('image/png'), audio: blob('audio/mpeg'), durationSec: 5, resolution: '720p' as const };
 function log(resume?: string) {
@@ -17,14 +17,13 @@ function log(resume?: string) {
   const job: JobLog = { ...(resume ? { resume } : {}), sending: async () => { events.push('sending'); }, accepted: async (t) => { events.push(`accepted ${t}`); }, over: async () => { events.push('over'); } };
   return { events, job };
 }
-const done = json({ data: { status: 'completed', videos: [{ url: 'https://out.example-cdn.com/v.mp4' }] } });
+const done = json({ status: 'completed', count: 1 });
 function ia(routes: Parameters<typeof server>[0], resume?: string) {
   const s = server({
-    [`POST ${API}/assets/files/uploads`]: json({ data: { id: 'f', upload_url: 'https://bucket.example-storage.com/put' } }), 'PUT https://bucket.example-storage.com/': new Response(''),
-    [`GET ${API}/assets/files/f/status`]: json({ data: { status: 'finished' } }), [`POST ${API}/video/generate`]: json({ data: { id: 'g1' } }),
-    [`GET ${API}/generations/g1/status`]: done, 'GET https://out.example-cdn.com/': bytes('video/mp4'), ...routes,
+    [`POST ${APP}/upload`]: json({ url: 'https://asset.example-cdn.com/f' }), [`POST ${APP}/submit`]: json({ id: 'g1' }, 202),
+    [`POST ${APP}/status`]: done, [`POST ${APP}/download`]: bytes('video/mp4'), ...routes,
   });
-  const l = log(resume); const c = context(s.fetch, { apiKey: 'SECRET' }); c.ctx.job = l.job;
+  const l = log(resume); const c = context(s.fetch, { token: 'SECRET' }); c.ctx.job = l.job;
   return { ...s, ...c, ...l, run: imagineart.talkingPhoto!.animate(request, c.ctx) };
 }
 
@@ -32,26 +31,26 @@ it('records the job before it is paid for, and its ticket after', async () => {
   const t = ia({}); await settle(t.run); expect(t.events).toEqual(['sending', 'accepted g1']);
 });
 it('waits out five minutes without a connection and sends nothing twice', async () => {
-  const from = Date.now(); const t = ia({ [`GET ${API}/generations/g1/status`]: () => (Date.now() - from < 300_000 ? DROP : done) });
-  await settle(t.run); expect(t.to(`POST ${API}/video/generate`)).toHaveLength(1); expect(t.progress.some((p) => /Connection lost/.test(p.note ?? ''))).toBe(true);
+  const from = Date.now(); const t = ia({ [`POST ${APP}/status`]: () => (Date.now() - from < 300_000 ? DROP : done) });
+  await settle(t.run); expect(t.to(`POST ${APP}/submit`)).toHaveLength(1); expect(t.progress.some((p) => /Reconnecting to the same job/.test(p.note ?? ''))).toBe(true);
 });
 it('keeps the ticket when the connection never comes back', async () => {
-  const t = ia({ [`GET ${API}/generations/g1/status`]: DROP }); const e = await failure(t.run);
-  expect(e.code).toBe('network'); expect(e.message).toMatch(/not pay for it twice/); expect(t.events).not.toContain('over');
+  const t = ia({ [`POST ${APP}/status`]: DROP }); const e = await failure(t.run);
+  expect(e.code).toBe('network'); expect(e.message).toMatch(/collect this job without starting another/); expect(t.events).not.toContain('over');
 });
 it('collects an earlier job without uploading or paying', async () => {
-  const t = ia({}, 'g1'); await settle(t.run); expect(t.calls.filter((c) => c.method !== 'GET')).toEqual([]); expect(t.events).toEqual([]);
+  const t = ia({}, 'g1'); await settle(t.run); expect([...t.to(`POST ${APP}/upload`), ...t.to(`POST ${APP}/submit`)]).toEqual([]); expect(t.events).toEqual([]);
 });
 it('asks before replacing a job that can no longer be found', async () => {
-  const t = ia({ [`GET ${API}/generations/g1/status`]: json({}, 404) }, 'g1');
-  expect((await failure(t.run)).code).toBe('unconfirmed'); expect(t.events).toEqual(['over']); expect(t.to('POST')).toEqual([]);
+  const t = ia({ [`POST ${APP}/status`]: json({}, 404) }, 'g1');
+  expect((await failure(t.run)).code).toBe('unconfirmed'); expect(t.events).toEqual(['over']); expect(t.to(`POST ${APP}/submit`)).toEqual([]);
 });
 it('closes the record when the request was refused, and keeps it when the answer was lost', async () => {
-  const refused = ia({ [`POST ${API}/video/generate`]: json({}, 402) }); await failure(refused.run); expect(refused.events).toEqual(['sending', 'over']);
-  for (const reply of [DROP, json({}, 504)]) { const lost = ia({ [`POST ${API}/video/generate`]: reply }); await failure(lost.run); expect(lost.events).toEqual(['sending']); }
+  const refused = ia({ [`POST ${APP}/submit`]: json({}, 402) }); await failure(refused.run); expect(refused.events).toEqual(['sending', 'over']);
+  for (const reply of [DROP, json({}, 504)]) { const lost = ia({ [`POST ${APP}/submit`]: reply }); await failure(lost.run); expect(lost.events).toEqual(['sending']); }
 });
 it('closes the record when the job failed', async () => {
-  const t = ia({ [`GET ${API}/generations/g1/status`]: json({ data: { status: 'failed' } }) }); await failure(t.run); expect(t.events.at(-1)).toBe('over');
+  const t = ia({ [`POST ${APP}/status`]: json({ status: 'failed' }) }); await failure(t.run); expect(t.events.at(-1)).toBe('over');
 });
 
 const falRoutes = (over: Parameters<typeof server>[0] = {}) => ({

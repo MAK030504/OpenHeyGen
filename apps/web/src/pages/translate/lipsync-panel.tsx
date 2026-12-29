@@ -101,7 +101,7 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
 
   const example = () => local.run(async ({ signal }) => {
     report('Opening the postcard narration…');
-    const response = await fetch(import.meta.env.BASE_URL + 'examples/postcard.mp4', { signal });
+    const response = await fetch(import.meta.env.BASE_URL + 'showcase/postcard.mp4', { signal });
     if (!response.ok) throw Error('Could not open the example. Choose a recording from your device.');
     const file = new File([await response.blob()], 'Postcard narration.mp4', { type: 'video/mp4' });
     signal.throwIfAborted();

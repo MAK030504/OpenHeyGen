@@ -146,7 +146,8 @@ test('public product pages render with workspace links and navigation back home'
   for (const key of Object.keys(screens)) {
     await act(async () => { location.hash = screenPath(key); });
     const main = await one('main[data-screen="' + key + '"]');
-    expect(main.querySelector('h1')?.textContent).toBeTruthy();
+    await until('a heading on ' + key, () => main.querySelector('h1'));
+    expect(main.querySelector('h1')?.textContent, key).toBeTruthy();
     expect(main.querySelectorAll('.hp-related a')).toHaveLength(Object.keys(screens).length - 1);
     expect(main.querySelector('.hp-stats a[href="#/projects"]')).toBeTruthy();
     expect(document.querySelector('.hg-logo')?.getAttribute('href')).toBe('#/');

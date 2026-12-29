@@ -1,3 +1,4 @@
+import { textServiceId } from '@openheygen/providers';
 import type { RunContext } from '@openheygen/contracts';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { useState } from 'react';
@@ -78,14 +79,14 @@ function connect(origin:string, token:string) {
 
 export function usePodcastWriter(task:Task) {
   const app=useApp();
-  const runner=app.credentialsFor('local-runner'), writer=app.credentialsFor('openai-compatible');
+  const runner=app.credentialsFor('local-runner'), writer=app.credentialsFor(textServiceId);
   const local=address(runner.url,true), destination=address(writer.baseUrl,false);
   const paired=local && runner.token ? connect(local.origin,runner.token) : undefined;
   const [setup,setSetup]=useState<Installation & {origin:string}>();
   const current=paired && local?.origin===setup?.origin ? setup : undefined;
   const ready=destination && writer.textModel && (loopback(destination) || writer.apiKey);
   const runnerProvider=app.providers.find(p=>p.manifest.id==='local-runner');
-  const writingProvider=app.providers.find(p=>p.manifest.id==='openai-compatible');
+  const writingProvider=app.providers.find(p=>p.manifest.id===textServiceId);
   const refresh=async({signal}:Context)=>{
     if (!paired || !local) return;
     setSetup(undefined);

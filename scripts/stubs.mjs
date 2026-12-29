@@ -44,7 +44,8 @@ if (process.argv.includes('--check')) {
         if (node.attributes.some(a => a.type === 'JSXSpreadAttribute')) return;
         if (!['a','button','Button','IconButton','MenuItem','Item'].includes(tag)) return;
         if (forms && (!props.has('type') || ['reset','submit'].includes(props.get('type')?.value)) && /button/i.test(tag)) return;
-        if (!['href','onClick','onKeyDown','onPointerDown','onMouseDown','popoverTarget','form','formAction','commandFor'].some(key => props.has(key)))
+        if (!['href','onClick','onKeyDown','onPointerDown','onMouseDown','popoverTarget','form','formAction','commandFor',
+          'data-restart' /* bound in interactive/control.js, which exported players share */].some(key => props.has(key)))
           report(node, 'Missing action on ' + tag);
       },
       CallExpression(node) {

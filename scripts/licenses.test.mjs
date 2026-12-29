@@ -58,7 +58,8 @@ test('browser model revisions have recorded credits and default runner packs use
     ['apps/web/src/lib/pixel/worker.js', 'AnticPan/mini-pixel-art', 'bd954d7888f863e37a6af8846bb523bf6aec214f', 'mini-pixel-art'],
     ['apps/web/src/lib/subject/subject-worker.js', 'nfa04/u2netp-onnx', '8e72726f035efc3d1918c96b020d536f2b69ba0c', 'u2net'],
     ['apps/web/src/lib/writer/model.js', 'HuggingFaceTB/SmolLM2-360M-Instruct', 'a10cc1512eabd3dde888204e902eca88bddb4951', 'smollm2'],
-    ['apps/web/src/pages/common/transcribe-worker.ts', 'onnx-community/whisper-tiny', 'ff4177021cc41f7db950912b73ea4fdf7d01d8e7', 'whisper'],
+    ['apps/web/src/pages/common/language-models.ts', 'onnx-community/whisper-tiny', 'ff4177021cc41f7db950912b73ea4fdf7d01d8e7', 'whisper'],
+    ['apps/web/src/pages/common/language-models.ts', 'Xenova/opus-mt-en-es', '4b002a4c7edd54a7ced58877258b87f7efd3f892', 'opus-mt'],
     ['packages/providers/src/adapters/voice-files.ts', 'onnx-community/Kokoro-82M-v1.0-ONNX', '1939ad2a8e416c0acfeecc08a694d14ef25f2231', 'kokoro'],
   ];
   for (const [path, repo, revision, terms] of browser) {

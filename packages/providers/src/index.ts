@@ -13,6 +13,7 @@ import { stillPhoto } from './adapters/still-photo.ts';
 export { browserWriter, setBrowserWriter } from './adapters/browser-writer.ts';
 export { browserVoice, setBrowserSpeechEngine } from './adapters/browser-voice.ts';
 export { voices as browserVoices, speechFiles } from './adapters/voice-files.ts';
+export { textServiceId } from './adapters/openai-compatible.ts';
 export { STILL_PHOTO_ID } from './adapters/still-photo.ts';
 export { captionSpeech, type CaptionWord } from './adapters/caption-speech.ts';
 export const providers: ProviderAdapter[] = [stillPhoto, browserVoice, browserWriter, imagineart, localRunner, elevenlabs, openaiCompatible, fal, ...imageRunners.filter(p => p.imageRunner?.provider !== imagineart.manifest.id)];

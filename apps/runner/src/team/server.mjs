@@ -30,6 +30,8 @@ export async function teamServer({db,origin,secret,webRoot}) {
     const path = req.url.split('?')[0];
     if (!path.startsWith('/team/') && !path.startsWith('/api/auth/')) {
       requireThat(['GET','HEAD'].includes(req.method),'This address only serves studio files.',405);
+      // Tells the page that a team service answers here. The public website has none to ask.
+      res.setHeader('set-cookie','ov-team=1; Path=/; SameSite=Strict');
       return serveStatic(webRoot,path,req,res);
     }
     requireThat(req.method==='POST' && req.headers.origin===origin,'Open your team workspace first.',403);

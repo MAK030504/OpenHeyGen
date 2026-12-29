@@ -10,7 +10,7 @@ export async function sampleClip(page) {
   await page.addScriptTag({url:'./sample-codecs.js'});
   const bytes=await page.evaluate(async()=>{
     const {inspect,convert}=window.BrowserMedia;
-    const media=await inspect(await (await fetch('./examples/postcard.mp4')).blob(),'Postcard');
+    const media=await inspect(await (await fetch('./showcase/postcard.mp4')).blob(),'Postcard');
     const clip=await convert(media,{width:160,height:96,start:.6,end:1.1,rate:8},new AbortController().signal,()=>{});
     return [...new Uint8Array(await clip.arrayBuffer())];
   });

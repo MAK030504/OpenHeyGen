@@ -12,7 +12,7 @@ import {
   WandSparkles,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { VoiceChoice } from '@openheygen/contracts'
 import { voiceSpeedRange } from '@openheygen/studio-core'
 import { insertPause } from '../../editor/words.ts'
@@ -34,7 +34,7 @@ import { progressText, useTask } from '../common/use-task.ts'
 import { CloudUp, Slant } from '../../shell/icons.tsx'
 
 import { Drop, Switch } from './drop.tsx'
-import { useKept } from './kept.ts'
+import { Kept, useKept } from './kept.ts'
 
 const USUAL = { speed: 1, volume: 1, enhance: false, delivery: 0, pitch: 0, pauseSec: 0 }
 const DRAFT = 'creative-voice'
@@ -107,8 +107,10 @@ export function VoiceCard({ id, text, onText }: { id: string; text: string; onTe
   const sourceKey = JSON.stringify(voiceSourceKey(source))
   const cache = useMemo<NarrationCache>(() => ({ key: '', parts: [] }), [sourceKey])
   const initialVoice = current?.manifest.location === 'browser' ? current.voice?.defaultVoice : undefined
+  // A page can hand over a voice, such as one that was just cloned.
+  const picked = useContext(Kept).get('voice.picked') as VoiceChoice | undefined
   const [kept, keep] = useKept<Controls>('voice.controls', {
-    voice: initialVoice && current ? voiceChoice(current.manifest.id, initialVoice) : null,
+    voice: picked ?? (initialVoice && current ? voiceChoice(current.manifest.id, initialVoice) : null),
     levels: initial(), target: 0, language: '', compare: null, takes: 1,
   })
   const [{ past, present, future }, history] = useUndo({ ...kept, text })

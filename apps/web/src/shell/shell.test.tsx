@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** The frame, home, the avatar page and the app list, with real storage. */
+import { screenPath, screens } from '../pages/platform/routes.ts';
 import 'fake-indexeddb/auto';
 import { createProject, openStore, type StudioStore } from '@openheygen/studio-core';
 import { act } from 'react';
@@ -99,8 +100,8 @@ test('the assistant suggests tools and creates a separate portrait project', asy
 });
 
 test('every app opens something that exists', async () => {
-  const pages = features.map((f) => f.page); const items = Object.values(apps);
-  for (const { href } of items) if (href) expect(pages).toContain(/^#\/(\w+)/.exec(href)?.[1]);
+  const pages = features.map((f) => f.page); const items = Object.values(apps); const tools = Object.keys(screens).map(screenPath);
+  for (const { href } of items) if (href) expect([...pages, ...tools]).toContain(/^#\/(tool|platform)\b/.test(href) ? href.split('?')[0] : /^#\/(\w+)/.exec(href)?.[1]);
   expect(sections.every((s) => pages.includes(s.page))).toBe(true); expect(featured.every((id) => apps[id])).toBe(true); expect(Object.keys(apps).every((id) => groups.some((g) => g.all.includes(id as never)))).toBe(true);
   await open('apps'); await named('button', 'All Apps'); expect(document.querySelectorAll('.ap-create li')).toHaveLength(7); expect(document.querySelectorAll('.ap-edit li')).toHaveLength(3);
   await press('Interactive'); expect(document.querySelectorAll('.ap-group li')).toHaveLength(2); expect(document.querySelector('.ap-featured')).toBeNull();
