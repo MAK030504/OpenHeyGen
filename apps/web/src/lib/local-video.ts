@@ -4,10 +4,10 @@ import type { Pair } from './device.ts';
 const model='wan-t2v';
 export interface VideoStatus {
   supportsReference?:boolean; referenceMode?:'guide'|'first-frame'|'none';
-  model:string; name:string; canInstall?:boolean; ready:boolean; installed:boolean; gb:number; license:string; reason:string;
+  model:string; name:string; canInstall?:boolean; installing?:boolean; ready:boolean; installed:boolean; gb:number; license:string; reason:string;
 }
 export interface VideoRequest { prompt:string; ratio:Aspect; seconds:3|4|5; seed:number; images?:[string] }
-interface Reply { id?:unknown; state?:unknown; video?:unknown; error?:unknown }
+interface Reply { id?:unknown; state?:unknown; video?:unknown; error?:unknown; model?:unknown; installing?:unknown }
 const wait=(signal:AbortSignal)=>new Promise<void>((resolve,reject)=>{
   signal.throwIfAborted();
   const stop=()=>{clearTimeout(timer);reject(signal.reason);};
@@ -31,6 +31,8 @@ async function send(pair:Pair,body:Record<string,unknown>,signal:AbortSignal) {
   }
   if(response.status===401) throw Error('Reopen the studio to reconnect this computer.');
   if(response.status===404) throw Error('Use the latest desktop launcher for local video.');
+  if(!response.ok && body.action==='cancel-install') throw Error('The download may still be running. Reopen the latest desktop launcher and check again.');
+  if(response.status===409 && body.action==='install') throw Error('Wait for the current job to finish, then try the download again.');
   if(!response.ok) throw Error('Check the local video model and available memory, then try again.');
   const result:unknown=await response.json().catch(()=>null);
   if(!result || typeof result!=='object' || Array.isArray(result) || 'error' in result && result.error)
@@ -41,6 +43,7 @@ async function send(pair:Pair,body:Record<string,unknown>,signal:AbortSignal) {
 export async function inspectVideo(pair:Pair,signal:AbortSignal):Promise<VideoStatus>{
   const status=await send(pair,{action:'inspect'},signal) as Partial<VideoStatus>;
   if(status.model!==model || typeof status.name!=='string' || typeof status.ready!=='boolean' ||
+     (status.installing!==undefined && typeof status.installing!=='boolean') ||
      typeof status.installed!=='boolean' || typeof status.gb!=='number' || !Number.isFinite(status.gb) ||
      status.gb<=0 || typeof status.reason!=='string' || status.license!=='Apache-2.0')
     throw Error('Update the local studio and check the free video model again.');
@@ -48,9 +51,14 @@ export async function inspectVideo(pair:Pair,signal:AbortSignal):Promise<VideoSt
 }
 export async function installVideo(pair:Pair,signal:AbortSignal) {
   const status=await inspectVideo(pair,signal);
-  if (status.installed) return;
+  if (status.installed || status.installing) return;
   if (status.canInstall!==true) throw Error('The free video model cannot be installed on this computer right now.');
   await send(pair,{action:'install'},signal);
+}
+export async function cancelVideoInstall(pair:Pair) {
+  const result=await send(pair,{action:'cancel-install'},AbortSignal.timeout(15_000));
+  if(result.model!==model || result.installing!==false)
+    throw Error('Could not confirm that the video download stopped. Check the local studio and try again.');
 }
 export function decodeVideo(url:unknown){
   const fail=()=>Error('The local tool did not return a playable video. Try a shorter shot.');

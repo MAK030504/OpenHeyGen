@@ -16,17 +16,18 @@ async function inspect(path) {
   }
 }
 
-async function verify(path, expected) {
+async function verify(path, expected, signal) {
   const info = await inspect(path)
   if (!info || info.size !== expected.size) return false
   const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path)) hash.update(chunk)
+  for await (const chunk of createReadStream(path, { signal })) hash.update(chunk)
   return hash.digest('hex') === expected.sha
 }
 
 // Publish one verified component at a time. A following attempt can keep prior components
 // and resume an interrupted network transfer from a private partial file.
-export async function installPack(model, checkpointDirectory, report, source) {
+export async function installPack(model, checkpointDirectory, report, source, signal) {
+  signal?.throwIfAborted()
   const base = join(checkpointDirectory, '..')
   let release
   try {
@@ -43,13 +44,14 @@ export async function installPack(model, checkpointDirectory, report, source) {
   let completed = 0
   try {
     for (const spec of model.files) {
+      signal?.throwIfAborted()
       const dir = join(base, spec.folder)
       await mkdir(dir, { recursive: true })
       const final = join(dir, spec.name)
       const temp = join(dir, '.' + spec.sha + '.partial')
       const progress = (bytes) => report(Math.min(99, Math.floor(((completed + bytes) * 100) / model.size)))
       if (await inspect(final)) {
-        if (!(await verify(final, spec)))
+        if (!(await verify(final, spec, signal)))
           throw Error('A model file has a different version. Move it aside in ComfyUI before trying again.')
       } else {
         let bytes = (await inspect(temp))?.size ?? 0
@@ -59,9 +61,11 @@ export async function installPack(model, checkpointDirectory, report, source) {
         }
         progress(bytes)
         if (bytes < spec.size) {
+          signal?.throwIfAborted()
           const stream = await source(
             { ...spec, repo: spec.repo ?? model.repo, revision: spec.revision ?? model.revision },
             bytes,
+            signal,
           )
           const file = await open(temp, bytes ? 'a' : 'wx', 0o600)
           await pipeline(
@@ -75,13 +79,15 @@ export async function installPack(model, checkpointDirectory, report, source) {
               }
             },
             file.createWriteStream(),
+            { signal },
           )
         }
         if (bytes < spec.size) throw Error('The download stopped. Select Download again to resume.')
-        if (!(await verify(temp, spec))) {
+        if (!(await verify(temp, spec, signal))) {
           await rm(temp, { force: true })
           throw Error('The download failed verification. Please retry.')
         }
+        signal?.throwIfAborted()
         await link(temp, final)
         await rm(temp)
       }
