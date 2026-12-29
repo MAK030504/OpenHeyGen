@@ -6,16 +6,17 @@ import { EditBar, type useEdits } from '../common/edits.tsx';
 import { Output, type Media } from '../common/files.tsx';
 import { highlights } from './segments.ts';
 import { frame, issue, renderClips, shapes, styles } from './clip.ts';
-import { importWords, phrases, shotTimeline, timedWords, type Shot, type initialClips } from './takes.ts';
+import { importWords, phrases, shotTimeline, timedWords, type ClipPreview, type Shot, type initialClips } from './takes.ts';
 import { RATE } from '../../pages/cleanup/speech.ts';
 
 interface Options {
   media:Media; max:number; minimum:number; style:number;
-  edits:Omit<ReturnType<typeof useEdits<typeof initialClips>>, 'reset'>; position:number;
+  edits:Omit<ReturnType<typeof useEdits<typeof initialClips>>, 'reset'>; player:ClipPreview;
   seek:(time:number)=>void; lock:(active:boolean)=>void; preview:()=>void; pause:()=>void; disabled:boolean;
 }
 
-export function EditClips({media,max,minimum,edits,style,seek,position,lock,preview,pause,disabled}:Options) {
+export function EditClips({media,max,minimum,edits,style,seek,player,lock,preview,pause,disabled}:Options) {
+  const {position} = player;
   const {store}=useApp();
   const task = useTask();
   const {patch,value} = edits;
@@ -71,7 +72,7 @@ export function EditClips({media,max,minimum,edits,style,seek,position,lock,prev
   });
   return <>
     <section className="mg-result cl-edit">
-      <EditBar edits={edits} id="clipping" data={{media,settings:value,position}} disabled={task.busy || disabled}/>
+      <EditBar edits={edits} id="clipping" data={{media,settings:value,...player}} disabled={task.busy || disabled}/>
       <fieldset disabled={task.busy || disabled}>
         {media.seconds<=3600 ? <>
           <p>Transcribe on this device with Whisper Tiny, a 44 MB download on first use, or add your own subtitles.</p>

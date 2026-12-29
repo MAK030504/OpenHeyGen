@@ -1,5 +1,5 @@
 import { Link, WandSparkles, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { CloudUp } from '../../shell/icons.tsx';
 import { inspect, useUrl, type Media } from '../common/files.tsx';
@@ -9,7 +9,7 @@ import { useTask } from '../../pages/common/use-task.ts';
 import { RATE } from '../../pages/cleanup/speech.ts';
 import { captionColors, paintCaptions } from './segments.ts';
 import { frame, lengths, limit, minimum, shapes, styles } from './clip.ts';
-import { focusAt, initialClips, shotCaptions, shotTimeline, type Word } from './takes.ts';
+import { focusAt, initialClips, shotCaptions, shotTimeline, type ClipPreview, type Word } from './takes.ts';
 import { EditClips } from './edit.tsx';
 import { Drop } from '../common/float.tsx';
 import { Switch } from '../common/parts.tsx';
@@ -29,7 +29,8 @@ function Sample({style}:{style:number}) {
 }
 
 const ideas = ['surprise', 'laugh', 'secret', 'lesson', 'why'];
-type Draft = {media:Media; settings:typeof initialClips; position:number};
+type Draft = {media:Media; settings:typeof initialClips; position:number} & Partial<ClipPreview>;
+const defaultPlayer: ClipPreview = {position:0,volume:1,muted:false,rate:1};
 
 export default function ClippingScreen() {
   const history = useEdits<{media?:Media; settings:typeof initialClips}>({settings:initialClips});
@@ -43,8 +44,12 @@ export default function ClippingScreen() {
   const style = styles.indexOf(edits.value.style);
   const max = limit(length);
   const total = media?.seconds ?? 0;
-  const [now,at] = useState(0);
-  const [playheads] = useState(()=>new WeakMap<Media,number>());
+  const [player,setPlayer] = useState(defaultPlayer);
+  const now = player.position;
+  const [playheads] = useState(()=>new WeakMap<Media,ClipPreview>());
+  useLayoutEffect(()=>{
+    if (media) setPlayer(playheads.get(media) ?? defaultPlayer);
+  },[media,playheads]);
   const {width,height,position} = frame({shape,media,crop:focusAt(edits.value,now)});
   const {patch} = edits;
   const [link,setLink] = useState('');
@@ -55,12 +60,11 @@ export default function ClippingScreen() {
     const timer = setTimeout(()=>field.current?.focus({preventScroll:true}));
     return ()=>clearTimeout(timer);
   },[]);
-  const select = (media:Media,settings:typeof initialClips,position=0) => {
+  const select = (media:Media,settings:typeof initialClips,preview=defaultPlayer) => {
     if (history.value.media) history.patch({media,settings});
     else history.reset({media,settings});
-    playheads.set(media,position);
+    playheads.set(media,preview);
     choose(false);
-    at(position);
     setLink('');
   };
   const open = (media:Media, words:Word[]=[]) => {
@@ -69,8 +73,11 @@ export default function ClippingScreen() {
   };
   const restore = async (draft:Draft)=>{
     const media = await inspect(draft.media.blob,draft.media.name);
+    if (draft.media.assetId) media.assetId = draft.media.assetId;
     const position = Math.max(0,Math.min(draft.position || 0,media.seconds));
-    select(media,{...initialClips,...draft.settings},position);
+    select(media,{...initialClips,...draft.settings},{
+      position,volume:draft.volume ?? 1, muted:draft.muted ?? false, rate:draft.rate ?? 1,
+    });
   };
   const file = useVideoInput(open);
   const url = useUrl(media?.blob);
@@ -80,8 +87,11 @@ export default function ClippingScreen() {
   const reader = useTask();
   const busy = locked || reader.busy;
   const remember = (seconds:number) => {
-    if (media) playheads.set(media,seconds);
-    at(seconds);
+    const el = video.current;
+    if (!media || !el?.readyState) return;
+    const next = {position:seconds,volume:el.volume,muted:el.muted,rate:el.playbackRate};
+    playheads.set(media,next);
+    setPlayer(next);
   };
   const seek = (seconds:number) => {
     if (video.current) video.current.currentTime = seconds;
@@ -149,7 +159,15 @@ export default function ClippingScreen() {
               <div className="cl-film" style={{aspectRatio:width/height,width:'min(100%, '+(295*width/height)+'px)'}}>
                 <video key={url} ref={video} src={url || undefined} controls playsInline
                   style={{objectPosition:position.x*100+'% '+position.y*100+'%'}}
-                  onLoadedMetadata={()=>seek(playheads.get(media) ?? 0)}
+                  onLoadedMetadata={e=>{
+                    const saved = playheads.get(media) ?? defaultPlayer;
+                    e.currentTarget.muted=saved.muted;
+                    e.currentTarget.volume=saved.volume;
+                    e.currentTarget.playbackRate=saved.rate;
+                    seek(saved.position);
+                  }}
+                  onVolumeChange={e=>remember(e.currentTarget.currentTime)}
+                  onRateChange={e=>remember(e.currentTarget.currentTime)}
                   onPause={stopPreview}
                   onSeeked={e=>remember(e.currentTarget.currentTime)}
                   onTimeUpdate={e=>remember(e.currentTarget.currentTime)}/>
@@ -211,6 +229,6 @@ export default function ClippingScreen() {
     {reader.busy && <div role="status">Opening… <Button onClick={reader.cancel}>Cancel</Button></div>}
     {reader.error && <Notice tone="danger">{reader.error}</Notice>}
     {media && <EditClips lock={lock} disabled={reader.busy || !url} media={media} max={max} minimum={minimum(length)}
-      position={now} edits={edits} style={style} seek={seek} preview={()=>void preview()} pause={()=>video.current?.pause()}/>}
+      player={player} edits={edits} style={style} seek={seek} preview={()=>void preview()} pause={()=>video.current?.pause()}/>}
   </AppPage>;
 }
