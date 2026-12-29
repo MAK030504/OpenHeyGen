@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { checkPermission, permitted } from '@openheygen/studio-core';
-import type { Asset, Avatar } from '@openheygen/contracts';
+import type { Avatar } from '@openheygen/contracts';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { Film, Mic, UserRound } from 'lucide-react';
 import { Recorder } from '../../editor/audio.tsx';
 import { images, inspect, useFile, useUrl, type Media } from '../../modules/common/files.tsx';
-import { inputTracks } from '../../modules/common/media-input.ts';
 import { useFaceEdit, type LipModel, type Reference, type SyncMode } from '../../modules/common/face-edit.tsx';
 import { useApp, useCollection } from '../../services.tsx';
 import { starterPhoto, starters } from '../avatars/starters.ts';
@@ -13,7 +12,7 @@ import { Permissions } from '../avatars/permissions.tsx';
 import { cleanPicture } from '../common/photo.ts';
 import { useTask } from '../common/use-task.ts';
 import { useToolDraft } from '../common/tool-draft.ts';
-import { openShot } from '../creative/local-video-result.tsx';
+import { ClipResult } from './clip-result.tsx';
 import { ImageRunnerConnection } from '../settings/image-runner.tsx';
 import { renderQuick } from './quick-video.ts';
 import { Heading } from './tools.tsx';
@@ -87,33 +86,6 @@ function PortraitPicker({ person, index, avatars, change, remove }: {
         </label>}
     </div>}
   </fieldset>;
-}
-
-function Result({ result, busy }: {result: Media; busy: boolean}) {
-  const {store} = useApp();
-  const url = useUrl(result.blob);
-  const task = useTask();
-  const [saved, remember] = useState<Asset>();
-  const extension = result.blob.type.startsWith('video/mp4') ? '.mp4' : result.blob.type.startsWith('video/quicktime') ? '.mov' : '.webm';
-  const name = result.name + extension;
-  const save = (edit: boolean) => task.run(async ({signal}) => {
-    const asset = saved ?? await store.addAsset({kind: 'video', name, blob: result.blob, creative: {kind: 'video'}});
-    remember(asset);
-    if (edit) {
-      const tracks = await inputTracks(result, signal);
-      await openShot(store, {...asset, width: result.width, height: result.height}, signal, !!tracks.audio);
-    }
-  });
-  return <section className="pt-result">
-    <h2>Last result · {result.name}</h2>
-    <video src={url || undefined} controls playsInline/>
-    <div className="ht-actions">
-      <a className="btn" href={url} download={name}>Download</a>
-      <Button disabled={busy || task.busy || !!saved} onClick={() => void save(false)}>{saved ? 'Saved' : 'Save to library'}</Button>
-      <Button disabled={busy || task.busy} onClick={() => void save(true)}>Edit in Studio</Button>
-    </div>
-    {task.error && <Notice tone="danger">{task.error}</Notice>}
-  </section>;
 }
 
 function PortraitVideo({sync}: {sync: boolean}) {
@@ -289,7 +261,7 @@ function PortraitVideo({sync}: {sync: boolean}) {
         </button> : <small>Set up your connection before generating a video.</small>}
       </fieldset>
       {edit.status}
-      {result && <Result key={result.id} result={result} busy={busy}/>}
+      {result && <ClipResult key={result.id} result={result} busy={busy}/>}
     </div>
   </section>;
 }

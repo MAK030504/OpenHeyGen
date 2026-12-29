@@ -168,6 +168,49 @@
   width: 100%;
   min-width: 0;
 }
+.hp .ht-quick {
+  align-items: start;
+  gap: clamp(22px, 4vw, 60px);
+}
+.ht-quick .ht-preview,
+.ht-quick .ht-card,
+.ht-quick .ht-card > fieldset {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ht-quick .ht-actions > *,
+.ht-quick .ht-card :is(progress, button) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ht-quick .ht-actions small {
+  flex: 1 1 150px;
+}
+.ht-quick .ht-actions progress {
+  flex: 1;
+  min-width: 120px;
+}
+.ht-quick .ht-card .mg-result h2 {
+  font-size: 18px;
+}
+@media (min-width: 851px) and (min-height: 900px) {
+  .ht-quick > div:first-child {
+    position: sticky;
+    top: 88px;
+  }
+}
+@media (max-width: 850px) {
+  .ht-quick .ht-cover {
+    max-height: 170px;
+  }
+  .ht-quick .ht-preview canvas {
+    max-height: min(40vh, 320px);
+  }
+  .ht-quick .ht-actions > :is(button, a) {
+    flex: 1 1 auto;
+    min-height: 42px;
+  }
+}
 .ht-examples {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

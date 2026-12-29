@@ -1,10 +1,10 @@
 import { people, publicPortrait, speakerFrames } from '../avatars/illustration.ts';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Aspect } from '@openheygen/contracts';
 import { ArrowRight, ImagePlus, AudioLines } from 'lucide-react';
 import { Recorder } from '../../editor/audio.tsx';
 import { Button, Notice, Modal } from '@openheygen/ui-theme';
-import { images, useRender, useUrl, type Media } from '../../modules/common/files.tsx';
+import { images, useUrl, type Media } from '../../modules/common/files.tsx';
 import { useApp, useCollection } from '../../services.tsx';
 import { ConsentFields, consentFrom, NO_CONSENT } from '../avatars/consent.tsx';
 import { useTask } from '../common/use-task.ts';
@@ -15,9 +15,14 @@ import {
   renderQuick,
   editSources,
   recordingFrom,
+  checkAudioSource,
+  type AudioSource,
   type Recording,
   type VideoOptions,
 } from './quick-video.ts';
+import { ClipResult } from './clip-result.tsx';
+import { RecordingLibrary } from './recording-library.tsx';
+import { readExamplePhoto } from '../creative/local-video-result.tsx';
 import { hasConsent } from '@openheygen/studio-core';
 import { DraftBar, Example, useVideoInput } from '../../modules/common/media-draft.tsx';
 import { useToolDraft } from '../common/tool-draft.ts';
@@ -90,27 +95,34 @@ export function AspectSelect({ value, onChange }: { value: Aspect; onChange: (a:
     </label>
   );
 }
-function Preview({ options, position, seek }: {
-  options: VideoOptions; position: number; seek: (fraction: number) => void;
+function audioPosition(player: HTMLAudioElement | null, fallback: number) {
+  return player && Number.isFinite(player.duration) && player.duration > 0
+    ? Math.min(1, player.currentTime / player.duration) : fallback;
+}
+function Preview({ options, position, seek, paused, audio }: {
+  options: VideoOptions; position: number; seek: (fraction: number) => void; paused: boolean;
+  audio: RefObject<HTMLAudioElement | null>;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const audio = useRef<HTMLAudioElement>(null);
   const [error, fail] = useState('');
-  const fraction = position;
-  const [bitmap, setBitmap] = useState<ImageBitmap>();
+  const [failedAudio, audioFail] = useState('');
+  const [loaded, setLoaded] = useState<{ blob: Blob; image: ImageBitmap }>();
+  const picture = options.picture?.blob;
+  const bitmap = loaded && loaded.blob === picture ? loaded.image : undefined;
   const url = useUrl(options.recording?.file);
+  useEffect(() => { if (paused) audio.current?.pause(); }, [paused, audio]);
   useEffect(() => {
     let released = false,
       active: ImageBitmap | undefined;
-    setBitmap(undefined);
+    setLoaded(undefined);
     fail('');
-    if (options.picture)
-      void createImageBitmap(options.picture.blob)
+    if (picture)
+      void createImageBitmap(picture)
         .then((pic) => {
           if (released) pic.close();
           else {
             active = pic;
-            setBitmap(pic);
+            setLoaded({ blob: picture, image: pic });
           }
         })
         .catch(() => { if (!released) fail('Could not preview the picture. Replace it and try again.'); });
@@ -118,15 +130,18 @@ function Preview({ options, position, seek }: {
       released = true;
       active?.close();
     };
-  }, [options.picture]);
+  }, [picture]);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
-    if (!ctx || (options.picture && !bitmap)) return;
+    if (!ctx) return;
+    if (picture && !bitmap) {
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      return;
+    }
     const player = audio.current;
     let animation = 0;
     const draw = () => {
-      const position = player ? player.currentTime / (options.recording?.buffer.duration || 1) : fraction;
-      drawFrame(ctx, options, Math.min(1, position), bitmap);
+      drawFrame(ctx, options, audioPosition(player, position), bitmap);
     };
     const update = () => {
       cancelAnimationFrame(animation);
@@ -140,20 +155,19 @@ function Preview({ options, position, seek }: {
       cancelAnimationFrame(animation);
       events.forEach(event => player?.removeEventListener(event, update));
     };
-  }, [options, bitmap, fraction, url]);
+  }, [options, bitmap, position, url, picture, audio]);
   return (
     <div className="ht-preview">
       {error && <Notice tone="danger">{error}</Notice>}
+      {url && failedAudio === url && <Notice tone="danger">Cannot preview this recording. Try a WAV or MP3 file.</Notice>}
       <canvas ref={ref} {...dimensions(options.aspect)} aria-label="Video preview" />
       {url ? (
         <audio
           ref={audio}
           src={url}
-          onLoadedMetadata={e => { if (Number.isFinite(e.currentTarget.duration)) e.currentTarget.currentTime = fraction * e.currentTarget.duration; }}
-          onTimeUpdate={e => {
-            const { currentTime, duration } = e.currentTarget;
-            if (Number.isFinite(duration) && duration > 0) seek(currentTime / duration);
-          }}
+          onLoadedMetadata={e => { if (Number.isFinite(e.currentTarget.duration)) e.currentTarget.currentTime = position * e.currentTarget.duration; }}
+          onError={() => audioFail(url)}
+          onTimeUpdate={e => seek(audioPosition(e.currentTarget, position))}
           controls
         />
       ) : (
@@ -164,7 +178,7 @@ function Preview({ options, position, seek }: {
             min={0}
             max={1}
             step={options.speaker ? .2 : .01}
-            value={fraction}
+            value={position}
             onChange={(e) => seek(Number(e.target.value))}
           />
         </label>
@@ -185,7 +199,7 @@ interface ClipDraft {
   consent: typeof NO_CONSENT;
   script: string;
   picture?: Media;
-  sound?: { file: Blob; name: string };
+  sound?: { file: Blob; name: string; source?: AudioSource };
 }
 
 export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean; talking?: boolean }) {
@@ -212,18 +226,23 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
   const speaker = talking && !blocked && loaded?.name === presenter ? { ...loaded, motion: expression } : undefined;
   const { store } = useApp(),
     task = useTask(),
-    job = useRender('Last export'),
+    job = useTask(),
     file = useVideoInput(picture => change({ picture }), images);
   const audio = useRef<HTMLInputElement>(null);
+  const player = useRef<HTMLAudioElement>(null);
   const [mic, showMic] = useState(false);
+  const [library, showLibrary] = useState(false);
+  const [exported, setExported] = useState<Media & { id: string; hasAudio: boolean }>();
+  const [progress, report] = useState<number>();
+  useEffect(() => { if (!sound && !picture) setExported(undefined); }, [sound, picture]);
   const [decoded, setDecoded] = useState<{ blob: Blob; value: Recording }>();
   const [audioError, audioFail] = useState('');
   const recording = sound && decoded?.blob === sound.file ? decoded.value : undefined;
-  const attach = async (file: File, signal?: AbortSignal) => {
+  const attach = async (file: File, signal?: AbortSignal, source?: AudioSource) => {
     const value = await recordingFrom(file);
     signal?.throwIfAborted();
     setDecoded({ blob: file, value });
-    change({ sound: { file, name: file.name }, consent: NO_CONSENT, position: 0 });
+    change({ sound: { file, name: file.name, source }, consent: NO_CONSENT, position: 0 });
   };
   // Only the original file is stored. Decoded samples belong to the active take.
   useEffect(() => {
@@ -231,25 +250,43 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
     audioFail('');
     if (sound && sound.file !== decoded?.blob) {
       const restored = new File([sound.file], sound.name, { type: sound.file.type });
-      void recordingFrom(restored).then(value => {
-        if (live) setDecoded({ blob: sound.file, value });
-      }, () => { if (live) audioFail('Cannot open this recording. Replace it or remove it before exporting.'); });
+      const verify = sound.source ? checkAudioSource(store, sound.source) : Promise.resolve();
+      void verify.then(() => live ? recordingFrom(restored) : undefined).then(value => {
+        if (live && value) setDecoded({ blob: sound.file, value });
+      }, error => { if (live) audioFail(error instanceof Error ? error.message :
+        'Cannot open this recording. Replace it or remove it before exporting.'); });
     } else if (!sound) setDecoded(undefined);
     return () => { live = false; };
-  }, [sound, decoded?.blob]);
+  }, [sound, decoded?.blob, store]);
   const options: VideoOptions = {
     aspect,
     motion,
     seconds,
     title,
     recording,
+    audioSource: sound?.source,
     waveform,
-    consent: consentFrom(consent),
+    consent: sound?.source?.consent ?? consentFrom(consent),
     picture,
     speaker,
   };
   const busy = job.busy || task.busy || draft.saving || !draft.ready;
   const ready = (!talking || (!!avatars && !!speaker)) && Boolean(audioFirst ? recording : picture) && (!sound || !!recording) && (!recording || options.consent) && !busy;
+  const render = (mp4: boolean) => job.run(async ({signal}) => {
+    report(undefined);
+    if (sound?.source) await checkAudioSource(store, sound.source);
+    const blob = await renderQuick(options, mp4, signal, report);
+    if (sound?.source?.consent) await checkAudioSource(store, sound.source);
+    signal.throwIfAborted();
+    setExported({
+      id: crypto.randomUUID(), blob, video: true, hasAudio: !!recording, ...dimensions(aspect),
+      seconds: recording?.buffer.duration ?? seconds,
+      name: title.trim() || (audioFirst ? sound?.name : picture?.name)?.replace(/\.[^.]+$/, '') || 'Video',
+    });
+  });
+  const chooseAudio = (file?: File) => {
+    if (!busy && file) void task.run(({ signal }) => attach(file, signal));
+  };
   const audioPicker = (
     <>
       <input
@@ -261,15 +298,20 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
         onChange={(e) => {
           const item = e.target.files?.[0];
           e.target.value = '';
-          if (item) void task.run(({ signal }) => attach(item, signal));
+          chooseAudio(item);
         }}
       />
-      <button className={audioFirst && !recording ? 'hp-drop' : 'hg-btn-soft'} onClick={() => audio.current?.click()}>
+      <button className={audioFirst && !recording ? 'hp-drop' : 'hg-btn-soft'} onClick={() => audio.current?.click()}
+        onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); chooseAudio(e.dataTransfer.files[0]); }}>
         <AudioLines size={19} />
         {recording ? 'Replace audio' : 'Upload audio'}
       </button>
-      <Button onClick={() => showMic(true)}>Record voiceover</Button>
-      {!sound && <Example audio load={(blob, name) => attach(new File([blob], name, { type: blob.type }))}/>}
+      <div className="ht-actions">
+        <Button onClick={() => showMic(true)}>Record voiceover</Button>
+        <Button onClick={() => showLibrary(true)}>Saved recordings</Button>
+        {!sound && <Example audio load={(blob, name) => attach(new File([blob], name, { type: blob.type }))}/>}
+      </div>
+      {library && <RecordingLibrary choose={attach} close={() => showLibrary(false)}/>}
       {audioError && <Notice tone="danger">{audioError}</Notice>}
       {sound && !recording && (audioError
         ? <Button onClick={() => change({sound: undefined, consent: NO_CONSENT, position: 0})}>Remove audio</Button>
@@ -323,9 +365,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
           <Button
             onClick={() =>
               void task.run(async ({ signal }) => {
-                const res = await fetch('./showcase/hero-ocean.jpg', { signal });
-                if (!res.ok) throw Error('The sample is unavailable.');
-                const blob = await res.blob();
+                const blob = await readExamplePhoto(signal);
                 signal.throwIfAborted();
                 await file.load(blob, 'Deep ocean.jpg');
               })
@@ -339,7 +379,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
   );
   return (
     <>
-      <section className="hp-split ht-split">
+      <section className="hp-split ht-split ht-quick">
         <div>
           <Heading title={talking ? 'Talking Avatar' : audioFirst ? 'Make a clip from a recording' : 'Photo in motion'}>
             {talking ? 'Choose an illustrated presenter and add a voice. The mouth responds to the recording. Everything runs in your browser.'
@@ -348,7 +388,8 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
               : 'Create a camera move across a still image. Add a title or use a recording to set the length.'}
           </Heading>
           {talking || picture || recording ? (
-            <Preview options={options} position={position} seek={position => draft.replace(prev => ({ ...prev, position }))} />
+            <Preview options={options} position={position} paused={busy || mic || library} audio={player}
+              seek={position => draft.replace(prev => Math.abs(prev.position - position) < .000001 ? prev : { ...prev, position })} />
           ) : (
             <img
               className="ht-cover"
@@ -401,7 +442,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
                   </select>
                 </label>
               )}
-              {!talking && !recording && (
+              {!audioFirst && !sound && (
                 <label>
                   Length
                   <select value={seconds} onChange={(e) => change({ seconds: Number(e.target.value) })}>
@@ -420,7 +461,8 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
                   <input type="checkbox" checked={waveform} onChange={(e) => change({ waveform: e.target.checked })} />
                   Show waveform
                 </label>
-                <ConsentFields value={consent} subject="voice" onChange={consent => change({ consent })} />
+                {sound?.source?.consent ? <small>Using the permission saved with this recording.</small> :
+                  <ConsentFields value={consent} subject="voice" onChange={consent => change({ consent })} />}
               </>
             )}
             <div className="ht-actions">
@@ -429,7 +471,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
                   key={String(mp4)}
                   className={mp4 ? 'hg-btn-soft' : 'hg-btn-cyan'}
                   disabled={!ready}
-                  onClick={() => void job.render((signal, tick) => renderQuick(options, mp4, signal, tick))}
+                  onClick={() => void render(mp4)}
                 >
                   Export {mp4 ? 'MP4' : 'WebM'}
                 </button>
@@ -442,12 +484,20 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
               </Button>
             </div>
             <small>
-              {talking ? 'Edit in Studio saves the presenter and recording locally. Generate with Still photo to play the voice animation in Studio.' : 'Studio opens the original image, title and recording for editing.'} Waveform and camera moves apply to direct exports. Try WebM if MP4 encoding is unavailable.
+              {talking ? 'Edit in Studio saves the presenter and recording locally. Generate with Still photo to play the voice animation in Studio.' : 'Edit in Studio opens your original media and title.'} To keep camera moves and the waveform, export first and open the clip in Studio. Try WebM if MP4 is unavailable.
             </small>
           </fieldset>
-          <DraftBar draft={draft} locked={job.busy || task.busy} />
+          <DraftBar draft={draft} locked={job.busy || task.busy} snapshot={() => {
+            player.current?.pause();
+            return { ...draft.value, position: audioPosition(player.current, position) };
+          }} />
           {task.error && <Notice tone="danger">{task.error}</Notice>}
-          {job.status}
+          {job.busy && <div className="ht-actions">
+            <progress aria-label="Exporting video" max={1} value={progress}/>
+            <Button onClick={job.cancel}>Cancel</Button>
+          </div>}
+          {job.error && <Notice tone="danger">{job.error}</Notice>}
+          {exported && <ClipResult key={exported.id} result={exported} busy={busy} exported/>}
         </div>
       </section>
     </>
