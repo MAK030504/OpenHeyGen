@@ -33,7 +33,8 @@ async function readBody(req, limit) {
   for await (const c of req.iterator({ destroyOnReturn: false })) { if ((size += c.length) > limit) throw tooBig(); chunks.push(c); }
   return Buffer.concat(chunks, size);
 }
-const clean = (s) => s.replace(/[\0-\x08\x0b-\x1f\x7f]/g, ' ').trim();
+// Forms send each line break as CR LF. Count and pass it on as one character.
+const clean = (s) => s.replace(/\r\n/g, '\n').replace(/[\0-\x08\x0b-\x1f\x7f]/g, ' ').trim();
 
 /** Combines all voice plugins into one list. The page sends the combined id back. */
 function voiceTable(plugins) {
@@ -110,12 +111,13 @@ export function createRunner({ token, version, webRoot, home, allowOrigins = [],
       if (photo.bytes.length > LIMITS.photo) throw bad(`The photo is too large. The limit is ${LIMITS.photo / MB} MB.`, 413, 'too-large');
       const resolution = form.get('resolution') ?? '720p'; const prompt = form.get('prompt') ?? '';
       if (!['480p', '720p'].includes(resolution)) throw bad('Resolution must be 480p or 720p.');
-      if (typeof prompt !== 'string' || prompt.length > LIMITS.prompt) throw bad(`The motion prompt can have up to ${LIMITS.prompt} characters.`);
+      const motion = typeof prompt === 'string' ? clean(prompt) : null;
+      if (motion === null || motion.length > LIMITS.prompt) throw bad(`The motion prompt can have up to ${LIMITS.prompt} characters.`);
       const id = jobs.start(photoPlugin, async ({ dir, signal }) => {
         const paths = { photo: join(dir, photo.name), audio: join(dir, audio.name) };
         await writeFile(paths.photo, photo.bytes, { mode: 0o600 }); await writeFile(paths.audio, audio.bytes, { mode: 0o600 });
         const progress = note => { if (!signal.aborted) jobs.get(id).note = note; };
-        return runPlugin(photoPlugin, { ...paths, resolution, prompt: clean(prompt), permitted, durationSec }, { dir, signal, progress });
+        return runPlugin(photoPlugin, { ...paths, resolution, prompt: motion, permitted, durationSec }, { dir, signal, progress });
       });
       json(res, 202, { id });
     },
