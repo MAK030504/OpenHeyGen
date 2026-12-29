@@ -237,3 +237,24 @@ npm run test -- apps/web/src/editor/motion.test.ts apps/web/src/editor/direction
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/motion.browser.mjs --workers=1
 ```
+
+## Motion compositions
+
+In Studio, choose **AI Tools → Motion compositions**. Start with a layout, edit the text and choose **Add to scene**. To reuse an existing composition in the same scene, choose its saved name and update it. This replaces the linked layers after confirmation. **Unlink layers** keeps them as ordinary editable Studio elements.
+
+**Edit HTML** accepts fragments of up to 16,000 characters and 24 separate text or shape tags. Its help lists the supported attributes. Use **Save source** to keep a file for this editor. **Save animation** exports a script-free HTML player. **Save poster** renders the midpoint as a PNG. The layout preview runs in an isolated frame with network access and scripts disabled. Studio's own renderer fits text into the specified boxes. Line wrapping and font metrics can differ from the HTML preview.
+
+On December 29 we compared the [public motion composition guide](https://help.heygen.com/en/articles/15001510-how-to-create-videos-with-hyperframes-by-heygen) beside both widths. Its examples show animated type and overlays. The Studio inspector keeps those tasks next to the canvas and exposes the HTML editor on demand. On phones, preview and source share the Tools panel. This local editor supports a limited HTML subset. It cannot run arbitrary web apps, JavaScript, linked assets or general HyperFrames projects.
+
+| Step | Desktop | Phone |
+| --- | --- | --- |
+| Layout | [1440 px](screens/composition-preview-1440.jpg) | [390 px](screens/composition-preview-390.jpg) |
+| Source | [1440 px](screens/composition-html-1440.jpg) | [390 px](screens/composition-html-390.jpg) |
+
+The [measured fallback](local-runs/composition.json) records a shape moving across a WebM after unlinking the HTML. The browser tests import a fragment, edit its text, download a poster and player, save the scene, reopen and change its linked layers, then export the native layers. The checker also exercises unsupported tags and project backups.
+
+```sh
+npm run test -- apps/web/src/editor/composition.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/composition.browser.mjs --workers=1
+```

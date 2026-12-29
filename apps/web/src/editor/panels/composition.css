@@ -1,0 +1,5 @@
+.ed-composition iframe { display: block; border: 1px solid var(--line); width: 100%; height: auto; max-height: 380px; border-radius: 10px; background: #101018; }
+.ed-composition textarea.input { font: 12px/1.5 ui-monospace,monospace; min-height: 210px; resize: vertical; }
+.ed-composition .ed-row { flex-wrap: wrap; }
+.ed-composition .field { min-width: 0; }
+.ed-composition details p { font-size: 13px; line-height: 1.45; }
