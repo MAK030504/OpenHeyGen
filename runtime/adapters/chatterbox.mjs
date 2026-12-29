@@ -1,4 +1,4 @@
-import { cp, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,9 +6,9 @@ export const info = {
   name: 'Chatterbox · local voice cloning',
   size: '4.27 GB of voice models plus the speech tools',
   memory: 'Allow 12 GB of free memory, more for longer recordings.',
-  requirements: 'Python 3.11 and internet for setup. Runs on the processor, Apple silicon or an NVIDIA graphics card.',
+  requirements: 'Python 3.11, Git and internet for setup. Runs on the processor, Apple silicon or an NVIDIA graphics card.',
 };
-const source = fileURLToPath(new URL('../vendor/chatterbox/', import.meta.url));
+const source = new URL('../vendor/chatterbox/source-files.txt', import.meta.url);
 const worker = fileURLToPath(new URL('./chatterbox-worker.py', import.meta.url));
 const perth = 'https://github.com/resemble-ai/Perth/archive/ff1c8ac55a976971245cdd53c18d6131ca00d993.zip';
 
@@ -36,8 +36,7 @@ async function start(ctx, action) {
 
 export async function install(ctx) {
   ctx.progress('Preparing the local speech tools…');
-  const build = join(ctx.work, 'chatterbox');
-  await cp(source, build, { recursive: true });
+  const build = await ctx.checkout('resemble-ai/chatterbox', 'cc812d31d4a9b05452a1b906b086f5417a4cbd4a', 'chatterbox', source);
   // Install upstream's inference dependencies only. Keep GPL pykakasi out and
   // replace the floating watermarker branch in the temporary build manifest.
   const manifest = join(build, 'pyproject.toml');
@@ -46,7 +45,11 @@ export async function install(ctx) {
     .replace('git+https://github.com/resemble-ai/Perth.git@master', perth)
     .replace('"s3tokenizer"', '"s3tokenizer==0.3.0"');
   await writeFile(manifest, pkg);
-  await ctx.pip(build);
+  try {
+    await ctx.pip(build);
+  } finally {
+    await rm(build, { recursive: true, force: true });
+  }
   await start(ctx, 'install');
 }
 

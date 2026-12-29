@@ -6,7 +6,8 @@ The CLIP implementation credits [OpenAI CLIP](https://github.com/openai/CLIP/tre
 and [OpenCLIP](https://github.com/mlfoundations/open_clip/tree/7d8fd0dac57c45b099a6bbf2190ff2abff9f003a).
 The [CLIP](LICENSE-clip.txt) and [OpenCLIP](LICENSE-open-clip.txt) MIT notices are included.
 
-The copied Python files are the original CLI, `src` and `wan` packages. The web demo, examples,
+Setup fetches the [selected files](source-files.txt) from this commit for the original CLI
+and the `src` and `wan` packages. The web demo, examples,
 media, tools, Kokoro, scene segmentation, prompt extension and its Qwen utilities are omitted.
 The [adapter](../../adapters/portrait.mjs) installs only the dependencies for one GPU, a still photo
 and an existing speech track. It applies [single-gpu.patch](single-gpu.patch) to its private

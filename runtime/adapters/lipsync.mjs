@@ -9,7 +9,7 @@ export const info = {
   requirements: 'Python 3.11, Git, ffprobe and FFmpeg with libx264 and AAC. Check with HDTF before commercial use.',
 }
 
-const source = fileURLToPath(new URL('../vendor/musetalk/', import.meta.url))
+const patch = fileURLToPath(new URL('../vendor/musetalk/inference.patch', import.meta.url))
 const checkpoints = [
   ['TMElyralab/MuseTalk', 'b32b9e5e6dcb70f4c9206ca35d094a6e9eec5975', 'musetalkV15', {
     'musetalkV15/musetalk.json': '5b6923aee04d71692e0e9846c471e0a4ea07a4f686d39545e472bd4ba17e1b47',
@@ -29,8 +29,12 @@ const checkpoints = [
   }],
 ]
 
+export function checkoutMuseTalk(ctx) {
+  return ctx.checkout('TMElyralab/MuseTalk', '69963839c0cdb66f63a6530c98a329dc3015138b', 'inference',
+    new URL('../vendor/musetalk/source-files.txt', import.meta.url))
+}
+
 export async function install(ctx) {
-  const code = join(ctx.dir, 'inference')
   ctx.progress('Checking video and audio tools')
   let h264 = false, aac = false
   await ctx.exec('ffmpeg', ['-hide_banner', '-encoders'], {
@@ -41,11 +45,9 @@ export async function install(ctx) {
   })
   if (!h264 || !aac) throw Error('Install FFmpeg with libx264 video and AAC audio support, then retry setup.')
   await ctx.exec('ffprobe', ['-version'])
-  // A cancelled update may have left patched files behind. Keep downloaded models separately.
-  await rm(code, { recursive: true, force: true })
-  await cp(source, code, { recursive: true })
+  const code = await checkoutMuseTalk(ctx)
   await cp(new URL('./lipsync_faces.py', import.meta.url), join(code, 'lipsync_faces.py'))
-  await ctx.exec('git', ['apply', '--no-index', '--whitespace=nowarn', 'inference.patch'], {
+  await ctx.exec('git', ['apply', '--no-index', '--whitespace=nowarn', patch], {
     cwd: code, env: { GIT_CEILING_DIRECTORIES: ctx.dir },
   })
   await ctx.pip('torch==2.6.0', 'torchvision==0.21.0', 'diffusers==0.30.2', 'accelerate==0.28.0',

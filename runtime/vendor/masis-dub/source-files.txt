@@ -1,0 +1,12 @@
+LICENSE
+NOTICE
+masis_dub/__init__.py
+masis_dub/detection.py
+masis_dub/identity.py
+masis_dub/speakers.py
+masis_dub/synth.py
+masis_dub/transcribe.py
+masis_dub/turns.py
+masis_dub/util.py
+masis_dub/voices/__init__.py
+masis_dub/voices/qwen3.py
