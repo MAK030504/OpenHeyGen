@@ -1,5 +1,6 @@
+import { Permissions } from './avatars/permissions.tsx';
 import type { Avatar } from '@openheygen/contracts';
-import { hasConsent } from '@openheygen/studio-core';
+import { checkPermission, hasConsent } from '@openheygen/studio-core';
 import { AudioLines } from 'lucide-react';
 import { Favorite, searchPeople, useFavorites } from './avatars/library.tsx';
 import { VoiceDialog } from './voices/dialog.tsx';
@@ -49,6 +50,7 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
   const selected = avatars.find(a => a.id === id);
   const [voiceFor, setVoiceFor] = useState<Avatar | null>(null);
   const favorites = useFavorites();
+  const [review, setReview] = useState(false);
   const groups = new Map<string, Avatar[]>();
   for (const avatar of avatars) {
     const key = identity(avatar);
@@ -66,6 +68,7 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
     const current = await store.avatars.get(a.id);
     if (!current || !hasConsent(current) || current.photoAssetId !== a.photoAssetId ||
         current.consent.attestedAt !== a.consent.attestedAt) throw Error('Permission changed. Reload and review the avatar.');
+    await checkPermission(store,a);
     return current;
   };
   const pick = (a: Avatar) => { if (hasConsent(a)) void task.run(async () => onStart(await verified(a))); else setConfirming(a); };
@@ -80,16 +83,19 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
     offerUndo({ label: `Deleted "${a.name}"${uses ? `. ${plural(uses, 'project')} used it and will need another avatar` : ''}`, key: a.id, undo: () => store.avatars.put(a), finish: () => removeUnusedAssets(store, [a.photoAssetId]) });
   });
   return <Sheet title={selected ? selected.name : 'Avatars'} intro={selected ? 'Switch looks, refine the portrait or start a video.' : 'Choose a presenter to start a new video.'}>
+    {review && <Permissions close={() => setReview(false)} />}
     {selected ? <div className="ppl-details">
       <a href="#/avatars" className="ppl-pill"><ArrowLeft size={16} /> All avatars</a>
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setEditing(selected) : setConfirming(selected)}><SlidersHorizontal size={15}/>Edit appearance</button>
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setLook(selected) : setConfirming(selected)}><Plus size={15}/>Add a look</button>
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setVoiceFor(selected) : setConfirming(selected)}><AudioLines size={15}/>Default voice{selected.voice && ' · ' + selected.voice.name}</button>
+      <button className="ppl-pill" onClick={() => setReview(true)}><ShieldCheck size={15}/>Permissions</button>
       <button className="btn btn-primary" onClick={() => pick(selected)}><Clapperboard size={15}/>Use in a video</button>
     </div> : <div className="ppl-bar"><PillTabs label="Show" value={tab} onChange={v => { setQuery(''); go('avatars?tab=' + v); }} options={[{ value: 'mine', label: 'My Avatars' }, { value: 'public', label: 'Public Avatars' }, { value: 'how', label: 'Portrait guide' }]} />
       {tab === 'mine' ? <SearchBox label="Search avatars" value={query} onChange={setQuery} /> : null}
       {tab === 'mine' && favorites.filter}
       {tab !== 'how' && <Switch label="View" className="dr-small" value={view} onChange={setView} options={[{ value:'Grid', label:'', name:'Grid', icon:LayoutGrid },{ value:'List', label:'', name:'List', icon:ListIcon }]} />}
+      <button className="ppl-pill" onClick={() => setReview(true)}><ShieldCheck size={15}/>Permissions</button>
       <Pop label="New avatar" className="ppl-pill" trigger={<><Plus size={16} aria-hidden="true" />New avatar</>}>{() => <div className="ppl-menu">
         <a href="#/avatars?new=1"><ImagePlus size={18} aria-hidden="true" />Upload a photo</a><a href="#/avatars?new=generate"><Sparkles size={18} aria-hidden="true" />Generate a person</a>
         <a href="#/avatars?new=camera"><Camera size={18} aria-hidden="true" />Use webcam</a>
@@ -101,7 +107,7 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
       <ul className={'ppl-grid' + (!selected && view === 'List' ? ' ppl-list' : '')}>{text || favorites.only || selected ? null : <li className="ppl-new"><a href="#/avatars?new=1"><i><Plus size={24} aria-hidden="true" /></i><span>Add an avatar</span></a></li>}
       {(text || favorites.only) && !shown.length ? <li className="ppl-fill"><EmptyState icon={<ScanFace />} title="No avatars match">{favorites.only ? 'Star an avatar to keep it here.' : 'Try another name.'}</EmptyState></li> : shown.map((a) => { const confirmed = hasConsent(a); return <li key={a.id} data-key={a.id} className="ppl-card" aria-current={selected?.id === a.id || undefined}>
         <button type="button" className="ppl-photo" aria-label={confirmed ? `New video with ${a.name}` : `Confirm permission for ${a.name}`} onClick={() => pick(a)}><Photo avatar={a} /></button>
-        <div className="ppl-name">{renaming === a.id ? <RenameForm label="Avatar name" value={a.name} onCancel={() => setRenaming(null)} onSave={(name) => void task.run(async () => { await store.avatars.put({ ...a, name }); setRenaming(null); })} /> : <b title={a.name}>{a.name}</b>}
+        <div className="ppl-name">{renaming === a.id ? <RenameForm label="Avatar name" value={a.name} onCancel={() => setRenaming(null)} onSave={(name) => void task.run(async () => { const current = await store.avatars.get(a.id); if (!current) throw Error('The avatar was removed.'); await store.avatars.put({ ...current, name }); setRenaming(null); })} /> : <b title={a.name}>{a.name}</b>}
           {confirmed ? <small>{BASIS[a.consent.basis].label}</small> : <Chip tone="warn">Needs confirmation</Chip>}</div>
         <Favorite person={a} />
         <a className="ppl-looks" href={'#/avatars/' + encodeURIComponent(a.id)} onClick={() => setQuery('')}>

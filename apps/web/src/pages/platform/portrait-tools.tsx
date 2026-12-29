@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Aspect } from '@openheygen/contracts';
-import { hasConsent } from '@openheygen/studio-core';
+import { checkPermission, hasConsent } from '@openheygen/studio-core';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { ArrowRight } from 'lucide-react';
 import { useApp, useCollection } from '../../services.tsx';
@@ -30,6 +30,7 @@ export function PortraitGallery() {
         throw Error('Review permission for this presenter or choose another one.');
       if (!(await store.assets.get(current.photoAssetId)))
         throw Error('The photo is missing. Add it again in My avatars.');
+      await checkPermission(store, current);
       const scripts = parseScript(script);
       if (scripts.length > 1000) throw Error('Use up to 1,000 scenes.');
       const project = draftProject({

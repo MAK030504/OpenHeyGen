@@ -1,3 +1,4 @@
+import { checkReferences, references } from '@openheygen/studio-core';
 import type { ExportedVideo, Project } from '@openheygen/contracts';
 import { Button, Modal, Notice } from '@openheygen/ui-theme';
 import { useEffect, useMemo, useState } from 'react';
@@ -95,7 +96,13 @@ export function Share({ project, video, close }: { project?: Project; video?: Ex
     clear();
     await task.run(async ({ signal }) => {
       const title = (editable ? chosen?.title : clip?.title) ?? 'Shared video';
-      const blob = editable && chosen ? await exportProject(store, chosen) : clip && (await store.assets.get(clip.assetId))?.blob;
+      if (!editable && clip) {
+        const original = !clip.permissions && clip.projectId ? await store.projects.get(clip.projectId) : undefined;
+        if (clip.permissions) await checkReferences(store, clip.permissions, 'share');
+        else if (original) await checkReferences(store, references(original), 'share');
+        else if (clip.projectId) throw Error('The source permissions are missing. Export the project again.');
+      }
+      const blob = editable && chosen ? await exportProject(store, chosen, 'share') : clip && (await store.assets.get(clip.assetId))?.blob;
       if (!blob) throw Error('This file is no longer available.');
       signal.throwIfAborted();
       const type = editable ? 'application/json' : clip!.mimeType.split(';')[0]!;

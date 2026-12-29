@@ -50,3 +50,15 @@ it('lists every page of voices', async () => {
   const voices = await elevenlabs.voice!.listVoices(context(s.fetch, { apiKey: KEY }).ctx);
   expect(voices).toMatchObject([{ id: 'a', name: 'Al', language: 'en', gender: 'male', description: 'irish', previewUrl: 'https://x.test/a.mp3' }, { id: 'b', language: 'de' }]);
 });
+it('distinguishes owned voices from saved shared voices and named accents', async () => {
+  const s = server({ [`GET ${API}/v2/voices`]: json({ voices: [
+    { voice_id: 'a', category: 'professional', is_owner: false, is_bookmarked: true, labels: { accent: 'Welsh' } },
+    { voice_id: 'b', is_owner: true, category: 'generated' },
+    { voice_id: 'c', category: 'cloned' },
+  ] }) });
+  expect(await elevenlabs.voice!.listVoices(context(s.fetch, { apiKey: KEY }).ctx)).toMatchObject([
+    { id: 'a', owned: false, saved: true, accent: 'Welsh' },
+    { id: 'b', owned: true, saved: false },
+    { id: 'c', owned: false, saved: false },
+  ]);
+});

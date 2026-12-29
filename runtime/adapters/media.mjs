@@ -2,6 +2,7 @@
 export const endpoints = {
   recast: 'fal-ai/kling-video/o1/video-to-video/edit',
   lipsync: 'fal-ai/sync-lipsync/v2',
+  lipsyncPro: 'fal-ai/sync-lipsync/v2/pro',
   film: 'fal-ai/wan/v2.2-a14b/text-to-video',
   animate: 'fal-ai/wan/v2.2-5b/image-to-video',
   speech: 'fal-ai/kokoro/american-english',
@@ -36,7 +37,8 @@ function buildInput({
   syncMode = 'cut_off',
   lipModel = 'lipsync-2',
 }) {
-  if (kind === 'recast' || kind === 'lipsync') {
+  const sync = kind === 'lipsync' || kind === 'lipsyncPro'
+  if (kind === 'recast' || sync) {
     if (rights !== true) throw Error('Confirm permission for all faces and voices in the clip.')
     const clip = dataFile(
       video,
@@ -47,14 +49,15 @@ function buildInput({
     // The SDK names bare QuickTime blobs ".quicktime". The video editor needs a .mov file.
     const video_url = clip.type === 'video/quicktime' ? new File([clip], 'clip.mov', { type: clip.type }) : clip
     const limit = 11 * 1024 * 1024
-    if (kind === 'lipsync') {
+    if (sync) {
       if (!['cut_off', 'loop', 'bounce', 'silence', 'remap'].includes(syncMode))
         throw Error('Choose how to match the length of your recording.')
       if (!['lipsync-2', 'lipsync-2-pro'].includes(lipModel)) throw Error('Choose one of the lip sync models.')
       const audio_url = dataFile(audio, /^data:audio\/(?:wav|mpeg|mp4|ogg|aac);base64,/)
       if (!clip.size || !audio_url.size || clip.size + audio_url.size > limit)
         throw Error('Choose a video and recording under 11 MB combined.')
-      return { video_url, audio_url, sync_mode: syncMode, model: lipModel }
+      // The dedicated Pro endpoint has a fixed model. The standard endpoint takes either model.
+      return { video_url, audio_url, sync_mode: syncMode, ...(kind === 'lipsync' && { model: lipModel }) }
     }
     if (typeof facesOnly !== 'boolean' || typeof keepAudio !== 'boolean') throw Error('Check the video edit options.')
     if (!Array.isArray(people) || !people.length || people.length > 3)
@@ -141,6 +144,7 @@ export async function runMedia(request, client) {
     film: data.video,
     recast: data.video,
     lipsync: data.video,
+    lipsyncPro: data.video,
     animate: data.video,
     speech: data.audio,
     remove: data.image,

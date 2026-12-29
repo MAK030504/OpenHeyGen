@@ -99,6 +99,9 @@ export function createClient(o: ClientOptions) {
 
   const client = {
     fail, clean,
+    /** Authenticated streamed responses must stay on the provider origin and finish inside the timeout. */
+    read: <T>(path: string, init: RequestInit, read: (response: Response) => Promise<T>) =>
+      api(path, { ...init, redirect: 'error' }, read),
     get: (path: string): Promise<unknown> => api(path, {}, (r) => r.json()),
     post: (path: string, body: unknown, headers: Record<string, string> = {}): Promise<unknown> => {
       const init = asJson(body);

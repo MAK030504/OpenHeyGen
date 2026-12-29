@@ -26,7 +26,7 @@ test('reject unreviewed licences, missing credits and accidental inclusion of de
   assert.throws(() => auditPackages({ 'node_modules/onnxruntime-common': pkg('MIT', true) }, 'browser'), /Missing/);
   assert.throws(() => auditPackages({ 'node_modules/lightningcss': pkg('MPL-2.0') }, 'browser'), /Review/);
   auditPackages({ 'node_modules/lightningcss': pkg('MPL-2.0', true) }, 'browser');
-  for (const name of ['lightningcss', 'mediabunny', 'guid-typescript', '@napi-rs/canvas']) {
+  for (const name of ['lightningcss', 'archiver-node', 'unzipper-esm', 'mediabunny', 'guid-typescript', '@napi-rs/canvas']) {
     assert(excludedModule('import "' + name + '";'));
   }
   assert(!excludedModule('const canvas = require("@napi-rs/canvas");'));

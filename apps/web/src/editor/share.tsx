@@ -9,7 +9,7 @@ import { useEditor } from './context.tsx';
 
 export function ShareDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { store } = useApp(); const { state } = useEditor(); const { run, busy, error } = useTask();
-  const save = () => run(async () => { const { project } = state.getSnapshot(); download(await exportProject(store, project), fileName(project.title, 'json')); return true; }).then((done) => { if (done) onClose(); });
+  const save = () => run(async () => { const { project } = state.getSnapshot(); download(await exportProject(store, project, 'share'), fileName(project.title, 'json')); return true; }).then((done) => { if (done) onClose(); });
   return <Modal title="Share project file" open={open} onClose={onClose} width={440}>
     <p>This makes a file for you to send. There are no accounts here, so nobody is invited and nothing is uploaded.</p>
     <p className="muted">The file holds the script, your notes, the pictures and voices, and the avatar's photo. Send it only to people you trust. They open it with Import on the Projects page and get their own copy.</p>

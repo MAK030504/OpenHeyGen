@@ -1,8 +1,20 @@
 import type { VoiceChoice, VoiceRequest } from '@openheygen/contracts';
 import type { Cue } from '../../modules/clipping/segments.ts';
 
+export interface DubOptions {
+  voice?: VoiceChoice;
+  captions?: boolean;
+  ambience?: File;
+  music?: File;
+  ambienceGain?: number;
+  musicGain?: number;
+}
+
 export interface DubCue extends Cue {
   speaker?: string;
+  face?: { x:number; y:number };
+  overlap?: string[];
+  locked?: boolean;
   voice?: VoiceChoice;
   recording?: File;
 }
@@ -10,7 +22,7 @@ export interface DubCue extends Cue {
 /** Structure changes leave other rows and their recordings alone. */
 export function divide(rows: DubCue[], index: number): DubCue[] {
   const cue = rows[index];
-  if (!cue || cue.recording || cue.end - cue.start < 0.2 || rows.length >= 1000) return rows;
+  if (!cue || cue.locked || cue.recording || cue.end - cue.start < 0.2 || rows.length >= 1000) return rows;
   const words = cue.text.trim().split(/\s+/u);
   if (words.length < 2) return rows;
   const offset = Math.ceil(words.length / 2);
@@ -25,12 +37,23 @@ export function divide(rows: DubCue[], index: number): DubCue[] {
 
 export function combine(rows: DubCue[], index: number): DubCue[] {
   const cue = rows[index], next = rows[index + 1];
-  if (!cue || !next || cue.recording || next.recording || cue.end > next.start || cue.speaker !== next.speaker) return rows;
+  if (!cue || !next || cue.locked || next.locked || cue.speaker !== next.speaker || cue.recording || next.recording || cue.end > next.start) return rows;
   return [
     ...rows.slice(0, index),
     { ...cue, end: next.end, text: (cue.text + ' ' + next.text).trim() },
     ...rows.slice(index + 2),
   ];
+}
+
+export function assignVoice(rows: DubCue[], name: string, voice: VoiceChoice) {
+  return rows.map(row => row.speaker?.trim() === name && !row.recording ? { ...row, voice } : row);
+}
+
+export function addDialogue(rows: DubCue[], index: number) {
+  const cue = rows[index];
+  if (!cue || rows.length >= 1000) return rows;
+  const speaker = cue.overlap?.find(name => name !== cue.speaker);
+  return [...rows.slice(0, index + 1), { start:cue.start, end:cue.end, text:'', speaker }, ...rows.slice(index + 1)];
 }
 
 export function dubPlan(rows: DubCue[], fallback: VoiceChoice | null, sourceId: string | undefined, say: (s: string) => string) {

@@ -29,15 +29,11 @@
 .sl-list button b { display:grid; place-items:center; background:var(--surface); border:1px solid var(--line); border-radius:9px; height:32px; flex:none; width:32px; }
 .sl-list button span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .sl-fields,.sl-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; min-width:0; }
-.sl-intro { text-align:center; margin-top:-24px; color:var(--ink-2); }
 .sl-list img { width:48px; height:36px; object-fit:contain; flex:none; }
 .sl-preview { width:100%; height:auto; border-radius:10px; margin-bottom:12px; }
 .sl-fields > div { min-width:0; }
 .sl-fields .sl-resume { margin-block:14px; }
 .sl-panel label.sl-include { display:flex; align-items:center; }
-.sl-warning { background:var(--surface-2); border-radius:14px; padding:14px; font-size:14px; }
-.sl-warning summary { cursor:pointer; font-weight:600; }
-.sl-warning p { margin-top:6px; }
 .sl-resume > p { flex:1 1 340px; }
 @media (max-width:1110px) { .sl-fields { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:799px) {
@@ -51,4 +47,15 @@
   .sl-way i { width:70px; height:78px; }
   .sl-way b { font-size:18px; line-height:1.2; }
   .sl-resume { gap:8px; }
+}
+.sl-list > div { display:flex; min-width:0; gap:6px; align-items:center; }
+.sl-list button { flex:1; }
+.sl-artwork { display:grid; gap:10px; padding:14px; border-radius:16px; background:var(--surface-2); font-size:14px; overflow-wrap:anywhere; }
+.sl-artwork p, .sl-artwork ul { margin:0; }
+.sl-artwork ul { max-height:86px; overflow:auto; }
+.sl-artwork i { width:18px; height:18px; border-radius:5px; border:1px solid var(--line); }
+.sl-artwork select { padding:6px; border:1px solid var(--line); border-radius:8px; }
+@media (max-width:799px) {
+  .sl-list > div { flex:0 0 168px; }
+  .sl-review { grid-template-columns:minmax(0,1fr); }
 }

@@ -7,7 +7,7 @@ test('clips keep framing, caption edits, batch and playhead, and export the actu
   await page.setViewportSize({width:390,height:840});
   await page.goto('./#/clipping');
   await page.locator('.cl-video input[type=file]').setInputFiles(await sourceClip(page));
-  await page.getByLabel('Import timed captions').setInputFiles({
+  await page.getByLabel(/Add timed captions/).setInputFiles({
     name:'Markers.srt', mimeType:'application/x-subrip',
     buffer:Buffer.from('1\n00:00:00,200 --> 00:00:01,850\nOriginal line\n'),
   });
@@ -26,8 +26,9 @@ test('clips keep framing, caption edits, batch and playhead, and export the actu
   await button(page,'Add to batch').click();
   await button(page,'0.20s').click();
   await button(page,'Save draft').click();
-  await expect(page.getByText('Saved in this browser',{exact:true})).toBeVisible();
+  await expect(page.getByText('Draft saved in this browser.',{exact:true})).toBeVisible();
   await page.reload();
+  await button(page,'Open saved draft').click();
   await expect(page.getByLabel('Start (s)')).toHaveValue('0.65');
   await expect(page.getByLabel('End (s)')).toHaveValue('1.55');
   await expect(caption).toHaveValue('Bright colors');

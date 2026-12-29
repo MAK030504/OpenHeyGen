@@ -42,7 +42,8 @@ export async function prepareBrand(kit: BrandKit) {
   }
   active.set(kit.id, resolved);
 }
-export async function loadBrand(store: StudioStore, id: string | null) {
+export async function loadBrand(store: StudioStore, id: string | null, snapshot?: BrandKit) {
+  if (snapshot) return prepareBrand(snapshot);
   if (!id) return;
   const kit = await store.brandKits.get(id);
   if (kit) await prepareBrand(kit);

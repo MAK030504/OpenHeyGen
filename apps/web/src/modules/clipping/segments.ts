@@ -1,3 +1,4 @@
+import MiniSearch from 'minisearch';
 import { wrapText } from '@openheygen/studio-core';
 
 export interface Cue {
@@ -34,17 +35,22 @@ export function captions(text: string): Cue[] {
         : [];
     });
 }
-export function highlights(cues: Cue[], notes: string, total: number, max: number) {
-  const words = notes.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+export function highlights(cues: Cue[], notes: string, total: number, max: number, minimum = 0) {
+  const index = new MiniSearch({fields:['text']});
+  index.addAll(cues.map((cue,id) => ({...cue, id})));
+  const rank = new Map(index.search(notes,{prefix:true, fuzzy:.15}).map(hit => [cues[hit.id],hit.score]));
   const points = (c: Cue) =>
-    words.filter((w) => c.text.toLowerCase().includes(w)).length * 10 +
+    (rank.get(c) ?? 0) * 10 +
     Number(/[?!]/.test(c.text)) * 3 +
     Math.min(2, c.text.length / 60);
   const best = [...cues].sort((a, b) => points(b) - points(a));
   const picks: Cue[] = [];
   for (const cue of best) {
-    const start = Math.min(Math.max(0, total - max), Math.max(0, cue.start - 1)),
-      end = Math.min(total, start + max);
+    const duration = Math.min(total, Math.max(minimum, cue.end - cue.start), max);
+    // Exact-length clips leave room for the beat before the matching phrase.
+    const lead = minimum === max ? Math.min(1, Math.max(0,duration - (cue.end - cue.start))) : 0;
+    const start = Math.max(0, Math.min(total - duration, cue.start - lead)), end = start + duration;
+    if (end <= start) continue;
     if (!picks.some((p) => p.start < end && p.end > start)) picks.push({ start, end, text: cue.text });
     if (picks.length === 5) break;
   }

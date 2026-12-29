@@ -1,5 +1,5 @@
 import type { Avatar } from '@openheygen/contracts';
-import { hasConsent, type StudioStore } from '@openheygen/studio-core';
+import { bindConsent, checkPermission, hasConsent, type StudioStore } from '@openheygen/studio-core';
 
 export const neutral = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, shadows: 0, highlights: 0 };
 export const presets = {
@@ -55,10 +55,13 @@ export async function saveLook(store: StudioStore, base: Avatar, name: string, b
   const avatar = await store.avatars.get(base.id);
   if (!avatar || !hasConsent(avatar) || avatar.photoAssetId !== base.photoAssetId)
     throw Error('Confirm permission for the original avatar first.');
+  await checkPermission(store, base, 'derive');
   if (!name.trim()) throw Error('Name this look.');
+  const consent = await bindConsent({ ...avatar.consent, derivedFrom: avatar.id }, blob);
   const asset = await store.addAsset({ kind: 'image', name: name.trim(), blob });
   const next: Avatar = {
     ...avatar,
+    consent,
     illustration: undefined,
     identityId: identity(avatar),
     id: crypto.randomUUID(),

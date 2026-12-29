@@ -6,139 +6,90 @@ import { newKit } from './kits.ts';
 import { cleanPicture } from '../common/photo.ts';
 import { publicFile } from '../common/public-file.ts';
 import { useTask } from '../common/use-task.ts';
-import { readable } from './styles.ts';
+import { readBrand } from './site.ts';
+export { readBrand } from './site.ts';
 
-export function readBrand(html: string, address?: string) {
-  // Template contents are inert. Page scripts, external styles and images are never inserted.
-  const template = document.createElement('template');
-  template.innerHTML = html;
-  const root = template.content;
-  const name = (
-    root.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ||
-    root.querySelector('title')?.textContent ||
-    'My brand'
-  )
-    .trim()
-    .slice(0, 80);
-  const css = [
-    root.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    ...[...root.querySelectorAll('style,[style]')].map((el) => (el.tagName === 'STYLE' ? el.textContent : el.getAttribute('style'))),
-  ].join(' ');
-  const counts = new Map<string, number>();
-  for (const m of css.matchAll(/#([a-f0-9]{6}|[a-f0-9]{3})\b/gi)) {
-    const color = '#' + (m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join('') : m[1]!).toLowerCase();
-    counts.set(color, (counts.get(color) ?? 0) + 1);
-  }
-  const colors = [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!).slice(0, 8);
-  if (!colors.length) throw Error('No inline hex colors found. Save the HTML with styles embedded or import a CSS file.');
-  if (colors.length === 1) colors.push(readable(colors[0]!));
-  const fonts = [...new Set([...css.matchAll(/font-family\s*:\s*["']?([a-z0-9 -]{2,50})/gi)].map((m) => m[1]!.trim()))];
-  const logo =
-    root.querySelector('img[alt*="logo" i],img[src*="logo" i]')?.getAttribute('src') ||
-    root.querySelector('link[rel*="icon" i]')?.getAttribute('href');
-  let picture = '';
-  if (logo)
-    try {
-      const u = new URL(logo, address);
-      if (u.protocol === 'https:' && !u.username && !u.password) picture = u.href;
-    } catch {}
-  return { name, colors, fonts, picture };
-}
 export function Website() {
-  const { store } = useApp(),
-    task = useTask();
-  const [open, set] = useState(false),
-    [address, write] = useState(''),
-    [data, show] = useState<ReturnType<typeof readBrand>>(),
-    [logo, check] = useState(false);
-  const read = (file?: File) =>
-    task.run(async ({ signal }) => {
-      show(undefined);
-      check(false);
-      const blob = file ?? (await publicFile(address, 2, signal));
-      if (blob.size > 2 * 1024 ** 2) throw Error('Choose an HTML or CSS file up to 2 MB.');
-      const raw = await blob.text();
-      const css = blob.type === 'text/css' || file?.name.endsWith('.css');
-      show(readBrand(css ? '<style>' + raw + '</style>' : raw, file ? undefined : address));
-    });
-  const save = () =>
-    task.run(async ({ signal }) => {
-      if (!data) return;
-      const kit = newKit(data.name, data.colors);
-      const font = data.fonts.find((s) =>
-        ['Arial', 'Georgia', 'Verdana', 'Courier New', 'Times New Roman', 'Trebuchet MS', 'Helvetica', 'system-ui'].includes(s),
-      );
-      if (font) kit.fonts = { Body: { id: crypto.randomUUID(), name: font } };
-      if (logo && data.picture) {
-        const picture = await cleanPicture(await publicFile(data.picture, 8, signal));
-        kit.logoAssetId = (await store.addAsset({ kind: 'image', name: data.name + ' logo', blob: picture })).id;
+  const { store } = useApp(), task = useTask();
+  const [open,set] = useState(false), [address,write] = useState(''), [approved,approve] = useState(false);
+  const [data,show] = useState<ReturnType<typeof readBrand>>(), [media,choose] = useState<string[]>([]);
+  const [missed, count] = useState(0);
+  function clear() { task.cancel(); show(undefined); choose([]); count(0); }
+  const read = (file?:File) => task.run(async ({signal}) => {
+    if (!file && !approved) throw Error('Confirm you can use this website first.');
+    show(undefined); choose([]); count(0);
+    const blob = file ?? await publicFile(address,2,signal);
+    if (blob.size > 2 * 1024 ** 2) throw Error('Choose an HTML or CSS file up to 2 MB.');
+    const raw = await blob.text();
+    const isCss = blob.type === 'text/css' || file?.name.toLowerCase().endsWith('.css');
+    const html = isCss ? '' : raw;
+    const styles = isCss ? [raw] : [];
+    const first = readBrand(html,file ? undefined : address,styles);
+    let skipped = 0;
+    for (const path of first.styles) {
+      signal.throwIfAborted();
+      try { styles.push(await (await publicFile(path,1,signal)).text()); }
+      catch { skipped++; }
+    }
+    signal.throwIfAborted();
+    const result = file || !first.styles.length ? first : readBrand(html,address,styles);
+    if (!result.colors.length) throw Error('No colors found. Open a saved CSS file with hex or RGB colors.');
+    count(skipped); show(result);
+  });
+  const save = () => task.run(async ({signal}) => {
+    if (!data) return;
+    const kit = newKit(data.name, data.colors);
+    const font = data.fonts.find(s =>
+      ['Arial','Georgia','Verdana','Courier New','Times New Roman','Trebuchet MS','Helvetica','system-ui'].includes(s));
+    if (font) kit.fonts = { Body:{id:crypto.randomUUID(),name:font} };
+    const added:string[] = [];
+    try {
+      for (const path of media) {
+        const blob = await publicFile(path, path === data.picture ? 8 : 25, signal);
+        const video = path !== data.picture && ['video/mp4','video/webm'].includes(blob.type);
+        const file = video ? blob : await cleanPicture(blob);
+        signal.throwIfAborted();
+        const item = await store.addAsset({kind:video?'video':'image',name:data.name + (path === data.picture ? ' logo' : ' asset ' + (added.length + 1)),blob:file});
+        added.push(item.id);
+        if (path === data.picture) kit.logoAssetId = item.id;
+        else (kit.assetIds ??= []).push(item.id);
       }
-      try {
-        await store.brandKits.put(kit);
-      } catch (e) {
-        if (kit.logoAssetId) await store.assets.remove(kit.logoAssetId);
-        throw e;
-      }
-      go('brand/' + kit.id);
-    });
-  return (
-    <>
-      <Button onClick={() => set(true)}>Read it from a website</Button>
-      <Modal title="Read a website" open={open} onClose={() => set(false)}>
-        <div className="pg-stack">
-          <p>Use a site you manage. Read the page directly or choose an HTML or CSS file. External stylesheets are skipped.</p>
-          <input
-            className="input"
-            type="url"
-            aria-label="Website address"
-            placeholder="https://example.org"
-            value={address}
-            onChange={(e) => write(e.target.value)}
-          />
-          <Button disabled={!address || task.busy} onClick={() => void read()}>
-            Read colors and fonts
-          </Button>
-          <label>
-            Local file
-            <input
-              type="file"
-              accept=".css,.html,.htm"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void read(f);
-                e.target.value = '';
-              }}
-            />
-          </label>
-          {data ? (
-            <>
-              <h3>{data.name}</h3>
-              <div className="pg-row">
-                {data.colors.map((c, i) => (
-                  <input
-                    key={i}
-                    aria-label={`Color ${i + 1}`}
-                    type="color"
-                    value={c}
-                    onChange={(e) => show({ ...data, colors: data.colors.map((x, j) => (j === i ? e.target.value : x)) })}
-                  />
-                ))}
-              </div>
-              {data.fonts.length ? <p>Suggested fonts · {data.fonts.join(', ')}</p> : null}
-              {data.picture ? (
-                <label style={{ overflowWrap: 'anywhere' }}>
-                  <input type="checkbox" checked={logo} onChange={(e) => check(e.target.checked)} /> Import the logo I can use from{' '}
-                  {data.picture}
-                </label>
-              ) : null}
-              <Button variant="primary" disabled={task.busy} onClick={() => void save()}>
-                Create brand system
-              </Button>
-            </>
-          ) : null}
-          {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-        </div>
-      </Modal>
-    </>
-  );
+      signal.throwIfAborted();
+      await store.brandKits.put(kit);
+    } catch(error) {
+      await Promise.allSettled(added.map(id=>store.assets.remove(id)));
+      throw error;
+    }
+    go('brand/' + kit.id);
+  });
+  return <>
+    <Button onClick={()=>set(true)}>Read it from a website</Button>
+    <Modal title="Read a website" open={open} onClose={()=>{ clear(); approve(false); set(false); }}>
+      <div className="pg-stack">
+        <p>Bring in your website’s colors, font suggestions and selected media. You can also open a saved HTML or CSS file.</p>
+        <input className="input" type="url" aria-label="Website address" placeholder="https://example.org"
+          value={address} disabled={task.busy} onChange={e=>{ clear(); approve(false); write(e.target.value); }}/>
+        <label><input type="checkbox" checked={approved} disabled={task.busy}
+          onChange={e=>{clear();approve(e.target.checked);}}/> I can read this page and up to four stylesheets from the same site.</label>
+        <Button disabled={!address || !approved || task.busy} onClick={()=>void read()}>Read colors and fonts</Button>
+        <label>Local file <input type="file" accept=".css,.html,.htm" disabled={task.busy}
+          onChange={e=>{const file=e.target.files?.[0]; if(file)void read(file); e.target.value='';}}/></label>
+        {data && <>
+          <h3>{data.name}</h3>
+          {missed > 0 && <p role="status">{missed} linked stylesheets could not be read. You can import their files instead.</p>}
+          <div className="pg-row">{data.colors.map((c,i)=><input key={i} aria-label={'Color '+(i+1)}
+            type="color" value={c} disabled={task.busy} onChange={e=>show({...data,colors:data.colors.with(i,e.target.value)})}/>)}</div>
+          {!!data.fonts.length && <p>Suggested fonts · {data.fonts.join(', ')}. Add custom font files in the kit.</p>}
+          {[data.picture,...data.images].filter(Boolean).map(path=><label key={path} style={{overflowWrap:'anywhere'}}>
+            <input type="checkbox" checked={media.includes(path)} disabled={task.busy}
+              onChange={e=>choose(e.target.checked ? [...media,path] : media.filter(x=>x!==path))}/>
+            {' '}Import this {path===data.picture?'logo':'file'} I have permission to use · {path}
+          </label>)}
+          <Button variant="primary" disabled={task.busy} onClick={()=>void save()}>Create brand system</Button>
+        </>}
+        {task.busy && <Button onClick={task.cancel}>Stop import</Button>}
+        {task.error && <Notice tone="danger">{task.error}</Notice>}
+      </div>
+    </Modal>
+  </>;
 }

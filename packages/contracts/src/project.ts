@@ -6,7 +6,7 @@ export const FRAME_SIZE: Record<Aspect, { width: number; height: number }> = {
   '16:9': { width: 1280, height: 720 }, '9:16': { width: 720, height: 1280 }, '1:1': { width: 960, height: 960 },
 };
 
-export interface VoiceChoice { providerId: string; voiceId: string; name: string; speed: number; volume: number }
+export interface VoiceChoice { pitch?: number; pauseSec?: number; providerId: string; voiceId: string; name: string; speed: number; volume: number }
 export type Background = { kind: 'color'; color: string } | { kind: 'image'; assetId: string };
 /** full = photo fills the frame, circle = round cut-out, closeup = zoomed on the face. */
 export type Animation = 'none' | 'fade' | 'rise' | 'slide' | 'grow';
@@ -78,6 +78,7 @@ export interface Scene {
   /** Length of a scene made without narration. A voice, recording or take uses its own clock. */
   silentDurationSec?: number;
   compositions?: {id:string;name:string;html:string}[];
+  interactionStyle?: { accent: string; font: 'system-ui' | 'serif' | 'monospace'; position: 'bottom' | 'right' | 'below' };
   interactions?: SceneAction[];
   quiz?: SceneQuiz;
   waitForClick?: boolean;
@@ -125,6 +126,7 @@ export function readNotes(raw: unknown, sceneIds: ReadonlySet<string>): SceneNot
   return notes;
 }
 export interface Project {
+  course?: { version:'1.2' | '2004'; threshold:number; hosted:boolean; address:string };
   motionPresets?: { name: string; effects: LayerEffects }[];
   template?: boolean;
   schemaVersion: typeof PROJECT_SCHEMA_VERSION;
@@ -135,6 +137,10 @@ export interface Project {
   notes?: SceneNote[];
   /** Where it is kept in this browser. Neither is part of a project file. */
   folderId?: string | null; trashedAt?: number | null;
+  /** Frozen when selected. The kit may later change or be removed from the library. */
+  brandSnapshot?: BrandEdition;
+  brandVersion?: number;
+  brandWatermark?: string;
   brandKitId: string | null; createdAt: number; updatedAt: number;
 }
 
@@ -150,13 +156,30 @@ export interface Asset { id: string; kind: AssetKind; name: string; blob: Blob; 
   ownerId?: string;
 }
 /** Nobody's face or recorded voice can be used without one of these. */
-export interface Consent { basis: 'self' | 'permission' | 'synthetic'; attestedAt: number; note?: string }
+export interface Consent { basis: 'self' | 'permission' | 'synthetic'; attestedAt: number; note?: string;
+  expiresAt?: number;
+  derivatives?: boolean;
+  sharing?: boolean;
+  mediaDigest?: string;
+  proofDigest?: string;
+  derivedFrom?: string;
+}
 export interface Avatar { illustration?: string; starterId?: string; identityId?: string; voice?: VoiceChoice | null; voiceDescription?: string; id: string; name: string; photoAssetId: string; consent: Consent; createdAt: number }
 export type FontRole='Body'|'Title'|'Label';
 export interface BrandFont {id:string;name:string;file?:Blob}
 export interface BrandMotion {id:string;kind:'Opening'|'Ending'|'Lower third';title:string;subtitle:string;enter:Animation;exit:Animation;ms:number}
-export interface BrandKit { fonts?:Partial<Record<FontRole,BrandFont>>;motions?:BrandMotion[]; assetIds?: string[]; logoAssetIds?:string[]; id: string; name: string; colors: string[]; logoAssetId: string | null; createdAt: number }
+export interface BrandEdition {
+  id: string; name: string; colors: string[]; logoAssetId: string | null; createdAt: number;
+  fonts?: Partial<Record<FontRole, BrandFont>>; motions?: BrandMotion[];
+  assetIds?: string[]; logoAssetIds?: string[]; avatarIds?: string[];
+  revision?: number; updatedAt?: number;
+}
+export interface BrandKit extends BrandEdition {
+  previous?: BrandEdition[]; following?: BrandEdition[];
+  lastRevision?: number;
+}
 export interface ExportedVideo {
+  permissions?: { avatars: string[]; recordings: string[] };
   /** Saved with the render, so later script edits never change this version's words. */
   subtitles?: { srt: string; vtt: string; /** Keep the optional text track clear of burned-in subtitles. */ linePercent?: number };
   id: string; projectId: string; title: string; assetId: string; mimeType: string; durationSec: number; createdAt: number }

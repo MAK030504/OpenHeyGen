@@ -15,7 +15,7 @@ export function SceneThumb({ project, scene = 0, placeholder, cropped }: { proje
     // Part-way in, so text that appears after the start is there too.
     const time = sceneDuration(shown) * 0.5;
     const text = [shown.script, ...shown.elements.map((e) => (e.type === 'text' ? e.text : ''))].join('');
-    void Promise.all([loadFrameImages(single, store), loadFrameFonts(text), placeholder ? examplePerson() : null,loadBrand(store,project.brandKitId)]).then(([{ images }, , example]) => {
+    void Promise.all([loadFrameImages(single, store), loadFrameFonts(text), placeholder ? examplePerson() : null,loadBrand(store,project.brandKitId,project.brandSnapshot)]).then(([{ images }, , example]) => {
       const ctx = ref.current?.getContext('2d');
       if (!live || !ctx) return;
       if (example && !images.has(avatarKey(0))) images.set(avatarKey(0), example);

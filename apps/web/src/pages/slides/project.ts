@@ -1,38 +1,43 @@
-import type { Asset, Scene } from '@openheygen/contracts';
-import { sceneDuration, type StudioStore } from '@openheygen/studio-core';
+import type { Asset, Avatar, BrandKit, Scene } from '@openheygen/contracts';
+import { hasConsent, sceneDuration, type StudioStore } from '@openheygen/studio-core';
 import { draftProject, openNew } from '../common/projects.ts';
+import { exportProject } from '../projects/project-file.ts';
+import { download, fileName } from '../common/format.ts';
 import type { Slide } from './read.ts';
 
 type Picture = Pick<Asset, 'id' | 'name' | 'width' | 'height'>;
 
 /** Use the same editable layers for the page preview, exported movie and Studio. */
-export function slideProject(title: string, slides: Slide[]) {
+export function slideProject(title: string, slides: Slide[], kit?: BrandKit, avatar?: Avatar) {
   if (!slides.length) throw Error('Include at least one slide in the video.');
-  const project = draftProject({ title, scripts: slides.map(s => s.script) });
+  const project = draftProject({ title, scripts: slides.map(s => s.script), avatarId: avatar?.id, voice: avatar?.voice });
+  if (kit) project.brandKitId = kit.id;
   project.captions = { enabled: true, styleId: 'plain', y: 0.89, scale: 0.8 };
   for (const [i, slide] of slides.entries()) {
     const scene = project.scenes[i]!;
     scene.silentDurationSec = slide.seconds ?? Math.min(3600, Math.max(4, Math.ceil(sceneDuration(scene))));
-    scene.background = { kind: 'color', color: slide.page ? '#161b25' : '#eff5ff' };
+    scene.background = { kind: 'color', color: slide.page ? '#161b25' : kit?.colors[0] ?? '#eff5ff' };
     scene.layout = { mode: 'circle', x: 0.88, y: 0.8, scale: 0.5, radius: 0 };
     if (slide.page || !slide.text) continue;
     const base = () => ({ id: crypto.randomUUID(), from: 0, to: 1 });
-    const x = slide.picture && slide.pictureLeft ? 0.46 : 0.05;
+    const align = slide.layout ?? 'left';
+    const width = slide.picture ? 0.49 : 0.9;
+    const x = slide.picture && (slide.pictureLeft ?? (align === 'right')) ? 0.46 : 0.05;
     scene.elements.push({
-      ...base(), type: 'shape', shape: 'rect', name: 'Accent', color: '#1265dc',
-      x, y: 0.12, w: 0.075, h: 0.016,
+      ...base(), type: 'shape', shape: 'rect', name: 'Accent', color: kit?.colors[2] ?? '#1265dc',
+      x: x + (width - 0.075) * (align === 'right' ? 1 : align === 'center' ? 0.5 : 0), y: 0.12, w: 0.075, h: 0.016,
     });
     const [heading = '', ...lines] = slide.text.split('\n');
     scene.elements.push({
-      ...base(), type: 'text', name: 'Heading', text: heading.slice(0, 100), color: '#112640',
-      x, y: 0.18, w: slide.picture ? 0.49 : 0.86, h: 0.23,
-      size: 62, weight: 800, align: 'left',
+      ...base(), type: 'text', name: 'Heading', text: heading.slice(0, 100), font: 'Title', color: kit?.colors[1] ?? '#112640',
+      x, y: 0.18, w: width, h: 0.23,
+      size: 62, weight: 800, align,
     });
     if (lines.length || heading.length > 100) scene.elements.push({
       ...base(), type: 'text', name: 'Body',
-      text: [heading.slice(100), ...lines].filter(Boolean).join('\n'), color: '#304769',
-      x, y: 0.43, w: slide.picture ? 0.49 : 0.86, h: 0.36,
-      size: 36, weight: 400, align: 'left',
+      text: [heading.slice(100), ...lines].filter(Boolean).join('\n'), font: 'Body', color: kit?.colors[1] ?? '#304769',
+      x, y: 0.43, w: width, h: 0.36,
+      size: 36, weight: 400, align,
     });
   }
   return project;
@@ -45,12 +50,20 @@ export function placePicture(scene: Scene, slide: Slide, asset: Picture) {
   const w = Math.min(area, ratio * height), h = w / ratio;
   scene.elements.unshift({
     id: crypto.randomUUID(), from: 0, to: 1, type: 'image', name: asset.name, assetId: asset.id,
-    x: (slide.pictureLeft ? 0 : 1 - area) + (area - w) / 2, y: (height - h) / 2, w, h,
+    x: ((slide.pictureLeft ?? (slide.layout === 'right')) ? 0 : 1 - area) + (area - w) / 2, y: (height - h) / 2, w, h,
   });
 }
 
-export async function openDeck(store: StudioStore, title: string, slides: Slide[], signal: AbortSignal) {
-  const project = slideProject(title, slides);
+export async function openDeck(store: StudioStore, title: string, slides: Slide[], signal: AbortSignal, brandKitId?: string, avatarId?: string, downloadFile=false) {
+  if (!slides.length) throw Error('Choose at least one slide.');
+  const avatar = avatarId ? await store.avatars.get(avatarId) : undefined;
+  if (avatarId && (!avatar || !hasConsent(avatar) || !await store.assets.get(avatar.photoAssetId))) {
+    throw Error('This presenter needs permission or a new picture. Choose another presenter or remove it.');
+  }
+  const kit = brandKitId ? await store.brandKits.get(brandKitId) : undefined;
+  if (brandKitId && !kit) throw Error('The presentation brand was deleted. Review the brand before continuing.');
+  const project = slideProject(title, slides, kit, avatar);
+  let keeping = false;
   const assets = new Map<Blob, Asset>();
   try {
     for (const [i, slide] of slides.entries()) {
@@ -62,9 +75,15 @@ export async function openDeck(store: StudioStore, title: string, slides: Slide[
       placePicture(project.scenes[i]!, slide, asset);
     }
     signal.throwIfAborted();
-    await openNew(store, project);
-  } catch (e) {
-    await Promise.allSettled([...assets.values()].map(({id}) => store.assets.remove(id)));
-    throw e;
+    if (downloadFile) {
+      const file = await exportProject(store, project);
+      signal.throwIfAborted();
+      download(file,fileName(title,'json'));
+    } else {
+      await openNew(store, project);
+      keeping = true;
+    }
+  } finally {
+    if (!keeping) await Promise.allSettled([...assets.values()].map(({id}) => store.assets.remove(id)));
   }
 }

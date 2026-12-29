@@ -23,8 +23,10 @@ test('reopen a recording with its playhead, retake and sound settings, then expo
   await expect.poll(()=>source.evaluate(el=>el.readyState)).toBeGreaterThanOrEqual(1);
   const duration = await source.evaluate(el=>{ el.currentTime = .8; return el.duration; });
   await button(page,'Save draft').click();
-  await expect(page.getByText('Saved in this browser',{exact:true})).toBeVisible();
+  await expect(page.getByText('Draft saved in this browser.',{exact:true})).toBeVisible();
   await page.reload();
+  await expect(page.getByText('Reading.wav',{exact:true})).toBeVisible();
+  await button(page,'Open saved draft').click();
   await expect(cut).toBeChecked();
   await expect(pause).not.toBeChecked();
   await expect(page.getByLabel('Background noise')).toHaveValue('0');

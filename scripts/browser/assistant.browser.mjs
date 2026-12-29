@@ -163,3 +163,25 @@ test('the real WASM worker rejects an invalid local model before inference',asyn
   await expect(panel(page).getByLabel('Draft script')).toHaveCount(0);
   expect(await projects(page)).toHaveLength(0);
 });
+
+test('native speech permission can be declined without starting a recording',async({page,context})=>{
+  await context.clearPermissions();
+  await enter(page);
+  await askBox(page).fill('Show my projects');
+  const supported=await page.evaluate(()=>Boolean(window.SpeechRecognition||window.webkitSpeechRecognition));
+  let asked=false;
+  page.once('dialog',async dialog=>{
+    asked=true;
+    expect(dialog.message()).toMatch(/microphone.*speech service/i);
+    await dialog.dismiss();
+  });
+  await button(panel(page),'Speak').click();
+  if(supported) expect(asked).toBe(true);
+  else await expect(page.getByText('Voice input is unavailable in this browser.')).toBeVisible();
+  await expect(button(panel(page),'Speak')).toHaveAttribute('aria-pressed','false');
+  await expect(askBox(page)).toHaveValue('Show my projects');
+  expect(await page.evaluate(async()=>(await navigator.permissions.query({name:'microphone'})).state)).not.toBe('granted');
+  await button(panel(page),'Send').click();
+  await panel(page).locator('a[href="#/projects"]').click();
+  await expect(page).toHaveURL(/#\/projects$/);
+});

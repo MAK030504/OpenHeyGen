@@ -97,7 +97,7 @@ it('checks every face, clears grants after reopening, and blocks a revoked saved
     const image = await store.addAsset({name:'Portrait', kind:'image', blob:new Blob(['source'], {type:'image/png'})});
     const avatar = {
       id:'guest', name:'Guest', createdAt: 1, photoAssetId:image.id,
-      consent:{attestedAt:1, basis:'permission' as const},
+      consent:{attestedAt:1, basis:'permission' as const, derivatives:true, sharing:true},
     };
     await act(async () => store.avatars.put(avatar));
     await wait(() => !!document.querySelector('[aria-label="Saved portrait 1"]'));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { hasConsent } from '@openheygen/studio-core';
+import { checkPermission, permitted } from '@openheygen/studio-core';
 import type { Asset, Avatar } from '@openheygen/contracts';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { Film, Mic, UserRound } from 'lucide-react';
@@ -9,6 +9,7 @@ import { inputTracks } from '../../modules/common/media-input.ts';
 import { useFaceEdit, type LipModel, type Reference, type SyncMode } from '../../modules/common/face-edit.tsx';
 import { useApp, useCollection } from '../../services.tsx';
 import { starterPhoto, starters } from '../avatars/starters.ts';
+import { Permissions } from '../avatars/permissions.tsx';
 import { cleanPicture } from '../common/photo.ts';
 import { useTask } from '../common/use-task.ts';
 import { useToolDraft } from '../common/tool-draft.ts';
@@ -19,6 +20,7 @@ import { Heading } from './tools.tsx';
 import './portrait-tools.css';
 
 const blank = (): Reference => ({id: crypto.randomUUID(), target: ''});
+const canSwap = (person: Avatar) => permitted(person, 'derive') && permitted(person, 'share');
 type EditDraft = {
   clip?: Media; references: Reference[]; directions: string; keepAudio: boolean;
   audio?: File; syncMode: SyncMode; lipModel: LipModel;
@@ -33,13 +35,17 @@ function PortraitPicker({ person, index, avatars, change, remove }: {
   const task = useTask();
   const url = useUrl(person.portrait?.blob);
   const current = avatars.find(a => a.id === person.source?.id);
-  const revoked = person.source && (!current || !hasConsent(current) ||
+  const revoked = person.source && (!current || !canSwap(current) ||
     current.photoAssetId !== person.source.assetId || current.consent.attestedAt !== person.source.attestedAt);
   function pick(file?: File, avatar?: Avatar) {
     change({portrait: undefined, source: undefined, agreed: false});
     void task.run(async ({signal}) => {
       const stored = avatar && await store.assets.get(avatar.photoAssetId);
-      if (avatar && (!hasConsent(avatar) || !stored)) throw Error('Choose a saved portrait with permission.');
+      if (avatar) {
+        if (!stored) throw Error('Choose a saved portrait with a photo.');
+        await checkPermission(store, avatar, 'derive');
+        await checkPermission(store, avatar, 'share');
+      }
       const picture = file ?? stored?.blob;
       if (!picture) return;
       const portrait = await inspect(await cleanPicture(picture, {minSide: 256}), file?.name || avatar!.name, images);
@@ -64,8 +70,8 @@ function PortraitPicker({ person, index, avatars, change, remove }: {
       {avatars.length > 0 && <select aria-label={'Saved portrait ' + (index + 1)} disabled={task.busy}
         value={person.source?.id ?? ''} onChange={e => pick(undefined, avatars.find(a => a.id === e.target.value))}>
         <option value="">Saved portraits</option>
-        {avatars.map(a => <option key={a.id} value={a.id} disabled={!hasConsent(a)}>
-          {a.name}{!hasConsent(a) && ' · Needs permission'}
+        {avatars.map(a => <option key={a.id} value={a.id} disabled={!canSwap(a)}>
+          {a.name}{!canSwap(a) && ' · Needs edit and sharing permission'}
         </option>)}
       </select>}
       {remove && <Button onClick={remove}>Remove face {index + 1}</Button>}
@@ -123,6 +129,7 @@ function PortraitVideo({sync}: {sync: boolean}) {
   const setAudio = (audio?: File) => change({audio});
   const audioUrl = useUrl(audio);
   const [mic, record] = useState(false);
+  const [review, showReview] = useState(false);
   const example = useTask();
   const [progress, report] = useState<number>();
   const replaceClip = (clip?: Media) => change({clip, references: references.map(p => ({...p, agreed: false}))});
@@ -134,7 +141,7 @@ function PortraitVideo({sync}: {sync: boolean}) {
   const clipUrl = useUrl(clip?.blob);
   const busy = !draft.ready || draft.saving || edit.busy || example.busy;
   const prepared = sync ? !!audio && !mic : references.every(p => p.target.trim() && p.portrait && p.agreed &&
-    (!p.source || avatars.some(a => a.id === p.source!.id && hasConsent(a) &&
+    (!p.source || avatars.some(a => a.id === p.source!.id && canSwap(a) &&
       a.photoAssetId === p.source!.assetId && a.consent.attestedAt === p.source!.attestedAt)));
   function exampleInputs() {
     void example.run(async ({signal}) => {
@@ -210,7 +217,7 @@ function PortraitVideo({sync}: {sync: boolean}) {
         }}>{draft.saving ? 'Saving…' : draft.saved ? 'Saved' : 'Save draft'}</Button>
         <Button disabled={busy || mic} onClick={() => {
           if (window.confirm('Remove these files and edits from this draft? Files saved to your library will stay there.')) {
-            edit.clear();
+            edit.reset();
             example.cancel();
             void draft.clear();
           }
@@ -263,6 +270,8 @@ function PortraitVideo({sync}: {sync: boolean}) {
         </> : <>
           <h2><UserRound/>Replacement portraits</h2>
           <small>Choose one clear face per photo. Details outside the face can change, so check the result before sharing.</small>
+          {avatars.length > 0 && <Button onClick={() => showReview(true)}>Review edit and sharing permissions</Button>}
+          {review && <Permissions close={() => showReview(false)}/>}
           {references.map((person, i) => <PortraitPicker key={person.id} person={person} index={i} avatars={avatars}
             change={patch => update(list => list.map(item => item.id === person.id ? {...item, ...patch} : item))}
             remove={references.length === 1 ? undefined : () => update(list => list.filter(item => item.id !== person.id))}/>)}

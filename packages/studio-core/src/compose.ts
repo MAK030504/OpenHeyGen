@@ -191,9 +191,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, scene
       const {from, to} = e.cue ? layerTiming(scene,e) : e;
       ctx.save();
       applyEffects(ctx, e, frame, (e.x + e.w / 2) * frame.width, (e.y + e.h / 2) * frame.height, timeSec - length * from, length * (to - from));
-      drawElement(ctx, e, frame, images, project.brandKitId); ctx.restore();
+      drawElement(ctx, e, frame, images, project.brandSnapshot?.id ?? project.brandKitId); ctx.restore();
     }
-    if (project.captions.enabled) drawCaption(ctx, scene, project.aspect, project.captions, timeSec,brandFont(project.brandKitId,'Label',FRAME_FONT_FAMILY));
+    if (project.captions.enabled) drawCaption(ctx, scene, project.aspect, project.captions, timeSec,brandFont(project.brandSnapshot?.id ?? project.brandKitId,'Label',FRAME_FONT_FAMILY));
     if (project.aiLabel !== false) drawAiLabel(ctx, frame);
   }
   ctx.restore();

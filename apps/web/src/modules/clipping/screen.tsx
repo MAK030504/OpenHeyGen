@@ -1,15 +1,15 @@
-import { Link, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Link, WandSparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { CloudUp } from '../../shell/icons.tsx';
-import { inspect, Output, useUrl, type Media } from '../common/files.tsx';
-import { DraftBar, Example, useVideoInput } from '../common/media-draft.tsx';
-import { useToolDraft } from '../../pages/common/tool-draft.ts';
+import { inspect, useUrl, type Media } from '../common/files.tsx';
+import { Example, useVideoInput } from '../common/media-draft.tsx';
+import { OpenEdit, useEdits } from '../common/edits.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
-import { readTimed } from '../../pages/translate/timed.ts';
-import { captionColors, highlights, paintCaptions, type Cue } from './segments.ts';
-import { defaults, frame, issue, lengths, limit, renderClips, shapes, styles, type ClipDraft, type Range } from './clip.ts';
-import { TranscribeButton } from '../../pages/common/transcribe-button.tsx';
+import { captionColors, paintCaptions } from './segments.ts';
+import { frame, lengths, limit, minimum, shapes, styles } from './clip.ts';
+import { focusAt, initialClips, phrases, type Word } from './takes.ts';
+import { EditClips } from './edit.tsx';
 import { Drop } from '../common/float.tsx';
 import { Switch } from '../common/parts.tsx';
 import { AppPage } from '../frame.tsx';
@@ -27,40 +27,52 @@ function Sample({style}:{style:number}) {
   return <canvas width={240} height={132} ref={canvas} className="cl-sample" aria-hidden="true"/>;
 }
 
+const ideas = ['surprise', 'laugh', 'secret', 'lesson', 'why'];
+type Draft = {media:Media; settings:typeof initialClips; position:number};
+
 export default function ClippingScreen() {
-  const draft = useToolDraft('clips', defaults);
-  const {media, length, shape, style, crop, notes, start, end, cues, ranges, mp4} = draft.value;
+  const [media,setMedia] = useState<Media>();
+  const edits = useEdits(initialClips);
+  const {length, shape, notes, start, end, words, removed} = edits.value;
+  const style = styles.indexOf(edits.value.style);
   const max = limit(length);
   const total = media?.seconds ?? 0;
-  const {width,height,axis,position} = frame(draft.value);
-  const {set} = draft;
-  const edit = (patch: Partial<ClipDraft>) => set(doc=>({...doc,...patch}));
+  const [now,at] = useState(0);
+  const {width,height,position} = frame({shape,media,crop:focusAt(edits.value,now)});
+  const {patch} = edits;
   const [link,setLink] = useState('');
-  const open = (media:Media, cues:Cue[]=[]) => {
-    set(doc=>({...doc, media, cues, position:0, crop:50, ranges:[], start:0, end:Math.min(media.seconds,limit(doc.length)),
-      style:cues.length ? doc.style || 1 : doc.style}));
+  const [locked,lock] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(()=>{
+    if (!matchMedia('(min-width: 800px) and (hover: hover)').matches) return;
+    const timer = setTimeout(()=>field.current?.focus({preventScroll:true}));
+    return ()=>clearTimeout(timer);
+  },[]);
+  const open = (media:Media, words:Word[]=[]) => {
+    setMedia(media);
+    edits.reset({...initialClips, length, shape, notes, words, end:Math.min(media.seconds,max),
+      style:words.length && !style ? styles[1]! : edits.value.style});
+    at(0);
+    setLink('');
+  };
+  const restore = async (draft:Draft)=>{
+    setMedia(await inspect(draft.media.blob,draft.media.name));
+    edits.reset({...initialClips,...draft.settings});
+    at(draft.position);
     setLink('');
   };
   const file = useVideoInput(open);
   const url = useUrl(media?.blob);
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
-  const [now,at] = useState(0);
   const previewing = useRef(false);
-  const reader = useTask(), job = useTask();
-  const [progress,tick] = useState(0);
-  const [results,output] = useState<Blob[]>([]);
-  const busy = job.busy || reader.busy;
-  const valid = start>=0 && end>start && end<=total+.001;
-  const picks = highlights(cues,notes,total,max);
+  const reader = useTask();
+  const busy = locked || reader.busy;
   const seek = (seconds:number) => {
     if (video.current) video.current.currentTime = seconds;
     at(seconds);
   };
-  const select = ({start,end}:Range) => {
-    edit({start,end});
-    seek(start);
-  };
+  const cues = useMemo(()=>phrases(words,removed),[words,removed]);
   useEffect(()=>{
     const ctx = overlay.current?.getContext('2d');
     if (!ctx) return;
@@ -68,17 +80,36 @@ export default function ClippingScreen() {
     paintCaptions(cues,style,0)(ctx,now);
   },[now,width,height,style,cues,url]);
   useEffect(()=>{
-    output([]);
     previewing.current=false;
-  },[media,cues,style,shape,crop,start,end,ranges,mp4]);
-  const render = (batch:Range[]) => job.run(async({signal})=>{
-    video.current?.pause();
-    tick(0);
-    output([]);
-    const files = await renderClips(draft.value,batch,signal,tick);
-    signal.throwIfAborted();
-    output(files);
+  },[media,edits.value]);
+  const preview = () => reader.run(async()=>{
+    const source = video.current;
+    if (!source) return;
+    seek(start);
+    previewing.current=true;
+    await source.play();
   });
+  useEffect(()=>{
+    const source = video.current;
+    if (!source) return;
+    let id = 0;
+    const advance=()=>{
+      if (!previewing.current) return;
+      const time=source.currentTime;
+      const cut=words.find((w,i)=>removed.has(i) && w.start<=time && time<w.end);
+      if (time>=end || (cut && cut.end>=end)) {
+        source.pause();
+        source.currentTime=end;
+        at(end);
+        return;
+      }
+      if (cut) source.currentTime=cut.end;
+      at(source.currentTime);
+      id=requestAnimationFrame(advance);
+    };
+    source.addEventListener('play',advance);
+    return ()=>{cancelAnimationFrame(id);source.removeEventListener('play',advance);};
+  },[url,words,removed,end]);
   const fetchClip = () => reader.run(async({signal})=>{
     if (!URL.canParse(link) || !/^https:\/\//i.test(link.trim())) throw Error('Use a direct HTTPS link to a video file.');
     const address = new URL(link);
@@ -91,26 +122,9 @@ export default function ClippingScreen() {
     signal.throwIfAborted();
     open(media);
   });
-  const addCaptions = (next:Cue[]) => set(doc=>doc.media!==media ? doc : {...doc,cues:next,style:doc.style||1});
-  const upload = (item:File) => reader.run(async({signal})=>{
-    if (item.size > 2000000) throw Error('Use subtitles under 2 MB.');
-    if (!/\.(srt|vtt)$/i.test(item.name)) throw Error('Choose an SRT or WebVTT file.');
-    const data = readTimed(await item.text(),item.name,total);
-    signal.throwIfAborted();
-    addCaptions(data);
-  });
-  const play = () => reader.run(async()=>{
-    const source = video.current;
-    if (!source) return;
-    seek(start);
-    previewing.current = true;
-    await source.play();
-  });
-  if (!draft.ready) return <p role="status">Opening your edits…</p>;
   return <AppPage title="AI Clipping" className="md">
     <p className="md-sub">Choose a moment, frame the shot and export short clips with optional captions.</p>
-    <DraftBar draft={draft} locked={busy}
-      snapshot={()=>({...draft.value,position:video.current?.currentTime ?? draft.value.position})}/>
+    {!media && <OpenEdit<Draft> id="clipping" load={restore} disabled={busy}/>}
     <fieldset className="cl-controls" disabled={busy}>
       <div className="cl">
         <section className="cl-video" aria-label="Your video" {...(!busy && file.drop)}>
@@ -120,7 +134,7 @@ export default function ClippingScreen() {
               <div className="cl-film" style={{aspectRatio:width/height,width:'min(100%, '+(295*width/height)+'px)'}}>
                 <video ref={video} src={url || undefined} controls playsInline
                   style={{objectPosition:position.x*100+'% '+position.y*100+'%'}}
-                  onLoadedMetadata={()=>seek(draft.value.position)}
+                  onLoadedMetadata={()=>seek(now)}
                   onPause={()=>{previewing.current=false;}}
                   onTimeUpdate={e=>{
                     const el = e.currentTarget;
@@ -131,7 +145,7 @@ export default function ClippingScreen() {
               </div>
               <small>{media.name} · {total.toFixed(2)}s</small>
               <div className="cl-buttons">
-                <button className="md-btn" onClick={file.choose}>Replace</button>
+                <button className="md-btn" onClick={()=>setMedia(undefined)}>Replace</button>
                 <button className="md-btn" onClick={file.library}>Library</button>
               </div>
             </> : <>
@@ -151,7 +165,7 @@ export default function ClippingScreen() {
           </div>
           <p className="cl-or">Or</p>
           <div className="md-box cl-link"><Link size={16} aria-hidden="true"/>
-            <input type="url" aria-label="Link to a video" placeholder="Paste a direct video link"
+            <input ref={field} type="url" aria-label="Link to a video" placeholder="Paste a direct video link"
               onKeyDown={e=>{if(e.key==='Enter')void fetchClip();}} value={link} onChange={e=>setLink(e.target.value)}/>
           </div>
           {link && <button className="md-btn" onClick={()=>void fetchClip()}>Load video link</button>}
@@ -159,77 +173,31 @@ export default function ClippingScreen() {
         <section className="cl-set" aria-label="Your clips">
           <div className="cl-row">
             <div><h2>Target length</h2><Drop label="Clip duration" value={length} options={lengths}
-              onChange={length=>edit({length,end:Math.min(total,start+limit(length))})}/></div>
-            <div><h2>Output format</h2><Switch label="Output Format" value={shape} onChange={shape=>edit({shape})}
+              onChange={length=>patch({length,end:Math.min(total,start+limit(length))})}/></div>
+            <div><h2>Output format</h2><Switch label="Output Format" value={shape} onChange={shape=>patch({shape})}
               options={shapes.map(value=>({value}))}/></div>
           </div>
-          {media && axis && <label className="mg-field">{axis==='horizontal'?'Horizontal framing':'Vertical framing'}
-            <input type="range" min="0" max="100" value={crop} onChange={e=>edit({crop:Number(e.target.value)})}/>
-          </label>}
           <h2>Caption style</h2>
           <div className="cl-styles" role="group" aria-label="Caption Style">{styles.map((name,i)=>
-            <button key={name} type="button" aria-pressed={i===style} onClick={()=>edit({style:i})}>
+            <button key={name} type="button" aria-pressed={i===style} onClick={()=>patch({style:name})}>
               {i ? <Sample style={i}/> : <span className="cl-none"><X size={20} aria-hidden="true"/></span>}{name}
             </button>)}
           </div>
-          <label className="md-label" htmlFor="cl-notes">Keywords for suggested clips</label>
-          <div className="md-box"><input type="text" id="cl-notes" placeholder="For example, waves or fresh air"
-            value={notes} onChange={e=>edit({notes:e.target.value})}/></div>
-          <p className="mg-hint">Suggestions use caption length, punctuation and matching words of four letters or more.</p>
+          <div className="cl-more">
+            <label className="md-label" htmlFor="cl-notes">Find moments by keyword</label>
+            <button type="button" onClick={()=>patch({notes:ideas[(ideas.indexOf(notes)+1)%ideas.length]!})}>
+              <WandSparkles size={16} aria-hidden="true"/>Surprise me
+            </button>
+          </div>
+          <div className="md-box"><textarea id="cl-notes" placeholder="For example, waves or fresh air"
+            value={notes} onChange={e=>patch({notes:e.target.value})}/></div>
+          <p className="mg-hint">Transcribe or add subtitles for suggestions based on keywords, length and punctuation.</p>
         </section>
       </div>
-      {media && <section className="cl-edit">
-        <div className="cl-buttons">
-          <label>Start (s)<input className="input" type="number" step=".01" min={0} max={total}
-            value={start} onChange={e=>edit({start:Number(e.target.value)})}/></label>
-          <label>End (s)<input className="input" type="number" step=".01" min={0} max={total}
-            value={end} onChange={e=>edit({end:Number(e.target.value)})}/></label>
-          <label>File type<select className="input" value={mp4?'MP4':'WebM'} onChange={e=>edit({mp4:e.target.value==='MP4'})}>
-            <option>WebM</option><option>MP4</option>
-          </select></label>
-          <Button disabled={!valid} onClick={()=>void play()}>Preview clip</Button>
-          <button className="md-dark" disabled={!valid} onClick={()=>void render([{start,end}])}>Export clip</button>
-        </div>
-        {issue(draft.value,{start,end}) && <p role="status">{issue(draft.value,{start,end})}</p>}
-        <div className="cl-buttons">
-          <Button onClick={()=>edit({start:now})}>Set start here</Button>
-          <Button onClick={()=>edit({end:now})}>Set end here</Button>
-          <Button disabled={!valid || ranges.some(r=>r.start===start&&r.end===end)}
-            onClick={()=>edit({ranges:[...ranges,{start,end}]})}>Add to batch</Button>
-        </div>
-        {!!ranges.length && <>
-          <h2>Batch · {ranges.length}</h2><small>All clips use the current framing, captions and file type.</small>
-          {ranges.map((range,i)=><div key={i} className="cl-buttons">
-            <Button onClick={()=>select(range)}>Clip {i+1} · {range.start.toFixed(2)}s – {range.end.toFixed(2)}s</Button>
-            <Button disabled={!valid} onClick={()=>edit({ranges:ranges.map((r,j)=>i===j?{start,end}:r)})}>Update clip {i+1}</Button>
-            <Button onClick={()=>edit({ranges:ranges.filter((_,j)=>i!==j)})}>Remove clip {i+1}</Button>
-          </div>)}
-          <Button onClick={()=>void render(ranges)}>Export batch</Button>
-        </>}
-        <h2>Captions and suggestions</h2>
-        <small>Automatic transcription needs a speech model, about 50 MB on first use. Your video stays in this browser.</small>
-        <TranscribeButton media={media} onCues={addCaptions}/>
-        <label className="mg-field">Import timed captions
-          <input type="file" accept=".srt,.vtt" onChange={e=>{
-            const item = e.target.files?.[0];
-            e.target.value='';
-            if (item) void upload(item);
-          }}/>
-        </label>
-        {picks.length>0 && <div className="cl-buttons">{picks.map(p=>
-          <Button key={p.start} onClick={()=>select(p)}>{p.start.toFixed(1)}s · {p.text.slice(0,48)}</Button>)}</div>}
-        {cues.length>0 && <div className="cl-transcript">{cues.map((cue,i)=>
-          <div key={i} className="cl-line">
-            <Button onClick={()=>seek(cue.start)}>{cue.start.toFixed(2)}s</Button>
-            <div className="md-box"><input type="text" aria-label={'Caption '+(i+1)} value={cue.text}
-              onChange={e=>edit({cues:cues.map((c,j)=>j===i?{...c,text:e.target.value}:c)})}/></div>
-          </div>)}</div>}
-      </section>}
     </fieldset>
     {reader.busy && <div role="status">Opening… <Button onClick={reader.cancel}>Cancel</Button></div>}
     {reader.error && <Notice tone="danger">{reader.error}</Notice>}
-    {job.busy && <div className="mg-status"><progress max={1} value={progress}/><Button onClick={job.cancel}>Cancel</Button></div>}
-    {job.error && <Notice tone="danger">{job.error}</Notice>}
-    {results.map((blob,i)=><Output key={i} blob={blob} title={'Clip '+(i+1)}/>)}
+    {media && <EditClips lock={lock} disabled={reader.busy} media={media} max={max} minimum={minimum(length)}
+      position={now} edits={edits} style={style} seek={seek} preview={()=>void preview()} pause={()=>video.current?.pause()}/>}
   </AppPage>;
 }

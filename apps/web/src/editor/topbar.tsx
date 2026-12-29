@@ -37,7 +37,7 @@ function Title() {
 export function TopBar({ generator, onGenerate }: { generator: Generator; onGenerate: () => void }) {
   const { state, snap, project, live, problems, openTool } = useEditor(); const { store, toast } = useApp(); const kits = useCollection('brandKits');
   const [deleting, setDeleting] = useState(false); const [sharing, setSharing] = useState(false); const [unsaved, setUnsaved] = useState<string | null>(null); const [leaving, setLeaving] = useState<string | null>(null);
-  const kit = kits?.find((k) => k.id === project.brandKitId);
+  const kit = project.brandSnapshot ?? kits?.find((k) => k.id === project.brandKitId);
   const { text, icon: SaveIcon } = snap.conflict ? SAVED.failed : SAVED[snap.save];
   const bad = text === 'Not saved'; const ready = generator.busy || !problems.size || project.scenes.some((s) => !problems.get(s.id)?.length);
   const saveAndLeave = async (path:string) => {

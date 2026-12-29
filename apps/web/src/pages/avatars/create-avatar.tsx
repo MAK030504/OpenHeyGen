@@ -1,3 +1,4 @@
+import { bindConsent } from '@openheygen/studio-core';
 import type { Avatar, VoiceChoice } from '@openheygen/contracts';
 import { Button, Field, Notice } from '@openheygen/ui-theme';
 import { Camera, ArrowLeft, AudioLines, CircleUserRound, ImagePlus, PenLine, Sparkles, UserRound, Video } from 'lucide-react';
@@ -46,9 +47,11 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
   const save = () => saving.run(async () => {
     const agreed = consentFrom(consent);
     if (!photo || !agreed) return;
+    const consentRecord = await bindConsent(agreed, photo);
     const asset = await app.store.addAsset({ kind: 'image', name: name.trim(), blob: photo });
-    const avatar: Avatar = { id: crypto.randomUUID(), name: name.trim(), photoAssetId: asset.id, voice, consent: agreed, createdAt: Date.now() };
-    await app.store.avatars.put(avatar);
+    const avatar: Avatar = { id: crypto.randomUUID(), name: name.trim(), photoAssetId: asset.id, voice, consent: consentRecord, createdAt: Date.now() };
+    try { await app.store.avatars.put(avatar); }
+    catch (error) { await app.store.assets.remove(asset.id); throw error; }
     await onSaved(avatar, { script: script.trim(), voice });
   });
   const missing = !photo ? 'Add a photo to continue.' : !name.trim() ? 'Give the avatar a name.' : !consent.basis ? 'Say who is in the photo.' : !consent.ticked ? 'Tick the box to confirm.' : null;

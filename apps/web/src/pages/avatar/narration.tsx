@@ -1,5 +1,5 @@
 import type {Asset} from '@openheygen/contracts';
-import {hasConsent} from '@openheygen/studio-core';
+import {bindConsent,hasConsent} from '@openheygen/studio-core';
 import {Button,Notice} from '@openheygen/ui-theme';
 import {useEffect,useRef,useState} from 'react';
 import {useApp,useCollection} from '../../services.tsx';
@@ -49,7 +49,7 @@ export function useNarration(locked:boolean) {
     const discard=()=>store.assets.remove(asset.id);
     try {
       signal.throwIfAborted();
-      await store.assets.put({...asset,consent});
+      await store.assets.put({...asset,consent:await bindConsent(consent,asset.blob)});
       return {id:asset.id,discard};
     } catch(error) {await discard();throw error;}
   }

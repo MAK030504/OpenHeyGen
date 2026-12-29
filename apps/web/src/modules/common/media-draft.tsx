@@ -6,11 +6,12 @@ import { useFile, videos, type Media } from './files.tsx';
 
 export type MediaDraft<T> = ReturnType<typeof useToolDraft<T>>;
 
-export function DraftBar<T>({ draft, locked, snapshot, embedded }: {
+export function DraftBar<T>({ draft, locked, snapshot, embedded, savedMessage = 'Saved in this browser' }: {
   draft: MediaDraft<T>;
   locked?: boolean;
   snapshot?: () => T;
   embedded?: boolean;
+  savedMessage?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const disabled = !draft.ready || locked || draft.saving;
@@ -43,7 +44,7 @@ export function DraftBar<T>({ draft, locked, snapshot, embedded }: {
     <Button disabled={disabled || !draft.canRedo} onClick={draft.redo}>Redo</Button>
     <Button disabled={disabled} onClick={() => void save()}>Save draft</Button>
     <Button disabled={disabled} onClick={() => void save(true)}>Clear draft</Button>
-    <small role="status">{draft.saving ? 'Saving…' : draft.saved ? 'Saved in this browser' :
+    <small role="status">{draft.saving ? 'Saving…' : draft.saved ? savedMessage :
       embedded ? 'Save edits for this recording.' : 'Save to reopen this file and its edits in this browser.'}</small>
     {draft.error && <Notice tone="danger">{draft.error}</Notice>}
   </div>;
