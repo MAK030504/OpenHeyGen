@@ -22,6 +22,8 @@
 
 [Open the web studio](https://imagine-art.github.io/OpenHeyGen/) for recording, slide editing and video export. For local models, [download OpenHeyGen](https://github.com/imagine-art/OpenHeyGen/releases/latest), unzip it and open the **Start OpenHeyGen** file. The launcher includes Node.js. Full-detail image generation needs a compatible local image service and model.
 
+**Check the download version.** The [studio-2026.12.29 release](https://github.com/imagine-art/OpenHeyGen/releases/tag/studio-2026.12.29) has the [original launcher](https://github.com/imagine-art/OpenHeyGen/blob/8951fb4/runtime/portable.py) and [older model list](https://github.com/imagine-art/OpenHeyGen/blob/8951fb4/runtime/models.mjs). Automatic Z-Image setup and **Start with provider** need a package that lists those additions or [the current source build](#run-the-latest-launcher-from-source). The following feature descriptions cover the current source.
+
 **Try a free model.** Open **Creative Studio → Image → Pixel art**, describe one small object and click **Generate**. The first use may download 36 MB. See the [16 × 16 result](docs/local-runs/pixel.jpg) from this browser. In **Apps → Workflows**, try [Pixel sticker](docs/local-runs/workflow.jpg) to run generation, a color filter and sharp enlargement in sequence. [Save and edit your own workflow](docs/workflows.md).
 
 **Hear a voice and export a clip.** Open [Workflows](https://imagine-art.github.io/OpenHeyGen/#/workflows), choose **Narrated postcard** and select **Run workflow**. The English voice can download about 97 MB on first use. [Listen to a locally generated recording](docs/local-runs/speech.wav) or [watch the sample postcard](docs/local-runs/postcard.mp4). The browser combines narration, artwork and an illustrated presenter. The clip uses no video generation model.
@@ -63,7 +65,7 @@ The app checks whether [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-
 
 ### Use your own provider account
 
-Open **Choose a model → Use your own provider** for the instructions. [Download OpenHeyGen](https://github.com/imagine-art/OpenHeyGen/releases/latest), unzip it and close any previous launch window. Open **Start with provider.command** on macOS, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. Use the arrow keys to pick fal, Replicate or ImagineArt, press Enter and paste your API key in the masked launcher prompt. Keep that window open for this session.
+Open **Choose a model → Use your own provider** for the instructions. If your extracted package includes a second shortcut, close any previous launch window and open **Start with provider.command** on macOS, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. If it is missing, use a newer package that includes it or [start from source](#run-the-latest-launcher-from-source). Use the arrow keys to pick fal, Replicate or ImagineArt, press Enter and paste your API key in the masked launcher prompt. Keep that window open for this session.
 
 OpenHeyGen selects the provider you picked. Choose **Create an image**, check the provider and price, then enter a description and click **Generate**. The provider receives your prompt and may charge you. Setup alone does not validate a key, check credits or send an image request. Close the launcher to end the session.
 
@@ -168,13 +170,31 @@ npm ci
 npm run dev
 ```
 
-Open [the development server](http://127.0.0.1:5183). For local speech or talking-photo plugins, start the studio with its built-in runner from the project root.
+Open [the development server](http://127.0.0.1:5183). For local speech or talking-photo plugins, start the studio with its built-in avatar runner from the project root.
 
 ```bash
 npm run local
 ```
 
 Open `http://127.0.0.1:7717`, go to **AI sources → Advanced → Voice → Local runner**, and paste the access token printed in your terminal. See [`apps/runner/README.md`](apps/runner/README.md) for adding local CLI or HTTP model plugins.
+
+</details>
+
+### Run the latest launcher from source
+
+<details>
+<summary>Advanced setup for local image generation or a private provider session</summary>
+
+Use Node.js 22.18 or later. From a checkout of the current main branch, run these commands in the project folder.
+
+```bash
+npm ci
+npm ci --prefix runtime
+npm run build
+node runtime/launch.mjs
+```
+
+The last command opens the local editor. For a provider session, close the previous launcher and use `node runtime/launch.mjs --with-provider` in its place. Enter your key only in the masked prompt. Providers can charge for generation. To update the interface after source changes, build the app again before starting the launcher.
 
 </details>
 

@@ -14,6 +14,8 @@ These workflows run from a static project path on GitHub Pages. Projects, saved 
 
 Start in [AI Sources](https://imagine-art.github.io/OpenHeyGen/#/settings). Choose **Images**, **Voice**, **Animation**, **Writing** or **Translation**. Browser links open tools that work with your recordings, illustrations, notes or translations. They remain available without an account or installed weights.
 
+These steps use the [current launcher](../README.md#run-the-latest-launcher-from-source). The studio-2026.12.29 package has an earlier model list and lacks the private provider shortcut.
+
 - The desktop launcher opens the model picker before the editor. **Use the best model for my computer** checks for [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo), licensed under Apache-2.0. If it is installed and fits, Creative Studio opens directly. **Continue without a model** opens Home.
 - If the model is missing, review the size, then select **Download model**. The launcher displays progress while the local service checks the files. An interrupted download needs another click. Automatic selection never enables a paid service. [Desktop](screens/setup-1440.jpg) and [phone](screens/setup-390.jpg) examples use a simulated hardware report.
 - **Choose a model** lists installed models and compatible downloads. SDXL and Stable Diffusion 1.5 have usage restrictions. They require a manual selection and downloading either requires explicit licence approval.

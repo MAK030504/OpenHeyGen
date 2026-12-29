@@ -20,7 +20,7 @@ The current browser tab keeps the four main text fields through a reload. **Clea
 
 ## Pairing
 
-Use the [packaged launcher](../README.md#pick-an-image-model) to connect this computer. For a provider account open **Start with provider**, choose an account with the arrow keys and paste the key in the masked launcher prompt. The launcher keeps that key for the session. The hosted video tools here require fal. Image generation also supports Replicate and ImagineArt.
+Use the [desktop launcher](../README.md#pick-an-image-model) to connect this computer. The studio-2026.12.29 package predates the provider shortcut and automatic Z-Image setup. If the shortcut is missing, [use the current source build](../README.md#run-the-latest-launcher-from-source) or a newer package that lists those additions. For a provider account open **Start with provider** where available, choose an account with the arrow keys and paste the key in the masked launcher prompt. The launcher keeps that key for the session. The hosted video tools here require fal. Image generation also supports Replicate and ImagineArt.
 
 <details>
 <summary>Advanced setup for a manual runner and optional local scores</summary>

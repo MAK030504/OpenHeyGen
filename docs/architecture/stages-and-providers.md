@@ -51,7 +51,7 @@ One minute of talking photo at 720p is therefore about $2.16 with ImagineArt and
 - **ImagineArt** finished files can be fetched for 166 hours, so the app copies them at once. Jobs cannot be stopped once they start.
 - **fal's default model** ignores movement directions. The app says so and leaves them out.
 - **OpenAI-compatible servers** vary in their speech models and available voices. Choose a model your server offers.
-- **Replicate** uses the [image runner adapter](../../packages/providers/src/adapters/image-runner.ts). Open [Start with provider](../../README.md#use-your-own-provider-account) and choose Replicate for that session.
+- **Replicate** uses the [image runner adapter](../../packages/providers/src/adapters/image-runner.ts). Use [Start with provider](../../README.md#use-your-own-provider-account) in packages that include the shortcut or [launch from source](../../README.md#run-the-latest-launcher-from-source). Choose Replicate for that session.
 - **Browser access** depends on the provider and the website origin. Uploads, live credentials and paid jobs remain unverified.
 
 ## What an adapter must provide
