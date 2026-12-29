@@ -16,7 +16,7 @@ export async function writeDraft(app: AppServices, instruction: string, signal: 
 
 /** Keep provider scene boundaries intact even when a slide contains several paragraphs. */
 export async function writeSceneList(app: AppServices, instruction: string, signal: AbortSignal,
-  options: {targetSeconds?: number; format?: 'slides'}, onProgress?:RunContext['onProgress']) {
+  options: {targetSeconds?: number; format?: 'slides' | 'podcast'}, onProgress?:RunContext['onProgress']) {
   const source = app.bound('script');
   if (!source?.adapter.script) throw Error('Choose a script writer in AI sources first.');
   const { name, dataSent, location } = source.adapter.manifest;

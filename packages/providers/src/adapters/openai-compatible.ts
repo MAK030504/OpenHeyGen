@@ -67,7 +67,9 @@ const voice: VoiceStage = {
 const script: ScriptStage = {
   async write({ instruction, language, targetSeconds, format }, ctx) {
     const system = [
+      format === 'podcast' ? 'Write a conversation between a host and a guest.' :
       'You write narration for a video with one presenter on screen. Split it into short scenes in speaking order.',
+      format === 'podcast' ? 'Return one speaker turn per string. Alternate Host: and Guest: labels at the start of each string. Include only spoken words after the label.' :
       format === 'slides'
         ? 'Use one scene per slide. In each string, write a short slide heading on the first line, one concise on-screen sentence on the second, and spoken narration on the remaining lines. No labels, scene numbers or markdown.'
         : 'Each scene is only the words the presenter says: no headings, scene numbers, stage directions, emoji or markdown.',
