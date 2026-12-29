@@ -13,8 +13,13 @@ export function directionIssue(source: BoundProvider, voice: VoiceChoice) {
   if (!stage || source.adapter.manifest.id !== voice.providerId) return 'Choose a voice from the active source first.';
   if (stage.lab?.isRevoked?.(voice.voiceId)) return 'This voice was withdrawn. Choose another voice.';
   if (voice.tuning && !stage.tuning?.(source.credentials)) return 'Turn off speaker controls in Voice Settings or choose a compatible model.';
+  if (!Number.isFinite(voice.volume) || voice.volume < 0 || voice.volume > 1) return 'Choose a volume between 0% and 100%.';
+  const pitch = voice.pitch ?? 0;
+  if (!Number.isFinite(pitch) || Math.abs(pitch) > 6) return 'Choose a pitch within six semitones.';
+  const pause = voice.pauseSec ?? 0;
+  if (!Number.isFinite(pause) || (pause !== 0 && (pause < .1 || pause > 3))) return 'Choose Auto or a pause from 0.1 to 3 seconds.';
   const { min, max } = voiceSpeedRange(source);
-  if (voice.speed < min || voice.speed > max) return min === max
+  if (!Number.isFinite(voice.speed) || voice.speed < min || voice.speed > max) return min === max
     ? 'This model speaks at its natural speed. Reset the speed in Voice Settings.'
     : `Choose a speed between ${min}× and ${max}× in Voice Settings.`;
 }
@@ -23,10 +28,10 @@ export function directionIssue(source: BoundProvider, voice: VoiceChoice) {
 export interface NarrationCache { key: string; parts: Blob[] }
 
 /** A sample and the final recording use the same speaker, pace and pause boundaries. */
-export function narration(stage: VoiceStage, voice: VoiceChoice, text: string, cache?: NarrationCache) {
+export function narration(stage: VoiceStage, voice: VoiceChoice, text: string, cache?: NarrationCache, language?: string) {
   const lines = voicePhrases(text, voice.pauseSec, {
     maxChars: stage.maxChars, maxSeconds: Infinity, speed: voice.speed,
-  }).map(({ text, after }) => ({ request: voiceRequest(voice, text), after }));
+  }).map(({ text, after }) => ({ request: { ...voiceRequest(voice, text), ...(language && {language}) }, after }));
   const key = JSON.stringify([voice.providerId, lines.map(line => line.request)]);
   const saved = cache?.key === key ? cache.parts : [];
   const estimates = lines.slice(saved.length).map(({ request }) => stage.estimate(request));
@@ -37,17 +42,21 @@ export function narration(stage: VoiceStage, voice: VoiceChoice, text: string, c
   const pauses = lines.reduce((seconds, line) => seconds + line.after, 0);
   const make = async (ctx: RunContext, { wav = false, target = 0, enhance = false, volume = 1 } = {}) => {
     if (!lines.length) throw Error('Enter words before adding a pause.');
+    if (!Number.isFinite(target) || target < 0) throw Error('Choose a clip with a valid duration.');
     if (target && target <= pauses) throw Error('Shorten the pauses to fit the clip.');
+    const stillAllowed = () => {
+      ctx.signal.throwIfAborted();
+      if (stage.lab?.isRevoked?.(voice.voiceId)) throw Error('This voice was withdrawn. Choose another voice.');
+    };
     const pitch = voice.pitch ?? 0;
     if ((target || pitch) && (typeof OfflineAudioContext === 'undefined' || !('audioWorklet' in OfflineAudioContext.prototype)))
       throw Error('Open the studio on localhost or HTTPS to adjust pitch or match a clip.');
     if (cache) { cache.key = key; cache.parts = saved; }
     const parts: DecodedAudio[] = [];
     for (const { request } of lines) {
-      ctx.signal.throwIfAborted();
+      stillAllowed();
       const part = parts.length + 1;
       const progress = (note: string) => lines.length === 1 ? note : `Part ${part} of ${lines.length} · ${note}`;
-      if (stage.lab?.isRevoked?.(voice.voiceId)) throw Error('This voice was withdrawn. Choose another voice.');
       let audio = saved[part - 1];
       if (!audio) {
         ctx.onProgress?.({ phase: 'running', note: progress('Reading your script…') });
@@ -55,9 +64,10 @@ export function narration(stage: VoiceStage, voice: VoiceChoice, text: string, c
           ...ctx, onProgress: p => ctx.onProgress?.({ ...p, note: progress(p.note || 'Reading your script…') }),
         })).audio;
       }
-      ctx.signal.throwIfAborted();
-      if (!wav && !target && !pitch && !enhance && volume === 1 && lines.length === 1 && !pauses) return audio;
+      stillAllowed();
+      if (!cache && !wav && !target && !pitch && !enhance && volume === 1 && lines.length === 1 && !pauses) return audio;
       parts.push(await decodeAudio(audio));
+      stillAllowed();
       if (cache) saved[part - 1] = audio;
     }
     ctx.signal.throwIfAborted();
@@ -83,7 +93,9 @@ export function narration(stage: VoiceStage, voice: VoiceChoice, text: string, c
       at += frames + gaps[i]!;
       elapsed = end;
     }
-    return directSpeech({ samples, sampleRate: rate, durationSec: count / rate }, { volume, enhance, pitch: 0 }, 0, ctx.signal);
+    const output = await directSpeech({ samples, sampleRate: rate, durationSec: count / rate }, { volume, enhance, pitch: 0 }, 0, ctx.signal);
+    stillAllowed();
+    return output;
   };
   return { estimate, make, count: estimates.length };
 }
