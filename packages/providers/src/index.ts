@@ -14,6 +14,7 @@ export { browserWriter, setBrowserWriter } from './adapters/browser-writer.ts';
 export { browserVoice, setBrowserSpeechEngine } from './adapters/browser-voice.ts';
 export { voices as browserVoices, speechFiles } from './adapters/voice-files.ts';
 export { STILL_PHOTO_ID } from './adapters/still-photo.ts';
+export { captionSpeech, type CaptionWord } from './adapters/caption-speech.ts';
 export const providers: ProviderAdapter[] = [stillPhoto, browserVoice, browserWriter, imagineart, localRunner, elevenlabs, openaiCompatible, fal, ...imageRunners];
 export const getProvider = (id: string): ProviderAdapter | undefined => providers.find((p) => p.manifest.id === id);
 export const providersFor = (stage: Stage): ProviderAdapter[] => providers.filter((p) => p.manifest.stages.includes(stage));
