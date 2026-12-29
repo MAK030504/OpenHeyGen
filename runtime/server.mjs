@@ -30,7 +30,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   const video = createWan(overrides.wan)
   const state = { installing: false, progress: 0 };
   let busy = false;
-  const tools = localModules(env, () => busy || state.installing);
+  let videoJob
+  const occupied = () => busy || state.installing || selected.score.busy?.() || videoJob?.until > Date.now()
+  const tools = localModules(env, occupied)
+  const locked = () => occupied() || tools.busy()
   async function status() {
     const [directory, { comfy, devices, models }] = await Promise.all([deps.checkpointDir(), deps.inventory()]);
     const hw = await deps.hardware(devices, directory);
@@ -76,19 +79,31 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       const input = await body(req)
       if (req.url === '/local-module') return reply(200, await tools.request(input))
       if (req.url === '/local-video') {
-        const locked = () => busy || state.installing || tools.busy()
         const submit = input.action === 'submit'
         if ((submit || input.action === 'install') && locked())
           return reply(409, { error: 'Wait for the current job to finish.' })
         if (submit) busy = true
         try {
           const result = await video(input, { status, install: deps.install, state, locked })
+          // Wan submissions return an ID while the graphics card is still busy.
+          // Polling renews the reservation. A closed page cannot hold it forever.
+          if (submit && result.id) videoJob = {id:result.id, until:Date.now()+180000}
+          else if (videoJob && input.id === videoJob.id) {
+            if (result.state === 'pending') videoJob.until = Date.now()+180000
+            else if (result.state) videoJob = undefined
+          }
           return reply(input.action === 'install' ? 202 : 200, result)
         } finally {
           if (submit) busy = false
         }
       }
-      if (req.url === '/score') return reply(200, await selected.score.run(input, env));
+      if (req.url === '/score') {
+        const submit = input.action === 'submit'
+        if (submit && locked()) return reply(409, { error: 'Wait for the current job to finish.' })
+        if (submit) busy = true
+        try { return reply(200, await selected.score.run(input, env)) }
+        finally { if (submit) busy = false }
+      }
       if (req.url === '/media') return reply(200, await selected.media.run(input, env));
       if (req.url === '/live-session') {
         const { liveSession } = await import('./adapters/live-session.mjs');
@@ -103,7 +118,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         if (input.id !== 'z-image' && input.acceptLicense !== true) return reply(400, { error: 'Accept the model license before installing.' });
         const { directory, result } = await status();
         const model = installationChoice(result, input);
-        if (state.installing || busy || tools.busy()) return reply(409, { error: 'Wait for the current job to finish.' });
+        if (locked()) return reply(409, { error: 'Wait for the current job to finish.' });
         if (!directory || result.diskGB === null) return reply(409, { error: 'Open ComfyUI Desktop, then restart this app to locate your model folder.' });
         if (!model) return reply(409, { error: 'Refresh the device check before installing.' });
         Object.assign(state, { installing: true, progress: 0, error: undefined });
@@ -117,7 +132,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         input.model ||= result.recommendation?.installed ? result.recommendation.name : '';
         if (!result.comfy || !result.models.includes(input.model)) return reply(409, { error: 'Start ComfyUI and select an installed checkpoint.' });
       }
-      if (busy || state.installing || tools.busy()) return reply(409, { error: 'Wait for the current job to finish.' });
+      if (locked()) return reply(409, { error: 'Wait for the current job to finish.' });
       busy = true;
       try { return reply(200, { image: await deps.generate(input) }); }
       finally { busy = false; }
