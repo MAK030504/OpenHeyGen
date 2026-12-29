@@ -1,0 +1,24 @@
+# Browser distribution checks
+
+OpenHeyGen builds the site before publishing it. A developer needs a normal `npm ci` with the development tools. The released browser app uses static files. The desktop ZIP uses those files with its own separately installed runner dependencies.
+
+The writing and transcription workers import the pinned [Transformers.js](https://github.com/huggingface/transformers.js) package during the build. Its browser entry uses [ONNX Runtime Web](https://github.com/microsoft/onnxruntime). We keep the compiler inputs in development dependencies because the same npm package also installs Node image processing through Sharp. Sharp is Apache-2.0. Its optional native [libvips](https://github.com/libvips/libvips) library uses LGPL. A developer's full npm installation can still contain it. The production-only dependency tree and the published website exclude Sharp, libvips and ONNX Runtime for Node.
+
+The browser still ships Transformers code, so the [attribution list](../apps/web/public/third-party-notices.txt) includes its Apache-2.0 terms and the ONNX Runtime MIT notice. [DiceBear](https://github.com/dicebear/dicebear) marks Avataaars as having separate terms for code and artwork. Its packaged licence identifies MIT for code and permits personal and commercial use of Pablo Stanley’s artwork. Both notices are retained.
+
+## Repeat the checks
+
+1. In a clean checkout run `npm ci` followed by `npm run build`. The build runs `node scripts/check-distribution.mjs`. It checks the production lock entries, rejects native Node files and Sharp imports in the site, and looks for the writing and transcription workers and their notices.
+2. For a staged site, pass the directory containing `index.html` and `third-party-notices.txt` to `node scripts/check-distribution.mjs path/to/site`.
+3. In a separate scratch checkout run `npm ci --omit=dev --ignore-scripts` and `npm ls --all --omit=dev`. This checks the production-only install. Keep the full toolchain in the development checkout.
+
+On 29 December 2026 an offline production-only installation in an isolated folder on Apple Silicon resolved 54 package versions, including six local workspaces. There were no Sharp, libvips or Node ONNX entries. The browser distribution check covers npm inputs and emitted files. Separate review is still needed for optional models, user media, sample photo provenance and other software installed alongside the studio.
+
+The 29 December browser builds before and after moving the compiler dependency emitted byte-identical worker files. These SHA-256 hashes identify that build only. Source changes can legitimately change both hashes.
+
+| Worker | SHA-256 |
+| --- | --- |
+| Local writing | `c8b24fcfa8c7112b41a1bf8475caadc20e9dee245100c900f0580b484fde9d27` |
+| Transcription | `ffa293250147d302ae7556efa047784446956e4318f049eb79e8de663b141a7e` |
+
+After a build, run `node --test scripts/distribution.test.mjs` to verify the built files and check that the scan catches missing notices, missing workers, native modules and Node-only imports.
