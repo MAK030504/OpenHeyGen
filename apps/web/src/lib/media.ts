@@ -7,6 +7,7 @@ export function setPairing(value: string, host = DEFAULT_ORIGIN) {
   origin = host
   token = value.trim()
 }
+export const isPaired = () => !!token
 export function askPairing() {
   if (!token) throw Error('Open AI Sources and connect this computer first.')
   return token
@@ -96,10 +97,12 @@ export async function runMedia(
   }
 }
 
-export async function runScore(input: Record<string, unknown>, signal: AbortSignal) {
+export async function runScore(input: Record<string, unknown>, signal: AbortSignal, progress?: (message:string)=>void) {
   const secret = askPairing()
+  const host = origin
   async function call(body: object) {
-    const response = await fetch(origin+'/score', {
+    if (secret !== token || host !== origin) throw Error('The connection changed. Reconnect the computer running the music job.')
+    const response = await fetch(host+'/score', {
       method: 'POST',
       cache: 'no-store',
       redirect: 'error',
@@ -113,7 +116,10 @@ export async function runScore(input: Record<string, unknown>, signal: AbortSign
     if (!response.ok || result.error) throw Error(result.error || 'Local score service failed.')
     return result
   }
+  progress?.('Sending your description to the local music model…')
   const { requestId } = await call({ ...input, action: 'submit' })
+  if (!requestId) throw Error('The local music model did not return a job number. Check the connection before retrying.')
+  progress?.('Waiting for your music…')
   for (let i = 0; i < 600; i++) {
     signal.throwIfAborted()
     const result = await call({ action: 'status', requestId })
@@ -122,6 +128,7 @@ export async function runScore(input: Record<string, unknown>, signal: AbortSign
         type: 'audio/mpeg',
       })
     }
+    if (result.status !== 'running') throw Error('The music service returned no audio. Check the local service and try again.')
     await new Promise((resolve) => setTimeout(resolve, 2000))
   }
   throw Error('Still rendering. Check the ACE-Step terminal.')
