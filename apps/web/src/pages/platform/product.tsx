@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { useCollection, useProjects } from '../../services.tsx';
 import { handBrief } from '../agent/brief.ts';
 import { screenPath, screens, type Screen } from './routes.ts';
-import { Studio, TemplateGallery, Enterprise, AvatarGallery } from './creation.tsx';
-import { Pricing, Integrations } from './catalog.tsx';
+import { Studio } from './creation.tsx';
+import { Integrations } from './catalog.tsx';
 import { Translate } from './speech-translation.tsx';
 import './product.css';
 import {Computer} from './computer.tsx';
-import {Research} from './research.tsx';
+import { PortraitGallery, FaceSwapTool, LipSyncTool } from './portrait-tools.tsx';
+import { GeneratedVideo } from './generated-video.tsx';
+import { VoiceCloning, VoiceGenerator } from './speech-tools.tsx';
 import {IdentityVault} from './identity-vault.tsx';
 import './extensions.css';
 import { Tools, TextTool, MediaTool } from './tools.tsx';
@@ -121,22 +123,24 @@ function Stats() {
 }
 const sections: Record<Screen, () => React.JSX.Element> = {
   mcp: Computer,
-  research: Research,
-  'identity-vault':IdentityVault,
+  permissions: IdentityVault,
   tools:Tools,
-  'ai-speech-cleanup': Cleanup,
+  'recording-cleanup': Cleanup,
   'talking-avatar':()=> <MediaTool audioFirst talking/>,
   'audio-to-video-converter':()=> <MediaTool audioFirst/>,
-  'image-to-video':()=> <MediaTool audioFirst={false}/>,
+  'image-to-video': () => <GeneratedVideo mode="photo" />,
+  'ai-animation-generator': () => <GeneratedVideo mode="animation" />,
+  'ai-video-generator': () => <GeneratedVideo mode="video" />,
+  'face-swap-video': FaceSwapTool,
+  'create-ai-lip-sync-videos': LipSyncTool,
+  'ai-voice-generator': VoiceGenerator,
+  'ai-voice-cloning': VoiceCloning,
   'text-to-video':TextTool,
   'ai-captions':CaptionTool,
   'ai-studio': Studio,
   'video-agent': () => <Split agent />,
   'video-translate': () => <Split agent={false} />,
-  avatars: AvatarGallery,
-  templates: TemplateGallery,
-  enterprise: Enterprise,
-  pricing: Pricing,
+  avatars: PortraitGallery,
   integrations: Integrations,
 };
 export default function Product({ screen }: { screen: Screen }) {
@@ -146,7 +150,7 @@ export default function Product({ screen }: { screen: Screen }) {
       <Body />
       <Stats />
       <section className="hp-related">
-        <h2>Explore the platform</h2>
+        <h2>More tools</h2>
         <nav aria-label="Other products">
           {Object.entries(screens)
             .filter(([id]) => id !== screen)
@@ -157,20 +161,6 @@ export default function Product({ screen }: { screen: Screen }) {
               </a>
             ))}
         </nav>
-        <details>
-          <summary>Where are my videos saved?</summary>
-          <p>
-            Projects and exports live in this browser on this device. Save project files from Projects and download finished videos
-            from Exports before clearing browser storage.
-          </p>
-        </details>
-        <details>
-          <summary>When do I need an AI source?</summary>
-          <p>
-            Edit projects and use your own recordings locally. To generate speech, animate a real photo or translate scripts, configure
-            a compatible source. External services may charge separately.
-          </p>
-        </details>
       </section>
     </main>
   );
