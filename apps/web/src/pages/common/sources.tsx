@@ -6,6 +6,21 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BoundProvider } from '@openheygen/studio-core';
 import { useApp, type AppServices } from '../../services.tsx';
 import { useTask } from './use-task.ts';
+import { money } from './format.ts';
+
+export function confirmNewCharge() {
+  return window.confirm('The service did not confirm the previous request. Check your provider history first. Start a new request and accept a possible second charge?');
+}
+
+/** A new confirmation for each description. The approval never comes from imported project data. */
+export function approveImage(source:BoundProvider) {
+  const {manifest,image}=source.adapter;
+  if (!image) throw Error('Choose an image source first.');
+  if (manifest.location!=='remote') return true;
+  return window.confirm('Send this description to '+manifest.name+'? '+manifest.dataSent+
+    '\nEstimate: '+money(image.estimate())+
+    '\nContinue only if you have permission to share this text and accept any charges. Cancelling may still cost money.');
+}
 
 export const STAGE_NAMES: Record<Stage, string> = { voice: 'Voice', 'talking-photo': 'Animation', script: 'Script writing', translate: 'Translation', image: 'Image creation' };
 
