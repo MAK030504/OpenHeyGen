@@ -1,3 +1,4 @@
+import { ExampleFile } from '../common/example-file.tsx';
 /** The long video on the left, how the short clips should come out on the right. */
 import { Link, WandSparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -57,7 +58,7 @@ export default function ClippingScreen() {
   return <AppPage title="AI Clipping" className="md"><p className="md-sub">Cut one long recording into several short clips that are ready to post.</p>
     <div className="cl" inert={locked}>
       <section className="cl-video" aria-label="Your video" {...f.drop}>{f.input}<div className="cl-drop">{f.media?<><video ref={video} className="mg-preview" src={f.url} controls style={{objectFit:'cover',width:'auto',maxWidth:'100%',height:'190px',aspectRatio:shape.split(' ')[0]!.replace(':','/'),objectPosition:focus+' '+focus}}
-        onLoadedMetadata={e=>{e.currentTarget.currentTime=position;}} onTimeUpdate={e=>at(e.currentTarget.currentTime)}/><button className="md-btn" onClick={f.reset}>Replace</button></>:<><i aria-hidden="true"><CloudUp size={22} /></i><h2>Drop the long recording right here</h2><p>An interview, a lesson, a stream or a long talk</p><button onClick={f.choose} className="md-dark">Browse local files</button><button className="md-btn" onClick={f.library}>Library</button></>}</div>
+        onLoadedMetadata={e=>{e.currentTarget.currentTime=position;}} onTimeUpdate={e=>at(e.currentTarget.currentTime)}/><button className="md-btn" onClick={f.reset}>Replace</button></>:<><i aria-hidden="true"><CloudUp size={22} /></i><h2>Drop the long recording right here</h2><p>An interview, a lesson, a stream or a long talk</p><button onClick={f.choose} className="md-dark">Browse local files</button><ExampleFile load={f.load}/><button className="md-btn" onClick={f.library}>Library</button></>}</div>
         <p className="cl-or">Or</p><div className="md-box cl-link"><Link size={16} aria-hidden="true" /><input ref={field} type="url" aria-label="Link to a video" placeholder="Paste the link to a video of your own" onKeyDown={e=>{if(e.key==="Enter")void fetchClip()}} value={link} onChange={(e) => setLink(e.target.value)} /></div></section>
       <section className="cl-set" aria-label="Your clips">
         <div className="cl-row"><div><h2>Clip duration</h2><Drop label="Clip duration" value={length} options={LENGTHS} onChange={length=>patch({length,start:0,end:Math.min(f.media?.seconds??0,maximum(length))})} /></div><div><h2>Output Format</h2><Switch label="Output Format" value={shape} onChange={shape=>patch({shape})} options={['9:16 Vertical', '16:9 Wide', '1:1 Square'].map((value) => ({ value }))} /></div></div>
