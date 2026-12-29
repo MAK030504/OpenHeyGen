@@ -17,7 +17,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 async function record() {
   process.env.STUDIO_NO_OPEN = '1';
   const {launch} = await import('../runtime/launch.mjs');
-  const app = await launch();
+  const app = await launch({localPort:0});
   let browser;
   try {
     browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || 'chrome'});

@@ -13,6 +13,11 @@ const parts = bundled.map((name) => {
   const { license, version } = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8'));
   return `${name} ${version} (${license})\n\n${readFileSync(name==='@sapphi-red/speex-preprocess-wasm'?'scripts/licenses/speex.txt':name==='onnxruntime-web'?'scripts/licenses/onnxruntime.txt':`node_modules/${name}/${name === 'driver.js' ? 'license' : name === 'minisearch' ? 'LICENSE.txt' : 'LICENSE'}`, 'utf8').replace(/[ \t]+$/gm, '').trim()}\n`;
 });
+for (const [name,notice] of [
+  ['OpenHiggsfield browser-studio speech worker (adapted), Kokoro-82M and its English token vocabulary (Apache-2.0)','kokoro'],
+  ['CMUdict pronunciation dictionary, Carnegie Mellon University, revision 74790861','cmudict'],
+  ['massless by Chuck Crawley (MIT), adapted model download and verification code','massless'],
+]) parts.push(name+'\n\n'+readFileSync('scripts/licenses/'+notice+'.txt','utf8').replace(/[ \t]+$/gm,'').trim()+'\n');
 const text = `This page includes the following work by other people.\n\n${parts.join(`\n${'-'.repeat(72)}\n\n`)}`;
 if (process.argv.includes('--check')) {
   let now = ''; try { now = readFileSync(OUT, 'utf8'); } catch { /* reported below */ }

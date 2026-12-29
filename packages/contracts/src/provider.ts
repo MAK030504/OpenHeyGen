@@ -78,6 +78,8 @@ export interface VoiceLab {
   convert(req: { voiceId: string; file: File; confirmedOwnVoice: boolean }, ctx: RunContext): Promise<Blob>;
 }
 export interface VoiceStage {
+  /** A free initial choice when provided by a browser voice. */
+  defaultVoice?: Voice;
   lab?: VoiceLab;
   maxChars: number;
   /** Speeds it can speak at. 0.5 to 2 when absent. */
