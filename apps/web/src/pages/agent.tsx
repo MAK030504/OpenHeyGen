@@ -7,12 +7,13 @@ import { AppPage } from '../modules/frame.tsx';
 import { useApp, useCollection } from '../services.tsx';
 import { PHONE, useMedia } from '../shell/use-media.ts';
 import { Glow } from '../shell/glow.tsx';
-import { fromBrief, openBoard, placePictures, sceneSeconds, type Row, type Storyboard } from './agent/board.ts';
-import { planScenes } from './agent/brief.ts';
+import { fromBrief, openBoard, placePictures, sceneLengths, sceneSeconds, type Row, type Storyboard } from './agent/board.ts';
+import { LENGTHS, lengthName, planScenes } from './agent/brief.ts';
 import { useBoardDraft } from './agent/draft.ts';
 import { BoardHistory } from './agent/history.tsx';
 import { Look } from './agent/look.tsx';
 import { AvatarPart, BriefOptions, FilmSwitch, ModePart, MorePart, ShapePart, VoicePart, WriterPart } from './agent/parts.tsx';
+import { BoardPreview } from './agent/preview.tsx';
 import { readLink } from './agent/reference.ts';
 import { revisePanels } from './agent/revision.ts';
 import { Rows } from './agent/rows.tsx';
@@ -46,8 +47,9 @@ export default function VideoAgent() {
   const busy = files.busy;
   const phone = useMedia(PHONE);
   const [wide, setWide] = useState(phone);
+  const [preview, showPreview] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const next = useRef('');
+  const next = useRef(draft.arrivedWithScenes ? 'ag-plan' : '');
   const status = useRef<HTMLDivElement>(null);
   const sample = showcase(rows.find(row => row.example)?.example);
   const documents = board.files.flatMap(f => 'scripts' in f ? f.scripts : []).join('\n\n');
@@ -55,7 +57,8 @@ export default function VideoAgent() {
   const picturesOnly = !brief && !chat && !rows.length && board.files.some(file => 'picture' in file);
   const canDraft = !busy && (!!brief || picturesOnly) && (!chat || !messages.length || !!text.trim());
   const missing = rows.filter(r => (r.visual?.trim() || r.text.trim()) && !r.picture && !r.example);
-  const seconds = rows.reduce((sum, row) => sum + sceneSeconds(row, narration), 0);
+  const lengths = sceneLengths(board, narration);
+  const seconds = Math.round(lengths.reduce((sum, length) => sum + length, 0));
 
   useEffect(() => {
     status.current?.scrollIntoView({ block: 'nearest' });
@@ -304,6 +307,8 @@ export default function VideoAgent() {
         {[look.intro, look.captions, look.clip?.color].filter(Boolean).join(' · ')}
         <Button disabled={busy} onClick={() => set({ look: {} })}>Clear style</Button>
       </p>}
+      {film && !avatar && !rows.some(r => r.picture || r.example || r.heading?.trim()) &&
+        <p className="small muted">Add a picture, scene title or presenter to see the cinematic movement.</p>}
       <div className="ag-note">
         {configured && <label className="pg-choice"><input type="checkbox" disabled={busy} checked={localOnly}
           onChange={e => set({ localOnly: e.target.checked })} />Keep my exact words and divide them into scenes locally</label>}
@@ -327,13 +332,24 @@ export default function VideoAgent() {
       {!!rows.length && <section className="ag-plan" aria-labelledby="ag-plan" inert={busy}>
         <header><h2 id="ag-plan" tabIndex={-1}>Storyboard</h2>
           <span>{plural(rows.length, 'scene')}, about {plural(seconds, 'second')}</span>
+          <Button onClick={() => showPreview(true)}>Preview storyboard</Button>
         </header>
+        {preview && <BoardPreview board={board} close={() => showPreview(false)} />}
+        {!avatarId && !narration && <label className="field"><span>Silent video length</span>
+          <select className="input" value={board.silentSeconds ?? 0}
+            onChange={e => set({ silentSeconds: Number(e.target.value) })}>
+            <option value={0}>Fit to words and pictures</option>
+            {LENGTHS.map(n => <option key={n} value={n}>{lengthName(n)}</option>)}
+          </select>
+          {!!board.silentSeconds && board.silentSeconds < rows.length &&
+            <small>Allowing one second per scene makes this video {seconds} seconds long.</small>}
+        </label>}
         <label className="field"><span>Title</span><input className="input" maxLength={120} value={title}
           onChange={e => set({ title: e.target.value }, 'title')} /></label>
         <p className="small muted">{pictures?.adapter.image ?
           <>{pictures.adapter.manifest.name} · {quote(1)} per picture{missing.length > 1 ? ' · ' + quote(missing.length) + ' for ' + missing.length + ' missing pictures' : ''}. Recover completed pictures from Saved drafts.</>
           : <>To illustrate the storyboard, <a href="#/settings?stage=image">choose an image source</a>.</>}</p>
-        <Scenes board={board} voice={narration} change={change} fail={task.fail} picture={picture}
+        <Scenes board={board} lengths={lengths} change={change} fail={task.fail} picture={picture}
           illustrate={pictures?.adapter.image ? illustrate : undefined} rewrite={writes ? rewrite : undefined} />
         <p className="small muted">{narration ? 'Check the voice and generate narration in Studio.' : avatarId
           ? 'Choose a voice in Studio to narrate these scenes.' : 'Your Studio copy will have timed, silent scenes. You can add a voice in Studio.'}</p>

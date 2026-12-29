@@ -97,6 +97,7 @@ export function exampleRows(item: Example): StoryRow[] {
 export async function openStoryboard(
   store: StudioStore, draft: Draft & {brandKitId?: string | null}, rows: StoryRow[],
   files: Attachment[], signal: AbortSignal, style: (project: Project) => void,
+  onReady?: (store: StudioStore, project: Project) => Promise<void>,
 ) {
   const pictures = files.filter(file => 'picture' in file);
   const backgrounds: Attachment[] = [];
@@ -133,5 +134,5 @@ export async function openStoryboard(
       if (showcase(entry.example)?.id === 'ocean-doc') project.captions.styleId = 'coral';
     });
     style(project);
-  });
+  }, onReady);
 }

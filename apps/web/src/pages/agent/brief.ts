@@ -15,7 +15,13 @@ export const STYLES = [
 export const LENGTHS = [15, 30, 60, 120] as const;
 export const lengthName = (s: number) => (s < 60 ? `${s} seconds` : `${s / 60} ${s === 60 ? 'minute' : 'minutes'}`);
 
-export interface Brief { showcase?: string; reference?:import('./style.ts').Reference; files?: Attachment[]; localOnly?: boolean; text: string; aspect?: Aspect; seconds?: number; avatarId?: string | null; voice?: VoiceChoice | null; brandKitId?: string | null }
+export interface Brief {
+  showcase?: string; reference?: import('./style.ts').Reference; files?: Attachment[];
+  localOnly?: boolean; text: string; aspect?: Aspect; seconds?: number;
+  /** Completed work from the public planner. Never send a second writing request on arrival. */
+  scripts?: string[]; silentSeconds?: number;
+  avatarId?: string | null; voice?: VoiceChoice | null; brandKitId?: string | null;
+}
 let waiting: Brief | null = null;
 /** Opens the agent page with this brief filled in. It stays in memory, because an address ends up in the browser history. */
 export function handBrief(brief: Brief): void { waiting = brief; go('agent'); }
