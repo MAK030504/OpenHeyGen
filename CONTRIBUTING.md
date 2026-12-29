@@ -1,85 +1,80 @@
-# Contributing
+# Contributing to OpenHeyGen
 
-The app and the runner need Node.js 22.18 or later. The checks need 22.22.2 or later, because two packages used only for tests ask for it. Run this before you open a pull request:
+A small fix to a caption, an example project or a clear bug report is a good first contribution. [Search the issues](https://github.com/imagine-art/OpenHeyGen/issues) before starting. For a new model or a change to the shared contracts, [open an issue](https://github.com/imagine-art/OpenHeyGen/issues/new/choose) to discuss the design.
 
-```
-npm run check
-```
+Please follow the [code of conduct](CODE_OF_CONDUCT.md). [Report security issues privately](SECURITY.md).
 
-It checks types and module boundaries, tests the packages, the app and the local runner, then builds the app. GitHub runs the same command.
+## Set up the web editor
 
-For media, storage or timing changes, run the browser tests in Chromium, Firefox and WebKit. The browsers run one at a time so they do not compete for the video encoder.
+Use Git and Node.js 22.24.0 with npm. This matches the portable packaging workflow and meets the requirements of the development tools. Fork the repository if you plan to submit changes. Substitute your fork's URL in the first command.
 
 ```sh
-npx playwright install --with-deps chromium firefox webkit
-npm run test:browser:all
+git clone https://github.com/imagine-art/OpenHeyGen.git
+cd OpenHeyGen
+npm ci
+npm run dev
 ```
 
-## Boundary rules
+Open the address Vite prints, usually [127.0.0.1:5183](http://127.0.0.1:5183/). You can edit scenes and captions without a provider key or a local model.
 
-- `contracts` imports nothing. `providers` and `studio-core` import only `contracts`. `ui-theme` imports none of our packages. `apps/web` may use all four. `npm run check:boundaries` checks this.
-- Import another package by its name, such as `@openheygen/contracts`, never by a path into its files.
-- Vendor names belong only in `packages/providers` and `apps/runner`. Pages and core code work with any source.
-- `apps/runner` is plain JavaScript with no npm packages and does not import the others. It meets the page only through its web protocol.
-- Changing `contracts` affects every module. Open an issue first.
+For work on local generation, choose the relevant setup. Run commands from the repository root.
 
-## Finish a stub
+- **Speech and talking photos.** Run `npm run local`. It builds the editor and starts the [avatar runner](apps/runner/README.md). Open the printed address and enter the token in **AI Sources → Advanced → Voice → Local runner**.
+- **Desktop launcher and image models.** Run `npm ci --prefix runtime`, then `npm run build` and `npm run launch --prefix runtime`. The [image runner guide](runtime/README.md) covers ComfyUI, model files and hosted services.
 
-The interface is complete, but many buttons have no working part yet. Pressing one opens a "Not built yet" window that says what is missing. [docs/todo.md](docs/todo.md) lists them all.
+## Find the right file
 
-1. Pick one from the list and open an issue, so nobody does it twice.
-2. Build the part in the file named under "Start in". Keep the button where it is.
-3. Replace `StubButton` or `useStub()` with the real action, and remove the entry from `apps/web/src/stubs`.
-4. Run `npm run stubs` to update the list.
+| Folder | What belongs here |
+| --- | --- |
+| [apps/web/src](apps/web/src) | React pages, app modules and the Studio editor |
+| [packages/studio-core](packages/studio-core) | Project storage, generation, captions and export |
+| [packages/contracts](packages/contracts) | Shared types, provider interfaces and error codes |
+| [packages/providers](packages/providers) | Browser, local and hosted provider adapters |
+| [packages/ui-theme](packages/ui-theme) | Colours, fonts, icons and shared controls |
+| [apps/runner](apps/runner) | Node.js runner for speech and talking photos |
+| [runtime](runtime) | Desktop launcher, model installer and image workflows |
 
-To see every unfinished part on a page, turn on "Mark unfinished parts" in the menu at the bottom of the left bar.
+Import workspace packages by name, such as `@openheygen/contracts`. Keep provider names out of the UI and core logic. The avatar runner uses Node.js built-ins and talks to the editor over HTTP. See the [architecture](ARCHITECTURE.md) and [import rules](scripts/check-boundaries.mjs).
 
-To leave something unfinished yourself, add an entry to the matching file in `apps/web/src/stubs`. Say what it needs. `npm run check` fails if an entry is not used or the list is out of date.
+## Add a model
 
-## Fill an app slot
+### Local speech or talking photos
 
-Some apps have a finished screen, but the button that would do the work only says what is missing. Your module takes the place of that screen and may reuse its parts.
+1. Copy a folder from [apps/runner/examples](apps/runner/examples) into `apps/runner/plugins.local/`. Git ignores this directory.
+2. Replace every `FILL_IN` in `plugin.json`. Set the stage, command or local HTTP request, limits, and separate licence details for the code and weights. Follow the [plugin reference](apps/runner/README.md#pluginjson).
+3. Restart the avatar runner. Look for the plugin name beside **Voices** or **Talking photo**. If it was skipped, read **Plugins not loaded**. To share the integration, contribute a template under `apps/runner/examples/`. Leave out model files and personal paths.
 
-1. Create `apps/web/src/modules/<page>/index.tsx` with a default export that takes no props. Its inside is yours to design.
-2. Set `Module` for that page in `apps/web/src/modules/registry.ts`, and remove its entry from `apps/web/src/stubs/apps.ts`.
+### Local image model
 
-## Add an AI provider
+Use the [Z-Image workflow](runtime/workflows/z-image.mjs) and its [file manifest](runtime/workflows/z-image.files.json) as examples. Pin the source revision, sizes, hashes and licences. Add the workflow under `runtime/workflows/`, handle selection and memory limits in [models.mjs](runtime/models.mjs), and connect the graph to the [ComfyUI adapter](runtime/adapters/comfyui.mjs). Show download size and requirements before installation.
 
-1. Create `packages/providers/src/adapters/<name>.ts` and export a `ProviderAdapter`. Use the helpers in `http.ts`.
-2. Fill in the manifest honestly. `dataSent` must say what leaves the browser, and `worksInBrowser` must be false if the service refuses calls from web pages.
-3. Turn every failure into a `ProviderError` that says how to fix it. `check` must never start paid work.
-   If its limits depend on the user's own setup, add `prepare` to read them before a script is split.
-4. Protect paid work. Send it with `submit()` from `http.ts`, which records it in `ctx.job` first. If the service gives a job number, pass it to `ctx.job.accepted()`, and collect that job when `ctx.job.resume` is set.
-   Set `usesMotion` if the model ignores movement directions, and `notices` if a licence must be shown.
-5. Add one line in `packages/providers/src/index.ts`.
-6. Test it in `packages/providers/test` with made-up replies, including a lost connection after sending. Never call a real service or commit a key. Update the lists in `contract.test.ts`.
+### New provider
 
-The settings page builds its form from the manifest, so it needs no change.
+1. Implement [ProviderAdapter](packages/contracts/src/provider.ts) in `packages/providers/src/adapters/`. Declare supported stages, limits, credentials, browser access and what data leaves the device. If cost is unknown, set `usd` to `null` and explain why in `note`.
+2. Keep `check()` free of charges. Use [submit()](packages/providers/src/http.ts) for paid work. Record a resumable job with `await ctx.job?.accepted(ticket)` and collect the existing job when `ctx.job?.resume` is present. Keep secrets out of tickets and errors.
+3. Register the adapter in [providers/src/index.ts](packages/providers/src/index.ts). Check it against the [provider contract](packages/providers/test/contract.test.ts) using simulated replies, including cancellation and a lost connection.
 
-## Add a page
+## Add a module
 
-1. Create `apps/web/src/pages/<name>.tsx` with a default export.
-2. Add one line in `apps/web/src/features.ts`. This gives it an address and a menu entry.
-3. Get storage, settings and AI sources from `useApp()`.
+1. For an existing app slot, create `apps/web/src/modules/<page>/index.tsx`. Default-export a React component with no props. In [registry.ts](apps/web/src/modules/registry.ts), set its `Module` to a lazy import. Check the existing `Screen` for behaviour to preserve.
+2. For a new route, register the page in [features.ts](apps/web/src/features.ts). Use [useApp()](apps/web/src/services.tsx) for shared services. For a Studio panel, register it in [editor/tools.ts](apps/web/src/editor/tools.ts) and edit the project through [useEditor()](apps/web/src/editor/context.tsx) so undo and autosave work.
+3. When integrating an existing project, isolate it behind an adapter and load it when the tool opens. Prefer a package. For vendored code, keep its licence and record the source URL, exact commit and any omissions in `vendor/<name>/UPSTREAM.md`. Explain any external requests before sending media.
 
-## Add an editor tool
+### Finish a stub
 
-1. Create `apps/web/src/editor/panels/<name>.tsx` with a default export that takes no props.
-2. Add one line in `apps/web/src/editor/tools.ts`.
-3. Read and change the project through `useEditor()`, so undo and autosave keep working.
+If a control has an entry in `apps/web/src/stubs/`, replace the placeholder with the working action. Remove the entry and run `npm run stubs` to refresh the generated list.
 
-## Add a runner plugin
+## Open a pull request
 
-1. Copy a folder from `apps/runner/examples` to `apps/runner/plugins.local`.
-2. Fill in `plugin.json`, including the licence of the code and of the model files, with the page where you read them.
-3. Start the runner and try it. The [runner guide](apps/runner/README.md) lists every field.
+- Keep related changes together. Describe what users can now do, link the issue and give steps to verify it.
+- For a UI change, check keyboard access, narrow screens and both themes. For editor changes, try undo, save, reopen and export. Use only media you have permission to share.
+- For a new bundled dependency, review the [import rules](scripts/check-boundaries.mjs), update [notices.mjs](scripts/notices.mjs) and run `npm run notices`.
+- Run `npm run check` for types, boundaries, generated files, unit and runner tests, and the web build. For changes in `runtime/`, also run `npm test --prefix runtime` after installing its dependencies. Mention any checks you could not run.
+- For media, storage or timing changes, also run the browser tests in Chromium, Firefox and WebKit. The browsers run one at a time so they do not compete for the video encoder:
 
-To share a plugin, add it to `apps/runner/examples`, and say what you tested it on. Do not add model files to the repository.
+  ```sh
+  npx playwright install --with-deps chromium firefox webkit
+  npm run test:browser:all
+  ```
 
-## Every change
-
-- Show only what is real: no sample people, invented numbers or made-up results. The public page at `#/` may promise only what works today. A button without a working part is a [marked stub](#finish-a-stub), never a silent one.
-- Write short, plain text in sentence case. An error says what happened and how to fix it.
-- Use the theme tokens. Check light and dark, keyboard use, and widths of 320, 390 and 1440 pixels.
-- After changing a dependency, run `npm run notices` to update the third-party notices.
-- Use only code, artwork and wording that you made or may share under Apache 2.0.
+OpenHeyGen uses the [Apache 2.0 licence](LICENSE). Keep third-party licences with their code and include attribution for models, fonts and artwork.

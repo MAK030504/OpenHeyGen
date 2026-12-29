@@ -1,0 +1,46 @@
+name: Model request
+description: Suggest a local model, browser model or hosted provider.
+title: "[Model] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Link to public documentation. Leave out API keys, signed links, model files and personal media.
+  - type: input
+    id: model
+    attributes:
+      label: Model or provider
+      description: Include the exact version or model ID if you know it.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Public model card, repository or API documentation
+    validations:
+      required: true
+  - type: dropdown
+    id: location
+    attributes:
+      label: Where would you run it?
+      multiple: true
+      options:
+        - In the browser
+        - On my computer through a local runner
+        - On a hosted service with my key
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What would the model do in OpenHeyGen?
+      description: Name a tool, describe its input and output, and explain what the current options miss.
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Licences, hardware and cost
+      description: If known, link the code and weights licences separately. Share memory needs, API pricing or data sent to a service.
