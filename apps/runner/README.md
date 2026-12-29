@@ -43,7 +43,7 @@ These examples are templates. They have not been tested with any particular mode
 | `stage` | `voice` or `talking-photo` |
 | `run` | `{"type":"command","command","args"}` or `{"type":"http","url","body"}` |
 | `limits` | Voice: `maxChars`. Talking photo: `minSeconds`, `maxSeconds`. Both: `timeoutSec`, optional |
-| `voices` | Voice only. A list of `{id, name, language, gender}`, or a command that prints that list as JSON |
+| `voices` | Voice only. A list of `{id, name, language, gender, age, style, use}`, or a command that prints that list as JSON. Only `id` and `name` are required. The page filters by the others, such as `"age": "young"`, `"style": "calm"` and `"use": "news"` |
 | `license` | `code`, `weights`, `commercialUse` (`true`, `false` or `"unknown"`) and `verifiedFrom`, all required. Optional `notice` |
 | `gpu` | Default `true`: runs alone. `false` lets two run at once |
 | `platforms` | Optional, for example `["darwin"]` |
@@ -102,7 +102,7 @@ Send `Authorization: Bearer <token>` with every call. Errors look like `{"error"
 |---|---|
 | `GET /v1/health` | `{ok, version}` |
 | `GET /v1/capabilities` | `{voice:{available,maxChars,notice?}, talkingPhoto:{available,minSeconds,maxSeconds,notice?}}` |
-| `GET /v1/voices` | `{voices:[{id,name,language?,gender?}]}` |
+| `GET /v1/voices` | `{voices:[{id,name,language?,gender?,age?,style?,use?}]}` |
 | `POST /v1/voice` with JSON `{text,voiceId,speed}` | Sound file |
 | `POST /v1/talking-photo` with a form: `photo`, `audio`, `resolution`, `prompt` | `202 {id}` |
 | `GET /v1/jobs/ID` | `{status,error?}`. Status is `queued`, `running`, `done` or `failed` |

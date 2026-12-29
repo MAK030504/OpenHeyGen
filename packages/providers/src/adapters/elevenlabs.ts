@@ -127,7 +127,7 @@ const voice: VoiceStage = {
           owned: at(v, 'is_owner') === true, professional: at(v, 'category') === 'professional',
           saved: at(v, 'is_bookmarked') === true || Boolean(at(v, 'favorited_at_unix')),
           accent: textAt(v, 'labels.accent') ?? textAt(v, 'verified_languages.0.accent'),
-          age: textAt(v, 'labels.age'), style: textAt(v,'labels.description'), use: textAt(v,'labels.use_case'), gender: textAt(v, 'labels.gender'), description: textAt(v, 'description') ?? textAt(v, 'labels.accent'), previewUrl: textAt(v, 'preview_url'),
+          age: textAt(v, 'labels.age'), style: textAt(v, 'labels.descriptive') ?? textAt(v,'labels.description'), use: textAt(v,'labels.use_case'), gender: textAt(v, 'labels.gender'), description: textAt(v, 'description') ?? textAt(v, 'labels.accent'), previewUrl: textAt(v, 'preview_url'),
         });
       }
       token = at(reply, 'has_more') === true ? textAt(reply, 'next_page_token') ?? '' : '';

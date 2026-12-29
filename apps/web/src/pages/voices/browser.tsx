@@ -20,7 +20,7 @@ import { DataNote, SetupNotice, useVoices, voiceChoice } from '../common/sources
 import { Loading, SearchBox } from '../common/ui.tsx';
 import { messageOf } from '../common/use-task.ts';
 import { usePreview } from './preview.ts';
-import { loadLiked, saveLiked, speech, unique } from './tags.ts';
+import { loadLiked, saveLiked, speech, tag, TAGS, unique, type Tag } from './tags.ts';
 import './voices.css';
 
 const PAGE = 60; const RECENT = 3; const SAMPLE = 'Hello. This is how I sound when I read your script.';
@@ -36,11 +36,11 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   const reload = () => { preview.clear(); refreshList(); };
   const [tab, setTab] = useState<Tab>('library'); const [query, setQuery] = useState(''); const [language, setLanguage] = useState(''); const [accent, setAccent] = useState('');
   const [genders, setGenders] = useState<string[]>([]); const [freeOnly, setFreeOnly] = useState(false); const [limit, setLimit] = useState(PAGE); const [liked, setLiked] = useState(loadLiked);
-  useEffect(() => setLimit(PAGE), [tab, query, language, accent, genders, freeOnly]);
+  const [tags,setTags]=useState<Partial<Record<Tag,string>>>({});
+  useEffect(() => setLimit(PAGE), [tab, query, language, accent, genders, tags, freeOnly]);
   const avatars = useCollection('avatars')?.filter(hasConsent) ?? [];
   const [collection,setCollection]=useState('all');
   const [match,setMatch]=useState('');
-  const [tags,setTags]=useState<Record<string,string>>({});
   const id = source?.adapter.manifest.id ?? ''; const stage = source?.adapter.voice; const text = query.trim().toLowerCase();
   useEffect(() => {
     const refresh = () => setLiked(loadLiked());
@@ -62,7 +62,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }, source?.credentials) ?? { usd: null, note: 'not known' };
   const free = (v: Voice) => Boolean(v.previewUrl) || cost(v).usd === 0;
   const all = voices ?? []; const key = (v: Voice) => `${id}:${v.id}`;
-  const matches = (v: Voice) => { const s = speech(v); return Object.entries(tags).every(([k,x])=>!x||v[k as keyof Voice]===x)&&(!language || s.language === language) && (!accent || s.accent === accent) && (!genders.length || genders.includes(v.gender ?? '')) && (!freeOnly || free(v)) && (!text || [v.name, v.description, v.language, v.gender, v.age, v.style, v.use, s.language, s.accent].some((x) => x?.toLowerCase().includes(text))); };
+  const matches = (v: Voice) => { const s = speech(v); return TAGS.every(([k])=>!tags[k]||tag(v,k)===tags[k])&&(!language || s.language === language) && (!accent || s.accent === accent) && (!genders.length || genders.includes(v.gender ?? '')) && (!freeOnly || free(v)) && (!text || [v.name, v.description, v.language, v.gender, v.age, v.style, v.use, ...TAGS.map(([k]) => tag(v, k)), s.language, s.accent].some((x) => x?.toLowerCase().includes(text))); };
   const matched=tab === 'library' ? avatars.find(a=>a.id===match) : undefined;
   const ranked = useMemo(()=>{
     const terms=matched?.voiceDescription?.split(/[\s,]+/).filter(Boolean)??[];
@@ -99,7 +99,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   });
   const use = (v: Voice) => void openNew(store, draftProject({ voice: voiceChoice(id, v) })).catch((e: unknown) => toast(messageOf(e)));
   const like = (v: Voice) => { const next = liked.includes(key(v)) ? liked.filter((k) => k !== key(v)) : [...liked, key(v)]; try { saveLiked(next); } catch { toast('Cannot update favorites. Check browser storage.'); } };
-  const row = (v: Voice, where: string) => { const s = speech(v); const on = marked?.providerId === id && marked.voiceId === v.id; const playing = preview.playing === key(v); const busy = preview.loading === key(v); const kept = liked.includes(key(v)); const details = [v.owned ? 'Owned' : v.saved ? 'Saved with provider' : '', v.description, s.language, v.gender, v.style, v.use].filter(Boolean).join(', ') || 'No details given';
+  const row = (v: Voice, where: string) => { const s = speech(v); const on = marked?.providerId === id && marked.voiceId === v.id; const playing = preview.playing === key(v); const busy = preview.loading === key(v); const kept = liked.includes(key(v)); const details = [v.owned ? 'Owned' : v.saved ? 'Saved with provider' : '', v.description, s.language, v.gender, tag(v, 'style'), tag(v, 'use')].filter(Boolean).join(', ') || 'No details given';
     const name = <><span className="vo-name"><b>{v.name}</b>{s.accent ? <em>{s.accent}</em> : null}</span><small title={details}>{details}</small></>;
     return <li key={`${where}:${v.id}`} className={on ? 'vo-on' : undefined}>
       <button type="button" className="vo-play" aria-label={busy ? `Cancel sample of ${v.name}` : playing ? `Stop ${v.name}` : free(v) ? `Play ${v.name}` : `Create and play a sample of ${v.name}`} aria-busy={busy} onClick={() => play(v)}>{playing ? <Pause size={14} fill="currentColor" aria-hidden="true" /> : busy ? <i className="pg-spin" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}</button>
@@ -159,9 +159,9 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
           <Pop label={`Filters, ${filters} on`} className="ppl-pill" width={300} trigger={<><b className="vo-count">{filters}</b>Filters<SlidersHorizontal size={14} aria-hidden="true" /></>}>{() => <div className="vo-filter"><h3>Filters</h3>
             {unique(all.map((v) => v.gender)).length ? <fieldset><legend>Voice type</legend>{unique(all.map((v) => v.gender)).map((g) => <label key={g}><input type="checkbox" checked={genders.includes(g)} onChange={(e) => setGenders(e.target.checked ? [...genders, g] : genders.filter((x) => x !== g))} />{g[0]!.toUpperCase() + g.slice(1)}</label>)}</fieldset> : null}
             <fieldset><legend>Samples</legend><label><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} />Free sample only</label></fieldset>
-            {all.some(v=>v.age||v.style||v.use) && <fieldset><legend>Age, style and use</legend>{(['age','style','use'] as const).map(k=>{
-              const options=unique(all.map(v=>v[k]));
-              return !options.length ? null : <label key={k}>{k}<select aria-label={k} value={tags[k]||''} disabled={!options.length} onChange={e=>setTags({...tags,[k]:e.target.value})}><option value="">{options.length?'All':'Not supplied'}</option>{options.map(x=><option key={x}>{x}</option>)}</select></label>
+            {all.some(v=>v.age||v.style||v.use) && <fieldset><legend>Age, style and use</legend>{TAGS.map(([k,label])=>{
+              const options=unique(all.map(v=>tag(v,k)));
+              return !options.length ? null : <label key={k}>{label}<select aria-label={label} value={tags[k]||''} onChange={e=>setTags({...tags,[k]:e.target.value})}><option value="">All</option>{options.map(x=><option key={x}>{x}</option>)}</select></label>
             })}</fieldset>}</div>}</Pop></div>
         {shown.length ? <ul className="vo-list">{shown.slice(0, limit).map((v) => row(v, 'all'))}</ul>
           : tab === 'mine' && !all.some(inCollection) ? <EmptyState icon={<Heart />} title="No voices kept yet">Press the heart beside a voice in the library to keep it here.</EmptyState> : <EmptyState icon={<AudioLines />} title="No voices match">Change the search or filters.</EmptyState>}
