@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Copy, Download, Plus, Presentation, Trash2 } from 'lucide-react';
 import { Button } from '@openheygen/ui-theme';
-import { useUrl } from '../../modules/common/files.tsx';
+import { Presenter, SlideFace, type SlideOutput } from './adapter.tsx';
 import { useApp, useCollection } from '../../services.tsx';
 import { newKit } from '../brand/kits.ts';
 import { readable } from '../brand/styles.ts';
@@ -13,7 +13,7 @@ import type { Card, Deck } from './outline.ts';
 interface Props {
   deck: Deck;
   change: (deck: Deck)=>void;
-  open: (downloadFile?:boolean)=>void;
+  open: (target:SlideOutput)=>void;
   index:number;
   select:(index:number)=>void;
   picture:(file:File)=>void;
@@ -41,7 +41,7 @@ export function Review({deck, change, open, back, busy, artwork, picture, index,
     change({...deck,brandKitId:kit.id});
   });
   const current = slides[index]!;
-  const photo = useUrl(current.picture);
+  const [presenting,present] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     list.current?.children[index]?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -71,20 +71,27 @@ export function Review({deck, change, open, back, busy, artwork, picture, index,
   };
   const selected = slides.filter(s=>!s.excluded).length;
   const invalid = slides.findIndex(card=>!card.excluded && !card.page && !card.heading.trim() && (card.body.trim() || !card.picture));
+  const blocked = !selected || invalid!==-1 || !title.trim() || (!!deck.brandKitId && !kit);
   const warnings = slides.flatMap((card,i)=>card.omissions?.length && !card.excluded ? [`Slide ${i+1} · ${card.omissions.join(', ')}`]:[]);
   return <fieldset disabled={busy||task.busy} className="sl-review">
     <div className="sl-actions">
       <Button onClick={back}>Back to source</Button>
       <input className="input" maxLength={160} aria-label="Presentation title" value={title} placeholder="Presentation title" onChange={e=>change({...deck,title:e.target.value})}/>
-      <Button variant="primary" disabled={!selected||invalid!==-1||!title.trim()} onClick={()=>open()}>
+      <Button variant="primary" disabled={blocked} onClick={()=>open('studio')}>
         Open {selected} {selected===1?'slide':'slides'} in Studio
       </Button>
     </div>
     <div className="sl-controls">
+      <Button disabled={blocked} onClick={()=>present(true)}><Presentation size={16}/>Present</Button>
+      <Button disabled={blocked} onClick={()=>open('powerpoint')}><Download size={16}/>Download PowerPoint</Button>
+      <Button disabled={blocked} onClick={()=>open('project')}>Download Studio file</Button>
+    </div>
+    <small>Only selected slides are shown or exported. PowerPoint saves narration as speaker notes. Save a review to keep every slide.</small>
+    {presenting && <Presenter deck={deck} kit={kit} close={at=>{present(false);select(at);}}/>}
+    <div className="sl-controls">
       <AvatarSelect value={deck.avatarId??''} onChange={avatarId=>change({...deck,avatarId})}/>
       {deck.avatarId && <Button onClick={()=>change({...deck,avatarId:''})}>Remove presenter</Button>}
-      <Button disabled={!selected||invalid!==-1||!title.trim()} onClick={()=>open(true)}>Download Studio file</Button>
-      <small>Only selected slides go to Studio. Save a review to keep every slide.</small>
+      <small>The presenter appears only in Studio.</small>
     </div>
     {deck.brandKitId && kits && !kit && <p role="alert">This brand is no longer available.
       <Button onClick={()=>change({...deck,brandKitId:undefined})}>Remove missing brand</Button></p>}
@@ -133,11 +140,7 @@ export function Review({deck, change, open, back, busy, artwork, picture, index,
         </div>
         <div className="sl-fields">
           <div>
-            <div className={'sl-preview'+(current.page||(!current.heading&&!current.body&&photo)?' sl-page':'')} aria-label="Slide preview" data-layout={current.layout}
-              style={current.page?{}:{background:kit?.colors[0],color:kit?.colors[1],fontFamily:kit?.fonts?.Body?.name}}>
-              {!current.page && (current.heading||current.body||!photo) && <div><i style={{background:kit?.colors[2]}}/><strong>{current.heading}</strong><span>{current.body}</span></div>}
-              {photo && <img alt="Imported slide" src={photo}/>}
-            </div>
+            <SlideFace card={current} kit={kit}/>
             <p className="small muted">{current.page?'The PDF artwork stays fixed. You can edit its narration.':
               'Approximate preview. Check text size and placement on the Studio canvas.'}</p>
           </div>
