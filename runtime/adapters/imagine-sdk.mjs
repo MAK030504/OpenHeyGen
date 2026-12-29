@@ -78,11 +78,19 @@ async function generation(client, id, signal) {
   if (result?.id !== id || !['pending', 'processing', 'completed', 'failed'].includes(result.status)) {
     throw new Problem(502, 'ImagineArt did not confirm the status. Check this generation again.');
   }
-  const files = [result.images, result.videos].filter(Array.isArray).flat().filter(file => typeof file?.url === 'string');
-  if (result.status === 'completed' && !files.length) {
-    throw new Problem(502, 'ImagineArt finished the generation but returned no file. Check this generation again.');
+  return result;
+}
+
+function draftSeconds(result) {
+  if (result.status !== 'completed') {
+    throw new Problem(409, result.status === 'failed' ? failed : 'Wait for the original draft to finish, then check its length again.');
   }
-  return { status: result.status, files };
+  const duration = result.input?.duration;
+  const seconds = typeof duration === 'string' && /^\d+$/.test(duration) ? Number(duration) : duration;
+  if ((result.type && result.type !== 'video') || !Number.isSafeInteger(seconds) || seconds <= 0) {
+    throw new Problem(422, 'ImagineArt did not report a video length for this ID. Choose a completed draft with a saved duration.');
+  }
+  return seconds;
 }
 
 async function download(res, file, signal) {
@@ -169,7 +177,7 @@ export async function imagineRequest(req, res, env, reply) {
       if (!Array.isArray(page.data)) throw new Problem(502, 'ImagineArt did not confirm your account. Try again later.');
       return reply(200, { ok: true });
     }
-    if (req.method !== 'POST' || !['/imagine/upload', '/imagine/submit', '/imagine/status', '/imagine/download'].includes(req.url)) {
+    if (req.method !== 'POST' || !['/imagine/upload', '/imagine/submit', '/imagine/status', '/imagine/download', '/imagine/draft'].includes(req.url)) {
       return reply(404, { error: 'Unknown ImagineArt request.' });
     }
     if (req.url === '/imagine/upload') return reply(200, await upload(req, client, signal));
@@ -187,7 +195,13 @@ export async function imagineRequest(req, res, env, reply) {
       if (!uuid(job?.id)) throw new Error('Missing generation ID');
       return reply(202, { id: job.id });
     }
-    const { status, files } = await generation(client, data.id, signal);
+    const result = await generation(client, data.id, signal);
+    if (req.url === '/imagine/draft') return reply(200, { seconds: draftSeconds(result) });
+    const { status } = result;
+    const files = [result.images, result.videos].filter(Array.isArray).flat().filter(file => typeof file?.url === 'string');
+    if (status === 'completed' && !files.length) {
+      throw new Problem(502, 'ImagineArt finished the generation but returned no file. Check this generation again.');
+    }
     if (req.url === '/imagine/status') {
       return reply(200, { status, count: files.length, ...(status === 'failed' && { error: failed }) });
     }
