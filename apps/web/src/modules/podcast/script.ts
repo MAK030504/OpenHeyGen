@@ -19,14 +19,18 @@ function speaker(line: string) {
 export function namedDialogue(input: string): { text: string; names: string[] } {
   const text = podcastfyDialogue(input), lines = text.split(/\r?\n/);
   const names = new Map<string, string>();
+  let repeated = false;
   for (const line of lines) {
     const who = speaker(line);
-    if (who && !names.has(who.key)) names.set(who.key, who.name);
+    if (who && names.has(who.key)) repeated = true;
+    else if (who) names.set(who.key, who.name);
   }
   const opening = lines.find(line => line.trim());
   const labelled = names.has('host') || names.has('guest');
   if (!opening || !speaker(opening) || names.size < 2 || (names.has('host') && names.has('guest')) || (labelled && names.size > 2))
     return { text, names: [] };
+  // Three or more labels that never come back are a list, such as the days of a week, and one person reads it.
+  if (names.size > 2 && !repeated) return { text, names: [] };
   if (names.size > 2)
     throw Error('There are more than two speakers: ' + [...names.values()].join(', ') + '. A podcast here has two. Label their lines “Host:” and “Guest:”.');
   const [first, second] = [...names.keys()];
