@@ -246,7 +246,7 @@ export class EditorState {
     const previous=this.snap.project.scenes[index-1]?.id;
     const scene = project.scenes.find(s=>s.id===this.snap.sceneId)
       ?? project.scenes.find(s=>s.id===previous) ?? project.scenes[0]!;
-    return { sceneId: scene.id, elementId: this.snap.elementId === AVATAR || scene.elements.some((e) => e.id === this.snap.elementId) ? this.snap.elementId : null };
+    return { sceneId: scene.id, elementId: (this.snap.elementId === AVATAR && scene.avatarId) || scene.elements.some((e) => e.id === this.snap.elementId) ? this.snap.elementId : null };
   }
   private commit(project: Project): void {
     this.set({ project, save: project === this.saved ? 'saved' : 'unsaved', ...this.selectionIn(project) });

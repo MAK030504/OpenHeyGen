@@ -9,6 +9,7 @@ import { percent } from './controls.tsx';
 import { Thumb } from './frames.tsx';
 import { stamp } from './geometry.ts';
 import { Popover } from './menu.tsx';
+import { PREVIEW_RATES } from './position.ts';
 import type { EditorState } from './state.ts';
 
 /** A new scene keeps the presenter and look of the one before it, but not its words or recording. */
@@ -28,11 +29,18 @@ function Time() {
   return <span className="ed-clocks"><b>{stamp(sec)}</b> / {stamp(timeline.duration)}</span>;
 }
 
+function Seek() {
+  const { player, timeline, sceneIndex } = useEditor();
+  const seconds = usePlayer(player, s => s.time + timeline.sceneStarts[sceneIndex]!);
+  return <input className="ed-seek" type="range" aria-label="Preview position in seconds"
+    min={0} max={timeline.duration} step={0.01} value={seconds} onChange={e => player.scrub(e.currentTarget.valueAsNumber)} />;
+}
+
 function Speed() {
   const { player } = useEditor();
   const speed = usePlayer(player, (s) => s.rate);
   return <Popover menu label={`Preview speed, ${speed}x`} width={140} className="ed-chip ed-speed" trigger={<>{speed}x<ChevronDown size={14} /></>}>
-    {(close) => [0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => <MenuItem key={rate} checked={speed === rate} onClick={() => { close(); player.setRate(rate); }}>{rate}x</MenuItem>)}
+    {(close) => PREVIEW_RATES.map((rate) => <MenuItem key={rate} checked={speed === rate} onClick={() => { close(); player.setRate(rate); }}>{rate}x</MenuItem>)}
   </Popover>;
 }
 function Volume() {
@@ -51,7 +59,9 @@ function Playhead({ length }: { length: number }) {
 
 const SHAPE = { '16:9': 'wide', '9:16': 'tall', '1:1': 'even' } as const;
 export function Strip() {
-  const { state, project, live, timeline, scene, images, problems, openTool } = useEditor(); const [open, setOpen] = useState(true);
+  const { state, position, project, live, timeline, scene, images, problems, openTool } = useEditor();
+  const [open, setOpen] = useState(position.initial.open);
+  useEffect(() => { position.update({ open }); }, [position, open]);
   const lane = useRef<HTMLDivElement>(null);
   useEffect(() => { lane.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [scene.id, open]);
   const order = new Map(project.scenes.map((s, i) => [s.id, i + 1]));
@@ -65,7 +75,7 @@ export function Strip() {
   };
   const lengthOf = (i: number) => (timeline.sceneStarts[i + 1] ?? timeline.duration) - timeline.sceneStarts[i]!;
   return <section className={`ed-strip ${open ? '' : 'shut'}`} aria-label="Scenes">
-    <div className="ed-transport"><PlayButton /><Time /><Speed /><Volume />
+    <div className="ed-transport"><PlayButton /><Time /><Seek /><Speed /><Volume />
       <button type="button" className="ed-fold" aria-label={open ? 'Hide the scenes' : 'Show the scenes'} title={open ? 'Hide the scenes' : 'Show the scenes'} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={16} /></button></div>
     {open ? <div className="ed-scenes"><div ref={lane} className="ed-lane">
       <ol>{project.scenes.map((s, i) => { const found = problems.get(s.id)?.[0]; const actions = interactions(s); const seconds = lengthOf(i); const estimated = !live.scenes[i]?.take && !isSilentScene(s); const length = `${seconds.toFixed(1)}s`; return <li key={s.id}>
