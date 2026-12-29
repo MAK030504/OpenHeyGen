@@ -38,3 +38,20 @@ test('studio embeds actual silence and updates caption offsets while reusing the
     expect(voice.calls.length).toBe(2);
   } finally {setPitchProcessor();}
 });
+
+test('speaker settings travel with each line and invalidate speech cached under other values', async () => {
+  const store = await openStore('direction-speaker');
+  const scene = await seed(store, {script:'Over here… Follow me.'});
+  const voice = fakeVoice({seconds:()=>1});
+  scene.voice!.pauseSec = .5;
+  const run = () => generateScene({store, scene, signal:new AbortController().signal, voice:voice.bound,
+    talkingPhoto:fakeFace({location:'browser'}).bound, resolution:'480p', decodeAudio:fakeDecode});
+  const take = await run();
+  const tuning = { stability:.85, similarityBoost:.9, style:.15, useSpeakerBoost:false };
+  scene.voice!.tuning = tuning;
+  expect(await isTakeCurrent({...scene,take})).toBe(false);
+  await run();
+  expect(voice.calls.map(call => call.tuning)).toEqual([undefined, undefined, tuning, tuning]);
+  await run();
+  expect(voice.calls.length).toBe(4);
+});

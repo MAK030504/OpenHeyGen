@@ -26,6 +26,21 @@ it('sends speed and language only where the model takes them', async () => {
     const bad = say(spoken, req, creds); expect((await failure(bad.run)).code).toBe('invalid-input'); expect(bad.calls).toEqual([]);
   }
 });
+it('scopes speaker controls to multilingual v2 and checks them before submission', async () => {
+  const tuning = { stability:.6, similarityBoost:.9, style:.25, useSpeakerBoost:false };
+  const tuned = say(spoken, { tuning, speed:.95 });
+  await tuned.run;
+  expect(tuned.calls[0]!.body).toMatchObject({
+    voice_settings: { stability:.6, similarity_boost:.9, style:.25, use_speaker_boost:false, speed:.95 },
+  });
+  const alternate = { model: 'eleven_v3' };
+  expect(elevenlabs.voice!.tuning?.(alternate)).toBeUndefined();
+  for (const [req, creds] of [[{ tuning }, alternate], [{ tuning:{...tuning, style:1.2} }, {}]]) {
+    const invalid = say(spoken, req, creds);
+    expect((await failure(invalid.run)).code).toBe('invalid-input');
+    expect(invalid.calls).toEqual([]);
+  }
+});
 it('handles missing or uneven timing', () => {
   expect(toWords(null)).toBeUndefined();
   expect(toWords({ ...timing('abc'), character_end_times_seconds: [1] })).toBeUndefined();
