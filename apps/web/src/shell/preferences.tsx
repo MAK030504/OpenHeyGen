@@ -1,6 +1,6 @@
 import { useT } from './language.ts';
 import { Segmented } from '@openheygen/ui-theme';
-import { ChevronRight, Monitor, Moon, Plus, Sun, SwatchBook } from 'lucide-react';
+import { ChevronRight, CircleUserRound, Monitor, Moon, Plus, Sun, SwatchBook } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../services.tsx';
 import type { Settings } from '../settings.ts';
@@ -15,6 +15,7 @@ export function Preferences({ phone, onNavigate }: { /** The rail of a phone has
   return <div className="sh-prefs">
     <button type="button" className="sh-source" aria-haspopup="dialog" onClick={() => { onNavigate(); openCreate(); }}><Plus size={17} aria-hidden="true" /><span>{t('Start a project')}</span><kbd>Alt C</kbd></button>
     {phone ? <a className="sh-source" href="#/brand" onClick={onNavigate}><SwatchBook size={17} aria-hidden="true" /><span>{t('Brand Systems')}</span><ChevronRight className="sh-end" size={15} aria-hidden="true" /></a> : null}
+    <a className="sh-source" href="#/account" onClick={onNavigate}><CircleUserRound size={17} aria-hidden="true" /><span>{t('Your account')}</span><ChevronRight className="sh-end" size={15} aria-hidden="true" /></a>
     <label className="sh-source sh-language"><span>{t('Language')}</span>
       <select className="input" value={settings.language === 'es' ? 'es' : 'en'} onChange={e => updateSettings({language:e.target.value === 'es' ? 'es' : 'en'})}>
         <option value="en" lang="en">English</option><option value="es" lang="es">Español</option>

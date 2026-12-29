@@ -1,7 +1,7 @@
 import type { Aspect, Project } from '@openheygen/contracts';
 import { Button, EmptyState, IconButton, Notice } from '@openheygen/ui-theme';
 import { Clapperboard, Copy, FileDown, FileUp, Folder as FolderIcon, FolderInput, FolderPlus, Languages, LibraryBig, LayoutGrid, List, ListFilter, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useProjects } from '../services.tsx';
 import { Collect } from './videos/collections.tsx';
@@ -38,12 +38,17 @@ function useReady(projects: Project[] | undefined): Map<string, boolean> {
 }
 
 /** The folder is part of the address, so Back leaves it and its name, ticks and search start fresh. */
-export default function Projects() { const { id } = useRoute(); return <Library key={id ?? ''} folderId={id} />; }
+const Workspace = lazy(()=>import('./team/workspace.tsx'));
+export default function Projects() {
+  const { id, query } = useRoute();
+  return query.get('team') === '1' || query.get('invite') === '1'
+    ? <Workspace /> : <Library key={id ?? ''} folderId={id} />;
+}
 
 function Library({ folderId }: { folderId: string | null }) {
   const { store, toast } = useApp(); const projects = useProjects(); const folders = folderStore.use(); const [sharing, share] = useState<Project>(); const [collecting, collect] = useState(false);
   const route = useRoute().query;
-  const incoming = route.get('copy'); const invite = route.get('invite') === '1';
+  const incoming = route.get('copy');
   const path = folderPath(folders, folderId); const here = path.at(-1) ?? null; const up = path.at(-2)?.id ?? null;
   const [query, setQuery] = useState(''); const [sort, setSort] = useState<Sort>('created'); const [filters, setFilters] = useState<Shown[]>([]);
   const [renaming, setRenaming] = useState<string | null>(null); const [naming, setNaming] = useState<string | null>(null);
@@ -110,6 +115,7 @@ function Library({ folderId }: { folderId: string | null }) {
     { label: 'Rename', icon: Pencil, onSelect: () => setRenaming(p.id) }, { label: 'Move', icon: FolderInput, onSelect: () => setMoving([p.id]) },
     { label: 'Duplicate', icon: Copy, disabled: task.busy, onSelect: () => void task.run(() => store.projects.put(duplicateProject(p))) },
     { label: 'Translate', icon: Languages, onSelect: () => go(`translate?project=${encodeURIComponent(p.id)}`) }, { label: 'Share', icon: Share2, onSelect: () => share(p) },
+    { label: 'Share with team', icon: Share2, onSelect: () => go('projects?team=1&project='+encodeURIComponent(p.id)) },
     { label: 'Export', icon: FileDown, disabled: task.busy, onSelect: () => void save(p) }, { label: 'Move to trash', icon: Trash2, danger: true, disabled: task.busy, onSelect: () => void trash([p.id]) },
   ];
 
@@ -125,7 +131,7 @@ function Library({ folderId }: { folderId: string | null }) {
       </div></>}>
     {route.get('code') === '1' && <CodeAccess />}
     {incoming && <SharedCopy key={incoming.slice(0, 64)} payload={incoming} />}
-    {(sharing || invite) && <Share project={sharing} close={() => { share(undefined); if (invite) go('projects'); }} />}
+    {sharing && <Share project={sharing} close={() => share(undefined)} />}
     {collecting && <Collect projects={chosen} close={() => collect(false)} />}
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {unconfirmed.length ? <Notice tone="warn">The imported file has {plural(unconfirmed.length, 'avatar')} ({unconfirmed.join(', ')}). Confirm that you may use {unconfirmed.length === 1 ? 'this photo' : 'these photos'} before animating. <a href="#/avatars">Go to avatars</a></Notice> : null}
@@ -134,7 +140,7 @@ function Library({ folderId }: { folderId: string | null }) {
       <IconButton label="New folder" onClick={() => setNaming('new')}><FolderPlus size={18} /></IconButton>
       <a className={`icon-btn ${bin.over ? 'pr-over' : ''}`} href="#/trash" aria-label="Open the trash" title="Trash. Drop projects here to delete them" {...bin.target}><Trash2 size={18} aria-hidden="true" /></a></div>
       <FolderRow counts={list ? counts : undefined} folders={rows} naming={naming} onName={setNaming} onSave={(id, name) => void nameFolder(id, name)} onMove={setMoving} onDelete={(f) => void dropFolder(f)} onDrop={drop} /></section>
-    <section className="pr-part" aria-label="Videos"><div className="pr-head"><h2>Videos</h2><Button disabled={task.busy} onClick={create}><Plus size={16} aria-hidden="true" />New Video</Button>
+    <section className="pr-part" aria-label="Videos"><div className="pr-head"><h2>Videos</h2><a className="btn" href="#/projects?team=1">Team projects</a><Button disabled={task.busy} onClick={create}><Plus size={16} aria-hidden="true" />New Video</Button>
       <label className={`btn pg-file ${task.busy ? 'pg-off' : ''}`}><FileUp size={16} aria-hidden="true" />Import<input type="file" className="sr-only" accept=".json,application/json" disabled={task.busy} onChange={(e) => { load(e.target.files?.[0]); e.target.value = ''; }} /></label>{task.busy ? <Loading label="Working" /> : null}</div>
       {!projects || !shown ? <Loading /> : !shown.length ? words || filters.length ? <EmptyState icon={<Clapperboard />} title="No projects match">Try a different name or fewer filters.</EmptyState>
         : here ? <EmptyState icon={<FolderIcon />} title="This folder is empty">Drag projects onto a folder, or use Move in their menu.</EmptyState>
