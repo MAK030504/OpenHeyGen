@@ -27,17 +27,17 @@ export function usePortraitService(active: boolean) {
   return { ready:status === 'ready', setup };
 }
 
-export async function remoteLook(image: string, prompt: string, signal: AbortSignal, progress: (status:string)=>void) {
-  const result = await runMedia('portrait', { source:image, prompt, rights:true }, signal, progress);
+export async function remoteLook(image: string, prompt: string, signal: AbortSignal, progress: (status:string)=>void, beforeUpload?:()=>Promise<void>) {
+  const result = await runMedia('portrait', { source:image, prompt, rights:true }, signal, progress, beforeUpload);
   progress('Downloading portrait…');
   const response = await fetch(result.url,{credentials:'omit',signal});
   if (!response.ok) throw Error('Could not download the portrait. Check your provider history before retrying.');
   return response.blob();
 }
 
-export async function motionClip(photo: Blob, prompt:string, ratio:string, duration:number, signal:AbortSignal, progress:(status:string)=>void) {
+export async function motionClip(photo: Blob, prompt:string, ratio:string, duration:number, signal:AbortSignal, progress:(status:string)=>void, beforeUpload?:()=>Promise<void>) {
   if (photo.size > 11 * 1024 ** 2) throw Error('Choose a portrait under 11 MB.');
-  const result = await runMedia('cinematic', { source:await dataUrl(photo), prompt, ratio, duration, rights:true },signal,progress);
+  const result = await runMedia('cinematic', { source:await dataUrl(photo), prompt, ratio, duration, rights:true },signal,progress,beforeUpload);
   progress('Downloading video…');
   const response = await fetch(result.url, {credentials:'omit',signal});
   if (!response.ok) throw Error('Could not download the shot. Check your provider history before trying again.');
