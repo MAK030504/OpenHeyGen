@@ -21,7 +21,7 @@ export interface StudioStore {
   /** Paid work that was sent and not collected yet. */
   jobs: Collection<PendingJob>;
   addAsset(input: { kind: AssetKind; name: string; blob: Blob; creative?: Asset['creative']; sound?: Asset['sound'] }): Promise<Asset>;
-  /** Fires after any write, with the collection name. Returns an unsubscribe function. */
+  /** Fires after any write, in this tab or another, with the collection name. Returns an unsubscribe function. */
   subscribe(listener: (collection: string) => void): () => void;
 }
 
