@@ -8,7 +8,8 @@ import { AudioLines, Cable, Check, ChevronDown, Clapperboard, Copy, Heart, Mic, 
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, useProjects } from '../../services.tsx';
 import { VoiceLabDialog,type LabMode } from './lab.tsx';
-import { localPreview, localVoiceId, watchLocalWithdrawals } from '../../lib/voice/local.ts';
+import { localPreview, localVoiceId } from '../../lib/voice/local.ts';
+import { watchVoiceWithdrawals } from '../../lib/voice/withdrawal.ts';
 import { ModuleSetup } from '../../lib/local-module.tsx';
 import { Pop } from '../avatars/pop.tsx';
 import { PillTabs } from '../avatars/sheet.tsx';
@@ -51,12 +52,12 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   }, []);
   useEffect(() => { preview.clear(); }, [preview.clear, id]);
   useEffect(() => {
-    if (id !== localVoiceId) return;
-    return watchLocalWithdrawals(() => {
+    if (!stage?.lab?.isRevoked) return;
+    return watchVoiceWithdrawals(id, () => {
       preview.clear();
       refreshList();
     });
-  }, [id, preview.clear, refreshList]);
+  }, [id, stage, preview.clear, refreshList]);
   const cost = (v: Voice) => stage?.estimate({ text: SAMPLE, voiceId: v.id, speed: 1 }) ?? { usd: null, note: 'not known' };
   const free = (v: Voice) => Boolean(v.previewUrl) || cost(v).usd === 0;
   const all = voices ?? []; const key = (v: Voice) => `${id}:${v.id}`;
@@ -84,6 +85,7 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
   }, [projects, voices, id]);
   const paid = all.find((v) => !free(v)); const filters = Object.values(tags).filter(Boolean).length + genders.length + (freeOnly ? 1 : 0);
   const play = (v: Voice) => void preview.toggle(key(v), async (ctx) => {
+    if (stage?.lab?.isRevoked?.(v.id)) throw Error('This voice was withdrawn. Choose another voice.');
     if (id === localVoiceId) return localPreview(v.id);
     if (v.previewUrl) return v.previewUrl;
     if (!source || !stage) throw new Error('Choose a voice source first.');
@@ -111,16 +113,16 @@ export function VoiceBrowser({ marked, onMark }: { marked?: VoiceChoice | null; 
     <div className="ppl-bar"><PillTabs label="Voices" value={tab} onChange={(next) => { setTab(next); setCollection('all'); setQuery(''); setLanguage(''); setAccent(''); setTags({}); setGenders([]); setFreeOnly(false); preview.stop(); }} options={[{ value: 'avatar', label: 'Avatar Voices' }, { value: 'mine', label: 'My Voices' }, { value: 'library', label: 'Library' }]} />
       <SearchBox label={tab === 'avatar' ? 'Search avatars' : 'Search voices'} value={query} onChange={setQuery} />
       <Pop label="New voice" className="ppl-pill" trigger={<><Plus size={16} aria-hidden="true" />New voice</>}>{(close) => <div className="ppl-menu">
-        {!stage?.lab && <a href="#/settings?stage=voice">Connect a voice creation source</a>}
-        <button type="button" onClick={()=>{close();setLab('local')}}><Mic size={18} aria-hidden="true" />Clone on this computer</button>
+        <button type="button" onClick={()=>{preview.stop();close();setLab('local')}}><Mic size={18} aria-hidden="true" />Clone on this computer</button>
         {id !== localVoiceId && <button type="button" onClick={()=>{
           close(); setTab('mine'); setCollection('owned'); setQuery('');
           setLanguage(''); setAccent(''); setTags({}); setGenders([]); setFreeOnly(false);
           updateSettings({sources:{...settings.sources,voice:localVoiceId}});
         }}><AudioLines size={18} aria-hidden="true" />Switch to my local voices</button>}
-        {id !== localVoiceId && <><button type="button" onClick={()=>{close();setLab('clone')}}><Copy size={18} aria-hidden="true" />Clone a voice</button><button type="button" onClick={()=>{close();setLab('design')}}><WandSparkles size={18} aria-hidden="true" />Design a voice</button></>}
-        {id === localVoiceId && <a href="#/settings?stage=voice">Connect a provider for voice design or training</a>}
-        <a href="#/settings?stage=voice"><Cable size={18} aria-hidden="true" />Connect a source</a></div>}</Pop></div>
+        {id !== localVoiceId && stage?.lab && <><button type="button" onClick={()=>{preview.stop();close();setLab('clone')}}><Copy size={18} aria-hidden="true" />Clone a voice</button><button type="button" onClick={()=>{preview.stop();close();setLab('design')}}><WandSparkles size={18} aria-hidden="true" />Design a voice</button></>}
+        <a href="#/settings?stage=voice"><Cable size={18} aria-hidden="true" />{
+          id !== localVoiceId && stage?.lab ? 'Connect a source' : 'Connect a provider for voice design or training'
+        }</a></div>}</Pop></div>
      {lab&&<VoiceLabDialog mode={lab} close={()=>setLab(null)} reload={reload}/>}
     {!lab && id === localVoiceId && all.length > 0 && <ModuleSetup id={localVoiceId} onReady={setLocalVoiceReady}/>}
     {offline ? <p className="vo-note">You can play and withdraw saved voices here. Connect your computer and finish setup to generate speech.</p>

@@ -2,6 +2,7 @@ import type { VoiceChoice } from '@openheygen/contracts';
 import { Play, Pause } from 'lucide-react';
 import { useEffect } from 'react';
 import { directionIssue, narration, voiceSourceKey } from '../../lib/voice/narrate.ts';
+import { watchVoiceWithdrawals } from '../../lib/voice/withdrawal.ts';
 import { useApp } from '../../services.tsx';
 import { money } from '../common/format.ts';
 import { usePreview } from './preview.ts';
@@ -27,6 +28,12 @@ export function PlayVoice({
   const key = JSON.stringify([voiceSourceKey(source), voice, text, enhance]);
   const busy = preview.loading === key;
   useEffect(() => preview.stop, [key, preview.stop]);
+  useEffect(() => {
+    if (!voice || !source?.adapter.voice?.lab?.isRevoked) return;
+    return watchVoiceWithdrawals(voice.providerId, id => {
+      if (voice.voiceId === id) preview.clear();
+    });
+  }, [voice?.providerId, voice?.voiceId, source?.adapter, preview.clear]);
   const play = () => {
     if (!voice) return onChoose?.();
     const stage = source?.adapter.voice;

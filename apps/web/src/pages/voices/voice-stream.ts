@@ -9,6 +9,7 @@ import { encodeWav } from '@openheygen/studio-core';
 
 export async function playStream(stream: NonNullable<VoiceLab['stream']>, id: string, input: VoiceStreamInput, ctx: RunContext) {
   ctx.signal.throwIfAborted();
+  if (typeof AudioContext === 'undefined') throw Error('Your browser cannot play a live stream. Open the studio in a browser with audio playback enabled.');
   const audioCtx = new AudioContext();
   let release!: () => void;
   const cancelled = new Promise<void>(resolve => { release = resolve; });
@@ -26,6 +27,10 @@ export async function playStream(stream: NonNullable<VoiceLab['stream']>, id: st
     await Promise.race([audioCtx.resume(), cancelled]);
     ctx.signal.throwIfAborted();
     await stream(id, input, (samples, rate) => {
+      ctx.signal.throwIfAborted();
+      if (!samples.length) return;
+      if (!Number.isFinite(rate) || rate <= 0 || !samples.every(Number.isFinite))
+        throw Error('The audio stream was damaged. No partial recording was saved.');
       if (sampleRate && sampleRate !== rate) throw Error('The audio format changed during playback.');
       sampleRate = rate;
       const bufferSource = audioCtx.createBufferSource();
