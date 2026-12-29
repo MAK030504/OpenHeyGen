@@ -57,6 +57,12 @@ The app checks whether [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-
 
 **Choose a model** shows installed alternatives and manual downloads. **Continue without a model** opens the editor. You can revisit the picker in **AI Sources → Images**. The hosted web editor needs a separate connection to use local models.
 
+### Use your own provider account
+
+Open **Choose a model → Use your own provider** for the instructions. [Download OpenHeyGen](https://github.com/imagine-art/OpenHeyGen/releases/latest), unzip it and close any previous launch window. Open **Start with provider.command** on macOS, **Start with provider.cmd** on Windows or **Start with provider.sh** on Linux. Use the arrow keys to pick fal, Replicate or ImagineArt, press Enter and paste your API key in the masked launcher prompt. Keep that window open for this session.
+
+OpenHeyGen selects the provider you picked. Choose **Create an image**, check the provider and price, then enter a description and click **Generate**. The provider receives your prompt and may charge you. Setup alone does not validate a key, check credits or send an image request. Close the launcher to end the session.
+
 [![The model picker after a simulated device check](docs/screens/setup-1440.jpg)](docs/creator-workflows.md#choose-a-model)
 
 <details>

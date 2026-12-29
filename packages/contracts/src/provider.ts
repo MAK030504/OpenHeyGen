@@ -111,6 +111,8 @@ export interface ImageModel {
 export interface ImageRunnerStatus {
   gpu: string; memoryGB: number; vramGB: number; diskGB: number | null;
   comfy: boolean; models: string[]; providers: string[];
+  /** Explicit choice in the private launcher. No provider request has been made. */
+  preferredProvider?: 'fal' | 'replicate' | 'imagineart';
   desktop?: 'start' | 'install' | 'opening' | 'manual' | 'restart';
   recommendation: ImageModel | null;
   manualOptions?: ImageModel[];

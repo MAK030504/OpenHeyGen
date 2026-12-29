@@ -1,6 +1,6 @@
 /** One JSON file that holds a project, its media and its avatars. Everything read from a file is checked before use. */
 import {
-  PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
+  MOTION_CURVES, PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
 import { sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
@@ -67,9 +67,27 @@ function readBackground(v: unknown, at: string): Background {
   const b = obj(v, at);
   return oneOf(b.kind, at, ['color', 'image'] as const) === 'color' ? { kind: 'color', color: color(b.color, at) } : { kind: 'image', assetId: id(b.assetId, at) };
 }
+function readKeyframes(v: unknown, at: string) {
+  let previous = -1;
+  return list(v,at,51,(item,where)=>{
+    const k = obj(item,where);
+    const time = num(k.at,where,0,1);
+    if (time <= previous || Math.abs(100*time - Math.round(100*time)) > .0001) throw damaged(where);
+    previous = time;
+    return {
+      at: time,
+      dx: num(k.dx,where,-1,1),
+      dy: num(k.dy,where,-1,1),
+      scale: num(k.scale,where,.25,2.5),
+      opacity: num(k.opacity,where,0,1),
+      curve: oneOf(k.curve,where,MOTION_CURVES),
+    };
+  });
+}
 function readEffects(e: Obj, at: string) {
   const choices = ['none','fade','rise','slide','grow'] as const;
   return {
+    ...(e.keyframes === undefined ? {} : { keyframes: readKeyframes(e.keyframes, at) }),
     ...(e.opacity === undefined ? {} : { opacity: num(e.opacity, at, 0, 1) }),
     ...(e.zoom === undefined ? {} : { zoom: bool(e.zoom, at) }),
     ...(e.enter === undefined ? {} : { enter: oneOf(e.enter, at, choices) }),
@@ -103,6 +121,7 @@ function readElement(v: unknown, at: string): SceneElement {
   const e = obj(v, at);
   const base = {
     id: id(e.id, at), name: str(e.name, at), x: num(e.x, at, -10, 10), y: num(e.y, at, -10, 10), w: num(e.w, at, 0, 20), h: num(e.h, at, 0, 20),
+    ...(e.compositionId !== undefined && {compositionId:id(e.compositionId,at)}),
     ...(e.cue === undefined ? {} : { cue: readCue(e.cue, at) }),
     ...readEffects(e, at), from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
   };
@@ -135,6 +154,10 @@ function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
   const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
   const scene: Scene = {
+    ...(s.compositions!==undefined&&{compositions:list(s.compositions,at,16,(value,part)=>{
+      const item=obj(value,part);
+      return {id:id(item.id,part),name:str(item.name,part,80),html:str(item.html,part,16000)};
+    })}),
     ...(s.language !== undefined && { language: str(s.language, at, 120) }),
     ...(s.waitForClick !== undefined && { waitForClick: bool(s.waitForClick, at) }),
     ...(quiz && { quiz: {
@@ -154,6 +177,7 @@ function readScene(v: unknown, at: string): Scene {
     layout: { ...readEffects(l, at), ...(l.speechMotion === 'gentle' || l.speechMotion === 'lively' ? { speechMotion: l.speechMotion } : {}), mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },
     elements: list(s.elements, `${at} element`, 1000, readElement), take: maybe(s.take, (x) => readTake(x, `${at} take`)),
   };
+  if (scene.compositions && new Set(scene.compositions.map(c=>c.id)).size!==scene.compositions.length) throw damaged(at);
   for (const { cue } of scene.elements) {
     if (cue && [cue.start, cue.end].some((edge) => typeof edge === 'number' && edge >= scriptTrack(scene).words.length)) throw damaged(`${at} cue`);
   }
@@ -166,6 +190,12 @@ function readProject(v: unknown): Project {
   if (!scenes.length || new Set(scenes.map((s) => s.id)).size !== scenes.length) throw damaged('scenes');
   return {
     schemaVersion: oneOf(p.schemaVersion, 'project version', [PROJECT_SCHEMA_VERSION] as const), id: id(p.id, 'project'), title: str(p.title, 'title', 1000), aspect: oneOf(p.aspect, 'video shape', ['16:9', '9:16', '1:1'] as const),
+    ...(p.motionPresets === undefined ? {} : { motionPresets: list(p.motionPresets,'motion preset',24,(v,at)=>{
+      const preset=obj(v,at);
+      const name=str(preset.name,at,48).trim();
+      if(!name) throw damaged(at);
+      return { name, effects:readEffects(obj(preset.effects,at),at) };
+    }) }),
     scenes, captions: {
       ...(c.scale === undefined ? {} : {scale:num(c.scale,'captions',.6,1.8)}),
       ...(c.margin === undefined ? {} : {margin:num(c.margin,'captions',.05,.2)}),

@@ -221,3 +221,59 @@ To refresh the long comparison and both screenshots, run
 ```sh
 RECORD_LONG=yes RECORD_RUNNER=yes PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/video-versions.browser.mjs --workers=1 -g "local render runner"
 ```
+
+## Keyframes and saved motion
+
+Select a picture, shape, text layer or avatar. Choose **Animate this layer → Edit keyframes**, or open **AI Tools → Keyframes**. Move the playhead to a percentage of the layer’s visible time and add a keyframe. Use the controls to set horizontal and vertical offsets, scale, point opacity and the curve to the next point. Add a second point and preview. The layer opacity multiplies the point opacity, so either one can fade it.
+
+**Motion Designer** recognizes a small local vocabulary. For example, “move right 20% and back linear” creates three points. Try left, right, up, down, bounce, reset, fade, slide, rise, pop or zoom. The **Saved motion** section keeps up to 24 named effects in the project. Applying a saved effect copies the motion and leaves the destination media, size and script timing intact.
+
+On December 29 we compared the [Studio overview](https://help.heygen.com/en/articles/11049655-overview-our-new-ai-studio) beside the [1440 px](screens/studio-motion-1440.jpg) and [390 px](screens/studio-motion-390.jpg) layouts. The signed-in desktop guide anchors the script, canvas, thumbnail strip and tools. Our time controls use the existing right inspector and the phone’s Tools view. The keyframe diamonds, named effects, curve choices and keyword interpreter are local additions.
+
+The [measured export](local-runs/motion.json) tracks two shapes at four points in the recording. Chrome checked the layer bounds, midpoint thumbnail, paused frame, live playback, saved effects after reload and decoded WebM. The markers move at constant speed for the first half, expand to 150%, fade to 60% and hold until the final point. This is a Studio composition test.
+
+```sh
+npm run test -- apps/web/src/editor/motion.test.ts apps/web/src/editor/directions.test.ts packages/studio-core/test/compose.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/motion.browser.mjs --workers=1
+```
+
+## Motion compositions
+
+In Studio, choose **AI Tools → Motion compositions**. Start with a layout, edit the text and choose **Add to scene**. To reuse an existing composition in the same scene, choose its saved name and update it. This replaces the linked layers after confirmation. **Unlink layers** keeps them as ordinary editable Studio elements.
+
+**Edit HTML** accepts fragments of up to 16,000 characters and 24 separate text or shape tags. Its help lists the supported attributes. Use **Save source** to keep a file for this editor. **Save animation** exports a script-free HTML player. **Save poster** renders the midpoint as a PNG. The layout preview runs in an isolated frame with network access and scripts disabled. Studio's own renderer fits text into the specified boxes. Line wrapping and font metrics can differ from the HTML preview.
+
+On December 29 we compared the [public motion composition guide](https://help.heygen.com/en/articles/15001510-how-to-create-videos-with-hyperframes-by-heygen) beside both widths. Its examples show animated type and overlays. The Studio inspector keeps those tasks next to the canvas and exposes the HTML editor on demand. On phones, preview and source share the Tools panel. This local editor supports a limited HTML subset. It cannot run arbitrary web apps, JavaScript, linked assets or general HyperFrames projects.
+
+| Step | Desktop | Phone |
+| --- | --- | --- |
+| Layout | [1440 px](screens/composition-preview-1440.jpg) | [390 px](screens/composition-preview-390.jpg) |
+| Source | [1440 px](screens/composition-html-1440.jpg) | [390 px](screens/composition-html-390.jpg) |
+
+The [measured fallback](local-runs/composition.json) records a shape moving across a WebM after unlinking the HTML. The browser tests import a fragment, edit its text, download a poster and player, save the scene, reopen and change its linked layers, then export the native layers. The checker also exercises unsupported tags and project backups.
+
+```sh
+npm run test -- apps/web/src/editor/composition.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/composition.browser.mjs --workers=1
+```
+
+## Remove a background on this device
+
+Open **AI Tools → Remove background**, choose the picture and select **Remove background here**. The local worker uses [U²-Net small](https://huggingface.co/nfa04/u2netp-onnx). It can reuse installed weights from the launcher. A browser without those weights downloads about 4.6 MB on the first use. The worker verifies the file size and SHA-256 before it starts. Pictures remain on the device. The separate paid option stays under Advanced and requires its own confirmation.
+
+Choose **Show mask** to inspect the edges. Move **Refine edge** left to keep more or right to tighten the cutout. Download a transparent PNG and the matching grayscale mask or apply the result. A presenter becomes a separate copy. Images are limited to six megapixels and 4,096 pixels per side. The model uses a 320 × 320 mask. Check fine details before relying on the result.
+
+On December 29 we compared the [Studio media guide](https://help.heygen.com/en/articles/7951425-add-media-in-ai-studio) beside the [desktop cutout](screens/studio-cutout-1440.jpg) and [phone mask](screens/studio-cutout-390.jpg). The signed-in desktop guide shows selecting media and editing its layer. Our local controls use the inspector or the phone Tools view. The mobile mask preview and edge adjustment are local additions.
+
+The [recorded run](local-runs/cutout.json) processed a previously generated [apple](local-runs/workflow.png) through the production Studio screen using the local worker. The [512 × 512 PNG](local-runs/cutout.png) has transparent, opaque and partially covered pixels. The [mask](local-runs/cutout-mask.png) is grayscale. Refining the edge changed the saved PNG. Undo, Redo and reload preserved the expected files. This proves the local mask and editing flow on one illustration. Fine hair and other difficult photographs remain unverified.
+
+```sh
+node scripts/prove-cutout.mjs
+npm run test -- apps/web/src/lib/subject/subject.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/cutout.browser.mjs --workers=1
+```
+
+To refresh the evidence on a computer with the verified weights under `models/u2net/u2netp.onnx`, set `COMFYUI_DIR` to your ComfyUI folder and run `node scripts/prove-cutout.mjs --record`. This starts an isolated launcher and Chrome, blocks external access and stops them when done.

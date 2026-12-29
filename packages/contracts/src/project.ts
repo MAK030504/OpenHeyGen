@@ -10,7 +10,19 @@ export interface VoiceChoice { providerId: string; voiceId: string; name: string
 export type Background = { kind: 'color'; color: string } | { kind: 'image'; assetId: string };
 /** full = photo fills the frame, circle = round cut-out, closeup = zoomed on the face. */
 export type Animation = 'none' | 'fade' | 'rise' | 'slide' | 'grow';
-export interface LayerEffects { opacity?: number; zoom?: boolean; enter?: Animation; exit?: Animation; transitionMs?: number }
+export const MOTION_CURVES = ['linear', 'in', 'out', 'smooth', 'bounce', 'hold'] as const;
+export type MotionCurve = typeof MOTION_CURVES[number];
+/** Position on the layer's visible interval. Translation is relative to the frame, scale to its own box. */
+export interface MotionKey {
+  at: number;
+  dx: number;
+  dy: number;
+  scale: number;
+  opacity: number;
+  /** How this point moves to the next point. */
+  curve: MotionCurve;
+}
+export interface LayerEffects { keyframes?: MotionKey[]; opacity?: number; zoom?: boolean; enter?: Animation; exit?: Animation; transitionMs?: number }
 export interface AvatarLayout extends LayerEffects { speechMotion?: 'gentle' | 'lively'; mode: 'full' | 'circle' | 'closeup'; radius: number; x: number; y: number; scale: number }
 
 /** Zero-based script word, scene boundary (null), or a deleted word awaiting repair. */
@@ -19,6 +31,7 @@ export type WordAnchor = number | null | 'missing';
 export interface LayerCue { start: WordAnchor; end: WordAnchor }
 
 interface ElementBase extends LayerEffects {
+  compositionId?: string;
   id: string; name: string;
   /** Position and size as fractions of the frame, 0 to 1. x and y are the top-left corner. */
   x: number; y: number; w: number; h: number;
@@ -62,6 +75,7 @@ export interface SceneTake { inputHash: string; segments: TakeSegment[]; words: 
 export interface SceneAction { label: string; target: string; question?: string; url?: string }
 export interface SceneQuiz { question: string; answers: { label: string; correct: boolean }[]; explanation: string }
 export interface Scene {
+  compositions?: {id:string;name:string;html:string}[];
   interactions?: SceneAction[];
   quiz?: SceneQuiz;
   waitForClick?: boolean;
@@ -105,6 +119,7 @@ export function readNotes(raw: unknown, sceneIds: ReadonlySet<string>): SceneNot
   return notes;
 }
 export interface Project {
+  motionPresets?: { name: string; effects: LayerEffects }[];
   template?: boolean;
   schemaVersion: typeof PROJECT_SCHEMA_VERSION;
   id: string; title: string; aspect: Aspect; scenes: Scene[]; captions: CaptionSettings; music: MusicTrack | null;

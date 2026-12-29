@@ -1,11 +1,11 @@
 /** The canvas. Pixels come from drawFrame. Selection is a transparent layer on top. */
 import { FRAME_SIZE, type SceneElement, type TextElement } from '@openheygen/contracts';
-import { avatarBox, drawFrame, layerFont, layerTiming, visibleLayers } from '@openheygen/studio-core';
+import { avatarBox, drawFrame, layerFrame, layerFont, layerTiming, visibleLayers } from '@openheygen/studio-core';
 import { Minimize2, Minus, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useVideoFrames } from './frames.tsx';
 import { useEditor, usePlayer } from './context.tsx';
-import { clamp, fit, HANDLES, move, resize, type Box, type Handle } from './geometry.ts';
+import { clamp, fit, HANDLES, motionBounds, move, resize, type Box, type Handle } from './geometry.ts';
 import { percent } from './controls.tsx';
 import { MenuItem, Popover } from './menu.tsx';
 import { AVATAR } from './state.ts';
@@ -13,7 +13,7 @@ import { AvatarToolbar, ElementToolbar } from './toolbar.tsx';
 
 const MIN_ZOOM = 0.25; const MAX_ZOOM = 2; const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2];
 const FIT_STEP = 0.05; const SNAP_PX = 7; const DRAG_PX = 3;
-interface Item { id: string; name: string; box: Box; element: SceneElement | null }
+interface Item { id: string; name: string; box: Box; shift:ReturnType<typeof layerFrame>; element: SceneElement | null }
 
 /** On a thin box eight handles would hide what is in it. Pictures and the avatar keep their shape with each of them. */
 function handlesFor({ element, box }: Item, height: number): Handle[] {
@@ -76,15 +76,23 @@ export function Stage() {
 
   const items = useMemo<Item[]>(() => {
     const a = avatarBox(scene.layout, frame);
-    return [...(scene.avatarId ? [{ id: AVATAR, name: 'Avatar', element: null, box: { x: a.x / frame.width, y: a.y / frame.height, w: a.width / frame.width, h: a.height / frame.height } }] : []),
-      ...visibleLayers(preview, Math.max(0, time)).map((e) => ({ id: e.id, name: e.name, element: e, box: { x: e.x, y: e.y, w: e.w, h: e.h } }))];
-  }, [scene, frame, preview, time]);
+    const shifted=(id:string,name:string,element:SceneElement|null,box:Box):Item=>{
+      const {from,to}=element?layerTiming(preview,element):{from:0,to:1};
+      const shift=layerFrame(element??scene.layout,Math.max(0,time)-length*from,length*(to-from));
+      return {id,name,element,shift,box:motionBounds(box,shift)};
+    };
+    return [
+      ...(scene.avatarId?[shifted(AVATAR,'Avatar',null,{x:a.x/frame.width,y:a.y/frame.height,w:a.width/frame.width,h:a.height/frame.height})]:[]),
+      ...visibleLayers(preview,Math.max(0,time)).map(e=>shifted(e.id,e.name,e,{x:e.x,y:e.y,w:e.w,h:e.h}))
+    ];
+  }, [scene, frame, preview, time, length]);
 
   // item and scene are the ones from the start of a drag, so scaling does not build on itself.
-  const place = (item: Item, box: Box, key?: string) => {
+  const place = (item: Item, visible: Box, key?: string) => {
+    const box=motionBounds(visible,item.shift,true);
     const options = key ? { key, hold: true } : { key: `nudge:${item.id}` };
     if (item.element) { state.updateElement(scene.id, item.id, box, options); return; }
-    state.updateScene(scene.id, (s) => ({ ...s, layout: { ...s.layout, x: box.x + box.w / 2, y: box.y + box.h / 2, scale: scene.layout.scale * (box.w / item.box.w) } }), options);
+    state.updateScene(scene.id, (s) => ({ ...s, layout: { ...s.layout, x: box.x + box.w / 2, y: box.y + box.h / 2, scale: scene.layout.scale * (visible.w / item.box.w) } }), options);
   };
   const drag = (event: PointerEvent<HTMLElement>, item: Item, handle?: Handle) => {
     if (event.button !== 0 || editing === item.id) return;
@@ -129,7 +137,7 @@ export function Stage() {
             style={{ left: `${item.box.x * 100}%`, top: `${item.box.y * 100}%`, width: `${item.box.w * 100}%`, height: `${item.box.h * 100}%` }}
             onPointerDown={(e) => drag(e, item)} onFocus={(e) => { if (e.target === e.currentTarget) state.select(scene.id, item.id); }} onKeyDown={(e) => keys(e, item)}
             onDoubleClick={() => { if (item.element?.type === 'text') setEditing(item.id); else if (!item.element) ed.openTool('avatar'); }}>
-            {editing === item.id && item.element?.type === 'text' ? <InlineText element={item.element} scale={size.width / frame.width} onDone={() => setEditing(null)} />
+            {editing === item.id && item.element?.type === 'text' ? <InlineText element={item.element} scale={size.width / frame.width*item.shift.scale} onDone={() => setEditing(null)} />
               : item === selected ? handlesFor(item, size.height).map((h) => <i key={h} className={`ed-handle ${h}`} onPointerDown={(e) => drag(e, item, h)} />) : null}
           </div>)}
           {guides.x ? <i className="ed-guide x" /> : null}{guides.y ? <i className="ed-guide y" /> : null}

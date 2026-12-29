@@ -18,7 +18,7 @@ export const LAYOUTS: Record<AvatarLayout['mode'], { name: string; start: Pick<A
 
 const MOTIONS: Animation[] = ['none','fade','rise','slide','grow'];
 function Motion() {
-  const { state, scene, element, player, timeline, sceneIndex, live } = useEditor();
+  const { state, scene, element, player, timeline, sceneIndex, live, openTool } = useEditor();
   const effects = element ?? scene.layout;
   const change = (patch: LayerEffects) => {
     if (patch.enter || patch.exit) {
@@ -38,6 +38,7 @@ function Motion() {
       <Dial label="Duration" min={100} max={2000} step={100} unit="ms" value={effects.transitionMs ?? 400} onChange={(transitionMs) => change({ transitionMs })} />
       <Dial label="Opacity" max={100} unit="%" value={100 * (effects.opacity ?? 1)} onChange={(opacity) => change({ opacity: opacity / 100 })} />
       <label className="ed-switchrow">Pan &amp; Zoom<input type="checkbox" checked={!!effects.zoom} onChange={(e) => change({ zoom: e.target.checked })} /></label>
+      <button type="button" className="btn" onClick={()=>{close();openTool('ai','keyframes');}}>Edit keyframes</button>
       <button type="button" className="btn btn-primary" onClick={() => { close(); player.pause(); player.seek(0); player.toggle(); }}>Preview from scene start</button>
     </div>}</Popover>;
 }
