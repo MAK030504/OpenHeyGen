@@ -16,7 +16,7 @@ export function reviewStorage(file) {
     );
     CREATE TABLE IF NOT EXISTS feedback(
       video TEXT REFERENCES video ON DELETE CASCADE, id TEXT, time REAL, author TEXT, text TEXT, reaction INTEGER,
-      reply TEXT, status TEXT, created INTEGER, PRIMARY KEY(video,id)
+      reply TEXT, status TEXT, created INTEGER, publisher INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(video,id)
     );
     CREATE TABLE IF NOT EXISTS play(
       video TEXT REFERENCES video ON DELETE CASCADE, id TEXT, visitor TEXT, seq INTEGER,
@@ -26,11 +26,14 @@ export function reviewStorage(file) {
       video TEXT REFERENCES video ON DELETE CASCADE, id TEXT, kind TEXT, PRIMARY KEY(video,id)
     );
   `);
+  if (!db.prepare('PRAGMA table_info(feedback)').all().some(column => column.name === 'publisher')) {
+    db.exec('ALTER TABLE feedback ADD COLUMN publisher INTEGER NOT NULL DEFAULT 0');
+  }
   const publicFields = 'id, source, title, seconds, expires, embed, download, comments, state, created, secret IS NOT NULL AS locked';
   const selected = db.prepare('SELECT * FROM video WHERE id = ?');
   const summary = db.prepare('SELECT ' + publicFields + ' FROM video WHERE id = ?');
   const all = db.prepare('SELECT ' + publicFields + ' FROM video ORDER BY created DESC');
-  const visible = db.prepare(`SELECT id,time,author,text,reaction,reply,status,created FROM feedback f
+  const visible = db.prepare(`SELECT id,time,author,text,reaction,reply,status,created,publisher FROM feedback f
     WHERE video = ? AND (? OR (status='visible' AND (reply IS NULL OR EXISTS
       (SELECT 1 FROM feedback p WHERE p.video=f.video AND p.id=f.reply AND p.status='visible')))) ORDER BY created,rowid`);
   const action = db.prepare('INSERT OR IGNORE INTO action VALUES(?,?,?)');
@@ -54,17 +57,19 @@ export function reviewStorage(file) {
     revoke: id => db.prepare("UPDATE video SET state='revoked' WHERE id=?").run(id),
     purge: id => db.prepare('DELETE FROM video WHERE id=?').run(id),
     feedback: (id, owner=false) => visible.all(id,Number(owner)),
-    submit(row, body, now) {
+    submit(row, body, now, publisher=false) {
       const reaction = body.reaction === true, text = clean(body.text,1500);
-      if (!validId(body.id) || !text || !Number.isFinite(body.time) || body.time < 0 || body.time > row.seconds + 1
-        || (reaction && !signs.includes(text))) return false;
-      if (body.reply != null && (!validId(body.reply) || !db.prepare(
-        "SELECT 1 FROM feedback WHERE video=? AND id=? AND status='visible' AND reaction=0 AND reply IS NULL"
-      ).get(row.id,body.reply))) return false;
+      if (!validId(body.id) || !text || (reaction && !signs.includes(text))) return false;
+      const parent = validId(body.reply) && db.prepare(
+        "SELECT time FROM feedback WHERE video=? AND id=? AND status='visible' AND reaction=0 AND reply IS NULL"
+      ).get(row.id,body.reply);
+      if ((publisher || body.reply != null) && !parent) return false;
+      const time = publisher ? parent.time : body.time;
+      if (!Number.isFinite(time) || time < 0 || time > row.seconds + 1) return false;
       if (db.prepare('SELECT count(*) AS n FROM feedback WHERE video=?').get(row.id).n >= 5000) return false;
-      db.prepare('INSERT OR IGNORE INTO feedback VALUES(?,?,?,?,?,?,?,?,?)').run(row.id,body.id,
-        Math.min(row.seconds,body.time),clean(body.author,60) || 'Guest',text,Number(reaction),body.reply ?? null,
-        row.comments === 'moderated' ? 'pending' : 'visible',now);
+      db.prepare('INSERT OR IGNORE INTO feedback VALUES(?,?,?,?,?,?,?,?,?,?)').run(row.id,body.id,
+        Math.min(row.seconds,time),publisher ? 'Publisher' : clean(body.author,60) || 'Guest',text,Number(reaction),
+        body.reply ?? null,!publisher && row.comments === 'moderated' ? 'pending' : 'visible',now,Number(publisher));
       return true;
     },
     moderate(video, id, status) {

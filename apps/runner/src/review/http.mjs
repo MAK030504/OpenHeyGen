@@ -147,7 +147,15 @@ export function createReview({origin,studio,token,directory,now=Date.now}) {
   manage.put('/:id',c => upload(c,false));
   manage.get('/:id', c => {
     const row = find(c);
-    return c.json({stats:store.stats(row), feedback:store.feedback(row.id,true)});
+    return c.json({link:store.summary(row.id), stats:store.stats(row), feedback:store.feedback(row.id,true)});
+  });
+  manage.post('/:id/feedback/:message/reply',async c => {
+    const {id,text} = await json(c);
+    const row = find(c,true);
+    required(row.comments !== 'off','Feedback is disabled.',403);
+    required(store.submit(row,{id,text,reply:c.req.param('message')},now(),true),
+      'Enter a reply to a published comment. Refresh activity if the thread changed.');
+    return c.json({ok:true});
   });
   manage.post('/:id/feedback/:message',async c => {
     const id = find(c).id;
