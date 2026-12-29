@@ -25,5 +25,6 @@ export async function dub(media: Media, cues: Cue[], rendered: AudioBuffer, sign
   return convert(media, {
     width:media.width, height:media.height, replaceAudio:rendered,
     paint:paintCaptions(cues,captionsOn ? 1 : 0,0),
+    paintTimes: captionsOn ? cues.flatMap(cue => [cue.start, cue.end]) : undefined,
   },signal,n=>tick(.5+.5*n));
 }

@@ -1,7 +1,7 @@
 import type { VoiceChoice } from '@openheygen/contracts';
 import { encodeWav } from '@openheygen/studio-core';
 import { Button, Notice } from '@openheygen/ui-theme';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { paintCaptions } from '../../modules/clipping/segments.ts';
 import { convert } from '../../modules/common/convert.ts';
 import { useRender, useUrl, type Media } from '../../modules/common/files.tsx';
@@ -44,22 +44,34 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
   const [mix, setMix] = useState<{ rows: DubCue[]; voice: VoiceChoice | null; language: string; track: AudioBuffer; wav: Blob }>();
   const audio = mix?.rows === rows && mix.voice === voice && mix.language === language ? mix : undefined;
   const url = useUrl(audio?.wav);
-  const app = useApp(), job = useRender('Last video export'), prep = useTask();
+  const revision = useMemo(() => ({media, rows, voice, language, captions}), [media, rows, voice, language, captions]);
+  const app = useApp(), job = useRender('Last video export', revision), prep = useTask();
   const busy = job.busy || prep.busy || detect.busy || disabled;
   useEffect(() => { onBusy?.(job.busy || prep.busy || detect.busy); }, [job.busy, prep.busy, detect.busy, onBusy]);
   useEffect(() => () => onBusy?.(false), [onBusy]);
   const wrong = rows.some((c) => !c.text.trim() || c.start < 0 ||
     !Number.isFinite(c.start) || !Number.isFinite(c.end) || c.end <= c.start || c.end > media.seconds + 0.001);
   const missing = rows.filter(c => !c.recording && !c.voice && !voice).length;
+  const provider = app.bound('voice')?.adapter.manifest.id;
+  const needsSpeech = rows.some(row => !row.recording);
+  const unavailable = rows.some(row => !row.recording && (row.voice || voice) &&
+    (row.voice ?? voice)?.providerId !== provider);
+  const unsupported = needsSpeech && provider === 'browser-voice' && !!language &&
+    !/^(en(?:[-_].*)?|english(?:\s.*)?)$/i.test(language.trim());
+  const tooLong = media.seconds > 600 || rows.length > 200;
+  const cannotDub = wrong || busy || !!missing || tooLong || (!audio && (unavailable || unsupported));
   const patch = (i: number, part: Partial<DubCue>) => edit(rows.map((c, j) => j === i ? { ...c, ...part } : c));
   const save = (vtt: boolean) => download(
     new Blob([subtitles(rows, vtt)], { type: vtt ? 'text/vtt' : 'application/x-subrip' }),
     fileName(media.name + '-' + language, vtt ? 'vtt' : 'srt'),
   );
   const burn = () => job.render((signal, tick) =>
-    convert(media, { width: media.width, height: media.height, paint: paintCaptions(rows, 1, 0) }, signal, tick),
+    convert(media, {
+      width: media.width, height: media.height, paint: paintCaptions(rows, 1, 0),
+      paintTimes: rows.flatMap(row => [row.start, row.end]),
+    }, signal, tick),
   );
-  const build = async (signal: AbortSignal, tick: (n: number) => void) => {
+  const build = async (signal: AbortSignal, tick: (n: number) => void, status: (note:string) => void) => {
     if (audio) return audio.track;
     if (media.seconds > 600 || rows.length > 200) throw Error('Dub up to ten minutes and 200 cues at a time.');
     const source = app.bound('voice'), stage = source?.adapter.voice;
@@ -79,7 +91,8 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
     for (const row of plan) {
       signal.throwIfAborted();
       clips.push('clip' in row ? row.clip : (await stage!.speak({ ...row.request, language: language || undefined },
-        { signal, credentials: source!.credentials })).audio);
+        { signal, credentials: source!.credentials, onProgress: progress => status(progress.note || 'Preparing speech…') })).audio);
+      status('');
       tick(0.5 * clips.length / rows.length);
     }
     const track = await mixDub(media.seconds, rows, clips, signal);
@@ -88,9 +101,9 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
     setMix({ rows, voice, language, track, wav });
     return track;
   };
-  const replace = () => job.render(async (signal, tick) => {
+  const replace = () => job.render(async (signal, tick, status) => {
     if (!window.VideoEncoder || !window.AudioEncoder) throw Error('Use a browser with WebCodecs support.');
-    return dub(media, rows, await build(signal, tick), signal, tick, captions);
+    return dub(media, rows, await build(signal, tick, status), signal, tick, captions);
   });
   return <>
     <div className="tr-end">
@@ -99,9 +112,10 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
     </div>
     <SetupNotice stage="voice" purpose="Generating speech">You can also attach recordings to every line.</SetupNotice>
     <DataNote stage="voice"/>
-    {language && app.bound('voice')?.adapter.manifest.id === 'browser-voice' && language !== 'English' &&
+    {unavailable && !audio && <Notice tone="warn">A selected voice belongs to another source. Choose a new voice, attach a recording or <a href="#/settings?stage=voice">change your voice source</a>.</Notice>}
+    {unsupported && !audio &&
       <Notice tone="warn">Your current voice speaks English. Attach recordings or <a href="#/settings?stage=voice">choose a voice for {language}</a> before you dub.</Notice>}
-    <p className="small muted">Set a default voice, override it by cue or attach authorized recordings. Long lines speed up to fit. Merging keeps the first voice. Dubbing replaces the entire soundtrack.</p>
+    <p className="small muted">Set a default voice, override it by cue or attach authorized recordings. Locking a cue protects its text and timing. Long lines speed up to fit. Merging keeps the first voice. Dubbing replaces the entire soundtrack.</p>
     <div className="pg-row">
       {detect.busy ? <><span role="status">{progress}</span><Button onClick={detect.cancel}>Cancel detection</Button></> :
         <Button disabled={busy || wrong || rows.every(r => r.speaker?.trim()) || media.seconds > 60 || media.seconds < .2}
@@ -177,15 +191,17 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
     </div>
     <label className="pg-check"><input type="checkbox" disabled={busy} checked={captions} onChange={e => update({ captions:e.target.checked })} />Include captions in dubbed video</label>
     {missing > 0 && <p className="small muted">{missing} {missing === 1 ? 'cue needs' : 'cues need'} a voice or recording.</p>}
+    {tooLong && <Notice tone="warn">Dubbing works with up to ten minutes and 200 cues. Shorten the video or download the captions.</Notice>}
     <div className="pg-row">
       {prep.busy ? <>
         <span role="status">{progressText(prep.progress, 'Preparing the first line…')}</span>
         <Button onClick={prep.cancel}>Cancel audio</Button>
-      </> : <Button disabled={wrong || busy || !!missing || !!audio} onClick={() => prep.run(async ({ signal, onProgress }) => {
+      </> : <Button disabled={cannotDub || !!audio} onClick={() => prep.run(async ({ signal, onProgress }) => {
         await build(signal, fraction => onProgress({ phase: 'running',
-          note: fraction >= .5 ? 'Mixing the recording…' : `Prepared ${Math.round(fraction * 2 * rows.length)} of ${rows.length} lines` }));
+          note: fraction >= .5 ? 'Mixing the recording…' : `Prepared ${Math.round(fraction * 2 * rows.length)} of ${rows.length} lines` }),
+          note => onProgress({ phase:'running', note }));
       })}>Preview dub</Button>}
-      <Button variant="primary" disabled={wrong || busy || !!missing} onClick={replace}>Dub and export WebM</Button>
+      <Button variant="primary" disabled={cannotDub} onClick={replace}>Dub and export WebM</Button>
     </div>
     {prep.error && <Notice tone="danger">{prep.error}</Notice>}
     {audio && url && <div className="pg-row">
