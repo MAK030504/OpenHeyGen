@@ -13,6 +13,8 @@ export interface StoredBoard {
   id: string; title: string; createdAt: number; content: unknown;
 }
 export interface StudioStore {
+  /** One read and write transaction. Return undefined to leave a project alone or null to delete it. */
+  changeProject?(id: string, edit: (current: Project | undefined) => Project | null | undefined): Promise<void>;
   storyboards: Collection<StoredBoard>;
   projects: Collection<Project>; avatars: Collection<Avatar>; assets: Collection<Asset>;
   brandKits: Collection<BrandKit>; exports: Collection<ExportedVideo>;

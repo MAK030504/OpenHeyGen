@@ -110,3 +110,28 @@ test('upgrading a version three workspace keeps existing work and stores indepen
   expect(await upgraded.storyboards.list()).toEqual([]);
   expect(await upgraded.projects.list()).toHaveLength(1);
 });
+
+test('two connections check revisions and write in the same transaction', async () => {
+  const first = await openStore('draft-race'), second = await openStore('draft-race');
+  const project = { ...createProject(), updatedAt: 9 };
+  await first.projects.put(project);
+  const writes: string[] = [];
+  first.subscribe(c => writes.push(c));
+  second.subscribe(c => writes.push(c));
+  const results = await Promise.allSettled([first, second].map((store, i) => store.changeProject!(project.id, p => {
+    if (p?.updatedAt !== 9) throw new Error('Another tab has saved changes.');
+    return { ...p, updatedAt: 10, title: 'Draft ' + i };
+  })));
+  expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+  expect(results.find(r => r.status === 'rejected')?.reason.message).toContain('Another tab');
+  const latest = await first.projects.get(project.id);
+  expect(latest?.updatedAt).toBe(10);
+  await second.changeProject!(project.id, () => undefined);
+  await expect(second.changeProject!(project.id, () => ({ ...project, id: 'different' }))).rejects.toThrow('another project');
+  expect(await second.projects.get(project.id)).toEqual(latest);
+  expect(await second.projects.get('different')).toBeUndefined();
+  expect(writes).toEqual(['projects']);
+  await first.changeProject!(project.id, () => null);
+  expect(await second.projects.get(project.id)).toBeUndefined();
+  expect(writes).toEqual(['projects','projects']);
+});

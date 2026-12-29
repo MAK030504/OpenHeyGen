@@ -118,3 +118,17 @@ it('preserves word cues and local animation settings through project transfer an
     await expect(importProject(store,JSON.stringify(data))).rejects.toThrow();
   }
 });
+
+it('retains edits while moving across tabs and advances revisions within a clock tick', async () => {
+  const p = { ...draftProject({ title: 'A' }), updatedAt: Date.now()+1000 };
+  await store.projects.put(p);
+  await Promise.all([
+    patchProjects(store, [p.id], { folderId: 'new' }),
+    patchProjects(store, [p.id], { title: 'B', updatedAt: p.updatedAt - 10 }),
+  ]);
+  expect(await store.projects.get(p.id)).toMatchObject({ title: 'B', folderId: 'new', updatedAt: p.updatedAt + 2 });
+  await patchProjects(store, [p.id], { trashedAt: 1 });
+  await patchProjects(store, [p.id], { trashedAt: null });
+  await deleteForEver(store, [p.id]);
+  expect(await store.projects.get(p.id)).toMatchObject({ title: 'B', folderId: 'new', updatedAt: p.updatedAt + 4 });
+});

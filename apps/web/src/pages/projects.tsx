@@ -1,6 +1,6 @@
 import type { Aspect, Project } from '@openheygen/contracts';
 import { Button, EmptyState, IconButton, Notice } from '@openheygen/ui-theme';
-import { Clapperboard, Copy, FileDown, FileUp, Folder as FolderIcon, FolderInput, FolderPlus, Languages, LibraryBig, ListFilter, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
+import { Clapperboard, Copy, FileDown, FileUp, Folder as FolderIcon, FolderInput, FolderPlus, Languages, LibraryBig, LayoutGrid, List, ListFilter, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useProjects } from '../services.tsx';
@@ -10,6 +10,7 @@ import { Share, SharedCopy } from './videos/share.tsx';
 import { CardMenu } from './common/card-menu.tsx';
 import { inItem, useKeepFocus } from './common/focus.ts';
 import { download, fileName, plural } from './common/format.ts';
+import { localValue } from './common/local.ts';
 import { Pop } from './common/pop.tsx';
 import { ProjectCard } from './common/project-card.tsx';
 import { draftProject, duplicateProject, isReady, openNew, patchProjects } from './common/projects.ts';
@@ -23,6 +24,7 @@ import { MoveDialog } from './projects/move-dialog.tsx';
 import { exportProject, importProject, MAX_FILE_BYTES } from './projects/project-file.ts';
 import './projects/projects.css';
 
+const listView = localValue('ov.projects.list', raw => raw === true);
 type Sort = 'created' | 'edited' | 'title';
 const SORTS: Record<Sort, (a: Project, b: Project) => number> = {
   edited: (a, b) => b.updatedAt - a.updatedAt, created: (a, b) => b.createdAt - a.createdAt, title: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }),
@@ -48,16 +50,28 @@ function Library({ folderId }: { folderId: string | null }) {
   const [picked, setPicked] = useState<string[]>([]); const [moving, setMoving] = useState<Folder | string[] | null>(null);
   const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
   const task = useTask(); const undo = useUndo(); const keep = useKeepFocus(); const ready = useReady(projects);
+  const list = listView.use();
   const words = query.trim().toLowerCase();
   const shown = useMemo(() => {
     const shapes = filters.filter((f): f is Aspect => f.includes(':')); const states = filters.filter((f) => !f.includes(':'));
     return projects?.filter((p) => (words ? p.title.toLowerCase().includes(words) : folderOf(folders, p) === (here?.id ?? null))
       && (!shapes.length || shapes.includes(p.aspect)) && (!states.length || states.includes(ready.get(p.id) ? 'ready' : 'draft'))).sort(SORTS[sort]);
   }, [projects, folders, here?.id, words, filters, ready, sort]);
+  const counts = useMemo(() => {
+    const items = new Map<string, number>();
+    for (const folder of folders) if (folder.parentId) items.set(folder.parentId, (items.get(folder.parentId) ?? 0) + 1);
+    for (const p of projects ?? []) if (p.folderId) items.set(p.folderId, (items.get(p.folderId) ?? 0) + 1);
+    return items;
+  }, [projects, folders]);
   const rows = words ? folders.filter((f) => f.name.toLowerCase().includes(words)) : childrenOf(folders, here?.id ?? null);
   // A tick on a card that is not on screen would be acted on unseen.
   const chosen = picked.filter((id) => shown?.some((p) => p.id === id));
 
+  // Search can select projects across folders. Only mark a destination current if all are there.
+  const origins = new Set(Array.isArray(moving)
+    ? projects?.filter(p => moving.includes(p.id)).map(p => folderOf(folders, p))
+    : [moving?.parentId ?? null]);
+  const destination = origins.size === 1 ? origins.values().next().value : undefined;
   const names = (ids: string[]) => (ids.length === 1 ? `"${projects?.find((p) => p.id === ids[0])?.title ?? 'project'}"` : plural(ids.length, 'project'));
   const trash = (ids: string[]) => task.run(async () => {
     await patchProjects(store, ids, { trashedAt: Date.now() }); setPicked([]);
@@ -99,12 +113,16 @@ function Library({ folderId }: { folderId: string | null }) {
     { label: 'Export', icon: FileDown, disabled: task.busy, onSelect: () => void save(p) }, { label: 'Move to trash', icon: Trash2, danger: true, disabled: task.busy, onSelect: () => void trash([p.id]) },
   ];
 
-  return <Page title={here?.name ?? 'Projects'} className="pg-lib pg-wide pr" back={folderId ? { href: up ? `#/projects/${encodeURIComponent(up)}` : '#/projects', label: up ? 'Back to the folder above' : 'Back to all projects' } : undefined}
+  return <Page title={here?.name ?? 'Projects'} className={`pg-lib pg-wide pr${list ? " pr-list" : ""}`} back={folderId ? { href: up ? `#/projects/${encodeURIComponent(up)}` : '#/projects', label: up ? 'Back to the folder above' : 'Back to all projects' } : undefined}
     beside={<><SearchBox label="Search projects and folders" value={query} onChange={setQuery} />
       <Pop label={filters.length ? `Filters, ${filters.length} on` : 'Filters'} className="btn pr-filter" trigger={<><ListFilter size={16} aria-hidden="true" />Filters{filters.length ? <b>{filters.length}</b> : null}</>}>{() => <>
         <fieldset><legend>Status</legend>{filter('ready', 'Ready to export')}{filter('draft', 'Draft')}</fieldset><fieldset><legend>Video shape</legend>{ASPECTS.map((a) => filter(a.value, a.name))}</fieldset>
         <Button block variant="quiet" disabled={!filters.length} onClick={() => setFilters([])}>Clear filters</Button></>}</Pop>
-      <Select label="Sort by" value={sort} onChange={(v) => setSort(v as Sort)}><option value="created">Newest</option><option value="edited">Last edited</option><option value="title">Name</option></Select></>}>
+      <Select label="Sort by" value={sort} onChange={(v) => setSort(v as Sort)}><option value="created">Newest</option><option value="edited">Last edited</option><option value="title">Name</option></Select>
+      <div className="pr-view" role="group" aria-label="Project view">
+        <IconButton label="List view" aria-pressed={list} onClick={() => void task.run(async () => listView.set(true))}><List size={17}/></IconButton>
+        <IconButton label="Grid view" aria-pressed={!list} onClick={() => void task.run(async () => listView.set(false))}><LayoutGrid size={17}/></IconButton>
+      </div></>}>
     {route.get('code') === '1' && <CodeAccess />}
     {incoming && <SharedCopy key={incoming.slice(0, 64)} payload={incoming} />}
     {(sharing || invite) && <Share project={sharing} close={() => { share(undefined); if (invite) go('projects'); }} />}
@@ -115,7 +133,7 @@ function Library({ folderId }: { folderId: string | null }) {
     <section className={`pr-part pr-first ${rows.length || naming === 'new' ? '' : 'pr-none'}`} aria-label="Folders"><div className="pr-head"><h2>Folders</h2>
       <IconButton label="New folder" onClick={() => setNaming('new')}><FolderPlus size={18} /></IconButton>
       <a className={`icon-btn ${bin.over ? 'pr-over' : ''}`} href="#/trash" aria-label="Open the trash" title="Trash. Drop projects here to delete them" {...bin.target}><Trash2 size={18} aria-hidden="true" /></a></div>
-      <FolderRow folders={rows} naming={naming} onName={setNaming} onSave={(id, name) => void nameFolder(id, name)} onMove={setMoving} onDelete={(f) => void dropFolder(f)} onDrop={drop} /></section>
+      <FolderRow counts={list ? counts : undefined} folders={rows} naming={naming} onName={setNaming} onSave={(id, name) => void nameFolder(id, name)} onMove={setMoving} onDelete={(f) => void dropFolder(f)} onDrop={drop} /></section>
     <section className="pr-part" aria-label="Videos"><div className="pr-head"><h2>Videos</h2><Button disabled={task.busy} onClick={create}><Plus size={16} aria-hidden="true" />New Video</Button>
       <label className={`btn pg-file ${task.busy ? 'pg-off' : ''}`}><FileUp size={16} aria-hidden="true" />Import<input type="file" className="sr-only" accept=".json,application/json" disabled={task.busy} onChange={(e) => { load(e.target.files?.[0]); e.target.value = ''; }} /></label>{task.busy ? <Loading label="Working" /> : null}</div>
       {!projects || !shown ? <Loading /> : !shown.length ? words || filters.length ? <EmptyState icon={<Clapperboard />} title="No projects match">Try a different name or fewer filters.</EmptyState>
@@ -130,7 +148,7 @@ function Library({ folderId }: { folderId: string | null }) {
       <Button variant="danger" aria-label="Move the selected projects to the trash" onClick={() => void trash(chosen)}><Trash2 size={16} aria-hidden="true" /><span>Trash</span></Button>
       <IconButton label="Clear the selection" onClick={() => { const id = chosen[0]!; setPicked([]); keep(() => inItem(id)); }}><X size={17} /></IconButton></div> : null}
     <MoveDialog open={moving !== null} title={Array.isArray(moving) ? `Move ${names(moving)}` : `Move the folder "${moving?.name ?? ''}"`} folders={folders} moving={Array.isArray(moving) ? undefined : moving?.id}
-      current={Array.isArray(moving) ? here?.id ?? null : moving?.parentId ?? null} onClose={() => setMoving(null)} onPick={(to) => { if (Array.isArray(moving)) void move(moving, to); else if (moving) void nest(moving.id, to); setMoving(null); }} />
+      current={destination} onClose={() => setMoving(null)} onPick={(to) => { if (Array.isArray(moving)) void move(moving, to); else if (moving) void nest(moving.id, to); setMoving(null); }} />
     {undo.bar}
   </Page>;
 }

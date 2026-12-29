@@ -88,6 +88,33 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
 
   const assets = collection<Asset>('assets');
   return {
+    async changeProject(id, edit) {
+      // A separate get then put can overwrite another tab, even two saves in the same millisecond.
+      const tx = (await connection()).transaction('projects', 'readwrite');
+      const projects = tx.objectStore('projects');
+      let changed = false;
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(writeError(tx.error));
+        const req = projects.get(id) as IDBRequest<Project | undefined>;
+        req.onsuccess = () => {
+          try {
+            const next = edit(req.result && migrateProject(req.result));
+            if (next === undefined) return;
+            if (next === null) projects.delete(id);
+            else {
+              if (next.id !== id) throw new Error('Cannot replace another project while saving.');
+              projects.put(next);
+            }
+            changed = true;
+          } catch (e) {
+            tx.abort();
+            reject(e instanceof DOMException ? writeError(e) : e);
+          }
+        };
+      });
+      if (changed) for (const listener of [...listeners]) listener('projects');
+    },
     storyboards: collection<StoredBoard>('storyboards'),
     projects: collection<Project>('projects', migrateProject), avatars: collection<Avatar>('avatars'), assets,
     brandKits: collection<BrandKit>('brandKits'), exports: collection<ExportedVideo>('exports'), jobs: collection<PendingJob>('jobs'),
