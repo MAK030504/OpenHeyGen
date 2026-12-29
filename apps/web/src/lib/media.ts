@@ -35,6 +35,7 @@ export async function runMedia(
   input: Record<string, unknown>,
   signal?: AbortSignal,
   progress?: (text: string) => void,
+  beforeUpload?: () => Promise<void>,
 ): Promise<{ url: string }> {
   const secret = askPairing()
   signal?.throwIfAborted()
@@ -62,6 +63,10 @@ export async function runMedia(
     if (!response.ok || result.error) throw Error(result.error || 'Runner error ' + response.status)
     return result
   }
+  // The confirmation can stay open while another tab withdraws permission.
+  signal?.throwIfAborted()
+  await beforeUpload?.()
+  signal?.throwIfAborted()
   const { requestId } = await request({ ...input, action: 'submit', confirmed: true })
   if (!requestId) throw Error('No request ID returned.')
   try {
@@ -81,33 +86,5 @@ export async function runMedia(
   }
 }
 
-export async function runScore(input: Record<string, unknown>, signal: AbortSignal) {
-  const secret = askPairing()
-  async function call(body: object) {
-    const response = await fetch(origin+'/score', {
-      method: 'POST',
-      cache: 'no-store',
-      redirect: 'error',
-      credentials: 'omit',
-      headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
-    })
-    if (response.status === 401 && token === secret) setPairing('')
-    const result = await response.json()
-    if (!response.ok || result.error) throw Error(result.error || 'Local score service failed.')
-    return result
-  }
-  const { requestId } = await call({ ...input, action: 'submit' })
-  for (let i = 0; i < 600; i++) {
-    signal.throwIfAborted()
-    const result = await call({ action: 'status', requestId })
-    if (result.data?.startsWith('data:audio/mpeg;base64,')) {
-      return new Blob([Uint8Array.from(atob(result.data.split(',')[1]), (c) => c.charCodeAt(0))], {
-        type: 'audio/mpeg',
-      })
-    }
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-  }
-  throw Error('Still rendering. Check the ACE-Step terminal.')
-}
+// Kept for callers using the original media entry point.
+export { runScore } from './score.ts'

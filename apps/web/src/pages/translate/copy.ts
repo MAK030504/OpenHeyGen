@@ -57,13 +57,13 @@ export interface TranslationLine {
 }
 
 /** Scene and layer order are fixed for the review. Provider input and reviewed output use this same order. */
-export function translationLines(project: Project, includeLayers: boolean): TranslationLine[] {
+export function translationLines(project: Project, includeLayers: boolean, excluded: string[] = []): TranslationLine[] {
   const lines: TranslationLine[] = [];
   project.scenes.forEach((scene, index) => {
     if (scene.script.trim()) lines.push({ scene: index, name: 'Script', text: scene.script });
     if (includeLayers)
       scene.elements.forEach((el, layer) => {
-        if (el.type === 'text' && el.text.trim())
+        if (el.type === 'text' && el.text.trim() && !excluded.includes(el.id))
           lines.push({ scene: index, layer, name: el.name || 'Text', text: el.text });
       });
   });

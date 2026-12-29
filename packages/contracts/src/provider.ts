@@ -1,5 +1,7 @@
 /** The one contract every AI source implements: local, ImagineArt, or the user's own vendor key. */
 
+import type { VoiceTuning } from './project.ts';
+
 export type Stage = 'voice' | 'talking-photo' | 'script' | 'translate' | 'image';
 /** browser = no AI service, runs in the page. local = the user's machine. remote = a vendor over the internet. */
 export type ProviderLocation = 'browser' | 'local' | 'remote';
@@ -66,10 +68,14 @@ export interface Voice {
   owned?: boolean; saved?: boolean; accent?: string; professional?: boolean;
   age?: string; style?: string; use?: string; id: string; name: string; language?: string; gender?: string; description?: string; previewUrl?: string }
 export interface WordTiming { text: string; start: number; end: number }
-export interface VoiceRequest { text: string; voiceId: string; /** 0.5 to 2, 1 is normal */ speed: number; language?: string }
+export interface VoiceRequest { tuning?: VoiceTuning; text: string; voiceId: string; /** 0.5 to 2, 1 is normal */ speed: number; language?: string }
 export interface VoiceResult { audio: Blob; words?: WordTiming[] }
 
-export interface TalkingPhotoRequest { photo: Blob; audio: Blob; durationSec: number; resolution: '480p' | '720p'; motionPrompt?: string }
+export interface TalkingPhotoRequest {
+  photo: Blob; audio: Blob; durationSec: number; resolution: '480p' | '720p'; motionPrompt?: string;
+  /** Set only after checking the current portrait and any uploaded recording for this take. */
+  permitted?: boolean;
+}
 export interface TalkingPhotoResult { video: Blob }
 
 export interface VoicePreview { id: string; audio: Blob }
@@ -102,12 +108,16 @@ export interface VoiceLab {
   convert(req: { voiceId: string; file: File; confirmedOwnVoice: boolean }, ctx: RunContext): Promise<Blob>;
 }
 export interface VoiceStage {
+  /** Initial values when explicitly opting into speaker controls on a compatible model. */
+  tuning?(credentials: RunContext['credentials']): VoiceTuning | undefined;
   /** A free initial choice when provided by a browser voice. */
   defaultVoice?: Voice;
   lab?: VoiceLab;
   maxChars: number;
   /** Speeds it can speak at. 0.5 to 2 when absent. */
   speed?: { min: number; max: number };
+  /** Some models on an otherwise adjustable source speak only at their natural speed. */
+  fixedSpeed?(credentials: RunContext['credentials']): boolean;
   listVoices(ctx: RunContext): Promise<Voice[]>;
   speak(req: VoiceRequest, ctx: RunContext): Promise<VoiceResult>;
   estimate(req: VoiceRequest): Estimate;

@@ -140,9 +140,14 @@ function readElement(v: unknown, at: string): SceneElement {
 }
 function readVoice(v: unknown, at: string): VoiceChoice {
   const c = obj(v, at);
+  const t = c.tuning === undefined ? undefined : obj(c.tuning, at);
   return { providerId: id(c.providerId, at), voiceId: str(c.voiceId, at, 2000), name: str(c.name, at), speed: num(c.speed, at, 0.1, 5), volume: num(c.volume, at, 0, 5),
+    ...(t && { tuning: {
+      stability: num(t.stability, at, 0, 1), similarityBoost: num(t.similarityBoost, at, 0, 1),
+      style: num(t.style, at, 0, 1), useSpeakerBoost: bool(t.useSpeakerBoost, at),
+    } }),
     ...(c.pitch === undefined ? {} : { pitch: num(c.pitch, at, -6, 6) }),
-    ...(c.pauseSec === undefined ? {} : { pauseSec: num(c.pauseSec, at, 0.1, 3) }) };
+    ...(c.pauseSec === undefined || c.pauseSec === 0 ? {} : { pauseSec: num(c.pauseSec, at, 0.1, 3) }) };
 }
 const DAY = 86_400;
 function readTake(v: unknown, at: string): SceneTake {

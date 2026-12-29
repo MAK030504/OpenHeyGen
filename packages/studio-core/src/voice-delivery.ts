@@ -1,5 +1,18 @@
+import type { VoiceChoice, VoiceRequest } from '@openheygen/contracts';
+import type { BoundProvider } from './api.ts';
 import { padAudio, type DecodedAudio } from './audio.ts';
 import { chunkScript, type ChunkLimits } from './speech.ts';
+
+export function voiceSpeedRange(source: BoundProvider | null) {
+  const stage = source?.adapter.voice;
+  if (source && stage?.fixedSpeed?.(source.credentials)) return { min: 1, max: 1 };
+  return stage?.speed ?? { min: .5, max: 2 };
+}
+
+/** Keep previews, estimates and the generated scene on exactly the same source settings. */
+export function voiceRequest({ voiceId, speed, tuning }: VoiceChoice, text: string): VoiceRequest {
+  return { text, voiceId, speed, ...(tuning && { tuning }) };
+}
 
 type PitchProcessor = (audio: DecodedAudio, semitones: number, signal: AbortSignal) => Promise<DecodedAudio>;
 let shiftPitch: PitchProcessor | undefined;

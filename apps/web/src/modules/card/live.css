@@ -1,0 +1,23 @@
+.live-avatar > .af-title { margin-bottom:0; }
+.live-avatar > p { text-align:center; color:var(--ink-2); }
+.la-stage { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr); gap:20px; align-items:start; }
+.la-face, .la-controls, .la-history { border-radius:22px; border:1px solid var(--line); padding:22px; min-width:0; }
+.la-face { position:sticky; top:90px; display:grid; justify-items:center; align-content:center; gap:12px; background:var(--surface-2); min-height:260px; text-align:center; }
+.la-face video, .la-face img { width:100%; border-radius:16px; aspect-ratio:1; object-fit:contain; }
+.la-head { width:100%; aspect-ratio:1; border-radius:16px; overflow:hidden; }
+.la-head > div, .la-head canvas { display:block; width:100%; height:100%; }
+.la-face video[hidden], .la-head[hidden] { display:none; }
+.la-setup label { overflow-wrap:anywhere; }
+.la-controls, .la-history { background:var(--surface); overflow-wrap:anywhere; }
+.la-controls label, .la-controls input, .la-controls .btn, .la-history .btn { min-width:0; max-width:100%; }
+.la-controls .btn { white-space:normal; height:auto; padding-block:9px; }
+.la-setup { display:grid; gap:10px; border-top:1px solid var(--line); padding-top:14px; }
+.la-history ol { padding:0; max-height:280px; list-style:none; overflow:auto; }
+.la-history li { padding:12px; border-bottom:1px solid var(--line); }
+.la-history li p { margin-top:5px; }
+@media(max-width:730px) {
+  .la-stage { grid-template-columns:minmax(0,1fr); }
+  .la-face { position:static; min-height:0; }
+  .la-face video, .la-face img, .la-head { max-width:200px; }
+  .la-controls, .la-history { padding:16px; }
+}

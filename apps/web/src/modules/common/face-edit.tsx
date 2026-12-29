@@ -40,8 +40,9 @@ export function useFaceEdit() {
   const task = useTask();
   const [message, setMessage] = useState('');
   const [link, setLink] = useState('');
+  const [elapsed, setElapsed] = useState<number>();
   const [result, setResult] = useState<Blob>();
-  const run = (media: Media, edit: Edit) =>
+  const run = (media: Media, edit: Edit, beforeUpload?: () => Promise<void>) =>
     task.run(async ({ signal }) => {
       validateFaceEdit(media, edit);
       if (
@@ -50,6 +51,7 @@ export function useFaceEdit() {
         )
       )
         throw Error('Permission required. Nothing was uploaded.');
+      setElapsed(undefined);
       setMessage('Preparing files locally…');
       setResult(undefined);
       setLink('');
@@ -72,13 +74,16 @@ export function useFaceEdit() {
         };
       }
       signal.throwIfAborted();
+      const started = performance.now();
       const { url } = await runMedia(
         edit.kind,
         { ...input, video: await encoded(media.blob), rights: true },
         signal,
         setMessage,
+        beforeUpload,
       );
       signal.throwIfAborted();
+      setElapsed((performance.now() - started) / 1000);
       setLink(url);
       setMessage('Downloading video…');
       const response = await fetch(url, { signal, credentials: 'omit' });
@@ -89,7 +94,7 @@ export function useFaceEdit() {
       signal.throwIfAborted();
       setResult(blob);
     });
-  const status = (
+  const feedback = (
     <>
       {task.busy && (
         <div className="pg-row">
@@ -98,19 +103,20 @@ export function useFaceEdit() {
         </div>
       )}
       {task.error && <Notice tone="danger">{task.error}</Notice>}
-      {link && (
+      {!task.busy && link && (
         <a className="btn" href={link} target="_blank" rel="noreferrer">
           Open provider video
         </a>
       )}
-      {result && <Output blob={result} title="Edited video" />}
     </>
   );
+  const status = <>{feedback}{!task.busy && result && <Output blob={result} title="Edited video" />}</>;
   const reset = () => {
+    setElapsed(undefined);
     task.cancel();
     setResult(undefined);
     setLink('');
     setMessage('');
   };
-  return { run, busy: task.busy, status, cancel: task.cancel, reset };
+  return { run, busy: task.busy, status, feedback, result, elapsed, cancel: task.cancel, reset };
 }
