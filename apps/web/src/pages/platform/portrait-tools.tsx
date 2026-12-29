@@ -97,3 +97,4 @@ export function PortraitGallery() {
     </section>
   );
 }
+export { FaceSwapTool, LipSyncTool } from './portrait-video.tsx';
