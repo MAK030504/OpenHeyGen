@@ -6,12 +6,12 @@ import { LANGUAGES } from '../../pages/common/languages.ts';
 import { CloudUp, Flag } from '../../shell/icons.tsx';
 import { createScene, hasConsent, usesMotion } from '@openheygen/studio-core';
 import { DataNote, SetupNotice, voiceChoice } from '../../pages/common/sources.tsx';
-import { clock, download, plural } from '../../pages/common/format.ts';
+import { clock, download, fileName, plural } from '../../pages/common/format.ts';
 import { saveIllustration } from '../../pages/avatars/illustration.ts';
 import { DraftBar } from '../common/media-draft.tsx';
 import { useUrl } from '../common/files.tsx';
 import { useToolDraft } from '../../pages/common/tool-draft.ts';
-import { useApp, useCollection } from '../../services.tsx';
+import { useApp, useAssetState, useCollection } from '../../services.tsx';
 import { ChooseAvatar, AvatarPhoto } from '../../pages/batch/choose.tsx';
 import { VoiceDialog } from '../../pages/voices/dialog.tsx';
 import { VoiceSample } from '../../editor/voice.tsx';
@@ -23,6 +23,7 @@ import { episodeProject, episodeReview, exampleScript, readDialogue, writerDialo
 import { Float, Drop } from '../common/float.tsx';
 import { Pic, Switch, Toggle } from '../common/parts.tsx';
 import { BackToApps, useTitle } from '../frame.tsx';
+import '../../editor/editor.css';
 import './podcast.css';
 
 const FIRST: Speaker = { name: 'Presenter 1', language:'English', pic: 'presenter', at: '49% 30%' };
@@ -95,8 +96,13 @@ export default function PodcastScreen() {
     cast: [FIRST, SECOND], own: !writer, topic: '', script: '', photo: undefined,
     quality: app.settings.resolution, layout: '16:9 Wide', length: '1 min', scene: '',
   });
-  const patch = (change: Partial<Episode>) => draft.set(previous => ({...previous, ...change}));
+  const patch = (change: Partial<Episode>) => draft.set(previous => ({
+    ...previous, ...change,
+    ...(('cast' in change || 'script' in change) && {audioAssetId: undefined}),
+  }));
   const { cast, own, topic, script, layout, scene, photo } = draft.value;
+  const mix = useAssetState(draft.value.audioAssetId);
+  const hasPortraits = cast.some(s => s.id);
   const quality = resolutions?.length && !resolutions.includes(draft.value.quality) ? resolutions[0]! : draft.value.quality;
   const localWriter = writer?.adapter.manifest.id === 'browser-writer';
   const length = localWriter ? '1 min' : draft.value.length;
@@ -108,6 +114,25 @@ export default function PodcastScreen() {
     catch (error) { return {problem: messageOf(error)}; }
   }, [draft.value, quality, voice, face]);
   const locked = !draft.ready || draft.saving || task.busy;
+  const audioReady = voice?.adapter.voice && review && review.samples.every(s =>
+    !s || (s.voice?.providerId === voice.adapter.manifest.id && !voice.adapter.voice?.lab?.isRevoked?.(s.voice.voiceId)));
+  const makeAudio = () => task.run(async ({signal, onProgress}) => {
+    if (!voice || !audioReady) return;
+    const { exportAudio } = await import('./audio.ts');
+    signal.throwIfAborted();
+    const asset = await exportAudio(app.store, draft.value, voice, signal,
+      note => onProgress({phase: 'running', note}));
+    if (asset && !signal.aborted) {
+      await draft.save({...draft.value, audioAssetId: asset.id});
+      app.toast('Saved the episode audio in Media.');
+    }
+  });
+  const leave = async (href: string) => {
+    const route = location.hash;
+    const saved = draft.saved || await draft.save();
+    if (location.hash !== route) return;
+    if (saved || confirm('The podcast draft could not be saved. Leave and lose your unsaved edits?')) location.hash = href;
+  };
   const doc = useRef<HTMLInputElement>(null), reference = useRef<HTMLInputElement>(null);
   const example = () => task.run(async ({signal, onProgress}) => {
     onProgress({phase: 'running', note: 'Saving the illustrated presenters…'});
@@ -121,7 +146,7 @@ export default function PodcastScreen() {
     };
     const host = await presenter(FIRST, 'Sage', 'female');
     const guest = await presenter(SECOND, 'Leon', 'male');
-    patch({cast: [host, guest], script: exampleScript, own: true, scene: '', photo: undefined});
+    patch({cast: [host, guest], title: 'On foot', script: exampleScript, own: true, scene: '', photo: undefined});
   });
   const importFile = (file: File) => task.run(async ({signal, onProgress}) => {
     const reading = (note: string) => onProgress({phase: 'running', note});
@@ -141,7 +166,7 @@ export default function PodcastScreen() {
     const idea = await writeDraft(app, 'Suggest one specific podcast topic in a sentence. ' + topic, signal, 10, onProgress);
     if (idea) patch({topic: idea});
   });
-  const create = () => task.run(async ({signal, onProgress}) => {
+  const create = (downloadFile = false) => task.run(async ({signal, onProgress}) => {
     if (!own) {
       const prompt = localWriter
         ? 'Write a short podcast interview. Alternate a question and an answer, one per line, starting with a question. Topic: ' + topic
@@ -151,23 +176,45 @@ export default function PodcastScreen() {
       if (lines.length) patch({script: writerDialogue(lines), own: true});
       return;
     }
+    if (!downloadFile && !draft.saved) {
+      onProgress({phase: 'running', note: 'Saving your podcast draft…'});
+      const saved = await draft.save();
+      signal.throwIfAborted();
+      if (!saved && !confirm('The podcast draft could not be saved. Continue to Studio without saving the original draft?')) return;
+    }
     onProgress({phase: 'running', note: 'Preparing a scene for each turn…'});
     const project = await episodeProject(app.store, draft.value, signal);
     let assetId: string | undefined;
+    let kept = false;
     try {
       if (photo) {
         assetId = (await app.store.addAsset({kind: 'image', name: photo.name, blob: photo})).id;
         for (const s of project.scenes) s.background = {kind: 'image', assetId};
       }
       signal.throwIfAborted();
+      if (downloadFile) {
+        onProgress({phase: 'running', note: 'Packing the scenes and pictures…'});
+        const { exportProject } = await import('../../pages/projects/project-file.ts');
+        signal.throwIfAborted();
+        const file = await exportProject(app.store, project);
+        signal.throwIfAborted();
+        download(file, fileName(project.title, 'json'));
+        return;
+      }
       await openNew(app.store, project);
-    } catch (error) {
-      if (assetId) await app.store.assets.remove(assetId);
-      throw error;
+      kept = true;
+    } finally {
+      if (assetId && !kept) await app.store.assets.remove(assetId);
     }
-    if (resolutions?.length && app.settings.resolution !== quality) app.updateSettings({resolution: quality});
+    if (hasPortraits && resolutions?.length && app.settings.resolution !== quality) app.updateSettings({resolution: quality});
   });
-  return <div className="af md pod">
+  return <div className="af md pod" onClick={event => {
+    if (event.defaultPrevented || event.altKey || event.shiftKey || event.ctrlKey || event.metaKey) return;
+    const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#/"]');
+    if (!link || link.target || link.hasAttribute('download')) return;
+    event.preventDefault();
+    if (!locked) void leave(link.hash);
+  }}>
     <input ref={doc} hidden type="file" accept={own ? '.txt,.md,.markdown,.srt,.vtt' : '.txt,.md,.markdown,.srt,.vtt,.docx,.pdf'} onChange={e => {
       const file = e.target.files?.[0];
       if (file) void importFile(file);
@@ -186,13 +233,16 @@ export default function PodcastScreen() {
         <div className="pod-faces" aria-hidden="true">{cast.map(s => <i key={s.pic}><Face of={s}/></i>)}</div>
       </header>
       <div className="pod-body">
-        <p>Turn a topic, notes or a script into a video with two presenters, then edit and export it in Studio.</p>
+        <p>Turn a topic, notes or a script into a two-person podcast, then download the audio or make a video in Studio.</p>
         <div className="pod-example">
           <button className="md-btn md-small" disabled={locked} onClick={() => void example()}>Try an example episode</button>
           <small>Saves two illustrated presenters here. Avataaars by Pablo Stanley via DiceBear.</small>
         </div>
-        <DraftBar draft={draft} locked={locked}/>
+        <DraftBar draft={draft} locked={locked} closeTo="#/apps?return=1"/>
         <div inert={locked}>
+          <label className="md-label" htmlFor="pod-title">Episode title</label>
+          <div className="md-box pod-title"><input id="pod-title" type="text" maxLength={160} value={draft.value.title ?? ''}
+            onChange={event => patch({title: event.target.value})} placeholder="Use the opening line"/></div>
           <div className="pod-cast">
             <Person role="Host" of={cast[0]} sample={review?.samples[0]} update={s => patch({cast: [s, cast[1]]})}/>
             <button type="button" className="md-btn md-round pod-swap" aria-label="Swap speakers" title="Swap speakers"
@@ -204,7 +254,7 @@ export default function PodcastScreen() {
             <DataNote stage="voice"/>
             {voice?.adapter.manifest.id === 'browser-voice' && needsLanguages &&
               <p>English voices will be left off non-English lines. <a href="#/settings?stage=voice">Choose a voice source for your languages</a> or record those lines in Studio.</p>}
-            {cast.some(s => s.id) && <>
+            {hasPortraits && <>
               <SetupNotice stage="talking-photo" purpose="Generating scenes with presenters"/>
               <DataNote stage="talking-photo"/>
             </>}
@@ -235,15 +285,26 @@ export default function PodcastScreen() {
             <p><strong>{plural(review.count, 'turn')}</strong> · About {clock(review.seconds)} of speech · Estimated Studio cost {review.cost}</p>
             {(!review.samples[0] || !review.samples[1]) && <p>Only the {review.samples[0] ? 'host' : 'guest'} speaks.
               {' '}Start a new line with “{review.samples[0] ? 'Guest' : 'Host'}:” to include the other speaker.</p>}
+            <div className="pod-files">
+              <button type="button" className="md-btn md-small" onClick={() => void create(true)}>Download Studio file</button>
+              {audioReady && review.seconds <= 600 && !mix.url &&
+                <button type="button" className="md-btn md-small" onClick={() => void makeAudio()}>Make episode audio</button>}
+              {mix.url && <a className="md-btn md-small" download={fileName(draft.value.title || 'Podcast','wav')} href={mix.url}>Download WAV</a>}
+            </div>
+            {mix.url && <audio aria-label="Episode audio" controls src={mix.url}/>}
+            {mix.error && <p role="alert">The saved audio is unavailable. Make the episode audio again.</p>}
+            {!mix.url && (review.seconds > 600 ? <p>For episodes longer than ten minutes, export in Studio.</p> :
+              !audioReady ? <p>Choose a voice for every speaking role to make an audio file.</p> :
+                <p>Audio uses the selected voices and saves a WAV in Media along with your draft in this browser. The Studio file contains editable scenes and pictures for video generation.</p>)}
           </div>}
           {!own && <div className="pod-notes">
-            <SetupNotice stage="script" purpose="Writing a script">Save this draft first or turn on “Use my own script”.</SetupNotice>
+            <SetupNotice stage="script" purpose="Writing a script">Your draft will be saved before you leave.</SetupNotice>
             <DataNote stage="script"/>
             {localWriter && (needsLanguages
               ? <p>This writer drafts in English. <a href="#/settings?stage=script">Choose another writer</a> or switch both speakers to English.</p>
               : <p>This writer aims for a one-minute interview in English.</p>)}
           </div>}
-          {resolutions && resolutions.length > 1 && <>
+          {hasPortraits && resolutions && resolutions.length > 1 && <>
             <h2>Animation quality for Studio</h2>
             <Switch label="Quality" className="pod-quality" value={quality} onChange={quality => patch({quality})}
               options={resolutions.map(value => ({value, text: value}))}/>
@@ -254,9 +315,9 @@ export default function PodcastScreen() {
             {!own && !localWriter && <div><h2>Target length</h2><Drop label="Length" value={length}
               options={['1 min', '2 min', '3 min']} onChange={length => patch({length})}/></div>}
           </div>
-          {face && usesMotion(face) && <>
+          {hasPortraits && face && usesMotion(face) && <>
             <label className="md-label pod-scene-label" htmlFor="pod-scene">Presenter movement <small>(optional)</small></label>
-            <div className="md-box pod-scene"><textarea id="pod-scene" value={scene}
+            <div className="md-box pod-scene"><textarea id="pod-scene" maxLength={10000} value={scene}
               onChange={e => patch({scene: e.target.value})} placeholder="Describe how the presenters should move."/></div>
           </>}
           <div className="pod-background">
