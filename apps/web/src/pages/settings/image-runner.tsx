@@ -57,6 +57,7 @@ export function ImageRunnerConnection({ provider, runner }: { provider: Provider
     task.cancel(); setToken(''); setStatus(undefined); setRequested(''); app.setCredentials(id, {}, false);
   }
   return <div className="pg-stack pg-runner">
+    {!local && <div className="pg-row"><a href={provider.manifest.keyUrl} target="_blank" rel="noopener noreferrer">Get your API key</a><a href="#/rates">Compare rates</a></div>}
     {!local && !saved.token && <ProviderStart/>}
     {!saved.token && <details>
       <summary>Start the runner manually</summary>

@@ -90,6 +90,7 @@ export function LocalVideo({id,text,onText,active}:Props){
       <strong>{status?.name??'Local video'} · Free</strong>
       {status?<span className="small muted">{status.gb} GB · {status.license}</span>:null}
     </div>
+    <div className="pg-row"><a href="#/imagine?kind=video">Online video models</a><a href="#/rates">Compare rates</a></div>
     {app.checking || token && !status && !error ? <p role="status">Checking your computer…</p>:
       !token?<p>Open the desktop studio to make a video on your computer. <a href="#/workflows">Try a narrated postcard in this browser</a></p>:
       !ready?<><p role="status">{error || status?.reason || 'Start the local video service, then try again.'}</p>

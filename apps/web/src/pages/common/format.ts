@@ -14,7 +14,7 @@ export function clock(seconds: number): string {
 export function money({ usd, note }: Estimate): string {
   if (usd === null) return note;
   if (usd === 0) return note || 'Free';
-  const amount = `about $${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
+  const amount = `about $${new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(usd)}`;
   return note ? `${amount}. ${note}` : amount;
 }
 export function plural(count: number, one: string, many = `${one}s`): string { return `${count} ${count === 1 ? one : many}`; }

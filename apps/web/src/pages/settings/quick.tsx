@@ -67,7 +67,7 @@ export function QuickSetup({stage,advanced}:{stage:Stage;advanced:(stage:Stage)=
         <Button aria-expanded={manual} disabled={task.busy} onClick={()=>show(!manual)}>Choose a model <ChevronDown size={16}/></Button>
       </div>
       {manual && <div className="qs-choices">
-        {providers.filter(p=>p.manifest.stages.includes(stage) && !p.imageRunner?.keyVariable && !p.imageRunner).map(p=>
+        {providers.filter(p=>p.manifest.stages.includes(stage) && (!p.imageRunner || p.imageRunner.keyVariable)).map(p=>
           <Button key={p.manifest.id} onClick={()=>{
             use(p.manifest.id);
             if (p.manifest.location!=='browser') advanced(stage);

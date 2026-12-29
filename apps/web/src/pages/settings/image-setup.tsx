@@ -143,6 +143,7 @@ export function ImageSetup({first=false,advanced}:{first?:boolean; advanced:()=>
 
   return <section className="qs-main">
     <span className="qs-state"><Laptop size={17}/>{app.checking?'Checking your computer…':device?'Connected to this computer':'In your browser'}</span>
+    <div className="pg-row"><a href="#/imagine?kind=image">Browse online models</a><a href="#/rates">Compare rates</a></div>
     {first && provider ? <h1>Use {provider} for images?</h1> : first ? <h1>Which image model would you like to use?</h1> : <h2>Images</h2>}
     {provider ? <>
       <p>{provider} is selected for this session. When you generate an image, {provider} receives your description and may charge your account. Check your price first.</p>
