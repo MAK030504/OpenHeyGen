@@ -2,7 +2,7 @@ import { DEFAULT_ORIGIN, installed, launched, type Pair } from './lib/device.ts'
 import type { ImageRunnerStatus } from '@openheygen/contracts';
 import { setPairing } from './lib/media.ts';
 /** The only place the page wires modules together: storage, settings, keys, providers and navigation. */
-import { type Asset, type Project, type ProviderAdapter, type Stage } from '@openheygen/contracts';
+import { type Project, type ProviderAdapter, type Stage } from '@openheygen/contracts';
 import { getProvider, providers } from '@openheygen/providers';
 import { type BoundProvider, type StudioStore } from '@openheygen/studio-core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -142,15 +142,28 @@ export function useProjects(): Project[] | undefined {
   return useMemo(() => all?.filter((p) => !p.trashedAt && !p.template), [all]);
 }
 
-/** Object URL for a stored asset, released automatically. */
-export function useAssetUrl(assetId: string | null | undefined): string | undefined {
+interface AssetState { url?: string; error?: 'missing' | 'unavailable' }
+
+/** Only expose a URL or read failure for the requested asset. Release it on change. */
+export function useAssetState(assetId: string | null | undefined): AssetState {
   const { store } = useApp();
-  const [url, setUrl] = useState<string>();
+  const [result, set] = useState<AssetState & { id: string; store: StudioStore }>();
   useEffect(() => {
+    set(undefined);
+    if (!assetId) return;
     let current: string | undefined; let live = true;
-    setUrl(undefined);
-    if (assetId) void store.assets.get(assetId).then((a: Asset | undefined) => { if (live && a) { current = URL.createObjectURL(a.blob); setUrl(current); } });
+    void store.assets.get(assetId).then(asset => {
+      if (!live) return;
+      if (!asset) { set({ store, id: assetId, error: 'missing' }); return; }
+      current = URL.createObjectURL(asset.blob);
+      set({ store, id: assetId, url: current });
+    }).catch(() => { if (live) set({ store, id: assetId, error: 'unavailable' }); });
     return () => { live = false; if (current) URL.revokeObjectURL(current); };
   }, [store, assetId]);
-  return url;
+  return result && result.store === store && result.id === assetId ? result : {};
+}
+
+/** Object URL for a stored asset, released automatically. */
+export function useAssetUrl(assetId: string | null | undefined): string | undefined {
+  return useAssetState(assetId).url;
 }

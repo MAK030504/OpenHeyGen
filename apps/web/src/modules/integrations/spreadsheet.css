@@ -1,0 +1,37 @@
+.hp-integrations .modal { text-align: left; }
+.hp-integrations .modal-head h2 { font-size: 22px; }
+.hp-integrations .sheet-intake p { font-size: 15px; }
+.sheet-intake { min-width: 0; overflow-wrap: anywhere; }
+.sheet-intake label {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.sheet-intake :is(input, select) { min-width: 0; max-width: 100%; }
+.sheet-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+.sheet-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hp-integrations > .sheet-actions { justify-content: center; }
+.hp-integrations > .sheet-actions .hg-btn-soft { margin: 0; }
+.sheet-intake ol {
+  margin: 0;
+  padding: 12px 14px 12px 36px;
+  max-height: 26vh;
+  overflow: auto;
+  background: var(--surface-2);
+  border-radius: var(--r-m);
+  line-height: 1.5;
+}
+.sheet-intake li + li { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+@media (max-width: 480px) {
+  .sheet-actions button { flex: 1 1 100%; }
+}

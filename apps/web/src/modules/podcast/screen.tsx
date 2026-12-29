@@ -1,30 +1,37 @@
-/** Two speakers, a topic or a script, and how the video should look. Nothing is made yet. */
-import { ArrowRightLeft, AudioLines, Check, ChevronDown, CircleUserRound, Globe, ImageUp, Play, Search, WandSparkles } from 'lucide-react';
-import { useState, useRef } from 'react';
+/** Each turn becomes a separate Studio scene for the assigned speaker. */
+import { ArrowRightLeft, AudioLines, Check, ChevronDown, Globe, Download, Search, WandSparkles } from 'lucide-react';
+import { useMemo, useState, useRef } from 'react';
+import type { Scene } from '@openheygen/contracts';
 import { LANGUAGES } from '../../pages/common/languages.ts';
-import { CloudUp, Flag, Gold } from '../../shell/icons.tsx';
-import type { VoiceChoice } from '@openheygen/contracts';
-import { useApp,useCollection } from '../../services.tsx';
-import { ChooseAvatar,AvatarPhoto } from '../../pages/batch/choose.tsx';
+import { CloudUp, Flag } from '../../shell/icons.tsx';
+import { createScene, hasConsent, usesMotion } from '@openheygen/studio-core';
+import { DataNote, SetupNotice, voiceChoice } from '../../pages/common/sources.tsx';
+import { clock, download, plural } from '../../pages/common/format.ts';
+import { saveIllustration } from '../../pages/avatars/illustration.ts';
+import { DraftBar } from '../common/media-draft.tsx';
+import { useUrl } from '../common/files.tsx';
+import { useToolDraft } from '../../pages/common/tool-draft.ts';
+import { useApp, useCollection } from '../../services.tsx';
+import { ChooseAvatar, AvatarPhoto } from '../../pages/batch/choose.tsx';
 import { VoiceDialog } from '../../pages/voices/dialog.tsx';
-import { PlayVoice } from '../../pages/voices/sample.tsx';
-import { draftProject,openNew } from '../../pages/common/projects.ts';
-import { writeDraft, readDocument } from '../../pages/common/draft-text.ts';
+import { VoiceSample } from '../../editor/voice.tsx';
+import { openNew } from '../../pages/common/projects.ts';
+import { writeDraft, writeSceneList, readDocument } from '../../pages/common/draft-text.ts';
 import { cleanPicture } from '../../pages/common/photo.ts';
-import { useTask } from '../../pages/common/use-task.ts';
-import { turns } from './script.ts';
+import { messageOf, progressText, useTask } from '../../pages/common/use-task.ts';
+import { episodeProject, episodeReview, exampleScript, readDialogue, writerDialogue, type Speaker, type Episode } from './episode.ts';
 import { Float, Drop } from '../common/float.tsx';
-import { Note, Pic, Switch, Toggle, type PicName } from '../common/parts.tsx';
+import { Pic, Switch, Toggle } from '../common/parts.tsx';
 import { BackToApps, useTitle } from '../frame.tsx';
 import './podcast.css';
 
-interface Speaker { name: string; voice?: VoiceChoice|null; id?:string; language:string; pic: PicName; at: string }
-const FIRST: Speaker = { name: 'Presenter 1', language:'English', pic: 'presenter', at: '49% 30%' }; const SECOND: Speaker = { name: 'Presenter 2', language:'English', pic: 'maker', at: '49% 30%' };
-function Face({of}:{of:Speaker}) {
- const avatar=useCollection('avatars')?.find(a=>a.id===of.id);
- return avatar?<AvatarPhoto assetId={avatar.photoAssetId}/>:<Pic of={of.pic} at={of.at} zoom={1.25} />;
+const FIRST: Speaker = { name: 'Presenter 1', language:'English', pic: 'presenter', at: '49% 30%' };
+const SECOND: Speaker = { name: 'Presenter 2', language:'English', pic: 'maker', at: '49% 30%' };
+function Face({of}: {of: Speaker}) {
+  const avatar = useCollection('avatars')?.find(a => a.id === of.id);
+  return of.id ? <AvatarPhoto assetId={avatar && hasConsent(avatar) ? avatar.photoAssetId : undefined}/>
+    : <Pic of={of.pic} at={of.at} zoom={1.25}/>;
 }
-const paid = (value: string) => ({ value, mark: <Gold size={14} /> });
 
 function Language({ role,value,setValue }: { role: string;value:string;setValue:(s:string)=>void }) {
   const [find, setFind] = useState('');
@@ -34,72 +41,207 @@ function Language({ role,value,setValue }: { role: string;value:string;setValue:
     <div className="pod-list" role="listbox" aria-label={`${role} Language`}>{list.map((l) => <button key={l} type="button" role="option" aria-selected={l === value} onClick={() => { setValue(l); setFind(''); close(); }}><Globe size={14} aria-hidden="true" /><span>{l}</span>{l === value ? <Check size={14} aria-hidden="true" /> : null}</button>)}{list.length ? null : <p>No language with that name</p>}</div>
   </>}</Float></div>;
 }
-function Person({ role, of,update }: { role: string; of: Speaker;update:(s:Speaker)=>void }) {
- const [picker,setPicker]=useState(''); const avatars=useCollection('avatars')??[];
- const {store}=useApp();
- const close=()=>setPicker('');
- const select=async(id:string)=>{const a=await store.avatars.get(id);if(a)update({...of,id,name:a.name,voice:of.voice??a.voice});close();};
- return <section className="pod-person" aria-label={role}><h2>{role}</h2>
- <div className="pod-pill">
- <button type="button" className="pod-change" aria-label={`Change ${role}`} onClick={()=>setPicker('avatar')}/>
- <i><Face of={of}/></i><b>{of.id?of.name:'Choose Avatar'}</b>
- <div><button type="button" className="pod-voice" aria-label={`Pick a voice for ${role}`} onClick={()=>setPicker('voice')}><AudioLines size={14}/><span>{of.voice?.name??'Pick a voice'}</span></button>
- <PlayVoice voice={of.voice} label={`Play ${role} sample`} className="pod-play" onChoose={()=>setPicker('voice')}/></div></div>
- <Language role={role} value={of.language} setValue={language=>update({...of,language})}/>
- {picker==='avatar'?<ChooseAvatar open avatars={avatars} used={[]} onPick={select} onClose={close}/>:null}
- {picker==='voice'?<VoiceDialog open value={of.voice??null} onPick={voice=>{update({...of,voice});close()}} onClose={close}/>:null}
- </section>
+function Person({role, of, sample, update}: {
+  role: string; of: Speaker; sample?: Scene; update: (s: Speaker) => void;
+}) {
+  const [picker, setPicker] = useState('');
+  const [empty] = useState(() => createScene());
+  const avatars = useCollection('avatars') ?? [];
+  const {store, toast, bound} = useApp();
+  const source = bound('voice');
+  const choice = of.voice && source?.adapter.manifest.id === of.voice.providerId &&
+    !source.adapter.voice?.lab?.isRevoked?.(of.voice.voiceId) ? of.voice : null;
+  const close = () => setPicker('');
+  const select = async (id: string) => {
+    const a = await store.avatars.get(id).catch(() => undefined);
+    if (a && hasConsent(a)) update({...of, id, name: a.name, voice: choice ?? a.voice});
+    else toast('This presenter is unavailable. Choose another or review portrait permissions.');
+    close();
+  };
+  return <section className="pod-person" aria-label={role}>
+    <h2>{role}</h2>
+    <div className="pod-pill">
+      <button type="button" className="pod-change" aria-label={`Change ${role}`} onClick={() => setPicker('avatar')}/>
+      <i><Face of={of}/></i><b>{of.id ? of.name : 'Choose Avatar'}</b>
+      <div>
+        {source
+          ? <button type="button" className="pod-voice" aria-label={`Pick a voice for ${role}`} onClick={() => setPicker('voice')}>
+            <AudioLines size={14}/><span>{choice?.name ?? 'Pick a voice'}</span>
+          </button>
+          : <a className="pod-voice" href="#/settings?stage=voice">Set up voices</a>}
+        {choice && (source?.adapter.manifest.id !== 'browser-voice' || of.language === 'English') &&
+          <VoiceSample scene={sample ?? empty} voice={choice} source={source} className="pod-play"/>}
+      </div>
+    </div>
+    <Language role={role} value={of.language} setValue={language => update({...of, language})}/>
+    {of.voice && !choice && <small>{of.voice.name} is unavailable. Pick a voice from the current source.</small>}
+    {picker === 'avatar' && <ChooseAvatar open initialPublic={!avatars.length} avatars={avatars} used={[]}
+      onPick={select} onClose={close}/>}
+    {picker === 'voice' && <VoiceDialog open value={choice} onPick={voice => {update({...of, voice}); close();}} onClose={close}/>}
+  </section>;
 }
+
 export default function PodcastScreen() {
   useTitle('Video Podcast');
-  const [cast, setCast] = useState<[Speaker, Speaker]>([FIRST, SECOND]); const [own, setOwn] = useState(false); const [topic, setTopic] = useState(''); const [script, setScript] = useState('');
-  const app=useApp(),task=useTask();
-  const [photo,setPhoto]=useState<File>(); const doc=useRef<HTMLInputElement>(null),reference=useRef<HTMLInputElement>(null);
-  const [quality, setQuality] = useState<'480p' | '720p'>(app.settings.resolution); const [layout, setLayout] = useState('16:9 Wide'); const [length, setLength] = useState('1 min'); const [scene, setScene] = useState('');
-  const create=()=>task.run(async ({signal})=>{
-    if(!own){
-      const result=await writeDraft(app,`Write a ${length} dialogue. Prefix every line with Host: (speak ${cast[0].language}) or Guest: (speak ${cast[1].language}). No directions or headings. Topic: ${topic}`,signal,parseInt(length)*60);
-      if(result){setScript(result);setOwn(true);}
+  const app = useApp(), task = useTask();
+  const voice = app.bound('voice'), writer = app.bound('script'), face = app.bound('talking-photo');
+  const resolutions = face && face.adapter.manifest.location !== 'browser'
+    ? face.adapter.talkingPhoto?.resolutions : undefined;
+  const draft = useToolDraft<Episode>('podcast', {
+    cast: [FIRST, SECOND], own: !writer, topic: '', script: '', photo: undefined,
+    quality: app.settings.resolution, layout: '16:9 Wide', length: '1 min', scene: '',
+  });
+  const patch = (change: Partial<Episode>) => draft.set(previous => ({...previous, ...change}));
+  const { cast, own, topic, script, quality, layout, length, scene, photo } = draft.value;
+  const locked = !draft.ready || draft.saving || task.busy;
+  const doc = useRef<HTMLInputElement>(null), reference = useRef<HTMLInputElement>(null);
+  const example = () => task.run(async ({signal, onProgress}) => {
+    onProgress({phase: 'running', note: 'Saving the illustrated presenters…'});
+    const voices = voice?.adapter.manifest.id === 'browser-voice' && voice.adapter.voice
+      ? await voice.adapter.voice.listVoices({signal, credentials: voice.credentials}) : [];
+    const presenter = async (speaker: Speaker, name: string, gender: string) => {
+      const id = await saveIllustration(app.store, name, signal, true);
+      signal.throwIfAborted();
+      const choice = voices.find(v => v.gender === gender);
+      return { ...speaker, name, id, voice: choice ? voiceChoice('browser-voice', choice) : null };
+    };
+    const host = await presenter(FIRST, 'Sage', 'female');
+    const guest = await presenter(SECOND, 'Leon', 'male');
+    patch({cast: [host, guest], script: exampleScript, own: true, scene: '', photo: undefined});
+  });
+  const importFile = (file: File) => task.run(async ({signal}) => {
+    const text = own ? await readDialogue(file) : await readDocument(file);
+    signal.throwIfAborted();
+    patch(own ? {script: text} : {topic: text});
+  });
+  const background = (file: File) => task.run(async ({signal}) => {
+    const image = await cleanPicture(file);
+    signal.throwIfAborted();
+    patch({photo: new File([image], file.name, {type: image.type})});
+  });
+  const suggest = () => task.run(async ({signal, onProgress}) => {
+    const idea = await writeDraft(app, 'Suggest one specific podcast topic in a sentence. ' + topic, signal, 10, onProgress);
+    if (idea) patch({topic: idea});
+  });
+  const create = () => task.run(async ({signal, onProgress}) => {
+    if (!own) {
+      const prompt = 'Write a ' + length + ' conversation. Prefix every line with Host: (speak ' +
+        cast[0].language + ') or Guest: (speak ' + cast[1].language + '). No directions or headings. Topic: ' + topic;
+      const lines = await writeSceneList(app, prompt, signal, {targetSeconds: parseInt(length) * 60}, onProgress);
+      if (lines.length) patch({script: writerDialogue(lines), own: true});
       return;
     }
-    const lines=turns(script);
-    const project=draftProject({title:'Podcast · '+lines[0]!.text.slice(0,55),aspect:layout.startsWith('9')?'9:16':'16:9',scripts:lines.map(l=>l.text)});
-    for(const [i,line] of lines.entries()){
-      const who=cast[line.speaker], s=project.scenes[i]!;
-      s.avatarId=who.id??null; s.voice=who.voice??null; s.motionPrompt=scene; s.language=who.language;
-    }
-    let assetId:string|undefined;
-    try{
-      if(photo){
-        const blob=await cleanPicture(photo);signal.throwIfAborted();
-        assetId=(await app.store.addAsset({kind:'image',name:photo.name,blob})).id;
-        for(const s of project.scenes){s.background={kind:'image',assetId};s.layout={mode:'circle',radius:0,scale:.85,x:.5,y:.5}}
+    onProgress({phase: 'running', note: 'Preparing a scene for each turn…'});
+    const project = await episodeProject(app.store, draft.value, signal);
+    let assetId: string | undefined;
+    try {
+      if (photo) {
+        assetId = (await app.store.addAsset({kind: 'image', name: photo.name, blob: photo})).id;
+        for (const s of project.scenes) s.background = {kind: 'image', assetId};
       }
       signal.throwIfAborted();
-      await openNew(app.store,project);
-      app.updateSettings({resolution:quality});
-    }catch(error){if(assetId)await app.store.assets.remove(assetId);throw error;}
+      await openNew(app.store, project);
+    } catch (error) {
+      if (assetId) await app.store.assets.remove(assetId);
+      throw error;
+    }
+    if (resolutions?.length) app.updateSettings({resolution: resolutions.includes(quality) ? quality : resolutions[0]!});
   });
   return <div className="af md pod">
-  <input ref={doc} hidden type="file" accept=".txt,.md,.srt,.vtt" onChange={e=>{const f=e.target.files?.[0];if(f)void task.run(async()=>{const t=await readDocument(f);(own?setScript:setTopic)(t)});e.target.value='';}}/>
-  <input ref={reference} hidden type="file" accept="image/jpeg,image/webp,image/png" onChange={e=>{setPhoto(e.target.files?.[0]);e.target.value=''}}/><BackToApps />
+    <input ref={doc} hidden type="file" accept=".txt,.md,.srt,.vtt" onChange={e => {
+      const file = e.target.files?.[0];
+      if (file) void importFile(file);
+      e.target.value = '';
+    }}/>
+    <input ref={reference} hidden type="file" accept="image/jpeg,image/webp,image/png" onChange={e => {
+      const file = e.target.files?.[0];
+      if (file) void background(file);
+      e.target.value = '';
+    }}/>
+    <BackToApps/>
     <div className="pod-card">
-      <header><div className="pod-blur" aria-hidden="true">{cast.map((s) => <span key={s.pic}><Pic of={s.pic} /></span>)}</div><h1>New Podcast</h1>
-        <div className="pod-faces" aria-hidden="true">{cast.map((s) => <i key={s.pic}><Face of={s} /></i>)}</div></header>
+      <header>
+        <div className="pod-blur" aria-hidden="true">{cast.map(s => <span key={s.pic}><Pic of={s.pic}/></span>)}</div>
+        <h1>New Podcast</h1>
+        <div className="pod-faces" aria-hidden="true">{cast.map(s => <i key={s.pic}><Face of={s}/></i>)}</div>
+      </header>
       <div className="pod-body">
-        <div className="pod-cast"><Person role="Host" of={cast[0]} update={s=>setCast([s,cast[1]])} /><button type="button" className="md-btn md-round pod-swap" aria-label="Swap speakers" title="Swap speakers" onClick={() => setCast(([a, b]) => [b, a])}><ArrowRightLeft size={16} aria-hidden="true" /></button><Person role="Guest" of={cast[1]} update={s=>setCast([cast[0],s])} /></div>
-        <label className="md-label pod-text-label" htmlFor="pod-text">{own ? 'Your Script' : 'Podcast Content'}</label>
-        <div className="md-box pod-text"><textarea id="pod-text" value={own ? script : topic} onChange={(e) => (own ? setScript : setTopic)(e.target.value)} placeholder={own ? 'Paste what both speakers say. Start each line with "Host:" or "Guest:" so that every voice gets its own words.' : 'Describe the idea, paste some notes, or add a document with what the two should talk about. You can also name the language and the tone you want the talk to have.'} />
-          <div><button onClick={()=>doc.current?.click()} className="md-btn md-round" aria-label="Attach a document"><CloudUp size={16} aria-hidden="true" /></button><button onClick={()=>void task.run(async({signal})=>{const t=await writeDraft(app,'Suggest one specific podcast topic in a sentence. '+topic,signal,10);if(t)setTopic(t)})} className="md-btn md-round" aria-label="Suggest a topic" disabled={own||task.busy}><WandSparkles size={16} aria-hidden="true" /></button><i aria-hidden="true" /><Toggle label="Use my own script" checked={own} onChange={setOwn} /></div></div>
-        <h2>Quality</h2>
-        <Switch label="Quality" className="pod-quality" value={quality} onChange={setQuality} options={[{ value: '480p', text: <>Draft<small>480p</small></> }, { value: '720p', text: <>Standard<small>720p</small></> }]} />
-        <div className="pod-two"><div><h2>Video Layout</h2><Drop label="Video Layout" value={layout} options={['16:9 Wide', '9:16 Tall']} onChange={setLayout} /></div><div><h2>Length</h2><Drop label="Length" value={length} options={['1 min', paid('2 min'), paid('3 min')]} onChange={setLength} /></div></div>
-        <label className="md-label pod-scene-label" htmlFor="pod-scene">Scene Instructions <small>(optional)</small></label>
-        <div className="md-box pod-scene"><textarea id="pod-scene" value={scene} onChange={(e) => setScene(e.target.value)} placeholder="Say how the room should look, where the camera stands, or which angles you would like to see during the talk." /><button onClick={()=>photo?setPhoto(undefined):reference.current?.click()} className="md-btn md-small"><CloudUp size={16} aria-hidden="true" />{photo?'Remove '+photo.name:'Background image'}</button></div>
+        <p>Turn a conversation into a video with two presenters, then edit and export each episode in Studio.</p>
+        <div className="pod-example">
+          <button className="md-btn md-small" disabled={locked} onClick={() => void example()}>Try an example episode</button>
+          <small>Saves two illustrated presenters here. Avataaars by Pablo Stanley via DiceBear.</small>
+        </div>
+        <DraftBar draft={draft} locked={locked}/>
+        <div inert={locked}>
+          <div className="pod-cast">
+            <Person role="Host" of={cast[0]} update={s => patch({cast: [s, cast[1]]})}/>
+            <button type="button" className="md-btn md-round pod-swap" aria-label="Swap speakers" title="Swap speakers"
+              onClick={() => patch({cast: [cast[1], cast[0]]})}><ArrowRightLeft size={16} aria-hidden="true"/></button>
+            <Person role="Guest" of={cast[1]} update={s => patch({cast: [cast[0], s]})}/>
+          </div>
+          <div className="pod-notes">
+            <SetupNotice stage="voice" purpose="Voice samples and narration">You can also record in Studio.</SetupNotice>
+            <DataNote stage="voice"/>
+            {voice?.adapter.manifest.id === 'browser-voice' && cast.some(s => s.language !== 'English') &&
+              <p>These voices speak English. <a href="#/settings?stage=voice">Choose a source for the selected languages</a>.</p>}
+          </div>
+          <label className="md-label pod-text-label" htmlFor="pod-text">{own ? 'Your Script' : 'Podcast Content'}</label>
+          <div className="md-box pod-text">
+            <textarea id="pod-text" dir="auto" value={own ? script : topic}
+              onChange={e => patch(own ? {script: e.target.value} : {topic: e.target.value})}
+              placeholder={own ? 'Start each turn on a new line with “Host:” or “Guest:”.'
+                : 'Describe your topic or attach notes for the conversation.'}/>
+            <div>
+              <button onClick={() => doc.current?.click()} className="md-btn md-round" aria-label="Attach a document">
+                <CloudUp size={16} aria-hidden="true"/>
+              </button>
+              {own && script.trim() && <button onClick={() => download(new Blob([script], {type: 'text/plain'}), 'podcast.txt')}
+                className="md-btn md-round" aria-label="Download script" title="Download script"><Download size={16}/></button>}
+              {!own && writer && <button onClick={() => void suggest()} className="md-btn md-round" aria-label="Suggest a topic">
+                <WandSparkles size={16} aria-hidden="true"/></button>}
+              <i aria-hidden="true"/>
+              <Toggle label="Use my own script" checked={own} onChange={own => patch({own})}/>
+            </div>
+          </div>
+          {!own && <div className="pod-notes">
+            <SetupNotice stage="script" purpose="Writing a script">Save this draft first or turn on “Use my own script”.</SetupNotice>
+            <DataNote stage="script"/>
+          </div>}
+          {resolutions && resolutions.length > 1 && <>
+            <h2>Animation quality for Studio</h2>
+            <Switch label="Quality" className="pod-quality" value={quality} onChange={quality => patch({quality})}
+              options={resolutions.map(value => ({value, text: value}))}/>
+          </>}
+          <div className="pod-two">
+            <div><h2>Video Layout</h2><Drop label="Video Layout" value={layout} options={['16:9 Wide', '9:16 Tall']}
+              onChange={layout => patch({layout})}/></div>
+            {!own && <div><h2>Target length</h2><Drop label="Length" value={length}
+              options={['1 min', '2 min', '3 min']} onChange={length => patch({length})}/></div>}
+          </div>
+          {face && usesMotion(face) && <>
+            <label className="md-label pod-scene-label" htmlFor="pod-scene">Presenter movement <small>(optional)</small></label>
+            <div className="md-box pod-scene"><textarea id="pod-scene" value={scene}
+              onChange={e => patch({scene: e.target.value})} placeholder="Describe how the presenters should move."/></div>
+          </>}
+          <div className="pod-background">
+            <button onClick={() => photo ? patch({photo: undefined}) : reference.current?.click()} className="md-btn md-small">
+              <CloudUp size={16} aria-hidden="true"/>{photo ? 'Remove background' : 'Background image'}
+            </button>
+            {photo ? <small>{photo.name}</small> : <small>Applies to all scenes</small>}
+          </div>
+        </div>
       </div>
-      <footer><div>{own ? <><p>A script of up to about 150 words fits into one minute of finished video.</p><p>The words are spoken as you wrote them, so leave out notes and stage directions. Lines without a name in front go to the person who spoke last, and empty lines are left out.</p></> : <p>Length and speaker languages guide the script writer. Review the dialogue before opening Studio.</p>}</div>
-        <button className="md-dark" disabled={!(own?script:topic).trim()} onClick={task.busy?task.cancel:()=>void create()}>{task.busy?'Cancel':own?'Generate Preview':'Write script'}</button></footer>
+      <footer>
+        <div>
+          {task.error || task.warning ? <p role="alert">{task.error ?? task.warning}</p> :
+            task.busy ? <p role="status">{progressText(task.progress, 'Preparing your episode…')}</p> :
+            own ? <p>Begin each turn with “Host:” or “Guest:”. Other lines continue the same speaker. Add any missing voices or presenters in Studio.</p> :
+              <p>Review and edit the dialogue before making a video.</p>}
+        </div>
+        {task.busy ? <button className="md-dark" onClick={task.cancel}>Cancel</button> :
+          <button className="md-dark" disabled={locked || !(own ? script : topic).trim() || (!own && !writer)}
+            onClick={() => void create()}>{own ? 'Open in Studio' : 'Write script'}</button>}
+      </footer>
     </div>
-    {task.error?<p role="alert">{task.error}</p>:null}<p className="small muted">Preview opens the scene editor. Choose missing avatars and voices there. Quality updates your Studio default.</p>
   </div>;
 }

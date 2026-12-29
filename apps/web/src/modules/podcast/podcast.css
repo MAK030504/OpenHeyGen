@@ -30,3 +30,18 @@
   .pod-cast { grid-template-columns: minmax(0, 1fr); } .md-btn.pod-swap { margin: 0 auto; rotate: 90deg; } .pod-text > div > i { display: none; }
 }
 @media (max-width: 560px) { .pod-two { grid-template-columns: minmax(0, 1fr); } .md-box.pod-text { height: auto; } .pod-text > div { flex-wrap: wrap; } }
+
+.pod-example, .pod-background { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.pod-example small, .pod-background small { min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); }
+.pod-notes { display: grid; gap: 8px; margin: 16px 0; }
+.pod-notes a { text-decoration: underline; }
+.pod-person, .pod-pill > div:last-child { min-width: 0; max-width: 100%; }
+.pod-person .pod-voice { min-width: 0; }
+.pod-voice > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pod-faces img, .pod-pill img { width: 100%; height: 100%; object-fit: cover; }
+.pod-card > footer [role='alert'] { color: var(--ink); font-weight: 600; }
+@media (max-width: 560px) {
+  .pod-card > footer { flex-direction: column; align-items: stretch; gap: 8px; }
+  .pod-card > header { gap: 8px; }
+  .pod-faces i { width: 60px; height: 60px; }
+}
