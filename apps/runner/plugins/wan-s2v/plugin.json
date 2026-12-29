@@ -1,0 +1,34 @@
+{
+  "id": "wan-s2v",
+  "name": "Wan2.2 Speech to Video",
+  "contract": 1,
+  "version": "1.0.0",
+  "stage": "talking-photo",
+  "platforms": ["linux"],
+  "gpu": true,
+  "probe": {
+    "command": "node",
+    "args": ["{pluginDir}/wan.mjs", "check"],
+    "passEnv": ["WAN_S2V_HOME"]
+  },
+  "run": {
+    "type": "command",
+    "command": "node",
+    "args": ["{pluginDir}/wan.mjs", "animate", "{photo}", "{audio}", "{resolution}", "{prompt}", "{output}"],
+    "passEnv": ["WAN_S2V_HOME"],
+    "failureMessages": {
+      "2": "Check the Wan installation and restart the local runner.",
+      "3": "Could not read this part of the recording. Try a WAV file or a shorter take.",
+      "4": "Wan could not animate the photo. Free GPU memory, choose 480p and try a shorter recording.",
+      "5": "The video did not match the recording length. Check FFmpeg and try a shorter scene."
+    }
+  },
+  "limits": { "minSeconds": 1, "maxSeconds": 20, "timeoutSec": 14400 },
+  "license": {
+    "code": "Apache-2.0",
+    "weights": "Apache-2.0",
+    "commercialUse": true,
+    "verifiedFrom": "https://github.com/Wan-Video/Wan2.2/tree/1ea34ff48f87168174e12956e200b1d908b1c5ff and https://huggingface.co/Wan-AI/Wan2.2-S2V-14B",
+    "notice": "Copyright 2024-2025 The Alibaba Wan Team Authors. See LICENSE.txt. The upstream CLI and weights are installed separately."
+  }
+}

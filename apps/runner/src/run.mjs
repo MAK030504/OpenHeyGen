@@ -55,6 +55,9 @@ export function runCommand(run, values, { cwd, signal, capture = false }) {
     child.on('exit', () => kill(child, 'SIGKILL'));
     child.on('close', (code) => settle(() => {
       if (signal.aborted) return fail(signal.reason);
+      // Only return a static manifest message. Child output can contain private inputs.
+      if (code && Object.hasOwn(run.failureMessages ?? {}, code))
+        return fail(new RunnerError(502, 'plugin-failed', run.failureMessages[code]));
       if (code !== 0) return fail(new RunnerError(502, 'plugin-failed', `The program stopped early (${code === null ? 'it was ended by the system' : `exit code ${code}`}). Run its command by hand in a terminal to see why.`));
       done(printed);
     }));
