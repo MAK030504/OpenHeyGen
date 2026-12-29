@@ -5,13 +5,15 @@ import { useUrl } from '../../modules/common/files.tsx';
 import { useApp, useCollection } from '../../services.tsx';
 import { newKit } from '../brand/kits.ts';
 import { readable } from '../brand/styles.ts';
-import { AvatarSelect } from '../common/avatar-select.tsx';
+import { hasConsent } from '@openheygen/studio-core';
+import { DataNote, SetupNotice } from '../common/sources.tsx';
 import { useTask } from '../common/use-task.ts';
 import { maximum } from './read.ts';
 import type { Card, Deck } from './outline.ts';
 
 import type { BrandKit } from '@openheygen/contracts';
 import { SlidePreview } from './preview.tsx';
+import { PresentationOptions } from './settings.tsx';
 
 function Thumbnail({card, current}: {card:Card; current:boolean}) {
   const url = useUrl(card.picture);
@@ -26,6 +28,8 @@ interface Props {
   index:number;
   select:(index:number)=>void;
   picture:(file:File)=>void;
+  narrate:(text:string)=>void;
+  leave:(href:string)=>void;
   back: ()=>void;
   artwork: (file:File)=>void;
   busy: boolean;
@@ -33,9 +37,13 @@ interface Props {
 
 const fonts = ['Arial','Georgia','Verdana','Courier New','Times New Roman','Trebuchet MS','Helvetica','system-ui'];
 
-export function Review({render, deck, change, open, back, busy, artwork, picture, index, select}: Props) {
+export function Review({render, deck, change, open, back, busy, artwork, picture, narrate, leave, index, select}: Props) {
   const {title,slides,theme} = deck;
-  const {store} = useApp();
+  const app = useApp();
+  const {store} = app;
+  const avatars = useCollection('avatars');
+  const avatar = avatars?.find(a=>a.id===deck.avatarId && hasConsent(a));
+  const voice = deck.voice === undefined ? avatar?.voice : deck.voice;
   const kits = useCollection('brandKits');
   const kit = kits?.find(k=>k.id===deck.brandKitId);
   const task = useTask();
@@ -50,6 +58,7 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
     change({...deck,brandKitId:kit.id});
   });
   const current = slides[index]!;
+  const narrationSource = [current.heading, current.body].join('\n').trim() || current.notes?.trim() || current.script.trim();
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     list.current?.children[index]?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -76,9 +85,16 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
   };
   const selected = slides.filter(s=>!s.excluded).length;
   const invalid = slides.findIndex(card=>!card.excluded && !card.page && !card.heading.trim() && (card.body.trim() || !card.picture));
-  const blocked = !selected || invalid !== -1 || !title.trim() || (!!deck.brandKitId && !kit);
+  const oversized = slides.findIndex(card=>!card.excluded && ((!card.page && card.body.length>20_000) || card.script.length>200_000));
+  const blocked = !selected || invalid !== -1 || oversized !== -1 || !title.trim() || (!!deck.brandKitId && !kit) || (!!deck.avatarId && !avatar);
   const warnings = slides.flatMap((card,i)=>card.omissions?.length && !card.excluded ? [`Slide ${i+1} · ${card.omissions.join(', ')}`]:[]);
-  return <fieldset disabled={busy||task.busy} className="sl-review">
+  return <fieldset disabled={busy||task.busy} className="sl-review" onClick={event=>{
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#/"]');
+    if (!link) return;
+    event.preventDefault();
+    if (!busy && !task.busy) leave(link.hash);
+  }}>
     <div className="sl-actions">
       <Button onClick={back}>Back to source</Button>
       <input className="input" maxLength={160} aria-label="Presentation title" value={title} placeholder="Presentation title" onChange={e=>change({...deck,title:e.target.value})}/>
@@ -87,11 +103,11 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
       </Button>
     </div>
     <div className="sl-controls">
-      <AvatarSelect value={deck.avatarId??''} onChange={avatarId=>change({...deck,avatarId})}/>
-      {deck.avatarId && <Button onClick={()=>change({...deck,avatarId:''})}>Remove presenter</Button>}
       <Button disabled={blocked} onClick={()=>open(true)}>Download Studio file</Button>
-      <small>Only selected slides go to Studio. Save a review to keep a separate copy of every slide.</small>
+      <small>Studio gets the selected slides. Opening Studio saves your full review in this browser.</small>
     </div>
+    <PresentationOptions deck={deck} change={change} avatar={avatar} kits={kits}/>
+    {deck.avatarId && avatars && !avatar && <p role="alert">This presenter is missing or needs permission. Choose another or remove the presenter.</p>}
     {deck.brandKitId && kits && !kit && <p role="alert">This brand is no longer available.
       <Button onClick={()=>change({...deck,brandKitId:undefined})}>Remove missing brand</Button></p>}
     {deck.sourceCount && slides.some(s=>s.sourceIndex!==undefined && !s.page) && <div className="sl-artwork">
@@ -117,6 +133,7 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
     {!selected && <p role="alert">Include at least one slide in the video.</p>}
     {!title.trim() && <p role="alert">Add a presentation title.</p>}
     {invalid!==-1 && <p role="alert">Add a heading to slide {invalid+1}.</p>}
+    {oversized!==-1 && <p role="alert">Split slide {oversized+1} into shorter slides. Studio accepts up to 20,000 characters on screen and 200,000 in the narration.</p>}
     <div className="sl-controls">
       <label><input type="checkbox" checked={selected===slides.length} onChange={e=>change({...deck,slides:slides.map(s=>({...s,excluded:!e.target.checked}))})}/> All slides</label>
       <small role="status">{selected} of {slides.length} selected</small>
@@ -141,9 +158,13 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
         </div>
         <div className="sl-fields">
           <div>
-            <SlidePreview card={current} kit={kit}/>
+            <SlidePreview card={current} kit={kit} avatar={avatar} settings={deck}/>
             {current.page && <p className="small muted">The PDF artwork stays fixed. You can edit its narration.</p>}
-            {deck.avatarId && <p className="small muted">Open in Studio to preview the presenter and export with a voice.</p>}
+            {current.page && current.editable && <Button onClick={()=>update({
+              ...current.editable, page:false, editable:undefined,
+            })}>Restore editable slide</Button>}
+            {voice && <p className="small muted">Generate the voice in Studio. Spoken slides follow the recording length. Slides with no narration stay silent.</p>}
+            {deck.avatarId && !voice && <p className="small muted">The presenter will stay still. Choose a voice for spoken narration.</p>}
           </div>
           <div className="sl-edit">
             {!current.page && <>
@@ -159,7 +180,7 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
                   const file=e.target.files?.[0]; e.target.value=''; if (file) picture(file);
                 }}/>
               </label>
-              {current.picture && <Button onClick={()=>update({picture:undefined,page:false})}>Remove picture</Button>}
+              {current.picture && <Button onClick={()=>update({picture:undefined,page:false,editable:undefined})}>Remove picture</Button>}
             </div>
             {current.picture && !current.page && current.heading.trim() &&
               <label>Picture position<select className="input" value={(current.pictureLeft ?? (current.layout==='right'))?'left':'right'} onChange={e=>update({pictureLeft:e.target.value==='left'})}>
@@ -168,18 +189,25 @@ export function Review({render, deck, change, open, back, busy, artwork, picture
             <label>Narration<textarea className="input" rows={5} value={current.script} onChange={e=>update({script:e.target.value})}/></label>
             {current.notes!==undefined && <div className="sl-controls">
               <Button disabled={current.notes===current.script} onClick={()=>update({script:current.notes})}>Restore narration</Button>
-              <Button disabled={!current.heading} onClick={()=>update({script:[current.heading,current.body].filter(Boolean).join('\n')})}>Use slide text</Button>
+              {current.heading && <Button onClick={()=>update({script:[current.heading,current.body].filter(Boolean).join('\n')})}>Use slide text</Button>}
             </div>}
-            <label>Slide length<select className="input" value={current.seconds ?? ''} onChange={e=>update({seconds:Number(e.target.value)||undefined})}>
+            {narrationSource && <details className="sl-writer">
+              <summary>Write narration for this slide</summary>
+              <p>Draft a short script from the slide text. Undo restores your previous narration.</p>
+              {app.bound('script')?.adapter.manifest.id==='browser-writer' && <p>Local drafts are in English.</p>}
+              <DataNote stage="script"/><SetupNotice stage="script" purpose="Drafting narration"/>
+              {app.bound('script') && <Button onClick={()=>narrate(narrationSource)}>Draft narration</Button>}
+            </details>}
+            {(!voice || !current.script.trim()) && <label>Slide length<select className="input" value={current.seconds ?? ''} onChange={e=>update({seconds:Number(e.target.value)||undefined})}>
               <option value="">Fit the narration</option>{[2,4,6,8,10,15,20,30,45,60].map(sec=><option value={sec} key={sec}>{sec} seconds</option>)}
-            </select></label>
+            </select></label>}
             <label className="sl-include"><input type="checkbox" checked={!current.excluded} onChange={e=>update({excluded:!e.target.checked})}/>Include this slide in the video</label>
           </div>
         </div>
       </section>
     </div>
-    {!deck.avatarId && <div className="sl-resume">
-      <p>Export a silent video with the narration shown as captions. To add a voice, open the slides in Studio.</p>
+    {!deck.avatarId && !voice && <div className="sl-resume">
+      <p>Export a silent video {deck.captionStyle==='off'?'without captions':'with the narration shown as captions'}. For spoken narration, choose a voice and open Studio.</p>
       <Button disabled={blocked} onClick={()=>render(false,kit)}>Export WebM</Button>
       <Button disabled={blocked} onClick={()=>render(true,kit)}>Export MP4</Button>
     </div>}

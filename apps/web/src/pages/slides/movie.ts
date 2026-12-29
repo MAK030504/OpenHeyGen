@@ -1,22 +1,25 @@
 import { FRAME_SIZE, type BrandKit, type Scene } from '@openheygen/contracts';
 import { assetKey, buildTimeline, drawFrame, loadFrameFonts, prepareBrand } from '@openheygen/studio-core';
 import { movie } from '../../modules/common/convert.ts';
+import { selectedSlides, type Deck } from './outline.ts';
 import { placePicture, slideProject } from './project.ts';
 import type { Slide } from './read.ts';
 
-export function pictureLayer(scene: Scene, slide: Slide, picture?: ImageBitmap) {
+export function pictureLayer(scene: Scene, slide: Slide, picture?: ImageBitmap, captions = true) {
   const images = new Map<string, CanvasImageSource>();
   if (picture) {
     placePicture(scene, slide, {
       id: 'slide', name: 'Slide picture', width: picture.width, height: picture.height,
-    });
+    }, captions);
     images.set(assetKey('slide'), picture);
   }
   return images;
 }
 
-export async function renderSlides(title: string, slides: Slide[], mp4: boolean, signal: AbortSignal, tick: (n: number) => void, kit?: BrandKit) {
-  const project = slideProject(title, slides, kit);
+export async function renderSlides(deck: Deck, mp4: boolean, signal: AbortSignal, tick: (n: number) => void, kit?: BrandKit) {
+  if (deck.voice || deck.avatarId) throw Error('Open these slides in Studio to export with a voice or presenter.');
+  const slides = selectedSlides(deck.slides);
+  const project = slideProject(deck.title, slides, kit, undefined, deck);
   if (kit) await prepareBrand(kit);
   const { width, height } = FRAME_SIZE[project.aspect];
   const { duration, sceneStarts } = buildTimeline(project);
@@ -37,7 +40,7 @@ export async function renderSlides(title: string, slides: Slide[], mp4: boolean,
           bitmap = await createImageBitmap(slide.picture);
           signal.throwIfAborted();
         }
-        images = pictureLayer(project.scenes[index]!, slide, bitmap);
+        images = pictureLayer(project.scenes[index]!, slide, bitmap, project.captions.enabled);
         active = index;
       }
       drawFrame(ctx, project, index, time - sceneStarts[index]!, images);
