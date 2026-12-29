@@ -130,3 +130,27 @@ test('home agent uses the local attachment handoff without putting the brief in 
   await expect(page.locator('.ag-card textarea').first()).toHaveValue('Show the orchard.');
   await expect(page.getByLabel('Attached files')).toContainText('apple.png');
 });
+
+for (const explicit of [false,true]) test('file-only import respects '+(explicit?'an explicit Agent selection':'the default direct Studio route'),async({page})=>{
+  await screen(page,1440);
+  if(explicit){
+    await button(page,'Mode: agent').click();
+    await button(page,/^Agent.*Plans/).click();
+  }
+  await page.getByLabel('Attach pictures and documents').setInputFiles([
+    {name:'apple.png',mimeType:'image/png',buffer:localImage},
+    {name:'script.md',mimeType:'text/markdown',buffer:Buffer.from('The harvest.\n\nReady to share.')},
+  ]);
+  await expect(page.getByLabel('Attached files').getByRole('listitem')).toHaveCount(2);
+  if (explicit){
+    await button(page,'Send to the agent').click();
+    await expect(page).toHaveURL(/#\/agent$/);
+    await expect(page.getByLabel('Attached files')).toContainText('script.md');
+    await expect(page.getByLabel('Attached files')).toContainText('apple.png');
+  } else {
+    await expect(button(page,'Mode: script')).toBeVisible();
+    await button(page,'Start video').click();
+    await expect(page).toHaveURL(/#\/studio\//);
+    await expect(page.locator('textarea.ed-text').first()).toHaveValue('The harvest.');
+  }
+});
