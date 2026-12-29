@@ -1,19 +1,21 @@
+import { reviewPermission } from './review.ts';
 import type { Avatar } from '@openheygen/contracts';
 import { Notice } from '@openheygen/ui-theme';
 import { useState } from 'react';
-import { useApp, useAssetUrl } from '../../services.tsx';
+import { useApp, useAssetState } from '../../services.tsx';
 import { useTask } from '../common/use-task.ts';
 import { ConsentFields, consentFrom, NO_CONSENT } from './consent.tsx';
 
 export function Photo({ avatar }: { avatar: Avatar }) {
-  const url = useAssetUrl(avatar.photoAssetId);
+  const { url, error } = useAssetState(avatar.photoAssetId);
+  if (error) return <span role="status">Portrait unavailable. Add the photo again.</span>;
   return url ? <img src={url} alt="" /> : null;
 }
 /** For avatars that came from a project file. Consent never travels with a file. */
 export function Confirm({ avatar, onDone }: { avatar: Avatar; onDone: () => void }) {
   const { store } = useApp(); const [draft, setDraft] = useState(NO_CONSENT); const task = useTask();
   const consent = consentFrom(draft);
-  return <div className="mk"><form className="mk-in" onSubmit={(e) => { e.preventDefault(); if (consent) void task.run(async () => { await store.avatars.put({ ...avatar, consent }); onDone(); }); }}>
+  return <div className="mk"><form className="mk-in" onSubmit={(e) => { e.preventDefault(); if (consent) void task.run(async () => { await reviewPermission(store, avatar, consent); onDone(); }); }}>
     <div className="mk-pic"><Photo avatar={avatar} /></div>
     <div className="mk-form"><h2>Permission<em>for {avatar.name}</em></h2>
       <p>Confirm that you may use this photo before animating it.</p>

@@ -107,10 +107,10 @@ function pronounce(raw: string, words: Map<string, string>): string {
 export function sentences(text: string, words: Map<string, string>): string[] {
   const parts: string[] = []; let line = '';
   function finish(stop = '') { if (line) parts.push(line + stop); line = ''; }
-  for (const raw of normalize(text).match(/[a-z]+(?:'[a-z]+)*|[.!?…]+|[,;:\n]/gi) ?? []) {
+  for (const raw of normalize(text).match(/⟦ipa[\p{L}ˈˌ]{1,80}⟧|[a-z]+(?:'[a-z]+)*|[.!?…]+|[,;:\n]/giu) ?? []) {
     if (/^[.!?…\n]/.test(raw)) { finish(raw === '\n' ? '.' : raw[0]); continue; }
     if (/^[,;:]$/.test(raw)) { if (line && !/[,;:]$/.test(line)) line += raw; continue; }
-    let sound = pronounce(raw, words);
+    let sound = raw.startsWith('⟦ipa') ? raw.slice(4, -1) : pronounce(raw, words);
     if (line.length + sound.length + 1 > 200) finish();
     while (sound.length > 200) { parts.push(sound.slice(0, 200)); sound = sound.slice(200); }
     line += (line ? ' ' : '') + sound;

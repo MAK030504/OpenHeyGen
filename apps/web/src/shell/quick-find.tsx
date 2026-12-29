@@ -1,9 +1,10 @@
+import { useT } from './language.ts';
 import { Modal } from '@openheygen/ui-theme';
 import Fuse from 'fuse.js';
 import { FileVideo, Film, Globe, Search, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { features } from '../features.ts';
-import { screens } from '../pages/platform/routes.ts';
+import { screens, screenPath } from '../pages/platform/routes.ts';
 import { go } from '../router.ts';
 import { useCollection, useProjects } from '../services.tsx';
 import './quick-find.css';
@@ -20,6 +21,7 @@ const pages: Item[] = features
 
 /** Share the keyboard action without bypassing Studio's guards around saving and rendering. */
 export function useQuickFind(navigate: (path: string) => void = go) {
+  const t = useT();
   const [open, show] = useState(false);
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -41,7 +43,7 @@ export function useQuickFind(navigate: (path: string) => void = go) {
   return {
     show: () => show(true),
     dialog: open ? (
-      <Modal open title="Search workspace" width={560} onClose={() => show(false)}>
+      <Modal open title={t('Search workspace')} width={560} onClose={() => show(false)}>
         <Results
           choose={(path) => {
             show(false);
@@ -53,14 +55,15 @@ export function useQuickFind(navigate: (path: string) => void = go) {
   };
 }
 export function QuickFind() {
+  const t = useT();
   const find = useQuickFind();
   return (
     <>
       <button
         type="button"
         className="icon-btn"
-        aria-label="Search workspace"
-        title="Search workspace (Ctrl or Cmd + K)"
+        aria-label={t('Search workspace')}
+        title={t('Search workspace') + ' (Ctrl / Cmd + K)'}
         aria-keyshortcuts="Control+k Meta+k"
         aria-haspopup="dialog"
         onClick={find.show}
@@ -72,6 +75,7 @@ export function QuickFind() {
   );
 }
 function Results({ choose }: { choose: (path: string) => void }) {
+  const t = useT();
   const projects = useProjects(),
     videos = useCollection('exports');
   const [query, set] = useState(''),
@@ -90,12 +94,13 @@ function Results({ choose }: { choose: (path: string) => void }) {
       ...(videos ?? [])
         .toSorted((a, b) => b.createdAt - a.createdAt)
         .map((v) => ({ path: 'watch/' + encodeURIComponent(v.id), label: v.title, group: 'Export', icon: Film })),
-      ...pages,
-      { path: '', label: 'OpenHeyGen homepage', group: 'Page', icon: Globe },
-      ...Object.entries(screens).map(([id, label]) => ({ path: 'platform/' + id, label, group: 'Platform', icon: Globe })),
+      ...pages.map(item => ({...item,label:t(item.label)})),
+      ...Object.entries(screens)
+        .filter(([id]) => screenPath(id).startsWith('#/tool/'))
+        .map(([id, name]) => ({ path:screenPath(id).slice(2), label:t(name), group:'Video tools', icon:Globe })),
     ].filter((r) => group === 'All' || r.group === group);
     return { rows, engine: new Fuse(rows, { keys: ['label'], threshold: 0.32, ignoreLocation: true }) };
-  }, [projects, videos, group]);
+  }, [projects, videos, group, t]);
   const hits = query.trim() ? index.engine.search(query.trim()).map((r) => r.item) : index.rows;
   const at = hits[current] ? current : 0;
   return (
@@ -103,9 +108,9 @@ function Results({ choose }: { choose: (path: string) => void }) {
       <input
         type="search"
         className="input"
-        aria-label="Find a page, project or video"
+        aria-label={t('Find a page, project or video')}
         data-focus
-        placeholder="Find a page, project or video"
+        placeholder={t('Find a page, project or video')}
         value={query}
         onChange={(e) => {
           set(e.target.value);
@@ -126,7 +131,7 @@ function Results({ choose }: { choose: (path: string) => void }) {
         }}
       />
       <div>
-        {['All', 'Page', 'Project', 'Export', 'Platform'].map((g) => (
+        {['All', 'Page', 'Project', 'Export', 'Video tools'].map((g) => (
           <button
             key={g}
             aria-pressed={g === group}
@@ -135,12 +140,12 @@ function Results({ choose }: { choose: (path: string) => void }) {
               select(0);
             }}
           >
-            {g === 'All' || g === 'Platform' ? g : g + 's'}
+            {t(g === 'All' || g === 'Video tools' ? g : g + 's')}
           </button>
         ))}
       </div>
       <p className="sr-only" role="status">
-        {hits.length} results. {hits[at]?.label}
+        {hits.length} {t('results')}. {hits[at]?.label}
       </p>
       <ul>
         {hits.map(({ label, group, path, icon: Icon }, i) => (
@@ -148,12 +153,12 @@ function Results({ choose }: { choose: (path: string) => void }) {
             <button id={'qf-' + i} data-current={at === i} type="button" onClick={() => choose(path)}>
               <Icon size={17} />
               <span>{label}</span>
-              <small>{group}</small>
+              <small>{t(group)}</small>
             </button>
           </li>
         ))}
       </ul>
-      {!hits.length && <p>No matches. Try a different search or category.</p>}
+      {!hits.length && <p>{t('No matches. Try a different search or category.')}</p>}
     </div>
   );
 }

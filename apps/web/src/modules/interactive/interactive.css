@@ -5,3 +5,19 @@
 .iv-add { display: grid; justify-items: center; margin-top: 32px; padding: 24px; border: 1px dashed var(--line); border-radius: 16px; background: var(--surface); text-align: center; } .iv-add h2 { font-size: 16px; line-height: 24px; } .iv-add p { margin: 4px 0 16px; color: var(--ink-3); }
 .iv-set > :is(label, h2) { margin-bottom: 8px; } .iv-set > :is(.md-box, .md-switch) { margin-bottom: 20px; } .iv-set ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .iv-set li { display: grid; grid-template-columns: minmax(0, 1fr) 160px 32px; align-items: center; gap: 8px; } .iv-set li .md-drop { height: 38px; } .iv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 @media (max-width: 1240px) { .iv { grid-template-columns: minmax(0, 1fr); } } @media (max-width: 560px) { .iv-video { padding: 16px; } .iv-set .md-switch button { padding: 0 6px; } .iv-set li { grid-template-columns: minmax(0, 1fr) 32px; } .iv-set li .md-drop { grid-row: 2; } }
+fieldset.iv { min-width: 0; margin: 0; padding: 0; border: 0; }
+.iv-screen video { width: 100%; height: 100%; }
+.iv-screen > div { overflow: auto; justify-content: safe flex-end; }
+.iv-when { overflow-wrap: anywhere; }
+.iv-add { gap: 8px; }
+.iv-set li > :is(label,input,select,p) { grid-column: 1 / -1; min-width: 0; }
+.iv-set .iv-timing { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-radius: 18px; }
+.iv-set .iv-timing button { font-size: 13px; }
+@media (max-width: 560px) { .iv-set li .md-btn { grid-area: 1 / 2; } }
+.iv-player { position:relative; text-align:center; margin-block:14px; padding:8px; border-radius:12px; background:#101015; color:white; }
+.iv-upload { grid-column:1/-1; min-width:0; }
+.iv-stage { position:relative; }
+.iv-player section { position:absolute; inset:auto 0 0; padding:18px; overflow:auto; max-height:100%; background:linear-gradient(transparent,#000c); overflow-wrap:anywhere; }
+.iv-player section.side { inset:0 auto 0 0; width:min(340px,100%); max-height:none; background:#000b; }
+.iv-player section :is(button,a) { display:inline-block; border:0; border-radius:24px; margin:5px; padding:10px 18px; max-width:100%; overflow-wrap:anywhere; color:#141418; background:white; font:inherit; }
+.iv-player video { width:100%; max-height:60dvh; }

@@ -69,6 +69,9 @@ for(const width of [1440,390])test('isolated HTML, editable layers and rendered 
   await button(page,/Save now/).click();
   await expect(button(page,'Saved in this browser. Save now')).toBeVisible();
   await page.reload();
+  await expect(title).toHaveValue('At the pier');
+  await button(page,'Close AI Tools').click();
+  if(phone)await button(page,'Script').click();
   await expect(button(page,'Play the recording')).toBeVisible();
   await show();
   await expect(title).toHaveValue('At the pier');

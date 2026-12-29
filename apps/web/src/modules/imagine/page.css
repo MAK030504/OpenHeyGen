@@ -1,0 +1,14 @@
+.model-studio { max-width: 1180px; }
+.model-picker, .model-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(265px, 1fr); gap: 20px; align-items: start; }
+.model-picker { margin-bottom: 20px; grid-template-columns: minmax(190px, .65fr) minmax(0, 1fr); }
+.model-picker .field, .model-picker select { width: 100%; min-width: 0; }
+.model-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; padding: clamp(14px, 2vw, 26px); overflow-wrap: anywhere; }
+.model-panel h2, .model-panel p { margin: 0; }
+.model-panel .pg-row { flex-wrap: wrap; }
+.model-summary { gap: 13px; }
+.model-summary a:not(.btn), .model-studio .pg-actions a { text-decoration: underline; text-underline-offset: 3px; }
+.model-summary .btn { min-height: 42px; white-space: normal; text-align: center; }
+.model-output :is(img,video) { width: 100%; max-height: 440px; object-fit: contain; border-radius: var(--r-m); background: var(--surface-2); margin-bottom: 12px; }
+@media (max-width: 840px) {
+  .model-layout, .model-picker { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}

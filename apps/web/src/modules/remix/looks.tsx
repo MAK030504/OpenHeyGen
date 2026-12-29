@@ -2,7 +2,7 @@
 import { Pic, type PicName } from '../common/parts.tsx';
 
 interface Look { name: string; pic: PicName; filter: string; wash?: string }
-const mix = (a: string, b: string) => `linear-gradient(125deg, ${a}, ${b})`;
+const mix = (a: string, b: string) => `linear-gradient(to bottom right, ${a}, ${b})`;
 export const LOOKS: Look[] = [
   { name: 'Anime', pic: 'presenter', filter: 'url(#rx-flat) saturate(1.3) brightness(1.06)' },
   { name: 'Claymation', pic: 'presenter', filter: 'blur(1px) saturate(1.5) contrast(1.15) brightness(1.04)' },

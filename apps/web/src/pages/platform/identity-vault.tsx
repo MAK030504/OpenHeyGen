@@ -1,3 +1,4 @@
+import { reviewPermission } from '../avatars/review.ts';
 import type { Avatar, Consent } from '@openheygen/contracts';
 import { hasConsent, type StudioStore } from '@openheygen/studio-core';
 import { Modal, Button, Notice } from '@openheygen/ui-theme';
@@ -11,14 +12,7 @@ import { useTask } from '../common/use-task.ts';
 import '../common/pages.css';
 
 export async function updatePermission(store: StudioStore, photo: Avatar, consent: Consent | null) {
-  const current = await store.avatars.get(photo.id);
-  if (
-    !current ||
-    current.photoAssetId !== photo.photoAssetId ||
-    current.consent.attestedAt !== photo.consent.attestedAt
-  )
-    throw Error('This portrait changed. Reload to check its permission.');
-  await store.avatars.put({ ...current, consent: consent ?? { basis: current.consent.basis, attestedAt: 0 } });
+  await reviewPermission(store, photo, consent);
 }
 export function IdentityVault() {
   const { store } = useApp(),
@@ -45,15 +39,15 @@ export function IdentityVault() {
           </i>
           Review permissions
         </button>
-        <span>Identity Vault</span>
-        <h1>Your likeness. Your choice.</h1>
+        <span>Portrait permissions</span>
+        <h1>Check where a portrait can appear</h1>
         <p>
           Check which portraits have permission for animation in this browser. Withdraw permission for a look or confirm
           a new one before generating a video.
         </p>
         <div>
           <a href="#/avatars?new=video" className="hg-btn-cyan">
-            Create a personal avatar <ArrowRight size={17} />
+            Use a portrait in Studio <ArrowRight size={17} />
           </a>
           <button onClick={focus} className="hg-btn-soft">
             Manage permissions <ArrowRight size={17} />
@@ -138,8 +132,7 @@ export function IdentityVault() {
             <b>{chosen.name}</b>
             {active ? (
               <p>
-                New animation using this look will need permission again. Other looks, recordings, existing takes and
-                exports remain unchanged. This cannot stop a render already in progress.
+                Withdrawing blocks new use of this look and its derivatives, including cached takes. Copies already shared cannot be recalled.
               </p>
             ) : (
               <ConsentFields value={draft} onChange={edit} />

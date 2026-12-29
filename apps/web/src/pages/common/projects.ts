@@ -1,7 +1,9 @@
 import { changeProject, nextRevision } from '../../lib/project-change.ts';
+import { startBrand } from '../brand/policy.ts';
+import { brandFiles } from '../brand/kits.ts';
 import { workflowAssets } from '../workflows/plan.ts';
 import type { Aspect, Project, Scene, VoiceChoice } from '@openheygen/contracts';
-import { createProject, createScene, hasConsent, takeResolution, type StudioStore } from '@openheygen/studio-core';
+import { createProject, createScene, hasConsent, isSilentScene, takeResolution, type StudioStore } from '@openheygen/studio-core';
 import { go } from '../../router.ts';
 import type { Settings } from '../../settings.ts';
 
@@ -17,7 +19,7 @@ export async function openDraft(store: StudioStore, draft: Draft, start?: 'audio
 }
 
 export async function openNew(store: StudioStore, project: Project, start?: 'audio' | 'captions'): Promise<void> {
-  await store.projects.put(project);
+  await store.projects.put(await startBrand(store, project));
   go('studio/' + project.id + (start ? '?start=' + start : ''));
 }
 export function duplicateProject(project: Project): Project {
@@ -44,7 +46,7 @@ export function projectAssetIds(p: Project): string[] {
 export async function removeUnusedAssets(store: StudioStore, candidates: string[], projectId?: string): Promise<void> {
   const [projects, avatars, kits, videos] = await Promise.all([store.projects.list(), store.avatars.list(), store.brandKits.list(), store.exports.list()]);
   const made = projectId ? (await store.assets.list()).filter((a) => a.ownerId === projectId).map((a) => a.id) : [];
-  const used = new Set([...workflowAssets(), ...projects.flatMap(projectAssetIds), ...avatars.map((a) => a.photoAssetId), ...kits.flatMap((k) => [k.logoAssetId,...k.assetIds??[],...k.logoAssetIds??[]]), ...videos.map((v) => v.assetId)]);
+  const used = new Set([...workflowAssets(), ...projects.flatMap(projectAssetIds), ...projects.flatMap(p => p.brandSnapshot ? brandFiles(p.brandSnapshot) : []), ...avatars.map((a) => a.photoAssetId), ...kits.flatMap(brandFiles), ...videos.map((v) => v.assetId)]);
   for (const id of new Set([...candidates, ...made])) if (!used.has(id)) await store.assets.remove(id);
 }
 /** Changes where projects are kept, or their name. Reads each one again first, so newer edits from the studio are not lost. */
@@ -73,7 +75,7 @@ export async function takeInputs(scene: Scene): Promise<TakeInputs | null> {
   const resolution = await takeResolution(scene);
   return resolution && { resolution, provider: scene.take.talkingPhotoProviderId ?? '' };
 }
-/** Ready = every scene has a finished take that still matches it, so the project can be exported. */
+/** Explicitly timed scenes need no narration. All others need a current take. */
 export async function isReady(p: Project): Promise<boolean> {
-  return p.scenes.length > 0 && (await Promise.all(p.scenes.map(takeInputs))).every(Boolean);
+  return p.scenes.length > 0 && (await Promise.all(p.scenes.map(s => isSilentScene(s) || takeInputs(s)))).every(Boolean);
 }

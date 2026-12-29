@@ -1,39 +1,50 @@
 import type { Avatar } from '@openheygen/contracts';
+import { EditBar, OpenEdit, useEdits } from '../../modules/common/edits.tsx';
+import { download, fileName } from '../common/format.ts';
 import { Button, Modal, Notice, Segmented, Slider } from '@openheygen/ui-theme';
 import { FlipHorizontal2, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../services.tsx';
 import { useTask } from '../common/use-task.ts';
-import { frame, neutral, paintLook, presets, saveLook, type Appearance } from './appearance.ts';
+import { frame, neutral, paintLook, presets, saveLook, type Appearance, type LookReview } from './appearance.ts';
+import { LookEditor } from './library.tsx';
 import './appearance.css';
 
 const controls = Object.keys(neutral) as (keyof typeof neutral)[];
-export function EditAppearance({ avatar, close, onSaved }: {
+type Props = {
   avatar: Avatar;
   close: () => void;
   onSaved: (a: Avatar) => void;
-}) {
+};
+export function EditAppearance(props: Props) {
+  return <Modal title="Edit appearance" open onClose={props.close} width={920}>
+    <LookEditor avatar={props.avatar} close={props.close}>
+      {review => <AppearanceTools {...props} review={review}/>}
+    </LookEditor>
+  </Modal>;
+}
+function AppearanceTools({avatar, close, onSaved, review}: Props & { review: LookReview }) {
   const { store, toast } = useApp();
   const task = useTask();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [image, setImage] = useState<ImageBitmap>();
   const [error, fail] = useState('');
-  const [name, rename] = useState(avatar.name.slice(0, 66) + ' · New look');
-  const [settings, set] = useState<Appearance>({ ...neutral, ...frame });
+  const draftId = 'portrait-light-' + avatar.id;
+  const edits = useEdits({ name: avatar.name.slice(0, 66) + ' · New look', settings: { ...neutral, ...frame } });
+  const { name, settings } = edits.value;
   const [view, select] = useState<'Before' | 'After'>('After');
   const [tab, show] = useState<'Light & color' | 'Framing'>('Light & color');
-  const change = (patch: Partial<Appearance>) => { select('After'); set({ ...settings, ...patch }); };
+  const change = (patch: Partial<Appearance>) => { select('After'); edits.patch({settings:{ ...settings, ...patch }}); };
   useEffect(() => {
     let active = true;
     let bitmap: ImageBitmap | undefined;
-    void store.assets.get(avatar.photoAssetId).then(async (asset) => {
-      if (!asset) throw Error();
-      bitmap = await createImageBitmap(asset.blob);
+    void createImageBitmap(review.photo).then(picture => {
+      bitmap = picture;
       if (active) setImage(bitmap);
       else bitmap.close();
     }).catch(() => { if (active) fail('Could not load this portrait. Choose another avatar.'); });
     return () => { active = false; bitmap?.close(); };
-  }, [avatar.photoAssetId, store]);
+  }, [review.photo]);
   useEffect(() => {
     if (!image || !canvas.current) return;
     const id = requestAnimationFrame(() => {
@@ -42,27 +53,32 @@ export function EditAppearance({ avatar, close, onSaved }: {
     });
     return () => cancelAnimationFrame(id);
   }, [settings, image, view]);
-  const save = () => task.run(async ({ signal }) => {
+  const save = (exportPng = false) => task.run(async ({ signal }) => {
+    const verify = async () => {
+      await review.verify(true);
+      signal.throwIfAborted();
+    };
+    await verify();
     if (!image) return;
     const result = document.createElement('canvas');
     paintLook(result, image, settings);
     const blob = await new Promise<Blob | null>((done) => result.toBlob(done, 'image/png'));
     if (!blob) throw Error('Could not save this portrait.');
     signal.throwIfAborted();
-    const next = await saveLook(store, avatar, name, blob);
+    if (exportPng) { await verify(); download(blob, fileName(name,'png')); return; }
+    const next = await saveLook(store, avatar, name, blob, verify);
     signal.throwIfAborted();
     onSaved(next);
     close();
     toast('Saved a new look');
   });
-  return <Modal title="Edit appearance" open onClose={close} width={920}>
-    <div className="look-editor">
+  return <div className="look-editor">
       <section className="look-preview" aria-label="Look preview">
         <canvas ref={canvas} aria-label={view + ' adjustments'} />
         <Segmented label="Compare" value={view} options={[{ value: 'Before', label: 'Before' }, { value: 'After', label: 'After' }]} onChange={select}/>
       </section>
       <section className="look-tools">
-        <label className="field">Look name<input className="input" maxLength={80} value={name} onChange={e => rename(e.target.value)} /></label>
+        <label className="field">Look name<input className="input" maxLength={80} value={name} onChange={e => edits.patch({name:e.target.value})} /></label>
         <Segmented label="Adjust" value={tab} options={[{ value: 'Light & color', label: 'Light & color' }, { value: 'Framing', label: 'Framing' }]} onChange={show} />
         {tab === 'Light & color' ? <>
           <div className="look-presets">
@@ -79,11 +95,17 @@ export function EditAppearance({ avatar, close, onSaved }: {
           <Button aria-pressed={settings.mirror} onClick={() => change({ mirror: !settings.mirror })}><FlipHorizontal2 size={16}/> {settings.mirror ? 'Undo mirror' : 'Mirror portrait'}</Button>
         </>}
         {(error || task.error) && <Notice tone="danger">{error || task.error}</Notice>}
+        <EditBar edits={edits} id={draftId} data={edits.value} disabled={task.busy} onChange={() => select('After')}/>
+        <OpenEdit<typeof edits.value> id={draftId} disabled={task.busy} load={async data=>{
+          await review.verify(true);
+          edits.reset(data);
+          select('After');
+        }}/>
         <div className="look-save">
+          <Button disabled={!image || !!error || task.busy || !name.trim()} onClick={()=>void save(true)}>Download PNG</Button>
           <Button variant="quiet" onClick={() => change({ ...neutral, ...frame })}><RotateCcw size={15}/> Reset</Button>
-          <Button variant="primary" disabled={!image || !!error || task.busy || !name.trim()} onClick={save}>Save as new</Button>
+          <Button variant="primary" disabled={!image || !!error || task.busy || !name.trim()} onClick={()=>void save()}>Save as new</Button>
         </div>
       </section>
-    </div>
-  </Modal>;
+    </div>;
 }

@@ -2,8 +2,11 @@
 export const endpoints = {
   recast: 'fal-ai/kling-video/o1/video-to-video/edit',
   lipsync: 'fal-ai/sync-lipsync/v2',
+  lipsyncPro: 'fal-ai/sync-lipsync/v2/pro',
   film: 'fal-ai/wan/v2.2-a14b/text-to-video',
   animate: 'fal-ai/wan/v2.2-5b/image-to-video',
+  portrait: 'fal-ai/qwen-image-edit-plus',
+  cinematic: 'fal-ai/ltx-2.3/image-to-video',
   speech: 'fal-ai/kokoro/american-english',
   train: 'fal-ai/flux-lora-fast-training',
   mesh: 'fal-ai/trellis',
@@ -26,23 +29,40 @@ function buildInput({
   steps,
   rights,
   path,
+  duration,
   frames,
   resolution,
   video,
   audio,
   people,
+  facesOnly = false,
+  keepAudio = true,
+  syncMode = 'cut_off',
+  lipModel = 'lipsync-2',
 }) {
-  if (kind === 'recast' || kind === 'lipsync') {
+  const sync = kind === 'lipsync' || kind === 'lipsyncPro'
+  if (kind === 'recast' || sync) {
     if (rights !== true) throw Error('Confirm permission for all faces and voices in the clip.')
-    const video_url = dataFile(
+    const clip = dataFile(
       video,
       kind === 'recast'
         ? /^data:video\/(?:mp4|quicktime);base64,/
         : /^data:video\/(?:mp4|quicktime|webm);base64,/,
     )
-    if (kind === 'lipsync') {
-      return { video_url, audio_url: dataFile(audio, /^data:audio\/(?:wav|mpeg|mp4|ogg|aac);base64,/) }
+    // The SDK names bare QuickTime blobs ".quicktime". The video editor needs a .mov file.
+    const video_url = clip.type === 'video/quicktime' ? new File([clip], 'clip.mov', { type: clip.type }) : clip
+    const limit = 11 * 1024 * 1024
+    if (sync) {
+      if (!['cut_off', 'loop', 'bounce', 'silence', 'remap'].includes(syncMode))
+        throw Error('Choose how to match the length of your recording.')
+      if (!['lipsync-2', 'lipsync-2-pro'].includes(lipModel)) throw Error('Choose one of the lip sync models.')
+      const audio_url = dataFile(audio, /^data:audio\/(?:wav|mpeg|mp4|ogg|aac);base64,/)
+      if (!clip.size || !audio_url.size || clip.size + audio_url.size > limit)
+        throw Error('Choose a video and recording under 11 MB combined.')
+      // The dedicated Pro endpoint has a fixed model. The standard endpoint takes either model.
+      return { video_url, audio_url, sync_mode: syncMode, ...(kind === 'lipsync' && { model: lipModel }) }
     }
+    if (typeof facesOnly !== 'boolean' || typeof keepAudio !== 'boolean') throw Error('Check the video edit options.')
     if (!Array.isArray(people) || !people.length || people.length > 3)
       throw Error('Select one to three people.')
     if (typeof prompt !== 'string' || prompt.length > 1000) throw Error('Use up to 1,000 extra characters.')
@@ -51,13 +71,19 @@ function buildInput({
       if (person?.rights !== true) throw Error('Confirm permission for every reference portrait.')
       if (typeof person.target !== 'string' || !person.target.trim() || person.target.length > 300)
         throw Error('Describe who to replace in up to 300 characters.')
-      lines.push('Replace ' + person.target.trim() + ' with the person in @Image' + (index + 1) + '.')
+      const who = person.target.trim()
+      lines.push(facesOnly
+        ? 'Change only the face of ' + who + ' to the face in @Image' + (index + 1) + '.'
+        : 'Replace ' + who + ' with the person in @Image' + (index + 1) + '.')
       return dataFile(person.image, /^data:image\/(?:png|jpeg|webp);base64,/)
     })
-    return { video_url, image_urls, prompt: [...lines, prompt].join(' ').trim(), keep_audio: true }
+    if (!clip.size || image_urls.some(file => !file.size) || image_urls.reduce((n, file) => n + file.size, clip.size) > limit)
+      throw Error('Choose a video and portraits under 11 MB combined.')
+    if (facesOnly) lines.push('Preserve expressions, gestures, clothing, lighting, background and everyone else.')
+    return { video_url, image_urls, prompt: [...lines, prompt].join(' ').trim(), keep_audio: keepAudio }
   }
   if (
-    ['film', 'animate', 'speech', 'style'].includes(kind) &&
+    ['film', 'animate', 'speech', 'style', 'portrait', 'cinematic'].includes(kind) &&
     (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000)
   )
     throw Error('Write a prompt of up to 2000 characters.')
@@ -81,6 +107,12 @@ function buildInput({
     return { prompt, loras: [{ path, scale: 1 }] }
   }
   const image = kind !== 'film' ? dataFile(source, /^data:image\/(?:png|jpeg|webp);base64,/) : null
+  if (kind === 'portrait' || kind === 'cinematic') {
+    if (rights !== true) throw Error('Confirm permission to edit and send this portrait.')
+    if (kind === 'portrait') return { prompt, image_urls: [image], image_size: 'square_hd', output_format: 'png' }
+    if (!['16:9', '9:16'].includes(ratio) || ![6, 8, 10].includes(duration)) throw Error('Choose a supported shape and duration.')
+    return { prompt, image_url: image, duration, aspect_ratio: ratio, resolution: '1080p', generate_audio: false }
+  }
   if (kind === 'remove' || kind === 'mesh') return { image_url: image }
   if (!['16:9', '9:16', '1:1'].includes(ratio)) throw Error('Invalid ratio.')
   const sizes = image ? ['580p', '720p'] : ['480p', '580p', '720p']
@@ -121,7 +153,10 @@ export async function runMedia(request, client) {
     film: data.video,
     recast: data.video,
     lipsync: data.video,
+    lipsyncPro: data.video,
     animate: data.video,
+    cinematic: data.video,
+    portrait: data.images?.[0],
     speech: data.audio,
     remove: data.image,
     style: data.images?.[0],
@@ -134,6 +169,7 @@ export default {
   contract: 'fal-media/1',
   version: '1.0.0',
   async run(input, env) {
+    if (input.action === 'availability') return { configured: Boolean(env.FAL_KEY) }
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
     const { createFalClient } = await import('@fal-ai/client')
     return runMedia(input, createFalClient({ credentials: env.FAL_KEY, retry: { maxRetries: 0 } }))

@@ -12,7 +12,7 @@ The [adapter registry](../../packages/providers/src/index.ts) connects these sou
 | Kokoro English | English | | | | | Generate a new take |
 | SmolLM2 English | | | English draft | | | Start a new draft |
 | Local avatar runner | Through a plugin, or macOS voices | Through a plugin | | | | Collects the same job |
-| Image runner | | | | | ComfyUI or a session with fal, Replicate or ImagineArt | Check provider history before retrying a paid request |
+| Image runner | | | | | ComfyUI or a session with fal or Replicate | Check provider history before retrying a paid request |
 | ImagineArt | | 1 to 60 seconds, 480p or 720p | | | Yes | Collects the same video job |
 | ElevenLabs | Yes, with word timing | | | | | Asks before sending again |
 | OpenAI-compatible server | Yes | | Yes | Yes | | Asks before sending again |
@@ -33,13 +33,15 @@ The [narrated postcard](../workflows.md#examples) combines speech and an illustr
 
 ## Cost estimates
 
+Open [Models and rates](../../README.md#models-and-rates) to compare the available models and see when prices were last updated.
+
 Studio uses the selected provider’s adapter to estimate charges where possible. For example, the [ImagineArt adapter](../../packages/providers/src/adapters/imagineart.ts) rounds animation duration up to the next whole second. The [fal adapter](../../packages/providers/src/adapters/fal.ts) estimates animation using the default model and speech by the number of characters. A custom endpoint can have a different rate.
 
 Review your account’s current pricing before starting a job. Generating narration and animating a photo can incur separate charges. If a connection drops, [check the earlier request](../troubleshooting.md#a-paid-request-was-interrupted) before submitting another one.
 
 ## Known limits
 
-- **ImagineArt** can keep processing a submitted request after you stop waiting. Download the result when it is available.
+- **ImagineArt** uses the [official SDK](https://github.com/imagine-art/imagine-js) inside the paired local runner. The browser reads public prices without a key and stores returned media. Cancel stops polling. Accepted jobs can still be billed.
 - **fal's default model** ignores movement directions. The app says so and leaves them out.
 - **OpenAI-compatible servers** vary in their speech models and available voices. Choose a model your server offers.
 - **Replicate** uses the [image runner adapter](../../packages/providers/src/adapters/image-runner.ts). Use [Start with provider](../provider-keys.md#use-your-own-provider-account) in packages that include the shortcut or [launch from source](../local-models.md#run-the-latest-launcher-from-source). Choose Replicate for that session.

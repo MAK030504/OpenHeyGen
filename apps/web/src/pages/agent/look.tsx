@@ -2,8 +2,7 @@
 import type { BrandKit } from '@openheygen/contracts';
 import { ChevronLeft, MonitorUp, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { inspectClip, type Style, type Reference } from './style.ts';
-import { useTask } from '../common/use-task.ts';
+import type { Style } from './style.ts';
 import { Photo, type PhotoName } from '../apps/photo.tsx';
 import { Switch } from '../creative/drop.tsx';
 import { lengthName, LENGTHS, STYLES, type PlanRequest } from './brief.ts';
@@ -18,7 +17,7 @@ const TILES: Record<'Intros' | 'Captions', Tile[]> = {
   Intros: [['Rising title', 'maker', 48, 1], ['Quiet frame', 'lens', 42, 2], ['Paper label', 'presenter', 50, 3], ['Big stack', 'coffee', 32, 4], ['Deep water', 'ocean', 8, 2], ['Soft light', 'coffee', 78, 1], ['One question', 'presenter', 50, 4], ['Workshop door', 'maker', 12, 3], ['Slow reveal', 'ocean', 72, 2]],
   Captions: [['Highlighted words', 'presenter', 50, 4], ['Bottom line', 'maker', 48, 2], ['Marker', 'coffee', 32, 3], ['Large and centered', 'ocean', 72, 1], ['Two colors', 'maker', 70, 4], ['Paper', 'lens', 42, 2]],
 };
-interface LookProps { look: Style; patch: (value:Style)=>void; follow: (clip:Reference)=>void; style: PlanRequest['style']; seconds: number; onChange: (patch: Partial<PlanRequest>) => void; /** A script source is ready, so style and length count. */ writes: boolean; kits: BrandKit[]; kit: BrandKit | undefined; onKit: (id: string | null) => void }
+interface LookProps { look: Style; patch: (value:Style)=>void; read: (file?:File)=>void; style: PlanRequest['style']; seconds: number; onChange: (patch: Partial<PlanRequest>) => void; /** A script source is ready, so style and length count. */ writes: boolean; kits: BrandKit[]; kit: BrandKit | undefined; onKit: (id: string | null) => void }
 export function Look(props: LookProps) {
   const { kit, onKit } = props;
   const [part, setPart] = useState<Part | null>(null); const card = useRef<HTMLElement>(null); const came = useRef<Part | null>(null);
@@ -32,16 +31,12 @@ export function Look(props: LookProps) {
 function Pick({ on, name, note, disabled, onClick, children, style }: { on: boolean; name: string; note?: string; disabled?: boolean; onClick: () => void; children?: ReactNode; style?: CSSProperties }) {
   return <button type="button" aria-pressed={on} disabled={disabled} title={note} style={style} onClick={onClick}>{children}<b>{name}</b></button>;
 }
-function Inside({ part, look, patch, follow, style, seconds, onChange, writes, kits, kit, onKit }: LookProps & { part: Part }) {
-  const picker = useRef<HTMLInputElement>(null); const task = useTask();
-  const read = (file?:File) => { if (file) void task.run(async ({signal}) => {
-    const clip = await inspectClip(file,signal); signal.throwIfAborted(); follow(clip);
-  }); };
+function Inside({ part, look, patch, read, style, seconds, onChange, writes, kits, kit, onKit }: LookProps & { part: Part }) {
+  const picker = useRef<HTMLInputElement>(null);
   if (part === 'Recreate') return <div className="ag-inside">
     <input type="file" accept="video/*" ref={picker} hidden onChange={e=>{read(e.target.files?.[0]);e.target.value='';}} />
-    <button type="button" className="ag-drop" disabled={task.busy} onClick={()=>picker.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();read(e.dataTransfer.files[0]);}}>
-      <i><MonitorUp size={32}/></i><b>{task.busy ? 'Reading locally…' : 'Add your inspiration video'}</b><span>Match shape, color and movement</span><em>Browse files</em><small>Six samples from the opening. The clip stays here.</small></button>
-    {task.error && <p role="alert">{task.error}</p>}
+    <button type="button" className="ag-drop" onClick={()=>picker.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();read(e.dataTransfer.files[0]);}}>
+      <i><MonitorUp size={32}/></i><b>Add your inspiration video</b><span>Match shape, color and movement</span><em>Browse files</em><small>Six samples from the opening. The clip stays here.</small></button>
     {look.clip && <p>Applied {look.clip.aspect} · {look.clip.seconds}s · {look.clip.color} · {look.clip.moving?'Zoom':'Still'}</p>}
     <h3>Or start from a clip here</h3><p>See what happens to a clip when another person speaks in it, step by step.</p><a className="ag-example" href="#/remix" aria-label="Open the remix app"><Photo of="maker" /></a></div>;
   if (part === 'Format') return <div className="ag-inside"><div className="ag-tiles">{STYLES.map((s, i) => <Pick key={s.id} on={s.id === style} name={s.name} note={s.guide} disabled={!writes} onClick={() => onChange({ style: s.id })}><Tall of={(['presenter', 'coffee', 'maker', 'ocean'] as const)[i]!} at={[50, 32, 48, 72][i]!} /></Pick>)}</div>

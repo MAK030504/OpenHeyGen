@@ -1,0 +1,22 @@
+@font-face {
+  font-family: 'OHG Text';
+  src: url('@fontsource-variable/albert-sans/files/albert-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --primary: #00c4ff;
+  --primary-foreground: #17181a;
+  --ring: #00c4ff;
+  --background: #17181a;
+  --card: #202226;
+  --popover: #26292e;
+  --foreground: #eceef1;
+  --accent: #343940;
+  --border: #383c43;
+}
+body { font-family: 'OHG Text', system-ui, sans-serif; }
+#root { min-width: 900px; }
+@media (max-width: 900px) {
+  body, html { overflow-x: auto; }
+}

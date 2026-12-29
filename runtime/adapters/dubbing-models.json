@@ -1,0 +1,45 @@
+{
+  "transcript": {
+    "repo": "Systran/faster-whisper-base",
+    "revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+    "license": "MIT",
+    "files": {
+      "config.json": "867cf1a0fece1394e01d55e287ba2f09a577c046",
+      "model.bin": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+      "tokenizer.json": "7818adb6de9fa3064d3ff81226fdd675be1f6344",
+      "vocabulary.txt": "c9074644d9d1205686f16d411564729461324b75"
+    }
+  },
+  "timing": {
+    "repo": "facebook/wav2vec2-base-960h",
+    "revision": "22aad52d435eb6dbaf354bdad9b0da84ce7d6156",
+    "license": "Apache-2.0",
+    "files": {
+      "config.json": "8ca9cc7496e145e37d09cec17d0c3bf9b8523c8e",
+      "feature_extractor_config.json": "52fdd74dc06f40033506e402269fbde5e7adc21d",
+      "model.safetensors": "8aa76ab2243c81747a1f832954586bc566090c83a0ac167df6f31f0fa917d74a",
+      "preprocessor_config.json": "3f24dc078fcba55ee1d417a413847ead40c093a3",
+      "special_tokens_map.json": "25bc39604f72700b3b8e10bd69bb2f227157edd1",
+      "tokenizer_config.json": "978a15a96dbb2d23e2afbc70137cae6c5ce38c8d",
+      "vocab.json": "88181b954aa14df68be9b444b3c36585f3078c0a"
+    }
+  },
+  "voice": {
+    "repo": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+    "revision": "5d83992436eae1d760afd27aff78a71d676296fc",
+    "license": "Apache-2.0",
+    "files": {
+      "config.json": "4e923f500f5c3eeb78d44072e7049b28817c2e04",
+      "generation_config.json": "1872b16d4535564abf2db5d6debe6cddd82b7f2e",
+      "merges.txt": "20024bfe7c83998e9aeaf98a0cd6a2ce6306c2f0",
+      "model.safetensors": "180b3b10eb1c9f1b4db7806d5475bae3071c0243c299d49926bab1da3b6946f6",
+      "preprocessor_config.json": "0525dd953bb9241912f7147666f0d535165d5d4f",
+      "speech_tokenizer/config.json": "06cc8dc4c5ec8a1929086b71b98c313020d9268b",
+      "speech_tokenizer/configuration.json": "ab58e2eaf53cd14a1a2a7527d9261ceea93a24cd",
+      "speech_tokenizer/model.safetensors": "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258",
+      "speech_tokenizer/preprocessor_config.json": "ba40914f4f49ab98a8ca545d4892ef7291a39592",
+      "tokenizer_config.json": "6ff9fd60cc623bb54bbd603cbd418c97a11528d7",
+      "vocab.json": "4783fe10ac3adce15ac8f358ef5462739852c569"
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { Button } from '@openheygen/ui-theme';
+import { voiceSpeedRange } from '@openheygen/studio-core';
 import { useState } from 'react';
 import { useApp } from '../../services.tsx';
 import { useEditor } from '../context.tsx';
@@ -42,11 +43,13 @@ export function VoiceDirector() {
   const { toast } = useApp();
   const voice = scene.voice,
     source = voiceFor(scene);
-  const patch = voiceDirection(words, source?.adapter.voice?.speed);
+  const range = voiceSpeedRange(source);
+  const fixed = range.min === range.max;
+  const patch = voiceDirection(words, range);
   if (!voice || scene.audioAssetId)
     return (
       <div className="ed-stack">
-        <p className="small">Choose a generated voice for this scene to direct its pace and volume.</p>
+        <p className="small">Choose a generated voice to adjust how this scene sounds.</p>
         <Button onClick={() => openTool('avatar')}>Voice settings</Button>
       </div>
     );
@@ -56,10 +59,10 @@ export function VoiceDirector() {
         {voice.name} <VoiceSample scene={scene} voice={voice} source={source} />
       </h3>
       <p className="small muted">
-        Use keywords to set speed and volume for this scene locally. Generate the scene again to hear a new speed.
+        {fixed ? 'Use a keyword to set volume. This model speaks at one speed.' : 'Use a keyword to set speed and volume, or adjust the controls below.'}
       </p>
       <Direction
-        examples={['Calmer', 'Excited', 'Fast and quiet', 'Gentle', 'Neutral']}
+        examples={fixed ? ['Quiet', 'Loud', 'Neutral'] : ['Calmer', 'Excited', 'Fast and quiet', 'Gentle', 'Neutral']}
         words={words}
         setWords={setWords}
       />
@@ -68,7 +71,7 @@ export function VoiceDirector() {
           {patch.speed}× speed · {Math.round(patch.volume * 100)}% volume
         </p>
       ) : (
-        words && <p className="small">Try calm, brisk, soft or loud.</p>
+        words && <p className="small">{fixed ? 'Try quiet or loud.' : 'Try calm, brisk, soft or loud.'}</p>
       )}
       <Button
         variant="primary"
@@ -98,7 +101,7 @@ export function MotionDesigner() {
           value={element?.id ?? ''}
           onChange={(e) => state.select(scene.id, e.target.value || null)}
         >
-          <option value="">Avatar</option>
+          {scene.avatarId ? <option value="">Avatar</option> : <option value="" disabled>Choose a layer</option>}
           {scene.elements.map((e) => (
             <option key={e.id} value={e.id}>
               {e.name}
@@ -106,6 +109,11 @@ export function MotionDesigner() {
           ))}
         </select>
       </label>
+      {!element && !scene.avatarId && <div className="ed-row">
+        <Button onClick={()=>openTool('elements')}>Add text or a shape</Button>
+        <Button onClick={()=>openTool('media')}>Add a picture or clip</Button>
+        <Button onClick={()=>openTool('avatar','replace')}>Choose a presenter</Button>
+      </div>}
       <p className="small muted">
         Combine local motion keywords and a duration in seconds. Play the scene to review it.
       </p>
@@ -126,7 +134,7 @@ export function MotionDesigner() {
       )}
       <Button
         variant="primary"
-        disabled={!motion}
+        disabled={!motion || (!element && !scene.avatarId)}
         onClick={() => {
           if (!motion) return;
           if (element) state.updateElement(scene.id, element.id, motion);

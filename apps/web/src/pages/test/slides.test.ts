@@ -21,3 +21,16 @@ test('PDF review retains the rendered image and permits new narration',()=>{
   const card=importSlide({text:'',script:'a',picture,page:true});
   expect(studioSlide({...card,script:'b'})).toEqual({text:'',script:'b',page:true,picture});
 });
+
+test('PDF fallback preserves each source page through reordering and exclusion',async()=>{
+  const {uploaded,withArtwork}=await import('../slides/outline.ts');
+  const original=uploaded([{text:'First',script:'Speak first.'},{text:'Second',script:'Speak second.'}],'Slides.pptx');
+  const moved={...original,slides:[original.slides[1]!,{...original.slides[0]!,excluded:true}]};
+  const pictures=['first','second'].map(text=>({text:'',script:'',picture:new Blob([text]),page:true}));
+  expect(()=>withArtwork(moved,pictures.slice(0,1))).toThrow(/all 2 pages/);
+  const result=withArtwork(moved,pictures);
+  expect(result.slides[0]?.picture).toBe(pictures[1]!.picture);
+  expect(result.slides[0]?.script).toBe('Speak second.');
+  expect(result.slides[1]?.excluded).toBe(true);
+  expect(moved.slides[0]?.page).toBeUndefined();
+});

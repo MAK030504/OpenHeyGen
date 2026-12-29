@@ -5,6 +5,7 @@ import { validVideoOptions } from './script-options.tsx';
 import { parseScript, titleFrom } from './script-text.ts';
 import { useTabDraft } from './tab-draft.ts';
 import { useTask } from './use-task.ts';
+import { writeSceneList } from './draft-text.ts';
 
 const initial = { text: '', avatarId: '', aspect: '16:9' as Aspect, seconds: 30, useWriter: false };
 
@@ -19,8 +20,8 @@ export function useComposer() {
     const text = draft.text.trim();
     let scripts = text ? parseScript(text) : sample?.lines ?? [];
     if (text && writer?.adapter.script) {
-      const { scenes } = await writer.adapter.script.write({ instruction: text, targetSeconds: draft.seconds }, { credentials: writer.credentials, ...ctx });
-      scripts = scenes.map((s) => s.trim()).filter(Boolean);
+      scripts=await writeSceneList(app,text,ctx.signal,{targetSeconds:draft.seconds},ctx.onProgress);
+      if (!scripts.length) return;
     }
     if (ctx.signal.aborted) return;
     if (!scripts.length) throw new Error('No script came back. Add more detail or choose the original text.');

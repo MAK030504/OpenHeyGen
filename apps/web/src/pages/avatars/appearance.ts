@@ -1,5 +1,5 @@
 import type { Avatar } from '@openheygen/contracts';
-import { hasConsent, type StudioStore } from '@openheygen/studio-core';
+import { bindConsent, checkPermission, hasConsent, permitted, type StudioStore } from '@openheygen/studio-core';
 
 export const neutral = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, shadows: 0, highlights: 0 };
 export const presets = {
@@ -50,16 +50,64 @@ export function paintLook(canvas: HTMLCanvasElement, image: ImageBitmap, setting
 
 export const identity = (a: Avatar) => a.identityId || a.id;
 
+/** A look is only available while the source portrait and all intervening
+ * versions are still available. Older versions recorded just the identity. */
+export async function reviewLook(store: StudioStore, avatar: Avatar) {
+  const chain = [avatar];
+  const seen = new Set([avatar.id]);
+  for (const item of chain) {
+    const parentId = item.consent.derivedFrom || (item.identityId !== item.id && item.identityId);
+    if (!parentId) break;
+    const parent = await store.avatars.get(parentId);
+    if (!parent || seen.has(parentId)) throw Error('The original look is missing. Choose another portrait.');
+    chain.push(parent);
+    seen.add(parentId);
+  }
+  const editable = permitted(avatar, 'derive');
+  const shareable = chain.every(item => permitted(item, 'share'));
+  const expires = Math.min(...chain.map(item => item.consent.expiresAt ?? Infinity));
+  // Poll only metadata between changes. Full checks also verify the saved image bytes.
+  const refresh = async () => {
+    for (const item of chain) {
+      const current = await store.avatars.get(item.id);
+      if (!current || current.photoAssetId !== item.photoAssetId || current.createdAt !== item.createdAt ||
+          current.consent.attestedAt !== item.consent.attestedAt ||
+          !permitted(current, item === avatar && !editable ? 'use' : 'derive') ||
+          (shareable && !permitted(current, 'share'))) {
+        throw Error('Permission changed. Reopen the portrait and review its permissions.');
+      }
+      if (!(await store.assets.get(item.photoAssetId))) throw Error('A portrait was removed. Choose another look.');
+    }
+  };
+  const verify = async (editing = false, sharing = false) => {
+    await refresh();
+    for (const item of chain) {
+      await checkPermission(store, item, editing || item !== avatar ? 'derive' : 'use');
+      if (sharing) await checkPermission(store, item, 'share');
+    }
+  };
+  const photo = await store.assets.get(avatar.photoAssetId);
+  if (!photo) throw Error('The portrait was removed. Choose another look.');
+  await verify();
+  return { editable, shareable, expires, refresh, verify, photo: photo.blob };
+}
+export type LookReview = Awaited<ReturnType<typeof reviewLook>>;
+
 /** Looks get independent asset and avatar IDs so old videos keep their exact appearance. */
-export async function saveLook(store: StudioStore, base: Avatar, name: string, blob: Blob) {
+export async function saveLook(store: StudioStore, base: Avatar, name: string, blob: Blob,
+  beforeSave?: () => Promise<void>) {
   const avatar = await store.avatars.get(base.id);
   if (!avatar || !hasConsent(avatar) || avatar.photoAssetId !== base.photoAssetId)
     throw Error('Confirm permission for the original avatar first.');
+  await checkPermission(store, base, 'derive');
   if (!name.trim()) throw Error('Name this look.');
+  const consent = await bindConsent({ ...avatar.consent, derivedFrom: avatar.id }, blob);
   const asset = await store.addAsset({ kind: 'image', name: name.trim(), blob });
   const next: Avatar = {
     ...avatar,
+    consent,
     illustration: undefined,
+    starterId: undefined,
     identityId: identity(avatar),
     id: crypto.randomUUID(),
     name: name.trim(),
@@ -67,6 +115,9 @@ export async function saveLook(store: StudioStore, base: Avatar, name: string, b
     createdAt: Date.now(),
   };
   try {
+    // Storing a large file can outlast the permission or the editor itself.
+    await checkPermission(store, base, 'derive');
+    await beforeSave?.();
     await store.avatars.put(next);
     return next;
   } catch (error) {

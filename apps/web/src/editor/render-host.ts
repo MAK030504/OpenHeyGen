@@ -41,9 +41,9 @@ async function render(file: File, mode: string, status: HTMLElement) {
   const readings=new Map<string,string>();
   project.scenes.forEach((s,i)=>{
     const text=meta.pronunciation[i];
-    if (typeof text==='string') readings.set(JSON.stringify([s.script,s.language]),text);
+    if (typeof text==='string') readings.set(JSON.stringify([s.script,s.language,s.voice?.providerId]),text);
   });
-  setPronouncer((text,language)=>readings.get(JSON.stringify([text,language])) ?? text);
+  setPronouncer((text,language,provider)=>readings.get(JSON.stringify([text,language,provider])) ?? text);
   const plan=await renderPlan(store,project,format);
   if (JSON.stringify(plan)!==JSON.stringify(meta.plan))
     throw Error('The scene timing or fonts differ from the saved plan. Check installed fonts and prepare a fresh render file.');

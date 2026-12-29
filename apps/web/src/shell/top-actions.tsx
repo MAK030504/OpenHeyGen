@@ -1,3 +1,4 @@
+import { useT } from './language.ts';
 import type { Stage } from '@openheygen/contracts';
 import { AudioLines, SmilePlus, type LucideIcon } from 'lucide-react';
 import { sourceState } from '../pages/common/sources.tsx';
@@ -14,9 +15,10 @@ export function useSourceRows() {
   });
 }
 export function SourcesPill({ current }: { current: boolean }) {
-  const rows = useSourceRows(); const summary = rows.map((r) => `${r.label}: ${r.text}`).join('. ');
-  return <a className="sh-pill sh-sources" href="#/settings" aria-current={current ? 'page' : undefined} aria-label={`AI sources. ${summary}`} title={summary}>
-    <Gold /><span>Sources</span></a>;
+  const t = useT();
+  const rows = useSourceRows(); const summary = rows.map((r) => `${t(r.label)}: ${t(r.text)}`).join('. ');
+  return <a className="sh-pill sh-sources" href="#/settings" aria-current={current ? 'page' : undefined} aria-label={`${t('AI sources')}. ${summary}`} title={summary}>
+    <Gold /><span>{t('Sources')}</span></a>;
 }
 /** Top right on every page, and stays there while it scrolls. The room it takes is in --sh-actions, so titles can stay clear of it. */
 export function TopActions({ current }: { current: boolean }) {

@@ -1,0 +1,7 @@
+LICENSE
+whisperx/__init__.py
+whisperx/alignment.py
+whisperx/audio.py
+whisperx/log_utils.py
+whisperx/schema.py
+whisperx/utils.py

@@ -36,7 +36,7 @@ async function record(){
     assert.ok(ready.every(Boolean),'Use installed voice files for this check.');
     await createVideo(page,text+'\n\nWe pick it in autumn.');
     const row=page.getByRole('listitem',{name:'Scene 1',exact:true});
-    await button(row,'Choose voice').click();
+    await button(row,'Pick a voice').click();
     await button(page,'Choose a voice').click();
     await page.locator('.ed-voice').filter({hasText:'Heart'}).click();
     await button(row,'Hear a sample of Heart').click();

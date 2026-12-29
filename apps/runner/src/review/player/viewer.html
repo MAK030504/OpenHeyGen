@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video review</title>
+<link rel="stylesheet" href="/player/viewer.css">
+<script type="module" src="/player/viewer.mjs"></script>
+</head>
+<body>
+<main>
+  <h1>Video review</h1>
+  <p id="status" role="status">Opening the video…</p>
+  <form id="lock" hidden>
+    <label>Password <input id="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+    <button>Unlock video</button>
+    <a id="external" target="_blank" rel="noopener">Open in a separate tab</a>
+  </form>
+  <section id="screen" hidden>
+    <video controls playsinline preload="metadata" controlslist="nodownload" aria-label="Shared video"></video>
+    <div class="actions">
+      <button id="copy">Copy link</button>
+      <a id="download" hidden download>Download video</a>
+      <span id="privacy">The publisher sees playback, link copies, download requests and feedback.</span>
+    </div>
+    <section id="discussion" hidden>
+      <h2>Feedback</h2>
+      <p>Pause at a moment to comment or react. Everyone with this link can read published feedback.</p>
+      <div class="actions">
+        <button id="prev">Previous moment</button>
+        <button id="next">Next moment</button>
+        <div id="markers" aria-label="Feedback timeline"></div>
+      </div>
+      <form id="send">
+        <label>Name <input id="name" placeholder="Guest" maxlength="60"></label>
+        <div class="actions" id="signs" role="group" aria-label="React at this moment"></div>
+        <button type="button" id="clear" hidden></button>
+        <label>Comment <textarea id="text" maxlength="1500" rows="3" required></textarea></label>
+        <button id="submit">Send comment</button>
+      </form>
+      <p id="notice" role="status"></p>
+      <div id="comments"></div>
+    </section>
+  </section>
+  <footer><a href="/player/NOTICE.txt">Open-source licences</a></footer>
+</main>
+</body>
+</html>

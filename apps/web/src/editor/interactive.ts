@@ -1,3 +1,5 @@
+import { Graph, alg } from '@dagrejs/graphlib';
+import player from './course/player.js?raw';
 import type { Project } from '@openheygen/contracts';
 import { buildTimeline } from '@openheygen/studio-core';
 
@@ -31,6 +33,7 @@ export function branches(project: Project) {
     return {
       start: sceneStarts[i]!,
       end: sceneStarts[i + 1] ?? duration,
+      style: scene.interactionStyle,
       quiz,
       actions,
       wait: actions.some(a => !a.url) || (!!(actions.length || quiz) && scene.waitForClick !== false),
@@ -38,65 +41,48 @@ export function branches(project: Project) {
   });
 }
 
-/** All user content is serialized as inert data. Only the fixed player below runs. */
+/** Model automatic playback only where a decision does not override the next scene. */
+export function sceneMap(project: Project) {
+  const graph = new Graph();
+  const ids = new Map(project.scenes.map(({ id }, i) => [id, String(i)]));
+  for (const index of ids.values()) graph.setNode(index);
+  const paths = project.scenes.map((scene, i) => {
+    const targets = (scene.interactions ?? []).filter(a => a.url === undefined).map(a => ids.get(a.target));
+    if (!targets.length && i + 1 < ids.size) targets.push(String(i + 1));
+    for (const target of targets) if (target !== undefined) graph.setEdge(String(i), target);
+    return targets;
+  });
+  const reachable = new Set(alg.preorder(graph, '0'));
+  const cyclic = new Set(alg.findCycles(graph).flat());
+  return paths.map((targets, i) => ({
+    targets, loop: cyclic.has(String(i)), skipped: !reachable.has(String(i)),
+  }));
+}
+
+export const defaultStyle = { accent: '#88e2ff', font: 'system-ui', position: 'bottom' } as const;
+
+/** Author input lives only in the JSON payload. No project scripts or source media are included. */
+export function playerPage(payload: unknown, course = false) {
+  const data = JSON.stringify(payload).replaceAll('<', '\\u003c');
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Viewer choices</title><style>
+ body{margin:0;background:#111216;color:white;font:16px system-ui;display:grid;place-items:center;min-height:100dvh}
+ main{width:min(100%,1040px);text-align:center}article{position:relative}video{width:100%;max-height:78dvh;display:block}
+ section{padding:12px;overflow-wrap:anywhere;background:#111216ec;max-height:45dvh;overflow:auto}
+ section:empty{display:none}section.bottom{position:absolute;inset:auto 0 52px}section.right{position:absolute;inset:0 0 52px auto;width:min(350px,50%);max-height:none}
+ button,a{display:inline-block;background:var(--accent);color:var(--ink);border:none;border-radius:30px;padding:10px 20px;margin:5px;font:inherit;cursor:pointer;text-decoration:none}
+ :focus-visible{outline:3px solid white;outline-offset:2px}button:hover,a:hover{filter:brightness(110%)}button:disabled{opacity:.6}
+ label{display:flex;gap:10px;align-items:center;text-align:left;background:#272930;padding:12px;border-radius:12px;margin:6px auto;max-width:520px}
+ input{accent-color:var(--accent)}h2{font-size:20px;margin:4px 0 14px}p{margin:8px}
+ @media(max-width:650px),(max-height:480px){section.bottom,section.right{position:static;width:auto}video{max-height:45dvh}}
+ </style>
+ <main><article><video controls playsinline></video><section aria-live="polite"></section></article><p role="status"></p></main>
+ ${course ? '<script src="pipwerks.js"></script><script src="lms.js"></script>' : ''}
+ <script type="application/json" id="lesson">${data}</script>
+ <script>${player}</script></html>`;
+}
+
 export function interactivePage(project: Project, video: string) {
   if (!/^data:video\/(webm|mp4);base64,[A-Za-z0-9+/=]+$/.test(video)) throw Error('Unsupported video format.');
-  const data = JSON.stringify(branches(project)).replaceAll('<', '\\u003c');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>Interactive video</title><style>
- body{margin:0;background:#111216;color:white;font:16px system-ui;display:grid;justify-items:center;min-height:100vh}
- main{width:min(100%,1040px);text-align:center;align-self:center}video{width:100%;max-height:55vh}section{padding:16px;overflow-wrap:anywhere}
- button,a{display:inline-block;background:#88e2ff;color:#0a1822;border:none;border-radius:30px;padding:10px 20px;margin:5px;font:inherit;cursor:pointer;text-decoration:none}
- button:hover,a:hover{background:#c6f3ff}button:disabled{opacity:.6}label{display:flex;gap:10px;align-items:center;text-align:left;background:#272930;padding:12px;border-radius:12px;margin:6px auto;max-width:520px}
- input{accent-color:#61d7ff}h2{font-size:20px;margin:4px 0 14px}p{margin:8px}
- </style>
- <main><video controls playsinline src="${video}"></video><section aria-live="polite"></section></main>
- <script>
- const scenes=${data},v=document.querySelector('video'),box=document.querySelector('section');
- let current=null,held=false;
- function add(tag,text){
-   const el=document.createElement(tag);el.textContent=text;box.append(el);return el
- }
- function jump(position){current=null;v.currentTime=position;update();v.play().catch(()=>{})}
- function actions(scene){
-   if(scene.actions.length){
-     add('h2',scene.actions[0].question||'What would you like to see next?');
-     for(const action of scene.actions){
-       if(action.url){
-         const a=add('a',action.label+' ↗');a.href=action.url;a.target='_blank';a.rel='noopener noreferrer'
-       }else add('button',action.label).onclick=()=>jump(action.seek)
-     }
-   }
-   if((scene.quiz||scene.actions.length)&&scene.actions.every(a=>a.url)){
-     const next=scenes[scenes.indexOf(scene)+1];
-     add('button',next?'Continue':'Restart').onclick=()=>jump(next?next.start:0)
-   }
- }
- function show(scene){
-   box.replaceChildren();
-   const quiz=scene.quiz;
-   if(!quiz){actions(scene);return}
-   add('h2',quiz.question);
-   const multi=quiz.answers.filter(a=>a.correct).length>1;
-   add('p',multi?'Select all correct answers':'Choose one answer');
-   const choices=quiz.answers.map(answer=>{
-     const label=add('label',answer.label),el=document.createElement('input');
-     el.type=multi?'checkbox':'radio';el.name='answer';label.prepend(el);return el
-   });
-   const check=add('button','Check answer'),feedback=add('p','');
-   check.onclick=()=>{
-     if(!choices.some(c=>c.checked)){feedback.textContent='Select an answer first.';return}
-     const ok=choices.every((c,i)=>c.checked===quiz.answers[i].correct);
-     feedback.textContent=(ok?'Correct. ':'Try again. ')+quiz.explanation;
-     if(ok){check.disabled=true;choices.forEach(c=>c.disabled=true);actions(scene)}
-   }
- }
- function update(){
-   const scene=scenes.find(s=>v.currentTime<s.end)||scenes.at(-1);
-   if(scene!==current){current=scene;held=false;show(scene)}
-   if(scene.wait&&v.currentTime>=scene.end-Math.min(.1,(scene.end-scene.start)/2)&&!held){held=true;v.pause()}
- }
- function tick(){update();if(!v.paused)requestAnimationFrame(tick)}
- v.onplay=tick;v.onseeked=update;v.onended=update;update()
- </script></html>`;
+  return playerPage({ scenes: branches(project), video });
 }

@@ -10,9 +10,9 @@ import { useTask } from '../common/use-task.ts';
 const jobs = {
   image: ['Images','Turn a photo into a video','#/tool/image-to-video','Create an image','#/creative/image'],
   voice: ['Voice','Record narration','#/tool/audio-to-video-converter','Create a voiceover','#/creative/voice'],
-  'talking-photo': ['Animation','Animate an illustration','#/tool/talking-avatar','Choose an avatar','#/avatars'],
+  'talking-photo': ['Animation','Animate an illustration','#/tool/talking-avatar','Pick a presenter','#/avatars'],
   script: ['Writing','Summarize your notes','#/slides?write=1','Draft a script','#/agent'],
-  translate: ['Translation','Add a translation','#/translate','Translate a video','#/translate'],
+  translate: ['Translation','Start a language version','#/translate','Make a translation','#/translate'],
 } as const;
 const stages = Object.keys(jobs) as Stage[];
 const release = 'https://github.com/imagine-art/OpenHeyGen/releases/latest';
@@ -67,7 +67,7 @@ export function QuickSetup({stage,advanced}:{stage:Stage;advanced:(stage:Stage)=
         <Button aria-expanded={manual} disabled={task.busy} onClick={()=>show(!manual)}>Choose a model <ChevronDown size={16}/></Button>
       </div>
       {manual && <div className="qs-choices">
-        {providers.filter(p=>p.manifest.stages.includes(stage) && !p.imageRunner?.keyVariable && !p.imageRunner).map(p=>
+        {providers.filter(p=>p.manifest.stages.includes(stage) && (!p.imageRunner || p.imageRunner.keyVariable)).map(p=>
           <Button key={p.manifest.id} onClick={()=>{
             use(p.manifest.id);
             if (p.manifest.location!=='browser') advanced(stage);
@@ -85,7 +85,7 @@ export function QuickSetup({stage,advanced}:{stage:Stage;advanced:(stage:Stage)=
         <h3>Use your browser</h3>
         <p>No setup or account needed.</p>
         <a className="qs-next" href={freePath}>{free} <ArrowRight size={16}/></a>
-        {stage==='voice' && <a className="qs-next" href="#/apps/ai-speech-cleanup">Clean up a recording <ArrowRight size={16}/></a>}
+        {stage==='voice' && <a className="qs-next" href="#/tool/recording-cleanup">Clean up a recording <ArrowRight size={16}/></a>}
       </section>
       {image && <section className="card">
         {!device ? <>

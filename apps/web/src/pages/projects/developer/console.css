@@ -1,0 +1,15 @@
+.dev-service, .dev-service fieldset, .dev-service form, .dev-service article {
+  display:grid; min-width:0; grid-template-columns:minmax(0,1fr); gap:12px;
+}
+.dev-service { padding:14px 0; border-block:1px solid var(--line); }
+.dev-service fieldset { margin:0; border:0; padding:0; }
+.dev-service article { border:1px solid var(--line); padding:12px; border-radius:12px; background:var(--surface-2); }
+.dev-service pre, .dev-service code { overflow-wrap:anywhere; white-space:pre-wrap; font-size:12px; }
+.dev-service pre { max-height:180px; overflow:auto; padding:12px; border-radius:10px; background:var(--surface-3); }
+.dev-service .input { display:block; width:100%; min-width:0; margin-top:5px; }
+.dev-service label, .dev-service input { min-width:0; max-width:100%; }
+.dev-service .dev-line { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.dev-service .dev-line label { display:flex; gap:5px; align-items:center; }
+.dev-service button[aria-pressed=true] { background:var(--ink); color:var(--surface); }
+.dev-service summary { cursor:pointer; font-weight:600; }
+.dev-service details p, .dev-service details pre { margin-top:10px; }

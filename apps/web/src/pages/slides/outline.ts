@@ -1,23 +1,53 @@
 import MiniSearch from 'minisearch';
+import type { VoiceChoice } from '@openheygen/contracts';
 import { readDocument } from '../common/draft-text.ts';
 import { titleFrom } from '../common/script-text.ts';
 import { maximum, type Slide } from './read.ts';
 
-export type Card = Omit<Slide, 'text'> & { heading: string; body: string };
-export type Deck = { title: string; slides: Card[] };
+export type Card = Omit<Slide, 'text'> & {
+  heading: string; body: string; excluded?: boolean; sourceIndex?: number; notes?: string;
+  editable?: Pick<Slide, 'picture' | 'omissions'>;
+};
+export type PresentationSettings = {
+  /** Older reviews inherit the presenter's voice. An explicit null means no voice. */
+  voice?: VoiceChoice | null;
+  presenterLeft?: boolean;
+  captionStyle?: string;
+};
+export type Deck = PresentationSettings & { title: string; slides: Card[]; sourceCount?: number; theme?: Slide['theme']; brandKitId?: string; avatarId?: string; font?: string };
 const blocks = (text: string) => text.trim().replace(/\r\n?/g, '\n').split(/\n\s*\n/).filter(Boolean);
 
 export function deck(slides: Card[], title?: string): Deck {
   if (!slides.length || slides.length > maximum) throw Error('Keep the presentation between 1 and 80 slides.');
   return { title: title?.trim() || titleFrom(slides[0]!.heading), slides };
 }
+export function uploaded(slides: Slide[], fileName: string): Deck {
+  const result = deck(slides.map(importSlide),fileName.replace(/\.[^.]+$/,''));
+  for (const card of result.slides) card.notes = card.script;
+  if (!/\.pptx$/i.test(fileName)) return result;
+  result.theme = slides[0]?.theme;
+  result.sourceCount = slides.length;
+  result.slides.forEach((card,i) => { card.sourceIndex = i; });
+  return result;
+}
+/** Match on original indices, including when a slide has been reordered or duplicated. */
+export function withArtwork(deck: Deck, pages: Slide[]): Deck {
+  if (pages.length !== deck.sourceCount || pages.some(p=>!p.page || !p.picture)) {
+    throw Error('Choose a PDF of the same presentation with all '+deck.sourceCount+' pages in original order.');
+  }
+  return {...deck,slides:deck.slides.map(card=>card.sourceIndex===undefined?card:{
+    ...card,page:true,picture:pages[card.sourceIndex]!.picture,omissions:undefined,
+    editable: card.editable ?? {picture: card.page ? undefined : card.picture, omissions: card.omissions},
+  })};
+}
 export function importSlide({text, ...source}: Slide): Card {
   const [first = '', ...lines] = text.trim().split(/\r?\n/);
   return {...source, heading:first.slice(0,100), body:[first.slice(100),...lines].filter(Boolean).join('\n')};
 }
-export function studioSlide({heading, body, ...source}: Card): Slide {
+export function studioSlide({heading, body, editable, notes, sourceIndex, excluded, ...source}: Card): Slide {
   return {...source, text: source.page ? '' : [heading.trim(), body.trim()].filter(Boolean).join('\n')};
 }
+export const selectedSlides = (cards: Card[]) => cards.filter(card => !card.excluded).map(studioSlide);
 export function manualSlides(input: string) {
   return deck(blocks(input).map(text => importSlide({text, script:text.split('\n').slice(1).join(' ').trim() || text})));
 }

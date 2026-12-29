@@ -58,6 +58,7 @@ export function EditPicture({initial,saved,close}:Props) {
   });
   return <Modal title="Edit picture" width={720} open onClose={()=>{task.cancel();close();}}>
     <div className="pe-body">
+      <div className="pg-row"><a href="#/imagine?kind=edit">Online editing models</a><a href="#/rates">Compare rates</a></div>
       {!initial?<label className="field">Reference image
         <input type="file" accept={PICTURE_TYPES.join(',')} disabled={task.busy} onChange={e=>{const f=e.currentTarget.files?.[0];if(f) upload(f);}}/>
       </label>:null}

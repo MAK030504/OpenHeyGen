@@ -58,6 +58,25 @@ npm run dev
 | Local model | Read English scripts with Kokoro in the browser or create backgrounds with ComfyUI on your computer. | [Choose a model](docs/local-models.md) and check its download size. |
 | Provider account | Generate images with ImagineArt, fal or Replicate, or synthesize speech with ElevenLabs. | [Connect your own key](docs/provider-keys.md) in the appropriate source or runner. |
 
+[Compare every model and its price](https://imagine-art.github.io/OpenHeyGen/#/rates) in the app, with ImagineArt first and the other providers from the lowest price up.
+
+<!-- openheygen-rates -->
+Ten lowest ImagineArt rates for one 1K image on 2026-12-29, in US dollars. A dash means no matching public quote was found.
+
+| Model | ImagineArt · Official | Other providers at 1K |
+| --- | ---: | --- |
+| GPT Image 2.5 Flare | $0.012 | — |
+| GPT Image 2.5 Sunburst | $0.012 | — |
+| Seedream 5.0 Flash | $0.018 | — |
+| Seedream 5.5 | $0.018 | fal $0.03 |
+| Grok Imagine 2.0 | $0.021 | — |
+| Nano Banana 2.1 | $0.024 | fal $0.0396 |
+| GPT Image 2.6 Flare | $0.042 | — |
+| GPT Image 2.6 Sunburst | $0.042 | — |
+| Nano Banana 3 | $0.045 | — |
+| GPT Image 2 | $0.048 | — |
+<!-- /openheygen-rates -->
+
 ### Use your own provider account
 
 For images, [set up the launcher from source](docs/local-models.md#run-the-latest-launcher-from-source) and start it with `node runtime/launch.mjs --with-provider`. Choose a service and enter your key at the masked prompt. See the [provider setup guide](docs/provider-keys.md#use-your-own-provider-account) for details.

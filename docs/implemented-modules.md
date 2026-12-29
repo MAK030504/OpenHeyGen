@@ -4,11 +4,11 @@ These features share the project store and provider interfaces. Project and medi
 
 | Entry point | What works | Limits |
 | --- | --- | --- |
-| PPT/PDF to Video | Import a presentation, extract sentences from notes, write slides or ask a connected writer. Review headings, on-screen text, narration and order. Studio receives one scene per slide. | Up to 80 pages and 50 MB. PDFs keep page images and extract available text. PPTX imports editable text, speaker notes and the first supported picture. Use PDF for complex layouts. |
+| Narrated slides | Import a presentation, extract sentences from notes, write slides or ask a connected writer. Review headings, on-screen text, narration and order. Studio receives one scene per slide. | Up to 80 pages and 50 MB. PDFs keep page images and extract available text. PPTX imports editable text, speaker notes and the first supported picture. Use PDF for complex layouts. |
 | Video Podcast | Choose cast and voices, swap speakers, upload a script or request a topic and draft. Label turns with Host: and Guest:. Review each cut in Studio. | A background image applies to the episode. Length and language guide the writer. Generation happens separately in Studio. |
 | Avatar and Batch | Choose a locally illustrated presenter or a saved avatar. Assign a preferred voice, filter voice metadata and preview samples. | Voice tags depend on provider metadata. Matching uses description search. |
 | Creative Studio | Import a script, draft text or original lyrics with the script source, choose a voice, set speed and gain, and download speech as WAV. | See [Creative Studio](creative-studio.md) for voice comparisons, pace controls, original music with a local API and silent video with a provider key. |
-| Video Agent | Add pictures, documents and direct HTTPS text links through Add more. Review the storyboard before opening Studio. | Links need browser-readable plain text without redirects. Pictures become scene backgrounds. The writer receives document text only. |
+| Scene planner | Add pictures, documents and direct HTTPS text links through Add more. Review the storyboard before opening Studio. | Links need browser-readable plain text without redirects. Pictures become scene backgrounds. The writer receives document text only. |
 | Brand Glossary | Launch the guided tour, preview individual pronunciations and phrases, and apply rules during speech and translation. | Use all-language rules for scenes without a language. Translation stops if the source drops protected placeholders. |
 | Translate | Set a source language, replace the transcript, choose captions, background music and voice speed. Review results per target language. | Studio projects and finished clips have separate editing flows. See timed subtitles below. |
 | My Templates | Save from the Studio project menu or select a project in Templates. Start new projects from independent snapshots. | Snapshots omit generated takes and notes. Media assets remain shared. |
@@ -35,10 +35,10 @@ The shared file picker validates type, dimensions, duration and size. The local 
 - The [browser converter](media-conversion.md) uses [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) and [webm-muxer](https://github.com/Vanilagy/webm-muxer) (MIT) with [MP4Box.js](https://github.com/gpac/mp4box.js) (BSD-3-Clause), WebCodecs and Web Audio.
 - [Pica](https://github.com/nodeca/pica) 10.0.3 (MIT) resizes images and applies unsharp masking. Video enhancement uses scaling and contrast. Neither performs neural reconstruction. Slow motion exports are silent.
 - [Papa Parse](https://github.com/mholt/PapaParse) 5.7.2 (MIT) reads spreadsheet rows into editable project drafts. Other integrations import calendar greetings, documents and presentations or offer downloads and the system share sheet. These manual operations are independent of connected automation tools.
-- Interactive Video exports a standalone HTML player with a timed question. It can seek, play another library video, open an HTTPS link or finish. The combined video limit is 100 MB.
+- Viewer choices exports a standalone HTML player with a timed question. It can seek, play another library video, open an HTTPS link or finish. The combined video limit is 100 MB.
 - Video Remix applies a gallery filter to an uploaded clip. Search matches typed styles to presets. Recasting is a separate paid edit.
 - Clipping can trim and crop manually, rank subtitle cues by keyword and punctuation, and burn SRT or WebVTT captions into WebM. Automatic transcription runs after explicit approval.
-- Cinematic Shots exports a camera move over a still portrait locally. Description-driven animation requires a paired runner and a separate charge confirmation.
+- Camera moves exports a camera move over a still portrait locally. Description-driven animation requires a paired runner and a separate charge confirmation.
 - Business Card exports an HTML profile with a spoken greeting, keyword FAQ and email link. The portable HTML version can be used offline.
 
 ## Timed subtitles and transcription
@@ -62,7 +62,7 @@ Public pages use the `#/platform/` prefix so you can share their links separatel
 | Hash route | Working handoff |
 | --- | --- |
 | `#/platform/ai-studio` | Edit a sample script, switch scenes on a real Studio canvas, then save an editable project or start blank. The sample portrait stays in the preview. |
-| `#/platform/video-agent` | Enter a brief, select an orientation and duration, then review the choices in Video Agent before any generation. |
+| `#/platform/video-agent` | Enter a brief, select an orientation and duration, then review the choices in Scene planner before any generation. |
 | `#/platform/video-translate` | Choose a local video or a direct HTTPS file and a target language. The verified media and language pass to Translate in memory. Video sharing pages require a local file. |
 | `#/platform/avatars` | Start portrait creation or select a DiceBear presenter to open an editable project. |
 | `#/platform/templates` | Filter by topic or search, preview the first scene, then open an independent copy. |

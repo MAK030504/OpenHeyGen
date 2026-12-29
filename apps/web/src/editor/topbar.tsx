@@ -1,10 +1,10 @@
 import type { Aspect } from '@openheygen/contracts';
 import { buildSrt, scriptTrack } from '@openheygen/studio-core';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
-import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Copy, FileDown, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
-import { useState } from 'react';
+import { Captions, Check, CircleHelp, CloudAlert, CloudCheck, CloudUpload, Clapperboard, Copy, FileDown, Languages, Menu, MessageSquare, PanelLeft, Pencil, Redo2, Smartphone, Search, Trash2, Undo2, UserRoundPlus } from 'lucide-react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { download, fileName } from '../pages/common/format.ts';
-import { templateCopy,duplicateProject, openNew, patchProjects } from '../pages/common/projects.ts';
+import { duplicateProject, openNew, patchProjects } from '../pages/common/projects.ts';
 import { ASPECTS } from '../pages/common/ui.tsx';
 import { messageOf } from '../pages/common/use-task.ts';
 import { go } from '../router.ts';
@@ -19,13 +19,15 @@ import { MenuItem, Popover } from './menu.tsx';
 import { ShareDialog } from './share.tsx';
 import type { SaveStatus } from './state.ts';
 
+const Timeline = lazy(() => import('./freecut-adapter.tsx'));
+
 const SAVED: Record<SaveStatus, { text: string; icon: typeof CloudCheck }> = {
   saved: { text: 'Saved', icon: CloudCheck }, unsaved: { text: 'Saving', icon: CloudUpload }, saving: { text: 'Saving', icon: CloudUpload }, failed: { text: 'Not saved', icon: CloudAlert },
 };
 
 /** Upright first, the way the shapes stand from narrow to wide. */
 const SHAPES = (['9:16', '16:9', '1:1'] as const satisfies Aspect[]).map((v) => ({ ...ASPECTS.find((a) => a.value === v)!, ...(v === '9:16' ? { icon: Smartphone } : v === '16:9' ? { icon: Lying } : {}) }));
-const KEYS: Array<[keys: string, what: string]> = [['Ctrl or Cmd + K', 'Search workspace'], ['Ctrl or Cmd + C / V', 'Copy or paste a focused scene or layer in this project'], ['Space', 'Play or pause'], ['Ctrl or Cmd + Z', 'Undo'], ['Shift + Ctrl or Cmd + Z', 'Redo'], ['Arrow keys', 'Move the selected layer'], ['Alt + arrow keys', 'Resize it'], ['Shift + arrow keys', 'Bigger steps'], ['Enter', 'Edit the selected text'], ['Delete', 'Remove the layer'], ['Escape', 'Select nothing']];
+const KEYS: Array<[keys: string, what: string]> = [['Ctrl or Cmd + S', 'Save project'], ['Ctrl or Cmd + K', 'Search workspace'], ['Ctrl or Cmd + C / V', 'Copy or paste a focused scene or layer in this project'], ['Space', 'Play or pause'], ['Ctrl or Cmd + Z', 'Undo'], ['Shift + Ctrl or Cmd + Z, Ctrl + Y', 'Redo'], ['Arrow keys', 'Move the selected layer'], ['Alt + arrow keys', 'Resize it'], ['Shift + arrow keys', 'Bigger steps'], ['Enter', 'Edit the selected text'], ['Delete', 'Remove the layer'], ['Escape', 'Select nothing']];
 
 function Title() {
   const { state, project } = useEditor();
@@ -35,9 +37,16 @@ function Title() {
 }
 
 export function TopBar({ generator, onGenerate }: { generator: Generator; onGenerate: () => void }) {
-  const { state, snap, project, live, problems, openTool } = useEditor(); const { store, toast } = useApp(); const kits = useCollection('brandKits');
+  const { state, snap, project, player, live, problems, openTool } = useEditor(); const { store, toast } = useApp(); const kits = useCollection('brandKits');
+  const [cutting, setCutting] = useState(false);
+  const closeCut = useCallback(() => setCutting(false), []);
+  const openCut = () => {
+    if (generator.busy) return toast('Finish the current video before opening the timeline.');
+    player.pause();
+    setCutting(true);
+  };
   const [deleting, setDeleting] = useState(false); const [sharing, setSharing] = useState(false); const [unsaved, setUnsaved] = useState<string | null>(null); const [leaving, setLeaving] = useState<string | null>(null);
-  const kit = kits?.find((k) => k.id === project.brandKitId);
+  const kit = project.brandSnapshot ?? kits?.find((k) => k.id === project.brandKitId);
   const { text, icon: SaveIcon } = snap.conflict ? SAVED.failed : SAVED[snap.save];
   const bad = text === 'Not saved'; const ready = generator.busy || !problems.size || project.scenes.some((s) => !problems.get(s.id)?.length);
   const saveAndLeave = async (path:string) => {
@@ -69,9 +78,16 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     <button type="button" className="ed-back" aria-label="Back to projects" title="Back to projects" onClick={() => leave('projects')}><i><Mark size={17} /></i><span>Projects</span><PanelLeft size={16} strokeWidth={1.6} aria-hidden="true" /></button>
     <Popover menu label="Project menu" className="icon-btn ed-menu" width={250} trigger={<Menu size={20} strokeWidth={1.8} />}>{(close) => { const then = (job: () => void) => () => { close(); job(); }; return <>
       <MenuItem icon={<Search size={15}/>} onClick={then(find.show)}>Search workspace</MenuItem>
+      <MenuItem icon={<Clapperboard size={15} />} onClick={then(openCut)}>Video timeline</MenuItem>
       <MenuItem icon={<Pencil size={15} />} onClick={then(rename)}>Rename</MenuItem>
       <MenuItem icon={<Copy size={15} />} onClick={then(() => { if (generator.busy) toast('Wait for the current work to finish, then duplicate.'); else void duplicate(); })}>Duplicate</MenuItem>
-      <MenuItem icon={<Copy size={15}/>} onClick={then(()=>{void state.flush().then(()=>store.projects.put(templateCopy(project))).then(()=>toast('Saved in My Templates')).catch(e=>toast(messageOf(e)))})}>Save as template</MenuItem>
+      <MenuItem icon={<Copy size={15}/>} onClick={then(()=>{void state.flush().then(async()=>{
+        const current=state.getSnapshot();
+        if (current.conflict || current.save!=='saved') throw Error('Save your changes before creating a template.');
+        const {saveRevision}=await import('../pages/templates/variables.ts');
+        await saveRevision(store,current.project);
+        toast('Saved in My Templates');
+      }).catch(e=>toast(messageOf(e)))})}>Save as template</MenuItem>
       <MenuItem icon={<Languages size={15} />} onClick={then(() => leave(`translate?project=${encodeURIComponent(project.id)}`))}>Make a translated copy</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions())}>Export captions (SRT)</MenuItem>
       <MenuItem icon={<Captions size={15} />} onClick={then(()=>captions(true))}>Export WebVTT (.vtt)</MenuItem>
@@ -87,11 +103,15 @@ export function TopBar({ generator, onGenerate }: { generator: Generator; onGene
     <IconButton className={`ed-save ${bad ? 'bad' : ''}`} label={text === 'Saved' ? 'Saved in this browser. Save now' : text + '. Save now'} aria-busy={text === 'Saving'} onClick={() => void state.saveNow()}><SaveIcon size={16} /></IconButton><span className="sr-only" role="status">{text}</span>
     {kit ? <button type="button" className="ed-brand" aria-label={`Brand System: ${kit.name}`} title={kit.name} onClick={() => openTool('brand')}><KitDots kit={kit} /><span>Brand System</span></button> : null}
     <div className="ed-top-end">
+      <Button className="ed-cut" disabled={generator.busy} onClick={openCut}><Clapperboard size={16} />Timeline</Button>
       <Popover label="Help" className="ed-round" width={300} trigger={<CircleHelp size={17} />}>{() => <div className="ed-form"><h3>Keyboard</h3><dl className="ed-keys">{KEYS.map(([keys, what]) => <div key={keys}><dt>{keys}</dt><dd>{what}</dd></div>)}</dl></div>}</Popover>
       <Button variant="primary" className={`ed-generate ${ready ? '' : 'pale'}`} title={ready ? undefined : 'Something is still missing. Press to see what.'} onClick={onGenerate}>{generator.label ? null : <Check size={16} />}{generator.label ?? 'Generate'}</Button>
       <button type="button" onClick={() => leave('home?ask=1')} className="ed-ask" aria-label="Ask Vee"><i><Mark size={20} /></i><span>Ask Vee</span></button>
     </div>
 
+    {cutting && <Suspense fallback={<span role="status">Opening timeline…</span>}>
+      <Timeline close={closeCut} generate={() => { closeCut(); onGenerate(); }} />
+    </Suspense>}
     {find.dialog}
     <ShareDialog open={sharing} onClose={() => setSharing(false)} />
     <Modal title="Move this project to the trash?" open={deleting} onClose={() => setDeleting(false)}>

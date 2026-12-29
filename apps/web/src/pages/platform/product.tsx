@@ -1,146 +1,115 @@
 import type { Aspect } from '@openheygen/contracts';
-import { ArrowRight, FileVideo, WandSparkles } from 'lucide-react';
-import { useState } from 'react';
-import { useCollection, useProjects } from '../../services.tsx';
-import { inspect, useFile } from '../../modules/common/files.tsx';
-import { handBrief } from '../agent/brief.ts';
-import { LANGUAGES } from '../common/languages.ts';
-import { publicFile } from '../common/public-file.ts';
-import { useTask } from '../common/use-task.ts';
-import { handVideo } from '../translate/transfer.ts';
+import { ArrowRight, WandSparkles } from 'lucide-react';
+import { useTabDraft } from '../common/tab-draft.ts';
+import { useAttachments } from '../common/attachments.tsx';
+import { useApp, useCollection, useProjects } from '../../services.tsx';
+import { handBrief, LENGTHS, planScenes } from '../agent/brief.ts';
+import { progressText, useTask } from '../common/use-task.ts';
+import { DataNote } from '../common/sources.tsx';
 import { screenPath, screens, type Screen } from './routes.ts';
-import { Studio, TemplateGallery, Enterprise, AvatarGallery } from './creation.tsx';
-import { Pricing, Integrations } from './catalog.tsx';
+import { Studio } from './creation.tsx';
+import { Integrations } from './catalog.tsx';
+import { Translate } from './speech-translation.tsx';
 import './product.css';
-import {Computer} from './computer.tsx';
-import {Research} from './research.tsx';
+import { PortraitGallery, FaceSwapTool, LipSyncTool } from './portrait-tools.tsx';
+import { GeneratedVideo } from './generated-video.tsx';
+import { VoiceCloning, VoiceGenerator } from './speech-tools.tsx';
 import {IdentityVault} from './identity-vault.tsx';
 import './extensions.css';
-import { Tools, TextTool, MediaTool } from './tools.tsx';
+import { TextTool } from './script-tool.tsx';
+import { Tools, MediaTool } from './tools.tsx';
 import Cleanup from '../cleanup/workspace.tsx';
 import { CaptionTool } from './caption-tool.tsx';
 
 function Agent() {
-  const [prompt, set] = useState('');
-  const example='Show a new teammate how to plan a project, set a deadline and invite colleagues.';
-  const [aspect, shape] = useState<Aspect>('16:9');
-  const [seconds, length] = useState(60);
+  const example = 'Welcome to the team.\n\nStart by naming your project and choosing a deadline.\n\nInvite the people who will work with you.';
+  const { draft, patch, clear } = useTabDraft<{ prompt: string; aspect: Aspect; seconds: number; local: boolean }>(
+    'plan-intake', { prompt: '', aspect: '16:9', seconds: 0, local: false },
+    value => ['16:9', '9:16', '1:1'].includes(value.aspect) && [0, ...LENGTHS].includes(value.seconds),
+  );
+  const { prompt, aspect, seconds, local } = draft;
+  const task = useTask();
+  const files = useAttachments(task.busy, () => {}, 'Documents become part of your brief. Pictures stay on this device.');
+  const source = useApp().bound('script');
+  const writer = source?.adapter;
+  const text = [prompt, ...files.files.flatMap(f => 'scripts' in f ? f.scripts : [])].join('\n\n').trim();
+  const onlyPictures = !text && files.attached;
+  const write = !local && !!writer?.script && !onlyPictures;
+  const valid = !files.busy && (!!text || onlyPictures);
+  const make = () => task.run(async ctx => {
+    if (text.length > 20_000) throw Error('Shorten the script and attached text to 20,000 characters and try again.');
+    if (write && writer && writer.manifest.location !== 'browser' &&
+      !confirm('Send your words and attached text to ' + writer.manifest.name + '? ' +
+        writer.manifest.dataSent + ' The price is unknown. You may be charged.')) return;
+    const scripts = onlyPictures ? [] :
+      await planScenes({ text, seconds: seconds || 60, style: 'explainer' }, write ? source : null, ctx);
+    ctx.signal.throwIfAborted();
+    if (scripts.length > 1000 || files.files.filter(f => 'picture' in f).length > 1000)
+      throw Error('Keep up to 1,000 scenes. Shorten the script or remove some pictures.');
+    handBrief({ text: prompt.trim(), scripts, aspect, seconds: seconds || 60, silentSeconds: write ? 0 : seconds,
+      localOnly: !write, files: files.files });
+    clear();
+  });
   return (
     <form
       className="hp-box"
       onSubmit={(e) => {
         e.preventDefault();
-        handBrief({ text: prompt.trim()||example, aspect, seconds });
+        if (valid) void make();
       }}
     >
       <h2>
         <WandSparkles size={25} />
-        Describe your video and prepare a plan for Studio
+        Your idea or script
       </h2>
       <label className="hp-prompt">
         <textarea
           aria-label="Video prompt"
-          required
-          maxLength={500}
+          disabled={task.busy}
+          maxLength={20000}
           placeholder={example}
           value={prompt}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => patch({ prompt: e.target.value })}
         />
-        <small>{prompt.length}/500 characters</small>
+        <small>{prompt.length}/20,000 characters</small>
       </label>
+      <div className="ht-actions">
+        <button type="button" className="hg-btn-soft" disabled={files.busy} onClick={() => patch({ prompt: example, local: true })}>Use example script</button>
+        <button type="button" className="hg-btn-soft" disabled={files.busy} onClick={() => files.choose()}>Add pictures or text</button>
+      </div>
+      {files.picker}
+      {writer?.script && !onlyPictures && <label className="pg-choice">
+        <input type="checkbox" disabled={files.busy} checked={!local} onChange={e => patch({local: !e.target.checked})}/>
+        Ask {writer.manifest.name} to write scenes
+      </label>}
+      {write ? <DataNote stage="script" /> : <small>
+        {onlyPictures ? 'Make a silent slideshow from your pictures.' : 'Your words become captioned scenes on this device.'}
+        {!writer?.script && <> <a href="#/settings?stage=script">Set up a writer for ideas</a></>}
+      </small>}
       <div className="hp-row">
-        <select aria-label="Duration" value={seconds} onChange={(e) => length(Number(e.target.value))}>
-          {[15, 30, 60].map((n) => (
+        <select aria-label="Duration" disabled={files.busy} value={write ? seconds || 60 : seconds} onChange={(e) => patch({ seconds: Number(e.target.value) })}>
+          {!write && <option value={0}>Auto length</option>}
+          {LENGTHS.map((n) => (
             <option key={n} value={n}>
               {n}s
             </option>
           ))}
         </select>
-        <select aria-label="Orientation" value={aspect} onChange={(e) => shape(e.target.value as Aspect)}>
+        <select aria-label="Orientation" disabled={files.busy} value={aspect} onChange={(e) => patch({ aspect: e.target.value as Aspect })}>
           <option value="16:9">Landscape</option>
           <option value="9:16">Portrait</option>
           <option value="1:1">Square</option>
         </select>
-        <button type="submit" className="hg-btn-cyan">
+        <button type="submit" className="hg-btn-cyan" disabled={!valid}>
           Plan my video <ArrowRight size={17} />
         </button>
       </div>
-    </form>
-  );
-}
-
-function Translate() {
-  const f = useFile(),
-    task = useTask();
-  const [language, select] = useState('English');
-  const [url, paste] = useState('');
-  const submit = () =>
-    task.run(async ({ signal }) => {
-      const media = f.media ?? (await inspect(await publicFile(url, 512, signal), new URL(url).hostname));
-      signal.throwIfAborted();
-      handVideo(media, language);
-    });
-  return (
-    <form
-      className="hp-box"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-    >
-      <h2>Translate video</h2>
-      {f.input}
-      {f.media ? (
-        <div className="hp-video">
-          <video playsInline controls src={f.url} />
-          <button
-            type="button"
-            className="hg-btn-soft"
-            onClick={() => {
-              f.reset();
-              paste('');
-            }}
-          >
-            Change video
-          </button>
-        </div>
-      ) : (
-        <>
-          <button className="hp-drop" type="button" disabled={task.busy} onClick={f.choose} {...f.drop}>
-            <FileVideo />
-            <b>Upload a video</b>MP4, MOV or WebM up to 512 MB
-          </button>
-          <label>
-            Or paste a direct link to your video
-            <input
-              type="url"
-              placeholder="https://example.org/video.mp4"
-              aria-label="Direct video link"
-              value={url}
-              onChange={(e) => paste(e.target.value)}
-              disabled={task.busy}
-            />
-          </label>
-          {url && <small>Continuing requests this file from its host without credentials. Video sharing pages are unsupported.</small>}
-        </>
-      )}
+      {task.busy && <div className="ht-actions">
+        <span role="status">{progressText(task.progress, 'Preparing scenes…')}</span>
+        <button type="button" className="hg-btn-soft" onClick={task.cancel}>Cancel</button>
+      </div>}
       {task.error && <p role="alert">{task.error}</p>}
-      <div className="hp-row">
-        <select aria-label="Translate to" value={language} onChange={(e) => select(e.target.value)}>
-          {LANGUAGES.map((l) => (
-            <option key={l}>{l}</option>
-          ))}
-        </select>
-        {task.busy ? (
-          <button type="button" className="hg-btn-soft" onClick={task.cancel}>
-            Cancel
-          </button>
-        ) : (
-          <button className="hg-btn-cyan" type="submit" disabled={!f.media && !url.trim()}>
-            Translate video <ArrowRight size={17} />
-          </button>
-        )}
-      </div>
+      {task.warning && <p role="status">{task.warning}</p>}
     </form>
   );
 }
@@ -152,28 +121,28 @@ function Split({ agent }: { agent: boolean }) {
         <nav aria-label="Breadcrumb">
           <a href="#/">Home</a>
           <ArrowRight size={15} />
-          {agent ? 'AI Agent' : 'AI Video Translator'}
+          {agent ? 'AI Agent' : 'Translate a recording'}
         </nav>
         <h1>
           {agent ? (
             <>
-              Transform any <br/>idea into a <br/><em>compelling video</em>
+              Sketch your <br/>next video <br/><em>scene by scene</em>
             </>
           ) : (
             <>
-              AI Video <br />
-              Translator
+              A new language <br />
+              for your video
             </>
           )}
         </h1>
         <p>
           {agent
-            ? 'Choose a length and format. Review your brief with Video Agent, then edit each scene in Studio.'
+            ? 'Turn your script, notes or pictures into a storyboard you can revise before opening Studio.'
             : 'Start with a video on your device or a project in this browser. Import subtitles or transcribe locally, then choose a source for translation.'}
         </p>
         {agent&&<a className="hg-btn-soft hx-agent-link" href="#/platform/mcp">Connect an agent</a>}
-        <a className="hg-btn-cyan" href={agent ? '#/agent' : '#/translate'}>
-          {agent ? 'Open Video Agent' : 'Open translator'}
+        <a className="hg-btn-soft" href={agent ? '#/agent' : '#/translate'}>
+          {agent ? 'Open the planner' : 'Open translator'}
           <ArrowRight size={18} />
         </a>
       </div>
@@ -200,23 +169,24 @@ function Stats() {
   );
 }
 const sections: Record<Screen, () => React.JSX.Element> = {
-  mcp: Computer,
-  research: Research,
-  'identity-vault':IdentityVault,
+  permissions: IdentityVault,
   tools:Tools,
-  'ai-speech-cleanup': Cleanup,
+  'recording-cleanup': Cleanup,
   'talking-avatar':()=> <MediaTool audioFirst talking/>,
   'audio-to-video-converter':()=> <MediaTool audioFirst/>,
-  'image-to-video':()=> <MediaTool audioFirst={false}/>,
+  'image-to-video': () => <GeneratedVideo mode="photo" />,
+  'ai-animation-generator': () => <GeneratedVideo mode="animation" />,
+  'ai-video-generator': () => <GeneratedVideo mode="video" />,
+  'face-swap-video': FaceSwapTool,
+  'create-ai-lip-sync-videos': LipSyncTool,
+  'ai-voice-generator': VoiceGenerator,
+  'ai-voice-cloning': VoiceCloning,
   'text-to-video':TextTool,
   'ai-captions':CaptionTool,
   'ai-studio': Studio,
   'video-agent': () => <Split agent />,
   'video-translate': () => <Split agent={false} />,
-  avatars: AvatarGallery,
-  templates: TemplateGallery,
-  enterprise: Enterprise,
-  pricing: Pricing,
+  avatars: PortraitGallery,
   integrations: Integrations,
 };
 export default function Product({ screen }: { screen: Screen }) {
@@ -226,7 +196,7 @@ export default function Product({ screen }: { screen: Screen }) {
       <Body />
       <Stats />
       <section className="hp-related">
-        <h2>Explore the platform</h2>
+        <h2>More tools</h2>
         <nav aria-label="Other products">
           {Object.entries(screens)
             .filter(([id]) => id !== screen)
@@ -237,20 +207,6 @@ export default function Product({ screen }: { screen: Screen }) {
               </a>
             ))}
         </nav>
-        <details>
-          <summary>Where are my videos saved?</summary>
-          <p>
-            Projects and exports live in this browser on this device. Save project files from Projects and download finished videos
-            from Exports before clearing browser storage.
-          </p>
-        </details>
-        <details>
-          <summary>When do I need an AI source?</summary>
-          <p>
-            Edit projects and use your own recordings locally. To generate speech, animate a real photo or translate scripts, configure
-            a compatible source. External services may charge separately.
-          </p>
-        </details>
       </section>
     </main>
   );

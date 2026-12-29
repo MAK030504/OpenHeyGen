@@ -110,7 +110,7 @@ test('a key entered in AI sources lasts for the tab, then makes a long script in
   await act(async () => { location.hash = '#/avatars?new=1'; }); await createAvatar(); await press('New video with Ada');
   const script = 'This is the first sentence of a longer script. Here comes the second one, a little longer. And this is the third and last sentence.';
   await type(await one('textarea.ed-text'), script);
-  await press('Choose voice'); await press('Choose a voice'); await press('Robin');
+  await press('Pick a voice'); await press('Choose a voice'); await press('Robin');
   await press('Generate'); await press('Generate 1 scene'); await named('dialog button', /^Make scene 1 again/);
 
   expect(fake.prepared).toBeGreaterThan(0); expect(fake.spoken.length).toBeGreaterThan(1); expect(fake.spoken.every((t) => t.length <= 60)).toBe(true);
@@ -127,7 +127,7 @@ test('a key entered in AI sources lasts for the tab, then makes a long script in
 
 test('a template becomes a project, and the studio shortcut translates that project', async () => {
   localStorage.setItem('ov.settings', JSON.stringify({ sources: { translate: 'cloud' } })); sessionStorage.setItem('ov.keys.cloud', '{"apiKey":"k"}');
-  await open('templates'); await press('See Recommended'); await press('Open the template Quick update'); await press('Use template');
+  await open('templates'); await press('See Recommended'); await press('Open the template Quick update'); await until('an enabled button', async () => !(await named('button', 'Use template') as HTMLButtonElement).disabled); await press('Use template');
   await one('textarea.ed-text'); const original = await project(); expect(original.scenes).toHaveLength(3);
   await press('Project menu'); await press('Make a translated copy');
   await named('[aria-label="Chosen project"] h2', 'Quick update'); expect(location.hash).toBe(`#/translate?project=${original.id}`);

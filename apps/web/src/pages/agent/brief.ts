@@ -3,7 +3,8 @@ import type { Attachment } from '../common/attachments.tsx';
 import type { Aspect, RunContext, VoiceChoice } from '@openheygen/contracts';
 import type { BoundProvider } from '@openheygen/studio-core';
 import { go } from '../../router.ts';
-import { chunkSentences, parseScript } from '../common/script-text.ts';
+import { parseScript } from '../common/script-text.ts';
+import { storyboard } from '../common/storyboard.ts';
 
 export const STYLES = [
   { id: 'explainer', name: 'Explainer', guide: 'Clear hook, three concise points, friendly close.' },
@@ -14,7 +15,13 @@ export const STYLES = [
 export const LENGTHS = [15, 30, 60, 120] as const;
 export const lengthName = (s: number) => (s < 60 ? `${s} seconds` : `${s / 60} ${s === 60 ? 'minute' : 'minutes'}`);
 
-export interface Brief { showcase?: string; reference?:import('./style.ts').Reference; files?: Attachment[]; localOnly?: boolean; text: string; aspect?: Aspect; seconds?: number; avatarId?: string | null; voice?: VoiceChoice | null; brandKitId?: string | null }
+export interface Brief {
+  showcase?: string; reference?: import('./style.ts').Reference; files?: Attachment[];
+  localOnly?: boolean; text: string; aspect?: Aspect; seconds?: number;
+  /** Completed work from the public planner. Never send a second writing request on arrival. */
+  scripts?: string[]; silentSeconds?: number;
+  avatarId?: string | null; voice?: VoiceChoice | null; brandKitId?: string | null;
+}
 let waiting: Brief | null = null;
 /** Opens the agent page with this brief filled in. It stays in memory, because an address ends up in the browser history. */
 export function handBrief(brief: Brief): void { waiting = brief; go('agent'); }
@@ -26,7 +33,7 @@ export interface PlanRequest { text: string; style: (typeof STYLES)[number]['id'
 export async function planScenes({ text, style, seconds }: PlanRequest, source: BoundProvider | null, ctx: Omit<RunContext, 'credentials'>): Promise<string[]> {
   const brief = text.trim(); const writer = source?.adapter.script;
   if (!writer) {
-    const parts = parseScript(brief); const divided = parts.length > 1 ? parts : chunkSentences(brief, 35);
+    const parts = parseScript(brief); const divided = parts.length > 1 ? parts : storyboard(brief, 'auto');
     return divided.length ? divided : [brief];
   }
   const { name, guide } = STYLES.find((s) => s.id === style)!;

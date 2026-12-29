@@ -1,0 +1,10 @@
+.twins, .twins .twin-card { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+.twins .twin-card { border:1px solid var(--line); background:var(--surface); border-radius:20px; padding:clamp(14px,3vw,26px); }
+.twins .twin-card > :is(a,button) { justify-self:start; }
+.twins :is(p,h2,span,a,summary) { overflow-wrap:anywhere; }
+.twins details { line-height:1.6; }
+.twins details p { max-width:78ch; padding-block:5px; }
+.twins summary { cursor:pointer; font-weight:600; }
+.twins video { display:block; width:min(100%,720px); max-height:55dvh; border-radius:14px; background:#181818; }
+.twins .pg-row { flex-wrap:wrap; }
+.twins label.btn:focus-within { outline:2px solid var(--accent); }

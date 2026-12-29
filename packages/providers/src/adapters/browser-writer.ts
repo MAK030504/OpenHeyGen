@@ -40,7 +40,9 @@ export const browserWriter:ProviderAdapter = {
       if (!prompt || prompt.length>maxChars) throw new ProviderError(id,'invalid-input','Enter up to '+maxChars+' characters for this writer.');
       const words = Math.max(15,Math.min(220,Math.round((targetSeconds || 30)*2.2)));
       const formatHint = format==='slides'?'one short paragraph for each slide':'one short sentence per scene';
-      const system = 'Write only spoken English narration for a short video. Use about '+words+' words and '+formatHint+'. Separate scenes with a newline. Omit titles, stage directions and speaker labels.';
+      const system = format==='podcast'
+        ? 'Write an English podcast dialogue of about '+words+' words. Alternate between Host: and Guest: on separate lines. Use only these speaker labels and the spoken words. No titles or directions.'
+        : 'Write only spoken English narration for a short video. Use about '+words+' words and '+formatHint+'. Separate scenes with a newline. Omit titles, stage directions and speaker labels.';
       const text = await write({prompt,system,maxTokens:Math.min(480,words*2+36),signal,onProgress:(percent,label)=>{
         const loading=/^(Reading|Downloading)/.test(label);
         onProgress?.({phase:loading?'downloading':'running',fraction:percent/100,note:label+(loading?' · '+percent+'%':'')});

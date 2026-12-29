@@ -1,3 +1,4 @@
+import { checkReferences, references } from './permissions.ts';
 import type { ExportFormat } from './api.ts';
 import { layerTiming, isVisible } from './layer-timing.ts';
 /** Preview and export. Both run the same player, so what you see is what you get. */
@@ -9,9 +10,10 @@ import { cancellable, throwIfCancelled } from './errors.ts';
 import { isTakeCurrent } from './hash.ts';
 import { FrameVideo, loadImage } from './media.ts';
 import { loadSpeaker, poseAt, type SpeakerFrames } from './speaker.ts';
-import { hasConsent, sceneProblems } from './project.ts';
+import { hasConsent, isSilentScene, sceneProblems } from './project.ts';
 import { buildTimeline, clipIndexAt, speechRanges, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 import { sceneDuration } from './captions.ts';
+import { musicWindow } from './music-window.ts';
 import { audibleParts, clipAudio, videoAt } from './video-timing.ts';
 import { addWebmDuration } from './webm.ts';
 
@@ -31,7 +33,7 @@ export async function loadFrameImages(project: Project, store: StudioStore): Pro
     if (!image) missing.push(assetId);
     return image;
   };
-  const photos = new Map((await store.avatars.list()).map((a) => [a.id, a.photoAssetId]));
+  const photos = new Map((await store.avatars.list()).filter(hasConsent).map((a) => [a.id, a.photoAssetId]));
   const wanted = new Set([...project.scenes.flatMap((s) => photos.get(s.avatarId ?? '') ?? []), ...pictureAssets(project)]);
   const loaded = new Map(await Promise.all([...wanted].map(async (id) => [id, await load(id)] as const)));
   for (const id of pictureAssets(project)) { const image = loaded.get(id); if (image) images.set(assetKey(id), image); }
@@ -286,7 +288,11 @@ class Player {
       }
     });
     if (!this.music || !this.project.music) return;
-    const full = Math.max(0, Math.min(1, this.project.music.volume)); const end = at + (duration - from) / this.rate;
+    const window = musicWindow(this.project.music, this.music.duration, from, duration);
+    if (!window) return;
+    const full = Math.max(0, Math.min(1, this.project.music.volume));
+    const start = at + window.delay / this.rate;
+    const end = start + window.length / this.rate;
     const ranges = speechRanges(this.project);
     const music = gain(ranges.some((r) => r.start <= from && from < r.end) ? full * MUSIC_DUCK : full);
     for (const r of ranges) {
@@ -295,9 +301,9 @@ class Player {
     }
     const fade = audio.createGain(); this.nodes.push(fade);
     music.disconnect(); music.connect(fade); fade.connect(output);
-    fade.gain.setValueAtTime(1, Math.max(at, end - 0.6 / this.rate)); fade.gain.linearRampToValueAtTime(0, end);
+    fade.gain.setValueAtTime(1, Math.max(start, end - (window.loop ? 0.6 : 0.01) / this.rate)); fade.gain.linearRampToValueAtTime(0, end);
     const track = source(this.music, music);
-    track.loop = true; track.start(at, from % this.music.duration); track.stop(end);
+    track.loop = window.loop; track.start(start, window.offset); track.stop(end);
   }
 
   private readonly tick = (): void => {
@@ -404,7 +410,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
       music = track ? await track.blob.arrayBuffer().then((b) => audio.decodeAudioData(b)).catch(() => null) : null;
       if (!music && hooks.strict) throw new Error(`The music file ${project.music.name} is missing or damaged. Choose another track, then export.`);
     }
-    await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId)]);
+    await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId,project.brandSnapshot)]);
     throwIfCancelled(signal);
     const speakers = new Map<number, SpeakerFrames>();
     const cache = new Map<string, SpeakerFrames>();
@@ -422,6 +428,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
 
 /** Scenes that are not generated yet, or changed since, play silently with estimated timing. Drawing starts paused at 0. */
 export async function createPreview(canvas: HTMLCanvasElement, project: Project, store: StudioStore, onTime?: (sec: number, playing: boolean) => void, rate = 1): Promise<PreviewHandle> {
+  await checkReferences(store, references(project));
   const player = await loadPlayer({ canvas, project: await withCurrentTakes(project), store, hooks: { strict: false, rate, ...(onTime ? { onTime } : {}) }, output: (a) => a.destination });
   await player.seek(0);
   return {
@@ -444,8 +451,9 @@ export async function renderProblems(project: Project, store: StudioStore): Prom
   const avatars = await store.avatars.list();
   const recordings = (await Promise.all(project.scenes.map((s) => (s.audioAssetId ? store.assets.get(s.audioAssetId) : undefined)))).filter((a) => a !== undefined);
   const problems = await Promise.all(project.scenes.map(async (scene, i) => {
-    const blocked = sceneProblems(scene, avatars, recordings).find((p) => p.code === 'no-avatar' || p.code === 'no-consent' || p.code === 'no-recording-consent');
+    const blocked = sceneProblems(scene, avatars, recordings).find((p) => p.code === 'no-avatar' || p.code === 'no-consent' || p.code === 'missing-recording' || p.code === 'no-recording-consent');
     if (blocked) return `Scene ${i + 1}: ${blocked.message}`;
+    if (isSilentScene(scene)) return null;
     if (!scene.take?.segments.length) return `Scene ${i + 1} is not generated yet. Generate it, then export.`;
     return await isTakeCurrent(scene) ? null : `Scene ${i + 1} changed after it was generated. Generate it again, then export.`;
   }));
@@ -473,6 +481,7 @@ export async function renderProject({ store, project, signal, onProgress, format
   throwIfCancelled(signal);
   const problems = await renderProblems(project, store);
   if (problems.length) throw new Error(problems.join(' '));
+  await checkReferences(store, references(project));
   const type = recordingType(format);
   const { width, height } = FRAME_SIZE[project.aspect];
   const encoder = format !== 'mp4' && !type?.startsWith('video/mp4') && hasWebCodecs() ? await import('./encode.ts') : null;
@@ -535,6 +544,7 @@ async function recordProject({ store, project, signal, onProgress }: RenderOptio
     const durationSec = player.timeline.duration;
     const recorded = new Blob(chunks, { type: mimeType });
     if (!recorded.size) throw new Error('The browser returned an empty recording. Try again, or use another browser.');
+    await checkReferences(store, references(project));
     onProgress?.(1);
     return { blob: mimeType === 'video/webm' ? await addWebmDuration(recorded, durationSec) : recorded, mimeType, durationSec };
   } finally {

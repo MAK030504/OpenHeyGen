@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { EditPicture } from './edit-picture.tsx';
 import { automaticImage } from '../../lib/device.ts';
 import { makeSprite } from '../../lib/pixel/client.js';
-import { useApp, useAssetUrl } from '../../services.tsx';
+import { useApp, useAssetState } from '../../services.tsx';
 import { download, fileName, money } from '../common/format.ts';
 import { draftProject, openNew } from '../common/projects.ts';
-import { DataNote } from '../common/sources.tsx';
+import { confirmNewCharge, approveImage, DataNote } from '../common/sources.tsx';
 import { useTabDraft } from '../common/tab-draft.ts';
 import { progressText, useTask } from '../common/use-task.ts';
 
@@ -27,7 +27,7 @@ export function ImageCard({ active, id, text, onText, pixel, onPixel }:Props) {
     d=>['draft','full'].includes(d.quality) && shapes.some(o=>o.value===d.aspect) && /^\d{0,9}$/.test(d.seed));
   const [editing,edit]=useState<'new'|'result'>();
   const [made, setMade] = useState<{ asset: Asset; aspect: Aspect; pixel:boolean }>();
-  const url = useAssetUrl(made?.asset.id);
+  const { url, error } = useAssetState(made?.asset.id);
   const stage = source?.adapter.image;
   const calibrated = !pixel && !!source?.adapter.imageRunner && !source.adapter.imageRunner.keyVariable &&
     automaticImage(app.device?.recommendation) && source.credentials.model===app.device?.recommendation?.name;
@@ -43,9 +43,9 @@ export function ImageCard({ active, id, text, onText, pixel, onPixel }:Props) {
         onProgress:(percent,label)=>ctx.onProgress({phase:'running',note:label+' · '+percent+'%'})});
     }else{
       if(!source || !stage) throw Error('Set up an image source or choose Pixel art.');
-      if (source.adapter.manifest.location==='remote' &&
-          !window.confirm('Send this description to '+source.adapter.manifest.name+'? Your account may be charged. '+money(stage.estimate()))) return;
-      image=(await stage.create({prompt,aspect,...(full && {quality:'full'})},{ credentials:source.credentials,...ctx })).image;
+      const approved=approveImage(source);
+      if (!approved) return;
+      image=(await stage.create({prompt,aspect,approved,confirmNewCharge,...(full && {quality:'full'})},{ credentials:source.credentials,...ctx })).image;
       if (full) {
         const result=await createImageBitmap(image);
         const {width,height}=result;
@@ -92,6 +92,7 @@ export function ImageCard({ active, id, text, onText, pixel, onPixel }:Props) {
     </div>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {task.warning ? <Notice tone="warn">{task.warning}</Notice> : null}
+    {made && error && <Notice tone="warn">The saved picture could not be opened. <Button onClick={() => download(made.asset.blob, fileName(made.asset.name, made.asset.blob.type.split('/')[1] || 'png'))}>Download this copy</Button></Notice>}
     {made && url ? <figure><img className={made.pixel?'cr-pixel':undefined} src={url} alt={made.asset.name} /><figcaption>Saved in Media{made.pixel?' · 16 × 16 PNG':made.asset.width && made.asset.height ? ' · '+made.asset.width+' × '+made.asset.height+' px':''}
       <Button disabled={task.busy} onClick={()=>edit('result')}>Edit this picture</Button>
       <Button disabled={task.busy} onClick={() => void usePicture()}>Use as background in a new video</Button>

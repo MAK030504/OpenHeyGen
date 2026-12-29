@@ -24,3 +24,23 @@
 .tr-review .pg-proof { margin: 0; padding: 0; grid-template-columns: minmax(0, 1fr); }
 .tr-review :is(h3, .tr-pills button) { overflow-wrap: anywhere; }
 .tr-review .tr-pills button { height: auto; min-height: 29px; max-width: 100%; }
+
+.tr-words { max-height:15rem; overflow-y:auto; }
+.tr-words summary { cursor:pointer; font-weight:600; margin-bottom:8px; }
+.tr-words .btn { margin:4px 4px 0 0; font-size:13px; }
+.tr-words small { color:var(--ink-2); font-variant-numeric:tabular-nums; }
+.tr-visuals { border:1px solid var(--line); border-radius:12px; padding:12px; }
+.tr-visuals summary { cursor:pointer; font-weight:600; }
+.tr-visuals > * + * { margin-top:12px; }
+.tr-visuals fieldset { display:grid; min-width:0; grid-template-columns:minmax(0,1fr); border:1px solid var(--line); border-radius:12px; gap:10px; padding:12px; }
+.tr-visuals fieldset .field { min-width:0; flex:1 1 220px; }
+.tr-visuals input, .tr-visuals textarea { max-width:100%; }
+.tr-visuals .btn[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); }
+.tr-region-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); gap:8px; }
+.tr-region-fields label { font-size:12px; }
+.tr-region-fields input { padding:7px; width:100%; }
+.tr-crop { position:relative; width:100%; }
+.tr-crop canvas { width:100%; height:auto; display:block; cursor:crosshair; touch-action:none; }
+.tr-crop span { position:absolute; pointer-events:none; outline:2px dashed #0bf; box-shadow:0 0 0 1px #fff; }
+.tr-layer-choices { border:1px solid var(--line); border-radius:12px; padding:12px; display:grid; gap:6px; max-height:220px; min-width:0; overflow-y:auto; }
+.tr-layer-choices span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

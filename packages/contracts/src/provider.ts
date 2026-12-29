@@ -1,5 +1,7 @@
 /** The one contract every AI source implements: local, ImagineArt, or the user's own vendor key. */
 
+import type { VoiceTuning } from './project.ts';
+
 export type Stage = 'voice' | 'talking-photo' | 'script' | 'translate' | 'image';
 /** browser = no AI service, runs in the page. local = the user's machine. remote = a vendor over the internet. */
 export type ProviderLocation = 'browser' | 'local' | 'remote';
@@ -61,29 +63,61 @@ export interface RunContext {
 export interface Estimate { usd: number | null; note: string }
 export interface CheckResult { ok: boolean; message: string }
 
-export interface Voice { age?: string; style?: string; use?: string; id: string; name: string; language?: string; gender?: string; description?: string; previewUrl?: string }
+export interface Voice {
+  /** Explicit provider flags only. A shared voice may be saved without being owned. */
+  owned?: boolean; saved?: boolean; accent?: string; professional?: boolean;
+  age?: string; style?: string; use?: string; id: string; name: string; language?: string; gender?: string; description?: string; previewUrl?: string }
 export interface WordTiming { text: string; start: number; end: number }
-export interface VoiceRequest { text: string; voiceId: string; /** 0.5 to 2, 1 is normal */ speed: number; language?: string }
+export interface VoiceRequest { tuning?: VoiceTuning; text: string; voiceId: string; /** 0.5 to 2, 1 is normal */ speed: number; language?: string }
 export interface VoiceResult { audio: Blob; words?: WordTiming[] }
 
-export interface TalkingPhotoRequest { photo: Blob; audio: Blob; durationSec: number; resolution: '480p' | '720p'; motionPrompt?: string }
+export interface TalkingPhotoRequest {
+  photo: Blob; audio: Blob; durationSec: number; resolution: '480p' | '720p'; motionPrompt?: string;
+  /** Set only after checking the current portrait and any uploaded recording for this take. */
+  permitted?: boolean;
+}
 export interface TalkingPhotoResult { video: Blob }
 
 export interface VoicePreview { id: string; audio: Blob }
+export interface VoiceEnrollment {
+  id: string; name: string; verified: boolean; canTrain: boolean;
+  samples: { id: string; name: string; seconds?: number }[];
+  training: 'not_started' | 'queued' | 'fine_tuning' | 'fine_tuned' | 'failed' | 'delayed' | 'unknown';
+  message?: string;
+}
+export interface ProfessionalVoices {
+  create(req: {name: string; language: string; confirmedOwnVoice: boolean}, ctx: RunContext): Promise<string>;
+  inspect(id: string, ctx: RunContext): Promise<VoiceEnrollment>;
+  upload(id: string, files: File[], confirmedOwnVoice: boolean, ctx: RunContext): Promise<void>;
+  removeSample(id: string, sampleId: string, ctx: RunContext): Promise<void>;
+  challenge(id: string, ctx: RunContext): Promise<Blob>;
+  verify(id: string, recording: File, confirmedOwnVoice: boolean, ctx: RunContext): Promise<void>;
+  train(id: string, confirmedOwnVoice: boolean, ctx: RunContext): Promise<void>;
+}
+export type VoiceStreamInput = { text: string } | { file: File; confirmedOwnVoice: boolean };
 export interface VoiceLab {
   version: 1;
+  professional?: ProfessionalVoices;
+  revoke?(voiceId: string, ctx: RunContext): Promise<void>;
+  isRevoked?(voiceId: string): boolean;
+  /** Dispatch mono PCM blocks as they arrive. Only a complete stream can be saved. */
+  stream?(voiceId: string, input: VoiceStreamInput, play: (samples: Float32Array, rate: number) => void, ctx: RunContext): Promise<void>;
   design(description: string, ctx: RunContext): Promise<VoicePreview[]>;
   save(req: { name: string; description: string; previewId: string }, ctx: RunContext): Promise<string>;
   clone(req: { name: string; file: File; confirmedOwnVoice: boolean }, ctx: RunContext): Promise<{ id: string; requiresVerification: boolean }>;
   convert(req: { voiceId: string; file: File; confirmedOwnVoice: boolean }, ctx: RunContext): Promise<Blob>;
 }
 export interface VoiceStage {
+  /** Initial values when explicitly opting into speaker controls on a compatible model. */
+  tuning?(credentials: RunContext['credentials']): VoiceTuning | undefined;
   /** A free initial choice when provided by a browser voice. */
   defaultVoice?: Voice;
   lab?: VoiceLab;
   maxChars: number;
   /** Speeds it can speak at. 0.5 to 2 when absent. */
   speed?: { min: number; max: number };
+  /** Some models on an otherwise adjustable source speak only at their natural speed. */
+  fixedSpeed?(credentials: RunContext['credentials']): boolean;
   listVoices(ctx: RunContext): Promise<Voice[]>;
   speak(req: VoiceRequest, ctx: RunContext): Promise<VoiceResult>;
   estimate(req: VoiceRequest): Estimate;
@@ -97,11 +131,12 @@ export interface TalkingPhotoStage {
   animate(req: TalkingPhotoRequest, ctx: RunContext): Promise<TalkingPhotoResult>;
   estimate(req: { durationSec: number; resolution: '480p' | '720p' }): Estimate;
 }
-export interface ScriptStage { write(req: { instruction: string; language?: string; targetSeconds?: number; format?: 'slides' }, ctx: RunContext): Promise<{ scenes: string[] }> }
+export interface ScriptStage { write(req: { instruction: string; language?: string; targetSeconds?: number; format?: 'slides' | 'podcast' }, ctx: RunContext): Promise<{ scenes: string[] }> }
 export interface TranslateStage { translate(req: { texts: string[]; sourceLanguage?: string; targetLanguage: string }, ctx: RunContext): Promise<{ texts: string[] }> }
 export interface ImageStage {
   edit?(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1'; image: string; strength: number }, ctx: RunContext): Promise<{ image: Blob }>;
-  create(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1'; quality?: 'full' }, ctx: RunContext): Promise<{ image: Blob }>;
+  /** Approval covers only the displayed prompt or the reviewed batch, never a saved project. */
+  create(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1'; quality?: 'full'; approved?: boolean; confirmNewCharge?: () => boolean }, ctx: RunContext): Promise<{ image: Blob }>;
   estimate(): Estimate;
 }
 

@@ -1,7 +1,9 @@
+import { officialProvider } from '@openheygen/providers';
 import type { Stage } from '@openheygen/contracts';
 import { BRAND, Button, Notice, Segmented } from '@openheygen/ui-theme';
 import { MonitorUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { LocalUsage } from './account/billing.tsx';
 import { QuickSetup } from './settings/quick.tsx';
 import { useRoute } from '../router.ts';
 import { useApp } from '../services.tsx';
@@ -16,14 +18,17 @@ export default function Settings() {
   const { providers, settings, updateSettings } = useApp();
   const {query} = useRoute();
   const wanted = query.get('stage');
-  const [advanced,expand] = useState<Stage|undefined>(()=>query.get('advanced')==='1'?'image':undefined);
-  useEffect(() => { if (advanced) document.getElementById('stage-'+advanced)?.scrollIntoView({ block:'start' }); }, [advanced]);
   const stage = STAGES.find(s=>s===wanted) ?? 'image';
+  const deepLink = query.get('advanced')==='1';
+  const [advanced,expand] = useState<Stage|undefined>(()=>deepLink ? stage : undefined);
+  useEffect(()=>{ if (deepLink) expand(stage); },[stage,deepLink]);
+  useEffect(() => { if (advanced) document.getElementById('stage-'+advanced)?.scrollIntoView({ block:'start' }); }, [advanced]);
   // A source used for several jobs shows its key fields once, at the first of them.
   const firstUse = new Map<string, Stage>();
   for (const s of STAGES) { const id = settings.sources[s]; if (id && !firstUse.has(id)) firstUse.set(id, s); }
   const animator = providers.find((p) => p.manifest.id === settings.sources['talking-photo'])?.talkingPhoto;
   return <Page title="AI Sources" intro="Start in your browser or use a model on your computer.">
+    <div className="pg-row"><a href="#/imagine">{officialProvider} · Model studio</a><a href="#/rates">Compare model rates</a></div>
     {!advanced && <QuickSetup key={stage} stage={stage} advanced={expand}/>}
     <Button aria-expanded={Boolean(advanced)} className="qs-advanced" onClick={()=>expand(advanced?undefined:stage)}>{advanced?'Close advanced settings':'Advanced'}</Button>
     {advanced && <>
@@ -33,6 +38,10 @@ export default function Settings() {
       {animator && !animator.resolutions.includes(settings.resolution) ? <Notice tone="warn">Your animation source does not offer {settings.resolution}. Choose {animator.resolutions.join(' or ')}.</Notice> : null}</StageCard>
     <DangerZone />
     </>}
-    <p className="small muted">{BRAND.name} is an independent open-source project. It is not made, sponsored or approved by any AI source or video service named here. Their names belong to them. <a href="third-party-notices.txt" target="_blank" rel="noopener">Licences of included software</a></p>
+    <LocalUsage/>
+    <p><a href="#/account">Account, teams and billing</a></p>
+    <p className="small muted">{officialProvider} makes {BRAND.name}. Other providers own their names and set their own prices. <a href="third-party-notices.txt" target="_blank" rel="noopener">Licences of included software</a> ·{' '}
+      <a href="timeline/notices.txt" target="_blank" rel="noopener">Timeline licences and source code</a>
+    </p>
   </Page>;
 }

@@ -1,3 +1,4 @@
+import {money} from '../common/format.ts';
 import {Check,ChevronDown} from 'lucide-react';
 import {modelLabel} from '../../lib/device.ts';
 import {useApp} from '../../services.tsx';
@@ -50,11 +51,13 @@ export function ImageSources({pixel,onPixel}:{pixel:boolean;onPixel:(value:boole
           {!!paid.length && <div>
             <h3>Connected accounts</h3>
             {paid.map(p=><button type="button" key={p.manifest.id} aria-pressed={!pixel && source?.adapter===p} onClick={()=>{select(p.manifest.id);close();}}>
-              <Mark look="amber" size={16}/><span><b>{p.manifest.name}</b><small>May charge your account · Check the price first</small></span>
+              <Mark look="amber" size={16}/><span><b>{p.manifest.name}</b><small>{money(p.image!.estimate())}</small></span>
               {!pixel && source?.adapter===p && <Check size={16}/>}
             </button>)}
           </div>}
         </div>
+        <a className="cr-source-setup" href="#/imagine?kind=image" onClick={close}>Browse online models</a>
+        <a className="cr-source-setup" href="#/rates" onClick={close}>Compare rates</a>
         <a className="cr-source-setup" href="#/settings?stage=image" onClick={close}>Set up more image models</a>
       </>}
     </Drop>

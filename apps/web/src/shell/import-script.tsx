@@ -31,6 +31,6 @@ function Form({ onClose }: { onClose: () => void }) {
     <Field label="Script" help="A blank line starts a new scene. Markdown headings and subtitle times are left out."><textarea className="input" rows={9} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value) setName(''); }} placeholder="Or paste your script here" /></Field>
     <div className="sh-row sh-between"><AspectPicker value={aspect} onChange={setAspect} /><span className="small muted" aria-live="polite">{scripts.length ? plural(scripts.length, 'scene') : 'No text yet'}</span></div>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-    <Button variant="primary" disabled={!scripts.length || task.busy} onClick={() => void create()}>Create video</Button>
+    <Button variant="primary" disabled={!scripts.length || task.busy} onClick={() => void create()}>Open as scenes</Button>
   </>;
 }

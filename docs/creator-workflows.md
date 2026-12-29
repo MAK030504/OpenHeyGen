@@ -25,7 +25,7 @@ For local image generation, [run the launcher from source](local-models.md#run-t
 
 ## Review a presentation
 
-1. Open **Apps → PPT/PDF to Video**. Upload a PPTX or PDF up to 80 pages and 50 MB. PPTX retains editable text, the first supported image and available speaker notes. PDF pages are images with editable narration.
+1. Open **Apps → Narrated slides**. Upload a PPTX or PDF up to 80 pages and 50 MB. PPTX retains editable text, the first supported image and available speaker notes. PDF pages are images with editable narration.
 2. Alternatively, [generate a presentation](https://imagine-art.github.io/OpenHeyGen/#/slides?write=1). **From notes** needs at least two sentences. Use blank lines to separate sections, or import TXT, Markdown, SRT or VTT. The [extractor](../apps/web/src/pages/slides/outline.ts) ranks sentences with [MiniSearch](https://github.com/lucaong/minisearch) 7.3.0 (MIT). It selects text from the notes and retains the full sentences for narration. Long sections split every five sentences. The ranking function is replaceable.
 3. For a short topic, select **Script writer** and set the audience and tone. Connected writers receive a slide-specific request after any remote confirmation. **Write myself** accepts a heading and supporting lines per slide, with blank lines separating slides.
 4. Review each slide, edit its heading, on-screen text and narration separately, then move, duplicate, add or remove slides. **Back to source** keeps the current review available until you start another review or leave the page. Save by opening the slides in Studio before reloading. Heading, body and accent are separate layers on text slides.
@@ -33,15 +33,15 @@ For local image generation, [run the launcher from source](local-models.md#run-t
 
 ## Start on the public page
 
-Open the [homepage](https://imagine-art.github.io/OpenHeyGen/) or use the bare project path locally. Choose **+ → Attach file or link** to add pictures, TXT or Markdown documents and SRT or WebVTT files. A direct HTTPS link can load publicly readable text with browser permission from the source site. The request omits cookies and refuses redirects. Use a file for private documents. You can also drop files on the prompt.
+Open the [homepage](https://imagine-art.github.io/OpenHeyGen/) or use the bare project path locally. Choose **+ → Bring in a file or URL** to add pictures, TXT or Markdown documents and SRT or WebVTT files. A direct HTTPS link can load publicly readable text with browser permission from the source site. The request omits cookies and refuses redirects. Use a file for private documents. You can also drop files on the prompt.
 
 Select **Avatar → Browse public avatars** to use an illustrated presenter or select a saved portrait. The **Avatar** menu also offers three fictional portraits, Mina, Ellis and Jo. Confirm a portrait to add it to your browser library. Under **Script mode**, **My words** divides your text locally even when you have connected a writer. **Auto** uses the configured script provider after approval or divides the text locally if none is configured. These choices affect writing. Speech and face rendering have separate settings.
 
 Choose **Open in Studio** below the prompt to use your own words directly. A blank line starts a scene. The selected presenter, shape and local attachments carry over. The public composer and workspace composer remember unfinished text and format in the current tab. **Clear draft** resets the public text and settings. Attachments stay in memory and must be reselected after reloading the page.
 
-**Plan my video** carries the prompt, files and presenter into Video Agent for review. A set of pictures without words opens Studio directly with one background per scene. The empty composer uses the currently visible example. Public avatar selection adds the chosen presenter to the browser library.
+**Plan my video** carries the prompt, files and presenter into Scene planner for review. A set of pictures without words opens Studio directly with one background per scene. The empty composer uses the currently visible example. Public avatar selection adds the chosen presenter to the browser library.
 
-**Match a reference video** in the attachment menu reads six frames from the opening of a local clip up to 250 MB. The composer displays the sampled color, size ratio, target duration and motion choice. A manual shape takes priority. Video Agent receives the style and duration. **Open in Studio** applies the color to scenes without picture backgrounds and adds a zoom effect when motion is detected. The reference video itself remains on your device. Use the estimate as a starting point for your own scenes.
+**Match a reference video** in the attachment menu reads six frames from the opening of a local clip up to 250 MB. The composer displays the sampled color, size ratio, target duration and motion choice. A manual shape takes priority. Scene planner receives the style and duration. **Open in Studio** applies the color to scenes without picture backgrounds and adds a zoom effect when motion is detected. The reference video itself remains on your device. This is a style estimate, not a reconstruction of the clip.
 
 ### Edit a homepage example
 
@@ -59,7 +59,7 @@ For desktop clients that support local commands, choose a client such as **Codex
 
 ## Manage permissions and test exports
 
-Under **Platform → Identity Vault → Manage permissions**, inspect the projects using a look, then choose **Withdraw permission** and confirm. New generation using this portrait will require permission again. Reopen **Review permission** and explicitly confirm the applicable statement to restore it. Other looks, existing takes and exports are unaffected. This local record does not authenticate a person or detect duplicate faces.
+Under **Platform → Portrait permissions → Manage permissions**, inspect the projects using a look, then choose **Withdraw permission** and confirm. New generation using this portrait will require permission again. Reopen **Review permission** and explicitly confirm the applicable statement to restore it. Other looks, existing takes and exports are unaffected. This local record does not authenticate a person or detect duplicate faces.
 
 Under **Research → Test browser exports**, the browser uses WebCodecs to encode two one-second samples with a silent audio track. MP4 uses AVC and AAC. WebM uses VP9 and Opus. Each format gets its own download or failure message. These checks exercise 640 × 360 video at 24 frames per second. Larger projects can require more memory.
 
@@ -81,7 +81,7 @@ Captioned video export preserves the source track when it is decodable. MP4 and 
 
 ## Clean up a take
 
-1. Choose **Tools → Speech Cleanup** or **Apps → Enhance → Speech Cleanup**. Drop in a recording up to five minutes and 250 MB. In Studio, choose **Clean up recording** on a scene with recorded narration.
+1. Choose **Tools → Recording cleanup** or **Apps → Enhance → Recording cleanup**. Drop in a recording up to five minutes and 250 MB. In Studio, choose **Clean up recording** on a scene with recorded narration.
 2. Click the waveform to seek. Red marks show cuts. Adjust **Minimum pause** and **Quiet level** to identify long gaps. Click a cut’s time to hear it in context. Clear a checkbox to keep that part of the recording. For a retake, choose **Set start here**, **Set end here** and **Add cut**.
 3. Under **Find filler words**, import SRT or WebVTT with individual cues such as “um”, “uh” or “you know”. Only short English filler-only cues are suggested. Alternatively, **Transcribe locally** asks before downloading [Whisper Tiny](https://huggingface.co/onnx-community/whisper-tiny) through [Transformers.js](https://github.com/huggingface/transformers.js) 4.3.2 (Apache-2.0). Speech stays in your browser. Whisper can skip fillers, so review the suggestions.
 4. Pick the noise reduction strength and optional peak normalization. Select **Clean speech** and compare the original and the cleaned audio. Download a 48 kHz mono WAV or **Save to Media**. In Studio, **Use cleaned recording** creates a separate asset with the original speaker permission. Undo restores the original.
@@ -135,7 +135,7 @@ Use **Test interactions** to check the flow before generating. Missing destinati
 
 ## Translate an editable project
 
-1. Open **Translate Videos → Select an existing project**. Choose languages and, if needed, select **Include on-screen text**. Under **Advanced Settings** you can replace the source transcript with one paragraph per scene and choose music, captions and speaking speed.
+1. Open **Language versions → Select an existing project**. Choose languages and, if needed, select **Include on-screen text**. Under **Advanced Settings** you can replace the source transcript with one paragraph per scene and choose music, captions and speaking speed.
 2. Press **Start** to enter translations manually. With a translation source connected, use **Translate** for automatic translation or **Enter translations** to work manually. The app asks for approval before sending text to a remote provider.
 3. Review each language and complete every field. If a request fails, press **Translate** again to request the missing languages. Completed translations and edits stay in this tab, including after a reload when session storage is available. Reselect a language to see its draft.
 4. Choose a voice and create the copies. If saving stops partway through, retry the remaining languages. The app checks the original project revision before saving. If someone changed the original, reopen it and review the changes before discarding obsolete drafts.

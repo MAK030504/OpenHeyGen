@@ -20,12 +20,12 @@ export async function renderPlan(store: StudioStore, project: Project, format: E
   const problems=await renderProblems(project,store);
   if (problems.length) throw Error(problems.join(' '));
   const {duration,clips,sceneStarts}=buildTimeline(project);
-  await Promise.all([loadBrand(store,project.brandKitId),loadFrameFonts(project.scenes.map(s=>s.script).join(' '))]);
+  await Promise.all([loadBrand(store,project.brandKitId,project.brandSnapshot),loadFrameFonts(project.scenes.map(s=>s.script).join(' '))]);
   const families=new Set([FRAME_FONT_FAMILY]);
   if (project.captions.enabled && project.captions.burnIn!==false)
-    families.add(brandFont(project.brandKitId,'Label',FRAME_FONT_FAMILY));
+    families.add(brandFont(project.brandSnapshot?.id ?? project.brandKitId,'Label',FRAME_FONT_FAMILY));
   for (const scene of project.scenes) for (const layer of scene.elements)
-    if (layer.type==='text') families.add(layerFont(project.brandKitId,layer));
+    if (layer.type==='text') families.add(layerFont(project.brandSnapshot?.id ?? project.brandKitId,layer));
   const ctx=document.createElement('canvas').getContext('2d');
   if (!ctx) throw Error('Cannot check fonts in this browser.');
   // Load and measure a sample from the project's actual writing systems, without logging its text.
@@ -75,7 +75,7 @@ export async function renderFile(store: StudioStore, project: Project, format: E
   for (const id of new Set(project.scenes.map(s=>s.audioAssetId))) if (id) add('recording',id,(await store.assets.get(id))?.consent);
   for (const id of projectAssetIds(project)) if (!await store.assets.get(id))
     throw Error('A file used in this project is missing. Replace it before preparing the render.');
-  const kit=project.brandKitId ? await store.brandKits.get(project.brandKitId) : undefined;
+  const kit=project.brandSnapshot ?? (project.brandKitId ? await store.brandKits.get(project.brandKitId) : undefined);
   const meta={format:FORMAT,plan,permissions,fonts:await fonts(kit),pronunciation:project.scenes.map(spokenText)};
   const backup=await exportProject(store,project);
   const file=new Blob(['{"render":',JSON.stringify(meta),',"backup":',backup,'}'],{type:'application/json'});
