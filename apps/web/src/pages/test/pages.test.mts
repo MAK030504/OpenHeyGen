@@ -119,4 +119,8 @@ it('keeps every letter of a title in the download name', () => {
   for (const title of ['हिन्दी', 'বাংলা', 'ภาษาที่ดี', 'می\u200cروم', 'ශ්\u200dරී', 'Cafe\u0301']) expect(fileName(title, 'srt')).toBe(`${title}.srt`);
   expect(fileName(`${'a'.repeat(79)}𠮷野`, 'mp4')).toBe(`${'a'.repeat(79)}𠮷.mp4`);
 });
+it('never says 60 minutes, 24 hours or 7 days ago', () => {
+  const ago = (seconds: number) => relativeTime(0, seconds * 1000);
+  expect([59, 60, 3590, 3600, 86_000, 86_400, 600_000, 604_800].map(ago)).toEqual(['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '23 hours ago', 'yesterday', '6 days ago', 'last week']);
+});
 it('formats names and times', () => { expect(fileName('My / video: 1', 'mp4')).toBe('My-video-1.mp4'); expect(relativeTime(0, 7_200_000)).toBe('2 hours ago'); });
