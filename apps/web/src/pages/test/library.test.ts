@@ -5,7 +5,7 @@ import { readable, styles } from '../brand/styles.ts';
 import { deleteForEver, draftProject, duplicateProject, patchProjects } from '../common/projects.ts';
 import { byLetter, exportTerms, filterTerms, mergeTerms, newTerm, parseTerms, readTerms, TERM_LIMIT, type Term } from '../glossary/terms.ts';
 import { addFolder, childrenOf, folderOf, folderPath, FOLDER_LIMIT, moveFolder, readFolders, removeFolder, renameFolder, type Folder } from '../projects/folders.ts';
-import { exportProject, importProject } from '../projects/project-file.ts';
+import { exportProject, importProject, toBlob } from '../projects/project-file.ts';
 
 let store: StudioStore; let n = 0;
 beforeEach(async () => { store = await openStore(`library-${n++}`); });
@@ -131,4 +131,15 @@ it('retains edits while moving across tabs and advances revisions within a clock
   await patchProjects(store, [p.id], { trashedAt: null });
   await deleteForEver(store, [p.id]);
   expect(await store.projects.get(p.id)).toMatchObject({ title: 'B', folderId: 'new', updatedAt: p.updatedAt + 4 });
+});
+
+it('reads media of any length in a project file, and refuses broken data', async () => {
+  for (const length of [0, 1, 24_575, 24_576, 24_577, 60_000]) {
+    const bytes = Buffer.from(Array.from({ length }, (_, i) => i % 251)); const data = bytes.toString('base64');
+    for (const text of [data, data.replace(/.{76}/g, '$&\n')]) {
+      const blob = toBlob({ data: text, type: 'image/png' });
+      expect(blob.type).toBe('image/png'); expect(Buffer.from(await blob.arrayBuffer()).equals(bytes)).toBe(true);
+    }
+  }
+  for (const data of ['?', 'A', `${'A'.repeat(32_766)}==${'A'.repeat(8)}`]) expect(() => toBlob({ data, type: 'image/png' })).toThrow('media');
 });
