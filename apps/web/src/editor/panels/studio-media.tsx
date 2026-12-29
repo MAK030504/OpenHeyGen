@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { runMedia } from '../../lib/media.ts';
 import { useApp, useAssetUrl } from '../../services.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
+import {LocalCutout} from './cutout.tsx';
+import {Fold} from '../controls.tsx';
 import { useEditor } from '../context.tsx';
 import { videoLayer, dataUrl } from '../video-layer.ts';
 
@@ -14,7 +16,12 @@ export function ImageEditor() {
   return <StudioMedia mode="edit" />;
 }
 export function Cutout() {
-  return <StudioMedia mode="remove" />;
+  const {page}=useEditor();
+  if(page!=='remove')return null;
+  return <div className="ed-stack">
+    <LocalCutout/>
+    <Fold title="Advanced · Paid removal"><StudioMedia mode="remove"/></Fold>
+  </div>;
 }
 
 function StudioMedia({ mode }: { mode: 'video' | 'edit' | 'remove' }) {

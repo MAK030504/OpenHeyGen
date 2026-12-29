@@ -258,3 +258,22 @@ npm run test -- apps/web/src/editor/composition.test.ts
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/composition.browser.mjs --workers=1
 ```
+
+## Remove a background on this device
+
+Open **AI Tools → Remove background**, choose the picture and select **Remove background here**. The local worker uses [U²-Net small](https://huggingface.co/nfa04/u2netp-onnx). It can reuse installed weights from the launcher. A browser without those weights downloads about 4.6 MB on the first use. The worker verifies the file size and SHA-256 before it starts. Pictures remain on the device. The separate paid option stays under Advanced and requires its own confirmation.
+
+Choose **Show mask** to inspect the edges. Move **Refine edge** left to keep more or right to tighten the cutout. Download a transparent PNG and the matching grayscale mask or apply the result. A presenter becomes a separate copy. Images are limited to six megapixels and 4,096 pixels per side. The model uses a 320 × 320 mask. Check fine details before relying on the result.
+
+On December 29 we compared the [Studio media guide](https://help.heygen.com/en/articles/7951425-add-media-in-ai-studio) beside the [desktop cutout](screens/studio-cutout-1440.jpg) and [phone mask](screens/studio-cutout-390.jpg). The signed-in desktop guide shows selecting media and editing its layer. Our local controls use the inspector or the phone Tools view. The mobile mask preview and edge adjustment are local additions.
+
+The [recorded run](local-runs/cutout.json) processed a previously generated [apple](local-runs/workflow.png) through the production Studio screen using the local worker. The [512 × 512 PNG](local-runs/cutout.png) has transparent, opaque and partially covered pixels. The [mask](local-runs/cutout-mask.png) is grayscale. Refining the edge changed the saved PNG. Undo, Redo and reload preserved the expected files. This proves the local mask and editing flow on one illustration. Fine hair and other difficult photographs remain unverified.
+
+```sh
+node scripts/prove-cutout.mjs
+npm run test -- apps/web/src/lib/subject/subject.test.ts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/cutout.browser.mjs --workers=1
+```
+
+To refresh the evidence on a computer with the verified weights under `models/u2net/u2netp.onnx`, set `COMFYUI_DIR` to your ComfyUI folder and run `node scripts/prove-cutout.mjs --record`. This starts an isolated launcher and Chrome, blocks external access and stops them when done.
