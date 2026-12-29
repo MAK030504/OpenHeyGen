@@ -1,6 +1,6 @@
 {
-  "id": "wan-s2v",
-  "name": "Wan2.2 Speech to Video",
+  "id": "infinitetalk",
+  "name": "InfiniteTalk",
   "contract": 1,
   "version": "1.0.0",
   "stage": "talking-photo",
@@ -8,27 +8,28 @@
   "gpu": true,
   "probe": {
     "command": "node",
-    "args": ["{pluginDir}/wan.mjs", "check"],
-    "passEnv": ["WAN_S2V_HOME"]
+    "args": ["{pluginDir}/portrait.mjs", "check"],
+    "passEnv": ["OPENHEYGEN_MODULES"]
   },
   "run": {
     "type": "command",
     "command": "node",
-    "args": ["{pluginDir}/wan.mjs", "animate", "{photo}", "{audio}", "{resolution}", "{prompt}", "{output}"],
-    "passEnv": ["WAN_S2V_HOME"],
+    "args": ["{pluginDir}/portrait.mjs", "animate", "{photo}", "{audio}", "{animationFile}", "{output}"],
+    "passEnv": ["OPENHEYGEN_MODULES", "CUDA_HOME", "CUDA_PATH"],
+    "progress": true,
     "failureMessages": {
-      "2": "Check the Wan installation and restart the local runner.",
-      "3": "Could not read this part of the recording. Try a WAV file or a shorter take.",
-      "4": "Wan could not animate the photo. Free GPU memory, choose 480p and try a shorter recording.",
-      "5": "The video did not match the recording length. Check FFmpeg and try a shorter scene."
+      "2": "Set up InfiniteTalk in AI Sources → Animation on the desktop launcher, then restart the local runner.",
+      "3": "Check the portrait and recording permissions. Use a PNG or JPEG, a WAV recording and up to 500 characters for movement.",
+      "4": "InfiniteTalk stopped. Free graphics memory, choose 480p and try a shorter recording.",
+      "5": "The video did not match the recording length. Check free space and try a shorter scene."
     }
   },
-  "limits": { "minSeconds": 1, "maxSeconds": 20, "timeoutSec": 14400 },
+  "limits": { "minSeconds": 1, "maxSeconds": 40, "timeoutSec": 14400 },
   "license": {
     "code": "Apache-2.0",
-    "weights": "Apache-2.0",
+    "weights": "Apache-2.0 and MIT",
     "commercialUse": true,
-    "verifiedFrom": "https://github.com/Wan-Video/Wan2.2/tree/1ea34ff48f87168174e12956e200b1d908b1c5ff and https://huggingface.co/Wan-AI/Wan2.2-S2V-14B",
-    "notice": "Copyright 2024-2025 The Alibaba Wan Team Authors. See LICENSE.txt. The upstream CLI and weights are installed separately."
+    "verifiedFrom": "https://github.com/MeiGen-AI/InfiniteTalk/tree/50aa0a94184315407a991ae804d9b58d6d311ba8 and runtime/vendor/infinitetalk/UPSTREAM.md",
+    "notice": "InfiniteTalk includes Wan code by The Alibaba Wan Team Authors. See runtime/vendor/infinitetalk for LICENSE.txt, CLIP and OpenCLIP notices and model licenses."
   }
 }

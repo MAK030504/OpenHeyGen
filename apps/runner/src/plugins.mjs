@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import { RunnerError } from './errors.mjs';
 import { runCommand } from './run.mjs';
 
-export const PLACEHOLDERS = ['photo', 'audio', 'text', 'textFile', 'voice', 'speed', 'output', 'resolution', 'prompt', 'pluginDir'];
+export const PLACEHOLDERS = ['photo', 'audio', 'text', 'textFile', 'voice', 'speed', 'output', 'resolution', 'prompt', 'animationFile', 'pluginDir'];
 const NEEDS = new Map([['voice', [['output'], ['text', 'textFile']]], ['talking-photo', [['photo'], ['audio'], ['output']]]]);
 const SHELLS = /(^|[\\/])(sh|bash|zsh|dash|ksh|fish|cmd|powershell|pwsh)(\.exe)?$|\.(bat|cmd)$/i;
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
@@ -18,6 +18,8 @@ function commandProblems(run, where) {
   else if (SHELLS.test(run.command)) out.push(`${where}.command is a shell. Name the program itself, so text can never be read as a command`);
   if (!Array.isArray(run.args) || !run.args.every((a) => typeof a === 'string')) return [...out, `${where}.args must be a list of strings`];
   if (run.passEnv !== undefined && !(Array.isArray(run.passEnv) && run.passEnv.every(isText))) out.push(`${where}.passEnv must be a list of variable names`);
+  if (run.progress !== undefined && (run.command !== 'node' || typeof run.progress !== 'boolean'))
+    out.push(`${where}.progress must be a boolean on a Node command`);
   if (run.failureMessages !== undefined && (!isObject(run.failureMessages) ||
     Object.entries(run.failureMessages).some(([code, message]) => !/^[1-9]\d{0,2}$/.test(code) || Number(code) > 255 ||
       !isText(message) || message.length > 300 || /[\x00-\x1f]/.test(message)))) {
@@ -51,6 +53,7 @@ export function validateManifest(m) {
   if (run?.type === 'command') {
     out.push(...commandProblems(run, 'run'));
     const used = Array.isArray(run.args) ? usedIn(run.args.filter((a) => typeof a === 'string')) : [];
+    if (used.includes('animationFile') && m.stage !== 'talking-photo') out.push('{animationFile} is only available for talking-photo commands');
     for (const group of NEEDS.get(m.stage) ?? []) if (!group.some((p) => used.includes(p))) out.push(`run.args must use ${group.map((p) => `{${p}}`).join(' or ')}`);
   } else if (run?.type === 'http') {
     let url; try { url = new URL(run.url); } catch { /* reported below */ }
@@ -128,7 +131,9 @@ export async function loadPlugins(roots, { platform = process.platform } = {}) {
       let voices = [];
       if (m.stage === 'voice') try { voices = await readVoices(m, dir); } catch { skip(['its voice list could not be read']); continue; }
       if (m.license.commercialUse !== true) warnings.push(`${m.name}: ${m.license.commercialUse === false ? 'not licensed for commercial use' : 'commercial use is not confirmed'}. ${m.license.notice ?? ''} Source: ${m.license.verifiedFrom}`);
-      plugins.push({ ...m, dir, voices, gpu: m.gpu ?? true });
+      // A private animation request includes consent, timing and directions.
+      const requiresPermission = m.run.type === 'command' && usedIn(m.run.args).includes('animationFile');
+      plugins.push({ ...m, dir, voices, requiresPermission, gpu: m.gpu ?? true });
     }
   }
   return { plugins, skipped, warnings };

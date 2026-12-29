@@ -38,12 +38,14 @@ export const portrait: ProviderAdapter = {
   talkingPhoto: {
     minSeconds: 1, maxSeconds: 40, resolutions: ['480p', '720p'],
     estimate: () => ({ usd: 0, note: 'Free on this computer. Long recordings are split into takes of up to 40 seconds.' }),
-    async animate({ photo, audio, motionPrompt, resolution, durationSec }, ctx) {
+    async animate({ photo, audio, motionPrompt, resolution, durationSec, permitted }, ctx) {
+      if (permitted !== true) throw new ProviderError(portraitId, 'invalid-input',
+        'Confirm permission for the photo and recording before animating this scene.')
       const { runModule } = await import('./local-module.tsx')
       ctx.signal.throwIfAborted()
       try {
         const { blob } = await runModule(portraitId, {
-          motionPrompt: motionPrompt?.trim() ?? '', resolution, durationSec, permitted: true,
+          motionPrompt: motionPrompt?.trim() ?? '', resolution, durationSec, permitted,
         }, {
           files: { photo, audio }, signal: ctx.signal,
           progress: note => ctx.onProgress?.({ phase: 'running', note }),

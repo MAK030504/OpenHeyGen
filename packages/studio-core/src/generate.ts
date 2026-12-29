@@ -249,7 +249,7 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     await verify();
     if (await store.assets.get(id)) return id;
     throwIfCancelled(signal);
-    const request = { photo: photo!.blob, audio, durationSec: sent.durationSec, resolution, ...(motionPrompt ? { motionPrompt } : {}) };
+    const request = { photo: photo!.blob, audio, durationSec: sent.durationSec, resolution, permitted: true, ...(motionPrompt ? { motionPrompt } : {}) };
     await paid(talkingPhoto, id, run(talkingPhoto, step, from, size), (ctx) => face.animate(request, ctx), async ({ video }) => {
       if (!video.size) throw new ProviderError(faceId, 'unknown', `${talkingPhoto.adapter.manifest.name} returned an empty video. Try again.`);
       await verify();
