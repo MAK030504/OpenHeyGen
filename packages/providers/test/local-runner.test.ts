@@ -60,3 +60,24 @@ it('cancels the job on the runner', async () => {
   expect((await failure(run)).code).toBe('cancelled'); await advance(500);
   expect(t.to(`DELETE ${API}/jobs/j1`)).toHaveLength(1);
 });
+it('keeps limits separate per runner address', async () => {
+  const other = 'http://127.0.0.1:8828';
+  const s1 = setup({ [`GET ${API}/capabilities`]: caps({ voice: { available: true, maxChars: 200 }, talkingPhoto: { available: true, minSeconds: 1, maxSeconds: 8 } }) });
+  const s2 = server({ [`GET ${other}/v1/capabilities`]: caps({ voice: { available: true, maxChars: 900 }, talkingPhoto: { available: true, minSeconds: 2, maxSeconds: 20 } }) });
+  const c2 = context(s2.fetch, { token: TOKEN, url: other }).ctx;
+  await local.prepare!(s1.ctx);
+  await local.prepare!(c2);
+  expect([local.voice!.maxChars, local.talkingPhoto!.maxSeconds]).toEqual([900, 20]);
+  expect((await failure(local.talkingPhoto!.animate({ ...photo, durationSec: 10 }, s1.ctx))).code).toBe('invalid-input');
+});
+it('clears a stale resume ticket when the finished result is gone', async () => {
+  let cleared = false;
+  const s = server({
+    [`GET ${API}/capabilities`]: caps(),
+    [`GET ${API}/jobs/j1`]: json({ status: 'done' }),
+    [`GET ${API}/jobs/j1/result`]: json({ error: { code: 'not-found', message: 'gone' } }, 404),
+  });
+  const ctx = { ...context(s.fetch, { token: TOKEN }).ctx, job: { resume: 'j1', sending: async () => {}, accepted: async () => {}, over: async () => { cleared = true; } } };
+  await failure(local.talkingPhoto!.animate(photo, ctx));
+  expect(cleared).toBe(true);
+});
