@@ -9,7 +9,7 @@ export const screens = {
   enterprise: 'Enterprise',
   pricing: 'Pricing',
   'identity-vault': 'Portrait permissions',
-  mcp: 'Studio for agents',
+  mcp: 'Agent tools',
   research: 'Research',
   tools: 'Video tools',
   'ai-speech-cleanup': 'Recording cleanup',
@@ -27,13 +27,14 @@ export function publicScreen(page: string, id: string | null): Screen | undefine
       ? (id ?? 'tools')
       : page === 'platform'
         ? id
-        : ['ai-studio', 'video-agent', 'video-translate', 'enterprise', 'pricing', 'identity-vault', 'mcp', 'research'].includes(page)
+        : ['ai-studio', 'video-agent', 'video-translate', 'enterprise', 'pricing', 'identity-vault', 'research'].includes(page)
           ? page
           : null;
   return name && Object.hasOwn(screens, name) ? (name as Screen) : undefined;
 }
 
 export function screenPath(screen: string) {
+  if (screen === 'mcp') return '#/mcp';
   if (screen === 'ai-speech-cleanup') return '#/apps/ai-speech-cleanup';
   if (screen === 'tools') return '#/tool';
   return (
