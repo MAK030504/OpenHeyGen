@@ -23,7 +23,7 @@ for(const width of [1440,390]){
   const phone=width===390;
   test('inspector keeps framing across speaker changes and applies it separately at '+width,async({page})=>{
     await open(page,width);
-    await button(line(page,1),'Choose voice').click();
+    await button(line(page,1),'Pick a voice').click();
     const avatar=panel(page,'Avatar');
     await button(avatar,'Circle').click();
     await avatar.getByLabel('Zoom, %').fill('135');
@@ -54,7 +54,7 @@ for(const width of [1440,390]){
     await button(avatar,'This layout').click();
     if(phone) await button(page,'Script').click();
     await expect(button(line(page,1),'Bella')).toBeVisible();
-    await button(line(page,2),'Choose voice').click();
+    await button(line(page,2),'Pick a voice').click();
     await expect(button(avatar,'Circle')).toHaveAttribute('aria-pressed','true');
     await expect(avatar.getByLabel('Zoom, %')).toHaveValue('135');
     await expect(button(avatar,'Choose a voice')).toBeVisible();

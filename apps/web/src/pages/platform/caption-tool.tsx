@@ -103,7 +103,7 @@ function CaptionEditor({ media, url, close }: { media: Media; url: string; close
         </div>
         {!native && (
           <div className="ht-transport">
-            <Button aria-label={playing ? 'Pause video' : 'Play video'} onClick={() => {
+            <Button aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={() => {
               if (playing) video.current?.pause();
               else void video.current?.play().catch(() => setNative(true));
             }}>
@@ -112,7 +112,7 @@ function CaptionEditor({ media, url, close }: { media: Media; url: string; close
             <output>{now.toFixed(2)} s</output>
             <input type="range" aria-label="Video position" value={now} min={0} max={media.seconds} step=".001"
               onChange={e => { const t=e.target.valueAsNumber; seek(t); video.current!.currentTime=t; }} />
-            <Button aria-label={muted ? 'Unmute video' : 'Mute video'} onClick={() => setMuted(!muted)}>
+            <Button aria-label={muted ? 'Unmute preview' : 'Mute preview'} onClick={() => setMuted(!muted)}>
               {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
             </Button>
           </div>

@@ -81,9 +81,9 @@ export function Automation({webhooks,close}:{webhooks:boolean;close:()=>void}) {
         <input type="file" accept=".csv,.txt,.md,.srt,.vtt,.ics" disabled={task.busy} onChange={e=>{const file=e.target.files?.[0]; if(file) void read(file); e.target.value='';}} />
         {rows.length>0 && <ol style={{maxHeight:'20vh',overflow:'auto'}}>{rows.map((r,i)=><li key={i}>{r.title}</li>)}</ol>}
         <label>Avatar and voice<select className="input" disabled={task.busy} value={selected} onChange={e=>select(e.target.value)}>
-          <option value="">Choose an avatar</option>{avatars.map(a=><option key={a.id} value={a.id}>{a.name} · {a.voice?.name || 'Choose a voice'}</option>)}
+          <option value="">Pick a presenter</option>{avatars.map(a=><option key={a.id} value={a.id}>{a.name} · {a.voice?.name || 'Choose a voice'}</option>)}
         </select></label>
-        <Button disabled={task.busy} onClick={()=>choose(true)}>{voice?.name ?? 'Choose voice or use avatar default'}</Button>
+        <Button disabled={task.busy} onClick={()=>choose(true)}>{voice?.name ?? 'Pick a voice or use avatar default'}</Button>
         <a href="#/avatars">Manage avatars</a>
       </>}
       <label>HTTPS webhook {webhooks?'':'(optional)'}<input type="url" autoComplete="off" className="input" value={address} disabled={task.busy} placeholder="https://your-service.example/events" onChange={e=>setAddress(e.target.value)} /></label>

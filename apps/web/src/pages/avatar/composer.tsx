@@ -101,7 +101,7 @@ export function Composer() {
       <div className="av-selection">
         <AvatarTiles onMedia={()=>{setAudio(false);attachments.choose();}} chosen={avatar} onOpen={setOpen} onRemove={() => setPicked(null)} />
         {!audio && <button type="button" disabled={task.busy} className="av-choice" onClick={()=>chooseVoice(true)}>
-          Voice · {voice?.name??'Choose voice'} <ChevronDown size={14}/></button>}
+          Voice · {voice?.name??'Pick a voice'} <ChevronDown size={14}/></button>}
         {illustrated && <label>Voice animation <select className="input" aria-label="Voice animation" value={animation}
           onChange={e=>movement(e.target.value as typeof animation)}>
           <option value="off">Off</option><option value="gentle">Gentle</option><option value="lively">Lively</option>

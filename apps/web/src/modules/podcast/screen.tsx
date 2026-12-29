@@ -43,7 +43,7 @@ function Person({ role, of,update }: { role: string; of: Speaker;update:(s:Speak
  <div className="pod-pill">
  <button type="button" className="pod-change" aria-label={`Change ${role}`} onClick={()=>setPicker('avatar')}/>
  <i><Face of={of}/></i><b>{of.id?of.name:'Choose Avatar'}</b>
- <div><button type="button" className="pod-voice" aria-label={`Choose ${role} voice`} onClick={()=>setPicker('voice')}><AudioLines size={14}/><span>{of.voice?.name??'Choose voice'}</span></button>
+ <div><button type="button" className="pod-voice" aria-label={`Pick a voice for ${role}`} onClick={()=>setPicker('voice')}><AudioLines size={14}/><span>{of.voice?.name??'Pick a voice'}</span></button>
  <PlayVoice voice={of.voice} label={`Play ${role} sample`} className="pod-play" onChoose={()=>setPicker('voice')}/></div></div>
  <Language role={role} value={of.language} setValue={language=>update({...of,language})}/>
  {picker==='avatar'?<ChooseAvatar open avatars={avatars} used={[]} onPick={select} onClose={close}/>:null}
@@ -55,7 +55,7 @@ export default function PodcastScreen() {
   const [cast, setCast] = useState<[Speaker, Speaker]>([FIRST, SECOND]); const [own, setOwn] = useState(false); const [topic, setTopic] = useState(''); const [script, setScript] = useState('');
   const app=useApp(),task=useTask();
   const [photo,setPhoto]=useState<File>(); const doc=useRef<HTMLInputElement>(null),reference=useRef<HTMLInputElement>(null);
-  const [quality, setQuality] = useState<'480p' | '720p'>(app.settings.resolution); const [layout, setLayout] = useState('16:9 Landscape'); const [length, setLength] = useState('1 min'); const [scene, setScene] = useState('');
+  const [quality, setQuality] = useState<'480p' | '720p'>(app.settings.resolution); const [layout, setLayout] = useState('16:9 Wide'); const [length, setLength] = useState('1 min'); const [scene, setScene] = useState('');
   const create=()=>task.run(async ({signal})=>{
     if(!own){
       const result=await writeDraft(app,`Write a ${length} dialogue. Prefix every line with Host: (speak ${cast[0].language}) or Guest: (speak ${cast[1].language}). No directions or headings. Topic: ${topic}`,signal,parseInt(length)*60);
@@ -93,7 +93,7 @@ export default function PodcastScreen() {
           <div><button onClick={()=>doc.current?.click()} className="md-btn md-round" aria-label="Attach a document"><CloudUp size={16} aria-hidden="true" /></button><button onClick={()=>void task.run(async({signal})=>{const t=await writeDraft(app,'Suggest one specific podcast topic in a sentence. '+topic,signal,10);if(t)setTopic(t)})} className="md-btn md-round" aria-label="Suggest a topic" disabled={own||task.busy}><WandSparkles size={16} aria-hidden="true" /></button><i aria-hidden="true" /><Toggle label="Use my own script" checked={own} onChange={setOwn} /></div></div>
         <h2>Quality</h2>
         <Switch label="Quality" className="pod-quality" value={quality} onChange={setQuality} options={[{ value: '480p', text: <>Draft<small>480p</small></> }, { value: '720p', text: <>Standard<small>720p</small></> }]} />
-        <div className="pod-two"><div><h2>Video Layout</h2><Drop label="Video Layout" value={layout} options={['16:9 Landscape', '9:16 Portrait']} onChange={setLayout} /></div><div><h2>Length</h2><Drop label="Length" value={length} options={['1 min', paid('2 min'), paid('3 min')]} onChange={setLength} /></div></div>
+        <div className="pod-two"><div><h2>Video Layout</h2><Drop label="Video Layout" value={layout} options={['16:9 Wide', '9:16 Tall']} onChange={setLayout} /></div><div><h2>Length</h2><Drop label="Length" value={length} options={['1 min', paid('2 min'), paid('3 min')]} onChange={setLength} /></div></div>
         <label className="md-label pod-scene-label" htmlFor="pod-scene">Scene Instructions <small>(optional)</small></label>
         <div className="md-box pod-scene"><textarea id="pod-scene" value={scene} onChange={(e) => setScene(e.target.value)} placeholder="Say how the room should look, where the camera stands, or which angles you would like to see during the talk." /><button onClick={()=>photo?setPhoto(undefined):reference.current?.click()} className="md-btn md-small"><CloudUp size={16} aria-hidden="true" />{photo?'Remove '+photo.name:'Background image'}</button></div>
       </div>

@@ -53,7 +53,7 @@ export default function Slides() {
   });
   const writer = method==='Script writer';
   const manual = method==='Write myself';
-  return <AppPage name="PPT/PDF to Video" title={reviewing?'Review slides':writing?'Generate a Presentation':'PPT/PDF to Video'}>
+  return <AppPage name="Narrated slides" title={reviewing?'Review slides':writing?'Generate a Presentation':'Narrated slides'}>
     {pending && reviewing ?
       <Review deck={pending} busy={task.busy} change={setDeck} open={()=>void open()} back={()=>{task.cancel();show(false);}}/> :
       <>

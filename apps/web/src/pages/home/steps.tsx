@@ -7,9 +7,9 @@ export function Steps({ busy, onCreate }: { busy: boolean; onCreate: () => void 
   const progress = useProgress();
   if (!progress) return <div className="hm-steps hm-wait" aria-hidden="true" />;
   const steps: Step[] = [
-    { title: 'Create your free Avatar', short: 'Create Avatar', hint: 'Start with one photo', icon: CircleUserRound, done: progress.avatar, href: '#/avatars?new=1', result: { label: 'Avatars', href: '#/avatars' } },
-    { title: 'Choose a Voice', short: 'Choose Voice', hint: 'Listen to a sample', icon: AudioLines, done: progress.voice, href: '#/voices', result: { label: 'Voices', href: '#/voices' } },
-    { title: 'Create your first Video', short: 'Create Video', hint: 'Starts from a script', icon: Video, done: progress.video, result: { label: 'Projects', href: '#/projects' }, locked: !progress.avatar && 'Add an avatar first, then make a video' },
+    { title: 'Choose your presenter', short: 'Add a portrait', hint: 'Start with one photo', icon: CircleUserRound, done: progress.avatar, href: '#/avatars?new=1', result: { label: 'Avatars', href: '#/avatars' } },
+    { title: 'Listen and pick a voice', short: 'Pick a voice', hint: 'Listen to a sample', icon: AudioLines, done: progress.voice, href: '#/voices', result: { label: 'Voices', href: '#/voices' } },
+    { title: 'Open your first scene', short: 'New video', hint: 'Starts from a script', icon: Video, done: progress.video, result: { label: 'Projects', href: '#/projects' }, locked: !progress.avatar && 'Add an avatar first, then make a video' },
   ];
   const next = steps.findIndex((s) => !s.done);
   return <ol className="hm-steps" aria-label="Steps to your first video" data-next={next + 1}>{steps.map((s, i) => i === next ? <li key={s.title} className="hm-wide" aria-current="step">

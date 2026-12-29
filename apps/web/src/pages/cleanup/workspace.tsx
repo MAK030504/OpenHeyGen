@@ -185,15 +185,15 @@ export default function Cleanup() {
     {file ? <RecordingCleaner file={file} back={()=>pick(undefined)}/> :
     <section className="sc-hero" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file)pick({name:file.name,blob:file});}}>
       <div>
-        <nav><a href="#/">Home</a> → <a href="#/apps">Apps</a> → <span>Speech Cleanup</span></nav>
-        <h1>Speech Cleanup for Clearer Video Takes</h1>
+        <nav><a href="#/">Home</a> → <a href="#/apps">Apps</a> → <span>Recording cleanup</span></nav>
+        <h1>Trim pauses and quiet the background</h1>
         <p>Cut long pauses and retakes, review filler words and reduce background noise. Keep your original recording and export a cleaned copy on this device.</p>
         <button className="sc-start" onClick={()=>input.current?.click()}>Upload audio or video <ArrowRight size={18}/></button>
         <small>Drop a file up to 250 MB and five minutes here.</small>
       </div>
       <button className="sc-art" aria-label="Choose a recording" onClick={()=>input.current?.click()}>
         <img src="./showcase/model-cinema.jpg" alt=""/>
-        <span className="sc-art-window"><span><FileAudio size={23}/>Speech Cleanup <Upload size={17}/></span>
+        <span className="sc-art-window"><span><FileAudio size={23}/>Recording cleanup <Upload size={17}/></span>
           {[0,1].map(row=><svg key={row} viewBox="0 0 320 60" aria-hidden="true">{Array.from({length:94},(_,i)=>{
             const h=(i%31 > 22 && !row ? .04 : Math.abs(Math.sin((i+2)*.21)*.5+.4)*(.5+.5*Math.cos(i*2)**2)) * 55;
             return <rect key={i} x={i*3.4} y={30-h/2} width="2.2" height={Math.max(1,h)} rx="1" fill={row?'#70eada':'#ddf9ff'}/>;

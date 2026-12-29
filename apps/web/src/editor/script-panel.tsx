@@ -60,7 +60,7 @@ export function ScriptPanel() {
       <button type="button" className="ed-mini" aria-label="Add a pause" aria-disabled={mute !== null} title={mute ?? 'Puts "…" after the word at the cursor. Most voices pause there. How long depends on the voice.'} onClick={() => (mute ? toast(mute) : pause())}><RectangleHorizontal size={16} /></button><i aria-hidden="true" /><NotesButton /></div>
     <ol>{project.scenes.map((s, i) => <SceneBlock key={s.id} scene={s} index={i} cursors={cursors} putCursor={putCursor} />)}</ol>
     <div className="ed-script-foot"><button type="button" className="ed-addscene" onClick={() => { addSceneAfter(state, project.scenes.at(-1)!.id); putCursor(state.getSnapshot().sceneId, 0); }}><Plus size={20} strokeWidth={1.8} aria-hidden="true" />Add scene</button>
-      <button type="button" className="ed-mic" aria-label="Record your voice" title="Record your voice for the selected scene" onClick={audio.record}><Mic size={22} strokeWidth={1.7} /></button></div>
+      <button type="button" className="ed-mic" aria-label="Record narration" title="Record narration for the selected scene" onClick={audio.record}><Mic size={22} strokeWidth={1.7} /></button></div>
     {audio.dialogs}
   </section>;
 }
@@ -79,11 +79,11 @@ function SceneBlock({ scene, index, cursors, putCursor }: { scene: Scene; index:
   const warnings = issues.map((p) => <button key={p.code} type="button" className="ed-issue" title={p.message} onClick={() => fix(p, scene.id)}><TriangleAlert size={12} />{PROBLEM_LABEL[p.code]}. <u>Fix</u></button>);
   return <li ref={row} className={`ed-scene ${here ? 'on' : ''}`} aria-label={`Scene ${n}`} onPointerDown={select} onFocus={select}>
     <div className="ed-who">
-      <button type="button" className="ed-face" aria-label={avatar ? `Avatar of scene ${n}: ${avatar.name}. Change it` : `Choose an avatar for scene ${n}`} title={avatar ? avatar.name : 'Choose an avatar'} onClick={() => { state.select(scene.id); openTool('avatar', avatar ? null : 'replace'); }}><i>{photo ? <img src={photo} alt="" /> : <UserRound size={12} />}</i></button>
+      <button type="button" className="ed-face" aria-label={avatar ? `Avatar of scene ${n}: ${avatar.name}. Change it` : `Pick a presenter for scene ${n}`} title={avatar ? avatar.name : 'Pick a presenter'} onClick={() => { state.select(scene.id); openTool('avatar', avatar ? null : 'replace'); }}><i>{photo ? <img src={photo} alt="" /> : <UserRound size={12} />}</i></button>
       <Popover menu label={`Scene ${n} options`} className="ed-more" width={210} trigger={<ChevronRight size={15} />}>{(close) => { const then = (job: () => void) => () => { close(); job(); }; return <>
         <MenuItem icon={<Upload size={15} />} onClick={then(audio.upload)}>Upload audio</MenuItem>
-        <MenuItem icon={<Mic size={15} />} onClick={then(audio.record)}>Record your voice</MenuItem>
-        <MenuItem icon={<SlidersHorizontal size={15} />} onClick={then(() => {state.select(scene.id); openTool('ai','voice');})}>Voice director</MenuItem>
+        <MenuItem icon={<Mic size={15} />} onClick={then(audio.record)}>Record narration</MenuItem>
+        <MenuItem icon={<SlidersHorizontal size={15} />} onClick={then(() => {state.select(scene.id); openTool('ai','voice');})}>Voice controls</MenuItem>
         <MenuItem icon={<Plus size={15} />} onClick={then(() => addSceneAfter(state, scene.id))}>Add a scene below</MenuItem>
         <MenuItem icon={<Copy size={15} />} onClick={then(()=>state.copy(scene.id))}>Copy scene</MenuItem>
         <MenuItem icon={<Plus size={15} />} disabled={!snap.clipKind} onClick={then(()=>state.paste(scene.id))}>{snap.clipKind==='layer'?'Paste layer':'Paste scene below'}</MenuItem>

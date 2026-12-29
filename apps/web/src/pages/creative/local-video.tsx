@@ -101,7 +101,9 @@ export function LocalVideo({id,text,onText,active}:Props){
         <Button disabled={task.busy} onClick={()=>check(n=>n+1)}>Check again</Button>
       </>}</>:<p className="small muted">Ready on this device. Your description stays on this computer.</p>}
     <div className="cr-image-kind">
-      <label className="btn">Add a reference<input aria-label="Video reference" hidden type="file" accept={PICTURE_TYPES.join(',')} disabled={task.busy}
+      {status?.supportsReference===false?<span className="small muted">Text only. Remove any picture or update ComfyUI and check again.</span>:null}
+      {status?.referenceMode==='first-frame'?<span className="small muted">Your picture sets the opening frame.</span>:null}
+      <label className="btn">Add a reference<input aria-label="Video reference" hidden type="file" accept={PICTURE_TYPES.join(',')} disabled={task.busy || status?.supportsReference===false}
         onChange={e=>{const file=e.target.files?.[0];if(file) void upload(file);e.target.value='';}}/></label>
       {image?<><img width="64" height="54" style={{objectFit:'contain'}} src={image} alt="Video reference"/>
         <Button disabled={task.busy} onClick={()=>{setImage('');confirmRights(false);}}>Remove reference</Button></>:null}
@@ -113,7 +115,7 @@ export function LocalVideo({id,text,onText,active}:Props){
       <label className="cr-variant">Variation <input inputMode="numeric" maxLength={10} value={seed} onChange={e=>patch({seed:e.target.value})}/></label>
       <Segmented label="Length" value={String(seconds)} options={[3,4,5].map(value=>({value:String(value),label:value+'s'}))} onChange={v=>patch({seconds:Number(v) as 3|4|5})}/>
       <Segmented label="Shape" value={ratio} options={(['16:9','9:16','1:1'] as const).map(value=>({value,label:value}))} onChange={ratio=>patch({ratio})}/>
-      <button className="cr-go" disabled={transfer!==undefined || !task.busy && (!ready || !text.trim() || !!image && !rights)} onClick={task.busy?task.cancel:()=>void run()}>{transfer!==undefined?'Downloading…':task.busy?'Stop':'Generate'}</button>
+      <button className="cr-go" disabled={transfer!==undefined || !task.busy && (!ready || !text.trim() || !!image && (!rights || status?.supportsReference===false))} onClick={task.busy?task.cancel:()=>void run()}>{transfer!==undefined?'Downloading…':task.busy?'Stop':'Generate'}</button>
     </div>
     <p role="status" className="small muted">{task.busy && transfer===undefined?progressText(task.progress,'Starting…'):'Silent clip · Add narration in Studio'}</p>
     {task.error?<Notice tone="danger">{task.error}</Notice>:null}

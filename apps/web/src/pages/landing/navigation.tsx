@@ -37,9 +37,9 @@ const sections: MenuSection[] = [
     feature: ['hero-studio', 'Find a starting point', '#/templates'],
   },
   {
-    name: 'Use cases',
+    name: 'Project ideas',
     groups: [
-      { heading: 'Marketing', items: [
+      { heading: 'Promotions', items: [
         ['Product tours', 'Show how a product works', MonitorPlay, '#/templates?template=product-tour'],
         ['Social shorts', 'Share one tip in portrait format', Smartphone, '#/templates?template=vertical-tip'],
         ['Event invitations', 'Invite viewers with a square post', CalendarDays, '#/templates?template=event-invite'],
@@ -58,9 +58,9 @@ const sections: MenuSection[] = [
     feature: ['hero-commercial', 'Preview the product tour', '#/templates?template=product-tour'],
   },
   {
-    name: 'Developers',
+    name: 'Developer links',
     groups: [
-      { heading: 'Open source', items: [
+      { heading: 'Project files', items: [
         ['The repository', 'Explore the code on GitHub', GitHubMark, doc('')],
         ['Architecture', 'See how modules connect', Network, doc('ARCHITECTURE.md')],
         ['Model licences', 'Review terms for weights', FileBadge, doc('docs/architecture/safety-and-licences.md')],
@@ -72,7 +72,7 @@ const sections: MenuSection[] = [
       ] },
       { heading: 'Configure', items: [
         ['Speech', 'Set up a voice source', stageIcons.voice, '#/settings?stage=voice'],
-        ['Talking photos', 'Choose an animation source', stageIcons['talking-photo'], '#/settings?stage=talking-photo'],
+        ['Portrait animation', 'Choose an animation source', stageIcons['talking-photo'], '#/settings?stage=talking-photo'],
         ['Script writing', 'Connect a writing model', stageIcons.script, '#/settings?stage=script'],
       ] },
     ],
@@ -187,7 +187,7 @@ export function SiteNavigation({ start }: { start: Start }) {
         </div>)}
         <a href="#/templates" onClick={close}>Templates</a>
         <a href="#/settings" onClick={close}>AI sources</a>
-        <a className="site-mobile-extra" href="#/projects" onClick={close}>My projects</a>
+        <a className="site-mobile-extra" href="#/projects" onClick={close}>Project library</a>
         <a className="site-mobile-extra" href={repo()} target="_blank" rel="noreferrer" onClick={close}><GitHubMark size={19} />GitHub <ArrowUpRight size={15} /></a>
       </nav>
       <div className="site-actions">

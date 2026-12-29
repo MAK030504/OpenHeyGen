@@ -15,7 +15,7 @@ import type { Generator } from './generator.tsx';
 import { clock } from './geometry.ts';
 
 export function GenerateModal({ open, onClose, generator }: { open: boolean; onClose: () => void; generator: Generator }) {
-  return <Modal title="Generate video" open={open} onClose={onClose} width={640}><Content generator={generator} onClose={onClose} /></Modal>;
+  return <Modal title="Render and export" open={open} onClose={onClose} width={640}><Content generator={generator} onClose={onClose} /></Modal>;
 }
 
 function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: string | null } {

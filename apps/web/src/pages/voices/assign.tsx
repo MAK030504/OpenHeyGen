@@ -11,7 +11,7 @@ export function AvatarVoices({ voices, provider, onMark }: { voices: Voice[]; pr
   if (!avatars.length)
     return (
       <p>
-        Create an avatar to keep its voice. <a href="#/avatars?new=1">Add an avatar</a>
+        Save a presenter before assigning a voice. <a href="#/avatars?new=1">Add an avatar</a>
       </p>
     );
   return (

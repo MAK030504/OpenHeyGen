@@ -35,9 +35,9 @@ const addAvatar = async () => {
 const step = () => until('the next step', () => document.querySelector('[aria-current=step] h2')?.textContent);
 
 test('home leads through the steps, using what is really there', async () => {
-  await open('home'); expect(await step()).toBe('Create your free Avatar');
+  await open('home'); expect(await step()).toBe('Choose your presenter');
   expect(document.body.textContent).toContain('Add an avatar first');
-  await act(addAvatar); await until('step 2', async () => (await step()) === 'Choose a Voice');
+  await act(addAvatar); await until('step 2', async () => (await step()) === 'Listen and pick a voice');
   expect(document.body.textContent).not.toContain('Add an avatar first');
   await press('Create new video'); await press('Open the studio'); await until('the studio', () => location.hash.startsWith('#/studio/'));
   expect(await store.projects.list()).toHaveLength(1);
@@ -78,7 +78,7 @@ test('the script box starts a project with the script, the avatar and the shape'
 
 test('without a script source the avatar page says so and leaves the length alone', async () => {
   await open('avatar'); await named('.av-info span', 'Enhancing needs a script source'); await press('Length: auto'); expect((await named('button', 'Custom') as HTMLButtonElement).disabled).toBe(true);
-  await press('Add an avatar or a file'); await press('Avatar'); await named('dialog h2', 'Choose Avatar'); await named('h3', 'Make your first avatar'); await press('Create avatar'); await until('the form', () => document.querySelector('dialog[open] form')); expect(document.querySelector('form form')).toBeNull();
+  await press('Add an avatar or a file'); await press('Avatar'); await named('dialog h2', 'Choose Avatar'); await named('h3', 'Make your first avatar'); await press('Add a portrait'); await until('the form', () => document.querySelector('dialog[open] form')); expect(document.querySelector('form form')).toBeNull();
 });
 
 test('the second panel can be folded, stays folded, and comes back', async () => {
@@ -104,7 +104,7 @@ test('every app opens something that exists', async () => {
   expect(sections.every((s) => pages.includes(s.page))).toBe(true); expect(featured.every((id) => apps[id])).toBe(true); expect(Object.keys(apps).every((id) => groups.some((g) => g.all.includes(id as never)))).toBe(true);
   await open('apps'); await named('button', 'All Apps'); expect(document.querySelectorAll('.ap-create li')).toHaveLength(7); expect(document.querySelectorAll('.ap-edit li')).toHaveLength(3);
   await press('Interactive'); expect(document.querySelectorAll('.ap-group li')).toHaveLength(2); expect(document.querySelector('.ap-featured')).toBeNull();
-  await press('Create'); await press('Try AI Studio'); await until('the studio', () => location.hash.startsWith('#/studio/'));
+  await press('Create'); await press('Try Scene editor'); await until('the studio', () => location.hash.startsWith('#/studio/'));
 });
 
 test('light is the look until someone chooses another one', () => {

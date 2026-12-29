@@ -72,7 +72,7 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
       <button className="ppl-pill" onClick={() => selected.consent.attestedAt ? setEditing(selected) : setConfirming(selected)}><SlidersHorizontal size={15}/>Edit appearance</button>
       <button className="ppl-pill" onClick={() => selected.consent.attestedAt ? setLook(selected) : setConfirming(selected)}><Plus size={15}/>Add a look</button>
       <button className="btn btn-primary" onClick={() => pick(selected)}><Clapperboard size={15}/>Use in a video</button>
-    </div> : <div className="ppl-bar"><PillTabs label="Show" value={tab} onChange={v => { setQuery(''); go('avatars?tab=' + v); }} options={[{ value: 'mine', label: 'My Avatars' }, { value: 'public', label: 'Public Avatars' }, { value: 'how', label: 'How It Works' }]} />
+    </div> : <div className="ppl-bar"><PillTabs label="Show" value={tab} onChange={v => { setQuery(''); go('avatars?tab=' + v); }} options={[{ value: 'mine', label: 'My Avatars' }, { value: 'public', label: 'Public Avatars' }, { value: 'how', label: 'Portrait guide' }]} />
       {tab === 'mine' ? <SearchBox label="Search avatars" value={query} onChange={setQuery} /> : null}
       {tab !== 'how' && <Switch label="View" className="dr-small" value={view} onChange={setView} options={[{ value:'Grid', label:'', name:'Grid', icon:LayoutGrid },{ value:'List', label:'', name:'List', icon:ListIcon }]} />}
       <Pop label="New avatar" className="ppl-pill" trigger={<><Plus size={16} aria-hidden="true" />New avatar</>}>{() => <div className="ppl-menu">

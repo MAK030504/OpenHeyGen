@@ -14,8 +14,8 @@ const PICTURES: ArtKind[] = ['tiles', 'slides', 'lesson', 'face', 'film', 'talk'
 export function PhoneHome() {
   const { store } = useApp(); const { openCreate } = useFrame(); const task = useTask();
   return <div className="hm-phone"><h1 className="sr-only">Welcome to {BRAND.name}</h1>
-    <div className="hm-two"><a href="#/avatars?new=1"><i className="hm-first"><CircleUserRound size={24} aria-hidden="true" /></i>Create Avatar</a>
-      <button type="button" aria-haspopup="dialog" onClick={(e) => openCreate(e.currentTarget)}><i><svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.5 18.7 6.6 20.9A1 1 0 0 1 5 20V4a1 1 0 0 1 1.5-.9l13.5 7.6a1 1 0 0 1 .5 1.3M17 14.5v6M14 17.5h6" /></svg></i>Create Video</button></div>
+    <div className="hm-two"><a href="#/avatars?new=1"><i className="hm-first"><CircleUserRound size={24} aria-hidden="true" /></i>Add a portrait</a>
+      <button type="button" aria-haspopup="dialog" onClick={(e) => openCreate(e.currentTarget)}><i><svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.5 18.7 6.6 20.9A1 1 0 0 1 5 20V4a1 1 0 0 1 1.5-.9l13.5 7.6a1 1 0 0 1 .5 1.3M17 14.5v6M14 17.5h6" /></svg></i>New video</button></div>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <details className="hm-phone-compose"><summary>Write a script or brief</summary><Composer initialMode="agent"/></details>
     <RecentCreations />
