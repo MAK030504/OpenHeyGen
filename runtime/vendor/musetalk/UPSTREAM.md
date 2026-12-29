@@ -1,6 +1,6 @@
 # MuseTalk 1.5
 
-Copied from [TMElyralab/MuseTalk](https://github.com/TMElyralab/MuseTalk/tree/69963839c0cdb66f63a6530c98a329dc3015138b), commit `69963839c0cdb66f63a6530c98a329dc3015138b`, under MIT. The original LICENSE and NOTICE are included.
+Lip sync and LiveTalking each fetch the [selected files](source-files.txt) into their private environments during setup from [TMElyralab/MuseTalk](https://github.com/TMElyralab/MuseTalk/tree/69963839c0cdb66f63a6530c98a329dc3015138b), commit `69963839c0cdb66f63a6530c98a329dc3015138b`, under MIT. The original LICENSE and NOTICE are included.
 
 This is the offline inference entry point, audio processor, model loaders, UNet, VAE and blending code. Training, demos, sample media, web UI, downloader, legacy Whisper, S3FD, pose estimation and third-party parsing checkpoints are excluded. The S3FD and parsing checkpoints have unclear permissions. During explicit setup the adapter patches a private copy of the script to use OpenCV YuNet landmarks, keep the timeline intact when detection fails, read frames from disk on demand, select Apple acceleration when available and report errors and progress.
 

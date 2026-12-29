@@ -7,8 +7,7 @@ import sys
 import zipfile
 
 ACTION, ROOT = sys.argv[1], Path(sys.argv[2])
-VENDOR = Path(__file__).resolve().parents[1] / 'vendor'
-sys.path[:0] = [str(VENDOR / 'masis-dub'), str(VENDOR / 'whisperx'), str(ROOT / 'qwen3-tts')]
+sys.path[:0] = [str(ROOT / name) for name in ('masis-dub', 'whisperx', 'qwen3-tts')]
 RATE = 16000
 OUT_RATE = 24000
 

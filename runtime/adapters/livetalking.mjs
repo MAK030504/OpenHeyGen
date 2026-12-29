@@ -1,7 +1,7 @@
-import { cp, rm, stat, writeFile } from 'node:fs/promises'
+import { stat, writeFile } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { installMuseModels } from './lipsync.mjs'
+import { checkoutMuseTalk, installMuseModels } from './lipsync.mjs'
 
 export const info = {
   name: 'Live photo · LiveTalking',
@@ -10,25 +10,23 @@ export const info = {
   requirements: 'Python 3.11, Git and Apple silicon or Nvidia graphics recommended. Check with HDTF before commercial use.',
 }
 
-const source = new URL('../vendor/livetalking/', import.meta.url)
+const patch = fileURLToPath(new URL('../vendor/livetalking/local.patch', import.meta.url))
 const worker = fileURLToPath(new URL('./livetalking-worker.py', import.meta.url))
-const muse = fileURLToPath(new URL('../vendor/musetalk/', import.meta.url))
 
 function environment(dir) {
   return {
-    PYTHONPATH:[join(dir,'LiveTalking'),muse].join(delimiter),
+    PYTHONPATH:[join(dir,'LiveTalking'),join(dir,'inference')].join(delimiter),
     PYTHONDONTWRITEBYTECODE:'1', PYTORCH_ENABLE_MPS_FALLBACK:'1', TORCH_FORCE_WEIGHTS_ONLY_LOAD:'1',
     LIVE_MODEL_HOME:dir, YUNET_MODEL:join(dir,'models','yunet','face_detection_yunet_2023mar.onnx'),
   }
 }
 
 export async function install(ctx) {
-  const cwd = join(ctx.dir, 'LiveTalking')
   ctx.progress('Preparing the local video software…')
-  // A cancelled installation may already have patched this copy.
-  await rm(cwd, {recursive:true,force:true})
-  await cp(source, cwd, {recursive:true})
-  await ctx.exec('git', ['apply','--no-index','--whitespace=nowarn','local.patch'], {
+  const cwd = await ctx.checkout('lipku/LiveTalking', '6bdf4ddb889e2667508541f2515a756537fc901b', 'LiveTalking',
+    new URL('../vendor/livetalking/source-files.txt', import.meta.url))
+  await checkoutMuseTalk(ctx)
+  await ctx.exec('git', ['apply','--no-index','--whitespace=nowarn',patch], {
     cwd, env:{GIT_CEILING_DIRECTORIES:ctx.dir},
   })
   await ctx.pip('torch==2.9.1','torchvision==0.24.1','numpy==1.26.4','diffusers==0.30.2',

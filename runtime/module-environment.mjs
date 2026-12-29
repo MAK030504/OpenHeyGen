@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { access, link, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
+import { access, link, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -147,17 +147,29 @@ export function createContext(id, sourceEnv, job, progress) {
         if (line.startsWith('Installing collected packages')) progress('Installing required packages')
       }
     }),
-    async checkout(repo, ref, folder) {
+    async checkout(repo, ref, folder, manifest) {
       if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[a-f0-9]{40}$/.test(ref) || !/^[\w-][\w.-]*$/.test(folder))
         throw Error('The source revision is missing. Update the runner.')
+      const selected = manifest && (await readFile(manifest, 'utf8')).trim().split(/\r?\n/)
+      if (selected?.some(file => file.split('/').some(part => !/^[\w-][\w.-]*$/.test(part))))
+        throw Error('The list of source files is invalid. Update the runner.')
       const target = join(dir,folder)
       const temporary = await mkdtemp(join(dir,'.checkout-'))
-      progress('Getting the selected software from GitHub')
+      progress('Getting ' + repo.split('/')[1] + ' from GitHub')
       try {
-        const git = (...args) => exec('git',args,{cwd:temporary})
+        const git = (...args) => exec('git',args,{cwd:temporary, env:{GIT_LFS_SKIP_SMUDGE:'1'}})
         await git('init','--quiet')
-        await git('fetch','--quiet','--depth=1','--no-tags','https://github.com/'+repo+'.git',ref)
-        await git('checkout','--quiet','--detach',ref)
+        await git('remote','add','origin','https://github.com/'+repo+'.git')
+        if (selected) {
+          // Fetch only the tree, then let Git get the exact files used by this runner.
+          await git('config','remote.origin.promisor','true')
+          await git('fetch','--quiet','--depth=1','--no-tags','--filter=blob:none','origin',ref)
+          await git('-c','core.autocrlf=false','checkout','--quiet',ref,'--',...selected)
+        } else {
+          await git('fetch','--quiet','--depth=1','--no-tags','origin',ref)
+          await git('checkout','--quiet','--detach',ref)
+        }
+        await rm(join(temporary,'.git'),{recursive:true,force:true})
         signal.throwIfAborted()
         // Only replace this module's private checkout. Its downloads live outside the checkout.
         await rm(target,{force:true,recursive:true})

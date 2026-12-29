@@ -1,6 +1,6 @@
 // One portrait and one permitted recording. The model stays local after setup.
 import { createHash } from 'node:crypto'
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -38,10 +38,9 @@ export async function install(ctx) {
     if (/\baac\b/.test(line)) audio = true
   }})
   if (!audio || !video) throw Error('Install FFmpeg with the libx264 and AAC encoders and retry setup.')
-  const program = join(ctx.dir, 'infinitetalk')
-  await rm(program, {recursive: true, force: true})
-  await cp(vendor, program, {recursive: true})
-  await ctx.exec('git', ['apply', '--no-index', '--whitespace=nowarn', 'single-gpu.patch'], {
+  const program = await ctx.checkout('MeiGen-AI/InfiniteTalk', '50aa0a94184315407a991ae804d9b58d6d311ba8',
+    'infinitetalk', join(vendor, 'source-files.txt'))
+  await ctx.exec('git', ['apply', '--no-index', '--whitespace=nowarn', join(vendor, 'single-gpu.patch')], {
     cwd: program, env: {GIT_CEILING_DIRECTORIES: ctx.dir},
   })
 

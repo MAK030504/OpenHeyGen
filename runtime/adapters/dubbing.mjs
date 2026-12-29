@@ -45,6 +45,10 @@ export async function install(ctx) {
     throw Error('Install FFmpeg with ffprobe, restart the local studio, then try again.')
   }
   ctx.progress('Getting the speech software…')
+  await ctx.checkout('masis-ai/masis-dub', 'c344fc010af74e67926d1fb3bf396612f6925e9f', 'masis-dub',
+    new URL('../vendor/masis-dub/source-files.txt', import.meta.url))
+  await ctx.checkout('m-bain/whisperX', '46a4714dd56f39ff83c037dd63680abfcd287178', 'whisperx',
+    new URL('../vendor/whisperx/source-files.txt', import.meta.url))
   await ctx.checkout('QwenLM/Qwen3-TTS', qwen, 'qwen3-tts')
   // Only the imports used by the pinned inference, transcription and alignment
   // modules. No upstream web servers, gated diarizers or alternate voice engines.
