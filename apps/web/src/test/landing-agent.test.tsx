@@ -306,5 +306,5 @@ test('the vertical showcase starts the agent with its own frame size',async()=>{
  expect(project.scenes).toHaveLength(3);
  expect(project.scenes[0]?.script).toContain('plastic waste');
  expect(project.scenes[0]?.background.kind).toBe('image');
- expect(load.mock.calls.filter(([url])=>url==='./showcase/hero-ocean.jpg')).toHaveLength(1);
+ expect(load.mock.calls.filter(([url])=>url==='./showcase/hero-ocean.avif')).toHaveLength(1);
 });

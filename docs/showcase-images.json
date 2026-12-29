@@ -1,254 +1,254 @@
 [
   {
-    "path": "apps/web/public/showcase/avatar-presenter.jpg",
+    "path": "apps/web/public/showcase/avatar-presenter.avif",
     "model": "ImagineArt 2.0",
     "prompt": "Waist-up, straight to camera: a warm confident presenter in her forties with an auburn bob and a tomato-red suit stands in a cheerful office set, one hand slightly raised, mouth closed in a smile; behind her a wall of drawers in twelve colours, a big plant and the raw plywood edge of the set. Photograph on a built film set, tungsten and window light, natural skin, medium-format film, fine grain. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 109525,
-    "sha256": "99f1bc94970e0111689bf20f1a3ed5b2adcb97e9f0f7621aa224ce8c5256b036"
+    "width": 1600,
+    "height": 900,
+    "bytes": 54480,
+    "sha256": "0c2b4f60f0155fb6ec668855d454f7265dd78a723473e68daac855918c8cb162"
   },
   {
-    "path": "apps/web/public/showcase/hero-commercial.jpg",
+    "path": "apps/web/public/showcase/hero-commercial.avif",
     "model": "ImagineArt 2.0",
     "prompt": "A polished copper espresso machine on a kitchen counter in hard morning sun, two streams of coffee fall into a green cup, a whole arc of steam and three coffee beans hang in the air, yellow tiles behind. Photograph on a built film set, tungsten and window light, natural skin, medium-format film, fine grain. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 129360,
-    "sha256": "ef644438b4da6ef24d2357f266e48ed0c68d894ef9f7932ec2be9ff8e4b6f855"
+    "width": 1440,
+    "height": 810,
+    "bytes": 64065,
+    "sha256": "d5b9a2c3a8f6b4b3dc5e6d47b72548e596ac0ccda275e59eb5c916f10ec73ecd"
   },
   {
-    "path": "apps/web/public/showcase/hero-ocean.jpg",
+    "path": "apps/web/public/showcase/hero-ocean.avif",
     "model": "ImagineArt 2.0",
     "prompt": "Under water: a huge pale orange jellyfish as wide as a house with long lace-like arms floats above a tiny diver with a lamp, clear deep green-blue water, sun rays from the surface. Photograph on a built film set, tungsten and window light, natural skin, medium-format film, fine grain. No text, no letters, no logos, no glow effects.",
     "width": 1280,
     "height": 720,
-    "bytes": 97989,
-    "sha256": "a99c97b5d155f26a54a9a28a143cb6208cae5049af755849e9e02e7830dc3057"
+    "bytes": 115111,
+    "sha256": "606058c165eed8627e70900c7ca6599e16302478926aa4211bcaf56e5c2dd472"
   },
   {
-    "path": "apps/web/public/showcase/hero-studio.jpg",
+    "path": "apps/web/public/showcase/hero-studio.avif",
     "model": "ImagineArt 2.0",
     "prompt": "Exactly one person: a friendly potter in his thirties with dark curls and a clay-covered blue apron stands alone in the centre of his workshop, waist-up, straight to camera, mouth closed in a smile, both hands resting on a wet clay vase on the wheel in front of him. Behind him one full wall of shelves with hundreds of glazed bowls sorted by colour like a rainbow. Nobody else in the room. Editorial photograph, medium-format film, true colours, natural skin, fine grain. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 156653,
-    "sha256": "c5a37d55be8d3f38821c780185403107949b4d9d43573aef60135c3aae802601"
+    "width": 1440,
+    "height": 810,
+    "bytes": 72937,
+    "sha256": "d5bf8ecf82f4cdd3dd511b89c96be99c01f2861515dd8a236cd39e1bfc47aa07"
   },
   {
-    "path": "apps/web/public/showcase/model-cinema.jpg",
+    "path": "apps/web/public/showcase/model-cinema.avif",
     "model": "ImagineArt 2.0",
     "prompt": "A camera lens as tall as a person stands on a wheeled wooden cradle in a photo studio, a technician in a grey coat polishes the front glass, in which the whole room is mirrored upside down, dark green wall. Photograph on a built film set, tungsten and window light, natural skin, medium-format film, fine grain. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 131798,
-    "sha256": "4f69c147038f7756a9810863942b48d98a7eeabd268741580b60d349d482f057"
+    "width": 1440,
+    "height": 810,
+    "bytes": 84272,
+    "sha256": "cc06fa88c914feed27514eb271fa9f9ba60c7757f1c606e62807b352a50f2e1f"
   },
   {
-    "path": "apps/web/public/presenters/ellis.jpg",
+    "path": "apps/web/public/presenters/ellis.avif",
     "model": "ImagineArt 2.0",
     "prompt": "Head-and-shoulders portrait straight to camera of a man in his thirties with a short beard and high twisted hair, corduroy jacket in mustard over a black shirt, mouth closed, kind look, plain terracotta wall. Photograph on a built film set, tungsten and window light, natural skin, medium-format film, fine grain. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 68926,
-    "sha256": "c42f2b0a04e7830d40e0322d27658df1844d3623e87b3e449da33fc2bab15d6d"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 67155,
+    "sha256": "594af975a59457fd141c5c538da4bd6fa045261a2550f221c8a489e61976e93a"
   },
   {
-    "path": "apps/web/public/presenters/jo.jpg",
+    "path": "apps/web/public/presenters/jo.avif",
     "model": "ImagineArt 2.0",
     "prompt": "Head-and-shoulders portrait straight to camera of a person in their twenties with a short black tousled haircut, big round clear glasses and a pale yellow knitted vest, mouth closed, small smile, plain sage green wall. Photograph on a built film set, tungsten and window light, natural skin, medium-format film, fine grain. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 59479,
-    "sha256": "769cc58b8729e3c026c0552490ea936394f0261dd246e717cff3bb3a103fffef"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 58536,
+    "sha256": "561d849058c6cd69fc2740c80ea36c66041d5bdde42ba26079b7ddd288d698ef"
   },
   {
-    "path": "apps/web/public/presenters/mina.jpg",
+    "path": "apps/web/public/presenters/mina.avif",
     "model": "ImagineArt 2.0",
     "prompt": "Waist-up, straight to camera: a warm confident presenter in her forties with an auburn bob and a tomato-red suit stands in a cheerful office set, one hand slightly raised, mouth closed in a smile; behind her a wall of drawers in twelve colours, a big plant and the raw plywood edge of the set. Photograph on a built film set, tungsten and window light, natural skin, medium-format film, fine grain. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 109525,
-    "sha256": "99f1bc94970e0111689bf20f1a3ed5b2adcb97e9f0f7621aa224ce8c5256b036"
+    "width": 1440,
+    "height": 810,
+    "bytes": 45409,
+    "sha256": "129a548d05b3e3d4221db609b663699173e85f180604358bf019c4e2acfe68f9"
   },
   {
-    "path": "apps/web/public/presenters/amara.jpg",
+    "path": "apps/web/public/presenters/amara.avif",
     "model": "ImagineArt 2.0",
     "prompt": "A Ghanaian woman in her forties with short natural grey-black hair and a saffron yellow linen suit, in front of a wall of stacked terracotta pots. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 69893,
-    "sha256": "419bf16980e12a18324fe1050358b08cf3030211f5797ecc653377c4d66c3c2f"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 48738,
+    "sha256": "54702acb7974baf9650a08dd10017548a8e9644914310ae11fc7c052b824ccdf"
   },
   {
-    "path": "apps/web/public/presenters/tomas.jpg",
+    "path": "apps/web/public/presenters/tomas.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A stocky Czech man in his fifties with a red beard and a bottle-green knitted jumper, in a clock repair workshop full of brass clocks. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 134888,
-    "sha256": "9a2017dee176cbd414d56935ada5e04c27cd8a750e666d322dddf4efb8aa6835"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 175570,
+    "sha256": "fda42c43f9f359151a5bea86e2acdbb5be4c87c2636c23433aeb206b7108f28d"
   },
   {
-    "path": "apps/web/public/presenters/yuki.jpg",
+    "path": "apps/web/public/presenters/yuki.avif",
     "model": "ImagineArt 2.0",
     "prompt": "A Japanese woman in her thirties with a blunt black bob and a crisp cobalt-blue work jacket, in front of a wall of coloured paper sheets. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 65387,
-    "sha256": "3630e19d6081f9b3b16ef3841632b641280ef04d4ca72a6fc6c0e935ace23717"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 53509,
+    "sha256": "599ad431ce658a0c47e1e8399da2729fef4767b56050f1ff4c18b7be1b5d3ed0"
   },
   {
-    "path": "apps/web/public/presenters/dev.jpg",
+    "path": "apps/web/public/presenters/dev.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "An Indian man in his late twenties with wavy hair, a thin moustache and a cream camp-collar shirt, in a greenhouse with giant leaves. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 118565,
-    "sha256": "1a1720f0f000b023b9c40af52849c88824ce9837e52cb58263d9ef4b57c04f16"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 112686,
+    "sha256": "fd8c6721238bb8a887bb77741936af02de617822e5cbe10b5e5e22b1e4beabb5"
   },
   {
-    "path": "apps/web/public/presenters/rosa.jpg",
+    "path": "apps/web/public/presenters/rosa.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A Mexican woman in her sixties with a long silver braid and a pink embroidered blouse, in front of a bright turquoise plaster wall with a lemon tree. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 140709,
-    "sha256": "7973c2d524d3295fddd08f83831394b102f9c4f4f6357fc6dca6fd81880febec"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 157389,
+    "sha256": "626b3772d25ced158a66bef09a81a729806dfc66ba580e886b4d8a15814982e8"
   },
   {
-    "path": "apps/web/public/presenters/malik.jpg",
+    "path": "apps/web/public/presenters/malik.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A tall Senegalese man in his thirties with a shaved head and a rust-coloured roll-neck, in a recording studio with wooden sound panels. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 94117,
-    "sha256": "b9fbdc8b2f68adce0cf5437d4192e2b4c779bf85d6da5a153a45e7e79b32b7d9"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 110674,
+    "sha256": "63747dfa9fb165ee68be8f09074c8926f2df143d2e0f2f9859f2568dfd919b42"
   },
   {
-    "path": "apps/web/public/presenters/freya.jpg",
+    "path": "apps/web/public/presenters/freya.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A Norwegian woman in her twenties with freckles, copper curls and dungarees over a striped shirt, in a boat-building shed with wooden ribs. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 131462,
-    "sha256": "60456e1b23ee57a66c6392c92e570a6423b4612a7729cc3cf75ffea789f3ca79"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 125935,
+    "sha256": "d76b52805072f27932af2bfa301e042f11b5155a1ba04d4de9df09240ee87af8"
   },
   {
-    "path": "apps/web/public/presenters/omar.jpg",
+    "path": "apps/web/public/presenters/omar.avif",
     "model": "ImagineArt 2.0",
     "prompt": "An Egyptian man in his forties with salt-and-pepper curls, tortoiseshell glasses and a navy corduroy jacket, in a library with tall ladders. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 97157,
-    "sha256": "4ec40db1b29b5077e37ffb2885e6070aa24b53a9f1e168d0a91a076a931ef614"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 81475,
+    "sha256": "85a334f1065eb2313b040309dfc0b324ae429418036255997f2cc639f97e2c75"
   },
   {
-    "path": "apps/web/public/presenters/linh.jpg",
+    "path": "apps/web/public/presenters/linh.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A Vietnamese woman in her thirties with hair tied back and a white chef jacket, in a steel kitchen with hanging copper pans. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 86180,
-    "sha256": "02f3fd75311ffbfbd6ba67ccc130491c3cf5c2a3e6cc2c00a805f0dfec21348a"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 74760,
+    "sha256": "382049c05d7fc674095fd812b43a802610ad0879dde75ea5d51b2a09ff93d5b7"
   },
   {
-    "path": "apps/web/public/presenters/sol.jpg",
+    "path": "apps/web/public/presenters/sol.avif",
     "model": "ImagineArt 2.0",
     "prompt": "A Brazilian person in their twenties with bleached cropped hair, gold hoop earrings and a lilac blazer, in a dance studio with a wooden floor and tall windows. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 60089,
-    "sha256": "f00ce7bc7226f7d92ebb4a52dc60ec408c8441c22e9534e11437caa63b2198b7"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 39329,
+    "sha256": "31d2ab3684da604d8b8ed4ac28c4931724009701bacba965cd93df74d66d60a5"
   },
   {
-    "path": "apps/web/public/presenters/walter.jpg",
+    "path": "apps/web/public/presenters/walter.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A cheerful Black British man in his seventies with a white beard, a tweed waistcoat and a mustard bow tie, in a workshop of handmade violins. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 129873,
-    "sha256": "6ca9a3ba0c1ba0fe93e915c305c6b4c657849e523928fa02b69353990d9f66f5"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 151441,
+    "sha256": "0f26ddf7afa9097ad8a3ff58787684cd262f040121edf15ee762aeaed5e790c4"
   },
   {
-    "path": "apps/web/public/presenters/noa.jpg",
+    "path": "apps/web/public/presenters/noa.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A woman in her thirties with olive skin, dark curly hair and a red field jacket, in a planetarium control room with an old star projector. Waist-up portrait for a video presenter, looking straight into the lens, mouth closed in a relaxed smile, head and shoulders fully in frame with space above the hair, centred. Shot on a real film set with a 50 mm lens, soft key light, true skin texture with pores, fine film grain, true colours. An ordinary person who does not resemble anyone famous. No text, no letters, no logos, no glow effects.",
-    "width": 768,
-    "height": 768,
-    "bytes": 98219,
-    "sha256": "c70534488b8999b14ed9ea59dc652101872ab8439f01685357eb7823c89034df"
+    "width": 1080,
+    "height": 1080,
+    "bytes": 98816,
+    "sha256": "53d1b2d8c3f675f62d1f41729f5b8f7a149c0764ea1dea31a8f7006f849163bd"
   },
   {
-    "path": "apps/web/public/showcase/show-translate.jpg",
+    "path": "apps/web/public/showcase/show-translate.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "Six people of different ages lean out of six windows of one pastel-coloured house and talk to each other through paper-cup telephones, the strings cross between the windows. Real photograph, medium-format film, one strong idea, physical set and real materials, crisp daylight, fine grain, true colours. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 194198,
-    "sha256": "b56012678824eb1b177bbb11655366bcd0550373fc79a4ac7b8d6501ca59f110"
+    "width": 1440,
+    "height": 810,
+    "bytes": 153583,
+    "sha256": "9860217d03c58dbf7f4c51a67c8f20316fc751479fab7c6d6fd706db8ae16383"
   },
   {
-    "path": "apps/web/public/showcase/show-slides.jpg",
+    "path": "apps/web/public/showcase/show-slides.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A teacher stands on a tall ladder and turns the page of a gigantic paper book as high as a house in a sunny school yard, children sit on the grass below. Real photograph, medium-format film, one strong idea, physical set and real materials, crisp daylight, fine grain, true colours. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 270812,
-    "sha256": "2e3b7dcddae58356f0aa69413469078772b90a36d7a2b1316916d23414ffcdbb"
+    "width": 1440,
+    "height": 810,
+    "bytes": 253534,
+    "sha256": "baef4670f13666b676d9ca1dd6027c87622236c6fb024b2b203c2dc0c4b7d919"
   },
   {
-    "path": "apps/web/public/showcase/show-podcast.jpg",
+    "path": "apps/web/public/showcase/show-podcast.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "Two women laugh across a small round table in a room padded completely with mustard-coloured velvet, two old studio microphones hang from the ceiling. Real photograph, medium-format film, one strong idea, physical set and real materials, crisp daylight, fine grain, true colours. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 195642,
-    "sha256": "da2f34354385ea90e8d893d5c00c192893b2521d58bf1b839ae265dffb6b36a5"
+    "width": 1440,
+    "height": 810,
+    "bytes": 153918,
+    "sha256": "9cb0a15d5e4677f215710ba68ffa8c3a04734bfc99c557ea69fc338789aaea87"
   },
   {
-    "path": "apps/web/public/showcase/show-captions.jpg",
+    "path": "apps/web/public/showcase/show-captions.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A street musician plays the accordion on a rooftop at golden hour while long blank paper ribbons fly out of the instrument across the city. Real photograph, medium-format film, one strong idea, physical set and real materials, crisp daylight, fine grain, true colours. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 164584,
-    "sha256": "397aeedbad144689138e033dfc2730151083ec5da0f4f3923f634464dca67c58"
+    "width": 1440,
+    "height": 810,
+    "bytes": 122785,
+    "sha256": "127e1fcb479e71614569334ddad2690cdbc85692722cd26c15f491835965f66a"
   },
   {
-    "path": "apps/web/public/showcase/show-interactive.jpg",
+    "path": "apps/web/public/showcase/show-interactive.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A woman in a yellow raincoat stands at a fork in a hedge maze seen from above, one path is covered with red petals and the other with blue petals. Real photograph, medium-format film, one strong idea, physical set and real materials, crisp daylight, fine grain, true colours. No text, no letters, no logos, no glow effects.",
     "width": 1280,
     "height": 720,
-    "bytes": 328391,
-    "sha256": "1fb7caf36696324343024d81227be75b9c775bdbb2e7668693659e1c0c38284e"
+    "bytes": 300932,
+    "sha256": "97643158f69ee3cb56e02b79e0d8b4c9305884a938fe5a4e6160a8cec833020a"
   },
   {
-    "path": "apps/web/public/showcase/show-batch.jpg",
+    "path": "apps/web/public/showcase/show-batch.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "Thirty identical wooden mannequins each wear a different bright raincoat in neat rows on a wet stone square, seen from above, one real child runs between them. Real photograph, medium-format film, one strong idea, physical set and real materials, crisp daylight, fine grain, true colours. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 260547,
-    "sha256": "df91f6cb109fa410a11567a6e105ca0e929441d8ea60764304936909863867ae"
+    "width": 1440,
+    "height": 810,
+    "bytes": 220057,
+    "sha256": "791c3433990632f64ff170cf1d65763643006efb47752afd2e2943e3f55cfd35"
   },
   {
-    "path": "apps/web/public/showcase/show-cinematic.jpg",
+    "path": "apps/web/public/showcase/show-cinematic.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A stunt rider on a white horse leaps over a long dinner table set with candles in an abandoned ballroom, frozen in mid air, dust in the window light. Real photograph, medium-format film, one strong idea, physical set and real materials, crisp daylight, fine grain, true colours. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 159505,
-    "sha256": "73ff4b31b3dc2c5fc73dd5a019bc957dba2a8b5b98e3d2f0e6d95fd57f56ff1f"
+    "width": 1440,
+    "height": 810,
+    "bytes": 129614,
+    "sha256": "0a1243693c3900fe071b3fdaab66e89ca82ca5a6749fdb25c718b7a20b2c6b17"
   },
   {
-    "path": "apps/web/public/showcase/show-cleanup.jpg",
+    "path": "apps/web/public/showcase/show-cleanup.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A window cleaner on a rope wipes one clear stripe through the dusty glass wall of a giant palm house and vivid green plants appear behind it. Real photograph, medium-format film, one strong idea, physical set and real materials, crisp daylight, fine grain, true colours. No text, no letters, no logos, no glow effects.",
-    "width": 1280,
-    "height": 720,
-    "bytes": 262478,
-    "sha256": "ece783abebfad9eb243dc696fcd07781e3f3c7d61ebb2797394fdf709d756d39"
+    "width": 1440,
+    "height": 810,
+    "bytes": 220112,
+    "sha256": "6e9967fb50e353d3edb003b694e51a77939a70363034d56520daa127ce809529"
   }
 ]

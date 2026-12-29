@@ -7,7 +7,7 @@
 ### New presenters and pictures
 
 - Choose from 15 photo presenters beside the 12 illustrated ones. The people do not exist. Filter the library by photos or illustrations.
-- App covers, tool cards and the README have new pictures. We made them with ImagineArt from our own prompts, which are in [the record](docs/showcase-images.json).
+- App covers, tool cards and the README have new pictures. We made them with ImagineArt from our own prompts, which are in [the record](docs/showcase-images.json). The pictures are AVIF files, checked to look the same as the originals, and the README header is a smooth animation at a fraction of its earlier size.
 
 ## [1.0.0](https://github.com/imagine-art/OpenHeyGen/releases/tag/v1.0.0) · 29 December 2026
 

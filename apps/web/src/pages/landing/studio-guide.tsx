@@ -51,7 +51,7 @@ export function StudioGuide({ start }: { start: Start }) {
               </div>
             </div>)}
         </div>
-        <img className="site-guide-image" loading="lazy" alt="" src={`./showcase/${selected[3]}.jpg`} />
+        <img className="site-guide-image" loading="lazy" alt="" src={`./showcase/${selected[3]}.avif`} />
       </div>
     </section>
 

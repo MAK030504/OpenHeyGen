@@ -12,7 +12,7 @@ test('all video editors have working routes, original artwork and direct links',
   for (const { href, picture } of tools) {
     const { page, id } = parseRoute(href);
     expect(publicScreen(page, id) || features.some(f => f.page === page), href).toBeTruthy();
-    expect(existsSync('apps/web/public/showcase/' + picture + '.jpg')).toBe(true);
+    expect(existsSync('apps/web/public/showcase/' + picture + '.avif')).toBe(true);
   }
   for (const key of Object.keys(screens)) {
     const { page, id } = parseRoute(screenPath(key));

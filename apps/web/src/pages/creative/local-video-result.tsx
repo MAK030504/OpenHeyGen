@@ -8,14 +8,16 @@ import { useApp } from '../../services.tsx';
 import { fileName } from '../common/format.ts';
 import { draftProject, openNew } from '../common/projects.ts';
 import { useTask } from '../common/use-task.ts';
+import { examplePicture } from '../../modules/common/example-picture.ts';
 
-export const examplePhoto = './showcase/hero-ocean.jpg';
+export const examplePhoto = './showcase/hero-ocean.avif';
 export const exampleMotion = 'A jellyfish pulses its bell and glides upwards through drifting specks of light.';
 
 export async function readExamplePhoto(signal: AbortSignal) {
-  const response = await fetch(examplePhoto, { signal, credentials: 'omit' });
-  if (!response.ok) throw Error('The sample picture could not open. Choose a photo from your device.');
-  return response.blob();
+  return examplePicture(examplePhoto, signal).catch(() => {
+    signal.throwIfAborted();
+    throw Error('The sample picture could not open. Choose a photo from your device.');
+  });
 }
 
 export async function saveShot(

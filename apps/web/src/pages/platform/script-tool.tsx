@@ -10,6 +10,7 @@ import { handBrief } from '../agent/brief.ts';
 import { dimensions } from './quick-video.ts';
 import { editScript, renderScript, scriptFrames, scriptProject, type ScriptDraft } from './script-movie.ts';
 import { AspectSelect, Heading } from './tools.tsx';
+import { examplePicture } from '../../modules/common/example-picture.ts';
 
 const examples = [
   ['Product launch', 'hero-commercial', 'Meet our new espresso machine.\n\nChoose your beans and grind them fresh.\n\nEnjoy your first cup.'],
@@ -31,7 +32,7 @@ export function TextTool() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [loaded, show] = useState<{ image: ImageBitmap; blob: Blob; source: string | Blob }>();
   const [error, fail] = useState('');
-  const source = picture?.blob ?? './showcase/' + sample[1] + '.jpg';
+  const source = picture?.blob ?? './showcase/' + sample[1] + '.avif';
   useEffect(() => {
     let image: ImageBitmap | undefined;
     const abort = new AbortController();
@@ -39,9 +40,7 @@ export function TextTool() {
     const load = async () => {
       let blob: Blob;
       if (typeof source === 'string') {
-        const response = await fetch(source, { signal: abort.signal });
-        if (!response.ok) throw Error();
-        blob = await response.blob();
+        blob = await examplePicture(source, abort.signal);
       } else blob = source;
       image = await createImageBitmap(blob);
       if (abort.signal.aborted) image.close();
@@ -71,7 +70,7 @@ export function TextTool() {
         {examples.map(([name, photo, script], i) => <button
           key={name} disabled={busy} aria-pressed={!picture && example === i}
           onClick={() => change({ example: i, text: script, picture: undefined, time: 0 })}>
-          <img src={'./showcase/' + photo + '.jpg'} alt=""/>{name}
+          <img src={'./showcase/' + photo + '.avif'} alt=""/>{name}
         </button>)}
       </div>
       {input.input}

@@ -30,7 +30,7 @@ export const examples: Example[] = [
   },
 ];
 
-export const picture = (sample: Example) => `./showcase/${sample.image}.jpg`;
+export const picture = (sample: Example) => `./showcase/${sample.image}.avif`;
 const wrapped = (index: number) => (index + examples.length) % examples.length;
 
 /** A silent, timed script preview. It never synthesises a person or submits a generation. */

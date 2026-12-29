@@ -33,7 +33,7 @@ function examplePerson(): Promise<CanvasImageSource> {
     const picture = new Image();
     picture.onload = () => resolve(picture);
     picture.onerror = () => { example = undefined; resolve(outline()); };
-    picture.src = './showcase/avatar-presenter.jpg';
+    picture.src = './showcase/avatar-presenter.avif';
   });
 }
 /** Clearly not a person. */

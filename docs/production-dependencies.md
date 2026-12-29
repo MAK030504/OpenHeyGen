@@ -57,6 +57,6 @@ After a build, run `node --test scripts/distribution.test.mjs` to verify the bui
 
 ## Sample images
 
-We made 27 pictures, which supply 13 [showcase images](../apps/web/public/showcase) and 15 [presenter portraits](../apps/web/public/presenters). We wrote the prompts and made them with ImagineArt 2.0 and ImagineArt 1.5 Pro through the ImagineArt API on 29 December 2026. Mina uses an exact copy of the office scene. The other presenters have their own square portraits. The avatar picker displays a circular crop.
+We made 27 pictures, which supply 13 [showcase images](../apps/web/public/showcase) and 15 [presenter portraits](../apps/web/public/presenters). We wrote the prompts and made them with ImagineArt 2.0 and ImagineArt 1.5 Pro through the ImagineArt API on 29 December 2026. Mina uses the office picture, saved separately for the presenter picker. The other presenters have their own square portraits. The avatar picker displays a circular crop.
 
 The [record](showcase-images.json) keeps the prompt, size and SHA-256 checksum of each file. The sample scenes use these pictures as backgrounds, thumbnails and presentation stills. The people are fictional and the objects are illustrative. Do not use them to identify a person or as product specifications.

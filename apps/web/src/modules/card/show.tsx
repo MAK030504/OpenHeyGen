@@ -13,7 +13,7 @@ export function Show() {
     name: 'Jo',
     role: 'Pottery teacher',
     intro: 'Welcome to my workshop. Ask me about classes or tools.',
-    img: new URL('./showcase/hero-studio.jpg', document.baseURI).href,
+    img: new URL('./showcase/hero-studio.avif', document.baseURI).href,
     email: '',
     faq: questions('Classes | We start with a pinch pot and finish with a hand-built mug.\nTools | The workshop supplies clay and tools. Bring an apron.'),
     videos: [],

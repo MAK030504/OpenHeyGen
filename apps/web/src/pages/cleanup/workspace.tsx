@@ -299,7 +299,7 @@ export default function Cleanup() {
         }}/>}
       </div>
       <button className="sc-art" aria-label="Choose a recording" onClick={()=>input.current?.click()}>
-        <img src="./showcase/model-cinema.jpg" alt=""/>
+        <img src="./showcase/model-cinema.avif" alt=""/>
         <span className="sc-art-window"><span><FileAudio size={23}/>Recording cleanup <Upload size={17}/></span>
           {[0,1].map(row=><svg key={row} viewBox="0 0 320 60" aria-hidden="true">{Array.from({length:94},(_,i)=>{
             const h=(i%31 > 22 && !row ? .04 : Math.abs(Math.sin((i+2)*.21)*.5+.4)*(.5+.5*Math.cos(i*2)**2)) * 55;

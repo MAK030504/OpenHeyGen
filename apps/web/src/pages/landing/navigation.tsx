@@ -110,7 +110,7 @@ function Links({ section, start, close }: { section: MenuSection; start: Start; 
       })}
     </div>)}
     <a className="site-feature" href={href} onClick={close}>
-      {image === 'sources' ? <SourcePreview /> : <img alt="" src={`./showcase/${image}.jpg`} />}
+      {image === 'sources' ? <SourcePreview /> : <img alt="" src={`./showcase/${image}.avif`} />}
       <span>{label} <ArrowRight size={17} /></span>
     </a>
   </div>;

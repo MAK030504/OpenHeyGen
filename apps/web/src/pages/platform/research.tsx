@@ -71,7 +71,7 @@ export function Research() {
     <section className="hx-research">
       <h1>Engineering at OpenHeyGen. How video works in your browser</h1>
       <div className="hx-feature">
-        <img alt="" src={'./showcase/' + article.image + '.jpg'} />
+        <img alt="" src={'./showcase/' + article.image + '.avif'} />
         <div>
           <span>Featured · {article.name}</span>
           <h2>{article.title}</h2>

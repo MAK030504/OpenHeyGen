@@ -56,7 +56,7 @@ export function Tools() {
       <div>
         {filtered.map(({name, href, picture, description}) => (
           <a key={href} href={href}>
-            <img src={'./showcase/' + picture + '.jpg'} alt="" />
+            <img src={'./showcase/' + picture + '.avif'} alt="" />
             <h2>
               {name} <ArrowRight size={21} />
             </h2>
@@ -481,7 +481,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
           ) : (
             <img
               className="ht-cover"
-              src={audioFirst ? './showcase/model-cinema.jpg' : './showcase/hero-ocean.jpg'}
+              src={audioFirst ? './showcase/model-cinema.avif' : './showcase/hero-ocean.avif'}
               alt=""
             />
           )}

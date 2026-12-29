@@ -2,6 +2,7 @@ import type { Aspect, Project } from '@openheygen/contracts';
 import type { StudioStore } from '@openheygen/studio-core';
 import { openWithFiles, type Attachment } from '../common/attachments.tsx';
 import type { Draft } from '../common/projects.ts';
+import { examplePicture } from '../../modules/common/example-picture.ts';
 
 interface Example {
   id: string;
@@ -14,7 +15,7 @@ interface Example {
 }
 export const SHOWCASE: Example[] = [
   {
-    id: 'presenter-loft', image: './showcase/hero-studio.jpg', aspect: '16:9', category: 'Presenter', label: 'Studio keynote',
+    id: 'presenter-loft', image: './showcase/hero-studio.avif', aspect: '16:9', category: 'Presenter', label: 'Studio keynote',
     prompt: 'Founder keynote: welcome viewers to our open-source presenter video studio in 30 seconds.',
     scenes: [
       ['Welcome to the studio', 'Welcome to OpenHeyGen. We built this studio so you can make a presenter video on your own computer.'],
@@ -23,7 +24,7 @@ export const SHOWCASE: Example[] = [
     ],
   },
   {
-    id: 'commercial-ad', image: './showcase/hero-commercial.jpg', aspect: '16:9', category: 'Promotions', label: 'Cinematic product ad',
+    id: 'commercial-ad', image: './showcase/hero-commercial.avif', aspect: '16:9', category: 'Promotions', label: 'Cinematic product ad',
     prompt: 'Cinematic ad: introduce a new espresso machine in a sunlit kitchen.',
     scenes: [
       ['A quieter morning', 'The kitchen is still. A ribbon of sunlight crosses the counter. Time for the first espresso of the day.'],
@@ -32,7 +33,7 @@ export const SHOWCASE: Example[] = [
     ],
   },
   {
-    id: 'ocean-doc', image: './showcase/hero-ocean.jpg', aspect: '16:9', category: 'Storytelling', label: 'Visual explainer',
+    id: 'ocean-doc', image: './showcase/hero-ocean.avif', aspect: '16:9', category: 'Storytelling', label: 'Visual explainer',
     prompt: 'Short explainer: narrate a deep-sea exploration story with word-highlighted subtitles.',
     scenes: [
       ['Into the midnight zone', 'A kilometre beneath the waves, the last trace of sunlight has disappeared. We switch off our submersible’s lamps.'],
@@ -41,7 +42,7 @@ export const SHOWCASE: Example[] = [
     ],
   },
   {
-    id: 'avatar-office', image: './showcase/avatar-presenter.jpg', aspect: '16:9', category: 'Photo Avatar', label: 'Team onboarding',
+    id: 'avatar-office', image: './showcase/avatar-presenter.avif', aspect: '16:9', category: 'Photo Avatar', label: 'Team onboarding',
     prompt: 'Welcome aboard: greet a new teammate and walk through their first week in 45 seconds.',
     scenes: [
       ['Welcome aboard', 'Welcome to the team. Today is for getting comfortable. Open your welcome email and follow the link to set up your workspace.'],
@@ -50,7 +51,7 @@ export const SHOWCASE: Example[] = [
     ],
   },
   {
-    id: 'cinema-models', image: './showcase/model-cinema.jpg', aspect: '16:9', category: 'Reporting', label: 'Quarterly recap',
+    id: 'cinema-models', image: './showcase/model-cinema.avif', aspect: '16:9', category: 'Reporting', label: 'Quarterly recap',
     prompt: 'Quarterly recap: highlight key milestones with bold title cards.',
     scenes: [
       ['A quarter in focus', 'Three months ago, our production team set a goal. We wanted to spend less time searching for footage and more time telling stories.'],
@@ -59,7 +60,7 @@ export const SHOWCASE: Example[] = [
     ],
   },
   {
-    id: 'quick-tip', image: './showcase/hero-ocean.jpg', aspect: '9:16', category: 'Social', label: 'One quick tip',
+    id: 'quick-tip', image: './showcase/hero-ocean.avif', aspect: '9:16', category: 'Social', label: 'One quick tip',
     prompt: 'Write a vertical video about reducing plastic waste on a beach trip.',
     scenes: [
       ['Pack for the beach', 'Here is a simple way to cut plastic waste on your next beach trip.'],
@@ -68,7 +69,7 @@ export const SHOWCASE: Example[] = [
     ],
   },
   {
-    id: 'event', image: './showcase/hero-studio.jpg', aspect: '1:1', category: 'Events', label: 'Square invitation',
+    id: 'event', image: './showcase/hero-studio.avif', aspect: '1:1', category: 'Events', label: 'Square invitation',
     prompt: 'Create a square invitation for an open studio evening.',
     scenes: [
       ['Open studio evening', 'Join us this Friday for an evening behind the scenes at the studio.'],
@@ -77,7 +78,7 @@ export const SHOWCASE: Example[] = [
     ],
   },
   {
-    id: 'three-reasons', image: './showcase/hero-commercial.jpg', aspect: '9:16', category: 'Product', label: 'Three reasons',
+    id: 'three-reasons', image: './showcase/hero-commercial.avif', aspect: '9:16', category: 'Product', label: 'Three reasons',
     prompt: 'List three reasons to make espresso at home in a short vertical video.',
     scenes: [
       ['1 · Your favourite beans', 'Three reasons to make espresso at home. First, you choose the beans, from a bright light roast to something rich and chocolatey.'],
@@ -112,9 +113,10 @@ export async function openStoryboard(
     if (!item) continue;
     let picture = loaded.get(item.image);
     if (!picture) {
-      const response = await fetch(item.image, { signal });
-      picture = await response.blob();
-      if (!response.ok || !picture.size || picture.type !== 'image/jpeg') throw Error('Could not load the example picture. Reload the page or remove the picture and try again.');
+      picture = await examplePicture(item.image, signal).catch(() => {
+        signal.throwIfAborted();
+        throw Error('Could not load the example picture. Reload the page or remove the picture and try again.');
+      });
       loaded.set(item.image, picture);
     }
     backgrounds.push({ ...slot, name: item.label + '.jpg', picture });

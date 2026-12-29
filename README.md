@@ -1,7 +1,8 @@
 <h1 align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/hero.jpg">
-    <img src="docs/brand/hero.webp" width="100%" alt="OpenHeyGen. A presenter in a red suit speaks from a turning theatre stage divided into a kitchen, a jungle, a moonscape, a library, a bakery and a rainy street.">
+    <source type="image/avif" srcset="docs/brand/hero.avif">
+    <img src="docs/brand/hero.jpg" width="100%" alt="OpenHeyGen. A presenter in a red suit speaks from a turning theatre stage divided into a kitchen, a jungle, a moonscape, a library, a bakery and a rainy street.">
   </picture>
 </h1>
 

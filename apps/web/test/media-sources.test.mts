@@ -36,11 +36,11 @@ test('bundled assets and demonstration media have working source links', () => {
   }
 });
 
-test('every bundled JPEG matches its recorded model, prompt, size and checksum', () => {
+test('every bundled picture matches its recorded model, prompt, size and checksum', () => {
   const images: { path: string; model: string; prompt: string; bytes: number; sha256: string }[] =
     JSON.parse(readFileSync('docs/showcase-images.json', 'utf8'));
   expect(images.map((image) => resolve(image.path)).sort())
-    .toEqual(assets.filter((file) => /\.jpe?g$/i.test(file)).map((file) => resolve(file)).sort());
+    .toEqual(assets.filter((file) => /\.(?:avif|jpe?g)$/i.test(file)).map((file) => resolve(file)).sort());
   for (const image of images) {
     expect(image.model, image.path).toMatch(/^ImagineArt /);
     expect(image.prompt.trim().length, image.path).toBeGreaterThan(0);

@@ -4,38 +4,38 @@ This inventory covers the browser assets, documentation and local demonstration 
 
 ## Pictures in the editor
 
-We made 27 pictures for this project on 29 December 2026. They supply 28 JPEG files. We wrote the prompts and generated them with ImagineArt 2.0 and ImagineArt 1.5 Pro through the [ImagineArt API](https://www.imagine.art/api), without a reference picture. [The record](showcase-images.json) keeps the model, prompt, size and checksum of each file.
+We made 27 pictures for this project on 29 December 2026. They supply 28 AVIF files. We wrote the prompts and generated them with ImagineArt 2.0 and ImagineArt 1.5 Pro through the [ImagineArt API](https://www.imagine.art/api), without a reference picture. [The record](showcase-images.json) keeps the model, prompt, size and checksum of each file.
 
-| Distributed JPEG | Source and use |
+| Distributed picture | Source and use |
 | --- | --- |
-| [Office presenter](../apps/web/public/showcase/avatar-presenter.jpg) | Fictional presenter for onboarding and video examples |
-| [Espresso machine](../apps/web/public/showcase/hero-commercial.jpg) | Product example in a kitchen |
-| [Jellyfish](../apps/web/public/showcase/hero-ocean.jpg) | Underwater explainer and title example |
-| [Ceramics workshop](../apps/web/public/showcase/hero-studio.jpg) | Fictional presenter in a workshop |
-| [Lens](../apps/web/public/showcase/model-cinema.jpg) | A giant camera lens for tool cards |
-| [Ellis](../apps/web/public/presenters/ellis.jpg) | Square portrait of a fictional presenter |
-| [Jo](../apps/web/public/presenters/jo.jpg) | Square portrait of a fictional presenter |
-| [Mina](../apps/web/public/presenters/mina.jpg) | Exact copy of the office image |
-| [Paper-cup telephones](../apps/web/public/showcase/show-translate.jpg) | Card for language versions |
-| [Giant paper book](../apps/web/public/showcase/show-slides.jpg) | Card for narrated slides |
-| [Velvet studio](../apps/web/public/showcase/show-podcast.jpg) | Card for podcasts |
-| [Rooftop musician](../apps/web/public/showcase/show-captions.jpg) | Card for captions |
-| [Hedge maze](../apps/web/public/showcase/show-interactive.jpg) | Card for interactive videos |
-| [Rows of raincoats](../apps/web/public/showcase/show-batch.jpg) | Card for batch videos |
-| [Horse over a dinner table](../apps/web/public/showcase/show-cinematic.jpg) | Card for cinematic shots |
-| [Window cleaner](../apps/web/public/showcase/show-cleanup.jpg) | Card for speech cleanup |
-| [Amara](../apps/web/public/presenters/amara.jpg) | Square portrait of a fictional presenter in a pottery store |
-| [Tomas](../apps/web/public/presenters/tomas.jpg) | Square portrait of a fictional presenter in a clock workshop |
-| [Yuki](../apps/web/public/presenters/yuki.jpg) | Square portrait of a fictional presenter in a paper shop |
-| [Dev](../apps/web/public/presenters/dev.jpg) | Square portrait of a fictional presenter in a greenhouse |
-| [Rosa](../apps/web/public/presenters/rosa.jpg) | Square portrait of a fictional presenter in a courtyard with a lemon tree |
-| [Malik](../apps/web/public/presenters/malik.jpg) | Square portrait of a fictional presenter in a recording studio |
-| [Freya](../apps/web/public/presenters/freya.jpg) | Square portrait of a fictional presenter in a boat shed |
-| [Omar](../apps/web/public/presenters/omar.jpg) | Square portrait of a fictional presenter in a library |
-| [Linh](../apps/web/public/presenters/linh.jpg) | Square portrait of a fictional presenter in a kitchen |
-| [Sol](../apps/web/public/presenters/sol.jpg) | Square portrait of a fictional presenter in a dance studio |
-| [Walter](../apps/web/public/presenters/walter.jpg) | Square portrait of a fictional presenter in a violin workshop |
-| [Noa](../apps/web/public/presenters/noa.jpg) | Square portrait of a fictional presenter in a planetarium |
+| [Office presenter](../apps/web/public/showcase/avatar-presenter.avif) | Fictional presenter for onboarding and video examples |
+| [Espresso machine](../apps/web/public/showcase/hero-commercial.avif) | Product example in a kitchen |
+| [Jellyfish](../apps/web/public/showcase/hero-ocean.avif) | Underwater explainer and title example |
+| [Ceramics workshop](../apps/web/public/showcase/hero-studio.avif) | Fictional presenter in a workshop |
+| [Lens](../apps/web/public/showcase/model-cinema.avif) | A giant camera lens for tool cards |
+| [Ellis](../apps/web/public/presenters/ellis.avif) | Square portrait of a fictional presenter |
+| [Jo](../apps/web/public/presenters/jo.avif) | Square portrait of a fictional presenter |
+| [Mina](../apps/web/public/presenters/mina.avif) | The office picture, saved separately for the presenter picker |
+| [Paper-cup telephones](../apps/web/public/showcase/show-translate.avif) | Card for language versions |
+| [Giant paper book](../apps/web/public/showcase/show-slides.avif) | Card for narrated slides |
+| [Velvet studio](../apps/web/public/showcase/show-podcast.avif) | Card for podcasts |
+| [Rooftop musician](../apps/web/public/showcase/show-captions.avif) | Card for captions |
+| [Hedge maze](../apps/web/public/showcase/show-interactive.avif) | Card for interactive videos |
+| [Rows of raincoats](../apps/web/public/showcase/show-batch.avif) | Card for batch videos |
+| [Horse over a dinner table](../apps/web/public/showcase/show-cinematic.avif) | Card for cinematic shots |
+| [Window cleaner](../apps/web/public/showcase/show-cleanup.avif) | Card for speech cleanup |
+| [Amara](../apps/web/public/presenters/amara.avif) | Square portrait of a fictional presenter in a pottery store |
+| [Tomas](../apps/web/public/presenters/tomas.avif) | Square portrait of a fictional presenter in a clock workshop |
+| [Yuki](../apps/web/public/presenters/yuki.avif) | Square portrait of a fictional presenter in a paper shop |
+| [Dev](../apps/web/public/presenters/dev.avif) | Square portrait of a fictional presenter in a greenhouse |
+| [Rosa](../apps/web/public/presenters/rosa.avif) | Square portrait of a fictional presenter in a courtyard with a lemon tree |
+| [Malik](../apps/web/public/presenters/malik.avif) | Square portrait of a fictional presenter in a recording studio |
+| [Freya](../apps/web/public/presenters/freya.avif) | Square portrait of a fictional presenter in a boat shed |
+| [Omar](../apps/web/public/presenters/omar.avif) | Square portrait of a fictional presenter in a library |
+| [Linh](../apps/web/public/presenters/linh.avif) | Square portrait of a fictional presenter in a kitchen |
+| [Sol](../apps/web/public/presenters/sol.avif) | Square portrait of a fictional presenter in a dance studio |
+| [Walter](../apps/web/public/presenters/walter.avif) | Square portrait of a fictional presenter in a violin workshop |
+| [Noa](../apps/web/public/presenters/noa.avif) | Square portrait of a fictional presenter in a planetarium |
 
 The picker displays a circular crop, and the confirmation panel shows the whole image. The samples depict fictional people and illustrative objects. Earlier builds used different files whose sources could not be established. Updating this checkout does not change previous releases, projects or exported videos.
 
@@ -46,7 +46,7 @@ Some captures of single tools can still show the earlier sample pictures, which 
 | Material | Creator, terms and use |
 | --- | --- |
 | [Studio icon](../apps/web/public/icon.svg), [wordmark](../apps/web/public/icons/wordmark.svg), [vector mark](brand/mark.svg), [raster mark](brand/mark.png), [light](brand/logo-on-light.svg) and [dark](brand/logo-on-dark.svg) logos | OpenHeyGen project branding, Apache-2.0 |
-| [Animated header](brand/hero.webp), [still header](brand/hero.jpg), [picture wall](brand/gallery.webp) and [social card](brand/social-preview.png) | Made for this project with ImagineArt 2.0 and Happy Wan from our own prompts, with the project wordmark added |
+| [Animated header](brand/hero.avif), [still header](brand/hero.jpg), [picture wall](brand/gallery.webp) and [social card](brand/social-preview.jpg) | Made for this project with ImagineArt 2.0 and Happy Wan from our own prompts, with the project wordmark added |
 | [GitHub icon](../apps/web/public/icons/github.svg) | GitHub Inc., [Primer Octicons](https://github.com/primer/octicons), mark-github-24 version 19.44.0, MIT notice included in the file |
 | Interface symbols and lettering | [Lucide](https://github.com/lucide-icons/lucide) under ISC with the included Feather MIT terms. Albert Sans and Outfit through Fontsource, both SIL Open Font License 1.1. See [packaged notices](../apps/web/public/third-party-notices.txt). |
 | [Timeline](../vendor/freecut/UPSTREAM.md) | FreeCut under MIT, with its own copy of Lucide and the shared Albert Sans font. The [timeline credits](../scripts/timeline-notices.mjs) ship at `timeline/notices.txt`. The editor uses local fonts and omits upstream public assets. |
