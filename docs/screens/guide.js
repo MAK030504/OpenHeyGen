@@ -40,10 +40,10 @@ function show(i, move = true) {
   $('route').textContent = path
   $('open').hidden = !hosted
   $('open').href = '../' + path
-  $('home').href = hosted ? '../' : '../local-screen-check.md'
+  $('home').href = hosted ? '../' : 'README.md'
   $('home').textContent = hosted ? '← ' + name : '← ' + name + ' screen index'
   $('github').href =
-    'https://github.com/imagine-art/' + name + '/blob/main/docs/local-screen-check.md'
+    'https://github.com/imagine-art/' + name + '/blob/main/docs/screens/README.md'
   $('prev').disabled = i === 0
   $('next').disabled = i === rows.length - 1
   $('copy').textContent = hosted ? 'Copy link' : 'Copy route'

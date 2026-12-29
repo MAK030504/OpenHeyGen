@@ -1,20 +1,20 @@
-// Derive the offline gallery and the optional static build from the same checked table.
+// The screenshot gallery is the source for both offline and hosted navigation.
 import { mkdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const docs = dirname(fileURLToPath(import.meta.url))
 const screens = join(docs, 'screens')
-const md = await readFile(join(docs, 'local-screen-check.md'), 'utf8')
+const md = await readFile(join(screens, 'README.md'), 'utf8')
 const rows = []
 const paths = new Set()
 const photos = []
 for (const line of md.split('\n')) {
   if (!line.startsWith('| `#')) continue
   const route = line.split('`')[1]
-  const images = Array.from(line.matchAll(/\(screens\/preview\/([a-zA-Z0-9._-]+\.jpg)\)/g), (m) => m[1])
-  if (!route || paths.has(route) || images.length !== 2 || !line.trim().endsWith('Rendered |'))
-    throw Error('Check the route, screenshot names and status in ' + line)
+  const images = Array.from(line.matchAll(/\(preview\/([a-zA-Z0-9._-]+\.jpg)\)/g), (m) => m[1])
+  if (!route || paths.has(route) || images.length !== 2)
+    throw Error('Check the route and screenshot names in ' + line)
   paths.add(route)
   for (const name of images) {
     if (!(await stat(join(screens, 'preview', name))).isFile()) throw Error('Missing screenshot ' + name)
