@@ -29,7 +29,21 @@ interface ElementBase extends LayerEffects {
 }
 export interface TextElement extends ElementBase { type: 'text'; font?: 'Auto' | FontRole | 'Studio' | 'Serif' | 'Mono'; text: string; color: string; size: number; weight: 400 | 600 | 800; align: 'left' | 'center' | 'right'; background?: string }
 export interface ShapeElement extends ElementBase { type: 'shape'; shape: 'rect' | 'circle' | 'line'; color: string }
-export interface ImageElement extends ElementBase { type: 'image'; assetId: string; /** Optional silent clip. The image is its poster. */ clipAssetId?: string | null }
+/** Source seconds are independent of a layer's fractional scene bounds. Missing options keep older projects silent. */
+export interface VideoSettings {
+  durationSec: number;
+  inSec: number;
+  outSec: number;
+  fit: 'fit' | 'fill';
+  loop: boolean;
+  volume: number;
+}
+export interface ImageElement extends ElementBase {
+  type: 'image'; assetId: string;
+  /** A video uses the image as its poster. */
+  clipAssetId?: string | null;
+  video?: VideoSettings;
+}
 /** Array order is paint order: the last element is on top. */
 export type SceneElement = TextElement | ShapeElement | ImageElement;
 

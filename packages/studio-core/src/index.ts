@@ -16,3 +16,4 @@ export { canExport, createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProbl
 
 export { addWebmDuration } from './webm.ts';
 export { FrameVideo } from './media.ts';
+export { videoDefaults, videoAt } from './video-timing.ts';

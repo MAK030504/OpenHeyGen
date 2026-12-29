@@ -1,6 +1,6 @@
 /** One JSON file that holds a project, its media and its avatars. Everything read from a file is checked before use. */
 import {
-  PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VoiceChoice,
+  PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
 import { sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
@@ -25,7 +25,7 @@ function withoutMissing({ folderId: _folder, trashedAt: _trashed, ...p }: Projec
   return { ...p, brandKitId: null, music: p.music && has(p.music.assetId) ? p.music : null, scenes: p.scenes.map((s) => ({
     ...s, avatarId: s.avatarId && avatarIds.has(s.avatarId) ? s.avatarId : null, audioAssetId: s.audioAssetId && has(s.audioAssetId) ? s.audioAssetId : null,
     background: s.background.kind === 'image' && !has(s.background.assetId) ? { kind: 'color', color: '#ffffff' } : s.background,
-    elements: s.elements.filter((e) => e.type !== 'image' || has(e.assetId)).map(e => e.type === 'image' && e.clipAssetId && !has(e.clipAssetId) ? { ...e, clipAssetId:null } : e),
+    elements: s.elements.filter((e) => e.type !== 'image' || has(e.assetId)).map(e => e.type === 'image' && e.clipAssetId && !has(e.clipAssetId) ? { ...e, clipAssetId:null, video:undefined } : e),
     take: s.take?.segments.every((t) => has(t.audioAssetId) && (!t.videoAssetId || has(t.videoAssetId))) ? s.take : null,
   })) };
 }
@@ -88,6 +88,17 @@ function readCue(v: unknown, at: string): LayerCue {
   if (typeof start === 'number' && typeof end === 'number' && start > end) throw damaged(at);
   return { start, end };
 }
+function readVideo(raw: unknown, at: string): VideoSettings {
+  const v = obj(raw, at);
+  const durationSec = num(v.durationSec, at, 0, 86400);
+  const inSec = num(v.inSec, at, 0, durationSec);
+  const outSec = num(v.outSec, at, inSec, durationSec);
+  if (inSec >= outSec) throw damaged(at);
+  return {
+    durationSec, inSec, outSec, fit: oneOf(v.fit, at, ['fit', 'fill'] as const),
+    volume: num(v.volume, at, 0, 1), loop: bool(v.loop, at),
+  };
+}
 function readElement(v: unknown, at: string): SceneElement {
   const e = obj(v, at);
   const base = {
@@ -97,11 +108,12 @@ function readElement(v: unknown, at: string): SceneElement {
   };
   switch (oneOf(e.type, at, ['text', 'shape', 'image'] as const)) {
     case 'text': return {
+      ...(e.font === undefined ? {} : {font: oneOf(e.font, at, ['Auto','Body','Title','Label','Studio','Serif','Mono'] as const)}),
       ...base, type: 'text', text: str(e.text, at, 20_000), color: color(e.color, at), size: num(e.size, at, 0, 10_000), weight: oneOf(e.weight, at, [400, 600, 800] as const),
       align: oneOf(e.align, at, ['left', 'center', 'right'] as const), ...(e.background === undefined ? {} : { background: color(e.background, at) }),
     };
     case 'shape': return { ...base, type: 'shape', shape: oneOf(e.shape, at, ['rect', 'circle', 'line'] as const), color: color(e.color, at) };
-    case 'image': return { ...base, type: 'image', assetId: id(e.assetId, at), ...(e.clipAssetId != null ? {clipAssetId:id(e.clipAssetId,at)} : {}) };
+    case 'image': return { ...base, type: 'image', assetId: id(e.assetId, at), ...(e.clipAssetId != null ? {clipAssetId:id(e.clipAssetId,at), ...(e.video === undefined ? {} : {video:readVideo(e.video,at)})} : {}) };
   }
 }
 function readVoice(v: unknown, at: string): VoiceChoice {

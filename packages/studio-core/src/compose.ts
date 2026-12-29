@@ -220,7 +220,10 @@ function drawElement(ctx: Ctx, e: SceneElement, frame: Size, images: FrameImages
   if (e.type === 'text') { drawText(ctx, e, box, layerFont(kit,e)); return; }
   if (e.type === 'image') {
     const image = (e.clipAssetId && ready(images, 'clip:' + e.id)) || ready(images, assetKey(e.assetId));
-    if (image) { const to = containRect(image.size, box); ctx.drawImage(image.source, to.x, to.y, to.width, to.height); }
+    if (image) {
+      if (e.clipAssetId && e.video?.fit === 'fill') drawCrop(ctx, image.source, coverCrop(image.size, box), box);
+      else { const to = containRect(image.size, box); ctx.drawImage(image.source, to.x, to.y, to.width, to.height); }
+    }
     return;
   }
   ctx.fillStyle = e.color;

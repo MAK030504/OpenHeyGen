@@ -19,7 +19,7 @@ export function addSceneAfter(state: EditorState, id: string): void {
 
 function PlayButton() {
   const { player, setView } = useEditor(); const active = usePlayer(player, (s) => s.playing || s.loading); const loading = usePlayer(player, (s) => s.loading);
-  return <button type="button" className="ed-play" aria-label={active ? 'Pause' : 'Play preview'} title={active ? 'Pause (space)' : 'Play preview (space). Scenes that are not generated play without sound.'} aria-busy={loading}
+  return <button type="button" className="ed-play" aria-label={active ? 'Pause' : 'Play preview'} title={active ? 'Pause (space)' : 'Play preview (space). Narration starts after generation. Clip audio and music can play now.'} aria-busy={loading}
     onClick={() => { if (!active) setView('canvas'); player.toggle(); }}>{active ? <Pause size={18} /> : <Play size={18} />}</button>;
 }
 function Time() {

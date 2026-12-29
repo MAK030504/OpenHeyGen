@@ -3,6 +3,7 @@ import { FRAME_SIZE, type SceneElement, type TextElement } from '@openheygen/con
 import { avatarBox, drawFrame, layerFont, layerTiming, visibleLayers } from '@openheygen/studio-core';
 import { Minimize2, Minus, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useVideoFrames } from './frames.tsx';
 import { useEditor, usePlayer } from './context.tsx';
 import { clamp, fit, HANDLES, move, resize, type Box, type Handle } from './geometry.ts';
 import { percent } from './controls.tsx';
@@ -53,13 +54,14 @@ export function Stage() {
   // Text being typed is shown by the box on top, so it is left out of the picture.
   const drawn = useMemo(() => (editing ? { ...live, scenes: live.scenes.map((s) => (s.id === scene.id ? { ...s, elements: s.elements.map((e) => (e.id === editing ? { ...e, hidden: true } : e)) } : s)) } : live), [live, editing, scene.id]);
   // The last picture may lack the text that was being edited, so paint again after editing even if nothing changed.
+  const frames = useVideoFrames(drawn.scenes[sceneIndex], player.paints(live) && !editing ? -1 : time, images, Math.max(frame.width,frame.height));
   const partial = useRef(false);
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (time < 0) { partial.current = false; return; }
     const paint = editing !== null || partial.current || !player.paints(live); partial.current = editing !== null;
-    if (ctx && paint) drawFrame(ctx, drawn, sceneIndex, time, images);
-  }, [drawn, live, sceneIndex, time, images, player, editing, project.aspect]);
+    if (ctx && paint) drawFrame(ctx, drawn, sceneIndex, time, frames);
+  }, [drawn, live, sceneIndex, time, frames, player, editing, project.aspect]);
 
   const length = (timeline.sceneStarts[sceneIndex + 1] ?? timeline.duration) - (timeline.sceneStarts[sceneIndex] ?? 0);
   const at = length > 0 ? Math.max(0, time) / length : 0;

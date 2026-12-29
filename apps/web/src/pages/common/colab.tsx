@@ -46,7 +46,7 @@ function ColabImport({ close, into }: { close: () => void; into?: IntoScene }) {
       project.scenes[0] = change(project.scenes[0]!);
       await openNew(store, project);
     }
-    toast(media.video ? 'Added a silent video layer' : 'Saved in Media and applied as background');
+    toast(media.video ? 'Added a muted video layer' : 'Saved in Media and applied as background');
     close();
   });
   return <Modal title="Create with Google Colab" open onClose={close} width={620}>
@@ -59,7 +59,7 @@ function ColabImport({ close, into }: { close: () => void; into?: IntoScene }) {
     <p className="small muted">Colab receives only what you enter there. GPU access may cost money. No server connection or API key is needed here. <a download="NOTICE-colab.txt" href="./notebooks/NOTICE-colab.txt">Credits</a> · <a download="LICENSE-colab.txt" href="./notebooks/LICENSE-colab.txt">Notebook licence</a></p>
     {file.input}
     <Button disabled={task.busy} onClick={file.choose}><Upload size={15}/>Import Colab result</Button>
-    <p className="small muted">Choose a PNG, JPEG or WebP background up to 20 MB or a playable MP4, MOV or WebM up to 512 MB. Clips become silent layers timed to the scene.</p>
+    <p className="small muted">Choose a PNG, JPEG or WebP background up to 20 MB or a playable MP4, MOV or WebM up to 512 MB. Video layers start muted. Change the excerpt and audio in Media.</p>
     {media && <>
       {media.video ? <video controls playsInline muted src={file.url} style={{ width:'100%',maxHeight:200 }} /> :
         <img src={file.url} alt="Background preview" style={{ width:'100%',maxHeight:200,objectFit:'contain' }} />}

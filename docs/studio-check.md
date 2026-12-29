@@ -55,3 +55,25 @@ npm run test -- packages/studio-core/test/layer-font.test.ts packages/studio-cor
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/inspector.browser.mjs --workers=1
 ```
+
+## Video layers and sound
+
+We put the [public media guide](https://help.heygen.com/en/articles/7951425-add-media-in-ai-studio) beside a dark-theme Studio running in Chrome at both widths. The guide shows an excerpt strip on the canvas. The local editor originally had only a silent layer, with no clip trim controls. It now offers a filmstrip as well as exact source times.
+
+| Control | 1440 × 860 | 390 × 860 |
+| --- | --- | --- |
+| Media inspector | [Desktop](screens/studio-media-1440.jpg) | [Phone](screens/studio-media-390.jpg) |
+| On-canvas trim | [Desktop](screens/studio-trim-1440.jpg) | [Phone](screens/studio-trim-390.jpg) |
+
+* In **Media**, choose **Upload video**. Set source start and end in seconds or use the scissors above the selected clip. Drag either end of the strip, or use the arrow keys. Changes leave the original file intact.
+* Fit preserves the entire picture. Fill crops around the center. Both actions size the layer to the frame. Resize it afterwards to keep a border. Layer timing sets when the clip appears on the scene, independently of the source excerpt.
+* Clips start muted. **Include clip audio** mixes a supported audio track with narration and music. The volume in the source player is independent of the mix. **Loop excerpt** repeats the selected picture and sound. With looping off, the last frame holds in silence. Old projects retain silent playback until edited.
+* Chrome opened a locally produced MP4 at both widths and recovered settings after reload. A separate export test captures a square WebM with red ends and alternating green and blue centers. It uses a short piece of the local speech recording only on green. The test verifies crop, preview and six decoded picture and audio samples in the exported file. It caught a bug where a short audio track repeated during a silent gap.
+
+```sh
+npm run test -- packages/studio-core/test/video-timing.test.ts packages/studio-core/test/compose.test.ts apps/web/src/pages/test/video-backup.test.ts apps/web/src/pages/test/pages.test.mts
+npm run build
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/editor-media.browser.mjs --workers=1
+```
+
+The browser can also recover the last timestamp of an unindexed WebM before trimming. If a browser cannot determine a source duration, the inspector asks for a file with timing information. Playback and sound depend on the browser's supported codecs.

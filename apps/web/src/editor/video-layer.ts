@@ -1,6 +1,6 @@
 import type { ImageElement, Project } from '@openheygen/contracts';
 import { FRAME_SIZE } from '@openheygen/contracts';
-import { FrameVideo, type StudioStore } from '@openheygen/studio-core';
+import { FrameVideo, videoDefaults, type StudioStore } from '@openheygen/studio-core';
 
 export async function videoLayer(
   store: StudioStore,
@@ -19,6 +19,11 @@ export async function videoLayer(
     const still = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create a poster.')))),
     );
+    // MediaRecorder WebM can omit the duration. Ask the decoder for the last timestamp
+    // after taking the first-frame poster. The browser clamps a seek beyond the end.
+    if (!Number.isFinite(video.el.duration) && blob.type.startsWith('video/webm')) {
+      await video.seek(86400);
+    }
     const poster = await store.addAsset({ kind: 'image', blob: still, name: name + ' poster' });
     const clip = existingId ? { id: existingId } : await store.addAsset({ kind: 'video', blob, name });
     const frame = FRAME_SIZE[project.aspect];
@@ -31,6 +36,7 @@ export async function videoLayer(
       name: name.slice(0, 40),
       assetId: poster.id,
       clipAssetId: clip.id,
+      video: videoDefaults(video.el.duration),
       from: 0,
       to: 1,
       x: (1 - w) / 2,

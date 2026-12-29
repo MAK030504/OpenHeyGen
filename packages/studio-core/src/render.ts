@@ -11,6 +11,7 @@ import { loadSpeaker, poseAt, type SpeakerFrames } from './speaker.ts';
 import { hasConsent, sceneProblems } from './project.ts';
 import { buildTimeline, clipIndexAt, speechRanges, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 import { sceneDuration } from './captions.ts';
+import { audibleParts, clipAudio, videoAt } from './video-timing.ts';
 import { addWebmDuration } from './webm.ts';
 
 /** Browsers stop drawing hidden pages, so export pauses there and continues when the page is visible again. */
@@ -73,7 +74,7 @@ class Player {
     private readonly canvas: HTMLCanvasElement, private readonly project: Project, private readonly audio: AudioContext, private readonly output: AudioNode,
     private readonly speakers: Map<number, SpeakerFrames>,
     private readonly images: Map<string, CanvasImageSource>, private readonly speech: Map<string, AudioBuffer>, private readonly videoBlobs: Map<string, Blob>,
-    private readonly music: AudioBuffer | null, private readonly hooks: PlayerHooks,
+    private readonly clipSounds: Map<string, AudioBuffer>, private readonly music: AudioBuffer | null, private readonly hooks: PlayerHooks,
   ) {
     this.timeline = buildTimeline(project);
     const { width, height } = FRAME_SIZE[project.aspect];
@@ -143,7 +144,7 @@ class Player {
     if (this.destroyed) return;
     this.turn++; this.halt(this.position); this.destroyed = true;
     for (const v of [...this.videos.values(), ...this.layers.values()]) v.destroy();
-    this.speakers.clear(); this.layers.clear(); this.videos.clear(); this.speech.clear(); this.videoBlobs.clear(); this.images.clear();
+    this.speakers.clear(); this.layers.clear(); this.videos.clear(); this.speech.clear(); this.clipSounds.clear(); this.videoBlobs.clear(); this.images.clear();
     if (this.audio.state !== 'closed') void this.audio.close();
   }
 
@@ -187,7 +188,7 @@ class Player {
     const scene = this.project.scenes[clip.sceneIndex]!;
     const elapsed = clip.inScene + time - clip.start;
     const duration = sceneDuration(scene);
-    const active = new Map<string, { video: FrameVideo; offset: number }>();
+    const active = new Map<string, { video: FrameVideo; offset: number; frozen: boolean; trimmed: boolean }>();
     for (const e of scene.elements) {
       if (e.type !== 'image' || !e.clipAssetId) continue;
       const timing = e.cue ? layerTiming(scene,e) : e;
@@ -197,7 +198,7 @@ class Player {
       const key = 'clip:' + e.id;
       let video = this.layers.get(key);
       if (!video) this.layers.set(key, video = new FrameVideo(blob));
-      active.set(key, { video, offset: elapsed - timing.from * duration });
+      active.set(key, { video, trimmed: !!e.video, ...videoAt(e.video, elapsed - timing.from * duration) });
     }
     for (const [key, video] of this.layers) if (!active.has(key)) { video.destroy(); this.layers.delete(key); }
     return active.values();
@@ -245,6 +246,26 @@ class Player {
       if (!to) sceneGains.set(clip.sceneIndex, to = gain(Math.max(0, Math.min(2, this.project.scenes[clip.sceneIndex]!.voice?.volume ?? 1))));
       source(buffer, to).start(at + Math.max(0, clip.start - from) / this.rate, skip, clip.duration - skip);
     }
+    this.project.scenes.forEach((scene, index) => {
+      for (const layer of scene.elements) {
+        if (layer.type !== 'image' || !layer.clipAssetId) continue;
+        const buffer = this.clipSounds.get(layer.clipAssetId);
+        const plan = buffer && clipAudio(scene, layer, this.timeline.sceneStarts[index]!, from);
+        if (!buffer || !plan) continue;
+        const output = gain(plan.volume);
+        for (const part of audibleParts(plan,buffer.duration)) {
+          const track = source(buffer,output);
+          const start = at + part.delay / this.rate;
+          if (part.loop) {
+            track.loop = true;
+            track.loopStart = part.loopStart;
+            track.loopEnd = part.loopEnd;
+          }
+          track.start(start, part.offset);
+          track.stop(start + part.length / this.rate);
+        }
+      }
+    });
     if (!this.music || !this.project.music) return;
     const full = Math.max(0, Math.min(1, this.project.music.volume)); const end = at + (duration - from) / this.rate;
     const ranges = speechRanges(this.project);
@@ -284,8 +305,12 @@ class Player {
         if (this.hooks.strict) { this.fail(this.videoError(index)); return; }
         continue;
       }
-      if (!layer.video.ready) { void this.waitForVideo(layer.video, clip, index, time, layer.offset); return; }
-      layer.video.follow(layer.offset, this.rate);
+      const el = layer.video.el;
+      const target = Number.isFinite(el.duration) ? Math.min(layer.offset, Math.max(0, el.duration - .04)) : layer.offset;
+      const jump = layer.trimmed && Math.abs(el.currentTime - target) > (layer.frozen ? .03 : .12);
+      if (!layer.video.ready || jump) { void this.waitForVideo(layer.video, clip, index, time, target); return; }
+      if (layer.frozen) el.pause();
+      else layer.video.follow(layer.offset, this.rate);
     }
     this.draw(time, index);
     this.hooks.onTime?.(time, true);
@@ -311,6 +336,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
   const audio = new AudioContext();
   try {
     const sceneName = (i: number) => `Scene ${i + 1}`;
+    const clipSounds = new Map<string, AudioBuffer>();
     const speech = new Map<string, AudioBuffer>(); const videoBlobs = new Map<string, Blob>();
     const loadSegment = async ({ audioAssetId, videoAssetId }: TakeSegment): Promise<boolean> => {
       const voice = await store.assets.get(audioAssetId); const video = videoAssetId ? await store.assets.get(videoAssetId) : null;
@@ -329,7 +355,15 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
       for (const layer of scene.elements) {
         if (layer.type !== 'image' || !layer.clipAssetId || layer.hidden) continue;
         const asset = await store.assets.get(layer.clipAssetId);
-        if (asset?.kind === 'video') videoBlobs.set(asset.id, asset.blob);
+        if (asset?.kind === 'video') {
+          videoBlobs.set(asset.id, asset.blob);
+          if (layer.video?.volume && !clipSounds.has(asset.id)) {
+            const buffer = await asset.blob.arrayBuffer().then(bytes => audio.decodeAudioData(bytes)).catch(() => null);
+            throwIfCancelled(signal);
+            if (!buffer) throw new Error(sceneName(i) + ' cannot play the sound of ' + layer.name + '. Mute the clip in Media or choose a video with a supported audio track.');
+            clipSounds.set(asset.id, buffer);
+          }
+        }
         else if (hooks.strict) throw new Error(sceneName(i) + ' is missing a video layer. Replace it before exporting.');
       }
       let whole = true;
@@ -362,7 +396,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
       if (frames) { speakers.set(i, frames); cache.set(avatar.id, frames); }
       throwIfCancelled(signal);
     }
-    return new Player(canvas, project, audio, output(audio), speakers, images, speech, videoBlobs, music, hooks);
+    return new Player(canvas, project, audio, output(audio), speakers, images, speech, videoBlobs, clipSounds, music, hooks);
   } catch (error) { void audio.close(); throw error; }
 }
 
