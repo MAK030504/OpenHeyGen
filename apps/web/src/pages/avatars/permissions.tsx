@@ -10,6 +10,17 @@ import { Photo } from './confirm.tsx';
 
 type Subject = Avatar | Asset;
 
+export function ReviewSharing({ avatar }: { avatar: Avatar }) {
+  const [open, show] = useState(false);
+  return <div>
+    <p>Review permission before sharing this portrait.</p>
+    <Button onClick={() => show(true)}>Review permission for {avatar.name}</Button>
+    {open && <Modal open title="Portrait permission" onClose={() => show(false)}>
+      <Review item={avatar} back={() => show(false)} />
+    </Modal>}
+  </div>;
+}
+
 export function Permissions({ close }: { close: () => void }) {
   const portraits = useCollection('avatars') ?? [];
   const assets = useCollection('assets') ?? [];

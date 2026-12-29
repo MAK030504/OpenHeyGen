@@ -29,9 +29,8 @@ test('correct speakers, mark faces and save simultaneous recording cues', async 
   await button(modal,'Next').click();
   await expect(button(page,'Bella')).toBeVisible();
   await button(page,'Save draft').click();
-  await expect(page.getByText('Draft saved in this browser.')).toBeVisible();
+  await expect(page.getByText('Saved in this browser')).toBeVisible();
   await page.reload();
-  await button(page,'Open saved draft').click();
   await expect(page.getByLabel('Cue 1 text')).toBeDisabled();
   await expect(page.getByLabel('Speaker for cue 2')).toHaveValue('Guest');
   await expect(button(page,'Bella')).toBeVisible();

@@ -1,209 +1,138 @@
 import type { Project } from '@openheygen/contracts';
-import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { useApp } from '../../services.tsx';
+import { CAPTION_STYLES, checkReferences, hasConsent, references, sceneDuration } from '@openheygen/studio-core';
+import { ArrowRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useApp, useCollection } from '../../services.tsx';
 import { draftProject, openNew } from '../common/projects.ts';
 import { SceneThumb } from '../common/scene-thumb.tsx';
+import { useTabDraft } from '../common/tab-draft.ts';
 import { useTask } from '../common/use-task.ts';
-import { PublicAvatars } from '../avatars/public.tsx';
-import { templates, TOPICS } from '../templates-data.ts';
-import { projectFromTemplate } from '../templates/build.ts';
+import { templates } from '../templates-data.ts';
+import { checkPresenter, fillStarter, quickUpdateExample } from '../templates/starter.ts';
+import './creation.css';
 
 function useStart() {
-  const { store } = useApp(),
+  const { store, toast } = useApp(),
     task = useTask();
   return {
-    start: (p: Project) => void task.run(() => openNew(store, p)),
+    start: (p: Project, scene = 0, onSaved?: () => void) => void task.run(async ({signal}) => {
+      const used = references(p);
+      for (const id of used.avatars) await checkPresenter(store, id);
+      await checkReferences(store, used);
+      if (scene > 0) {
+        const { positionFor } = await import('../../editor/position.ts');
+        const position = positionFor(p);
+        position.update({ sceneId: p.scenes[scene]!.id });
+        try { position.save(); }
+        catch { toast('Studio will open on the first scene. Your browser could not remember the selection.'); }
+      }
+      signal.throwIfAborted();
+      await openNew(store, p);
+      onSaved?.();
+    }),
     busy: task.busy,
     error: task.error ? <p role="alert">{task.error}</p> : null,
   };
 }
+function sampleProject() {
+  const project = fillStarter(templates.find((t) => t.id === 'quick-update')!, quickUpdateExample);
+  for (const scene of project.scenes) {
+    for (const layer of scene.elements) {
+      if (layer.type === 'text') {
+        layer.enter = 'rise';
+        layer.transitionMs = 500;
+      }
+    }
+  }
+  return project;
+}
+
 export function Studio() {
   const { start, busy, error } = useStart();
-  const [project, edit] = useState(() => projectFromTemplate(templates[0]!));
-  const [scene, select] = useState(0);
+  const [example] = useState(sampleProject);
+  const presenters = useCollection('avatars')?.filter(hasConsent);
+  const initial = useMemo(() => ({
+    scripts: example.scenes.map(s => s.script), scene: 0, presenter: '', captions: example.captions.styleId,
+  }), [example]);
+  const { draft, patch, clear } = useTabDraft('studio-example', initial, value =>
+    Number.isInteger(value.scene) && value.scene >= 0 && value.scene < example.scenes.length &&
+    value.scripts.length === example.scenes.length &&
+    value.scripts.every(script => typeof script === 'string' && script.length <= 20000) &&
+    (!value.captions || CAPTION_STYLES.some(style => style.id === value.captions)),
+  );
+  const { scripts, scene, presenter, captions } = draft;
+  const unavailable = !!presenter && !presenters?.some(avatar => avatar.id === presenter);
+  const project = useMemo<Project>(() => ({
+    ...example,
+    captions: { ...example.captions, enabled: !!captions, styleId: captions || example.captions.styleId },
+    scenes: example.scenes.map((s, i) => {
+      const edited = { ...s, script: scripts[i]!, avatarId: unavailable ? null : presenter || null };
+      // Re-estimate reading time without the template's fixed duration.
+      edited.silentDurationSec = Math.min(3600, Math.ceil(sceneDuration({ ...edited, silentDurationSec: undefined })));
+      return edited;
+    }),
+  }), [example, scripts, presenter, unavailable, captions]);
   return (
-    <section className="hp-split">
+    <section className="hp-split hp-studio-example">
       <div className="hp-copy">
         <nav aria-label="Breadcrumb">
           <a href="#/">Home</a>
           <ArrowRight size={15} />
           Scene editor
         </nav>
-        <h1>
-          Line up the script,
-          <br />
-          the voice and
-          <br />
-          the picture.
-        </h1>
-        <p>
-          Edit a scene in the sample project, then open your copy in Studio. Choose a presenter, add a recording and adjust the timing
-          of your layers. Add pictures and titles, rearrange the scenes and preview captions before you export. The sample portrait appears in this preview only.
-        </p>
-        <button className="hg-btn-cyan" disabled={busy} onClick={() => start(project)}>
+        <h1>Make a video<br /> scene by scene<br /> <em>in Studio</em></h1>
+        <p>Turn your script into a video with animated titles, captions and a presenter.</p>
+        <p>Try the garden update or start blank. Add your own pictures, clips and narration in Studio.</p>
+      </div>
+      <div className="hp-editor" role="group" aria-label="Edit the garden update example">
+        <label>
+          Scene {scene + 1} script
+          <textarea
+            aria-label="Scene script"
+            dir="auto"
+            disabled={busy}
+            maxLength={20000}
+            value={scripts[scene]}
+            onChange={e => patch({ scripts: scripts.with(scene, e.currentTarget.value) })}
+          />
+        </label>
+        <div>
+          <SceneThumb project={project} scene={scene} />
+          <div className="hp-filmstrip" role="group" aria-label="Scenes">
+            {project.scenes.map((s, i) => (
+              <button key={s.id} aria-label={'Edit scene ' + (i + 1)} aria-pressed={i === scene} disabled={busy} onClick={() => patch({ scene: i })}>
+                <SceneThumb project={project} scene={i} />
+                <small>{i + 1} · {s.silentDurationSec}s</small>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="hp-example-options">
+          <label>Presenter
+            <select disabled={busy} value={presenter} onChange={e => patch({ presenter: e.currentTarget.value })}>
+              <option value="">No presenter</option>
+              {unavailable && <option value={presenter} disabled>{presenters ? 'Unavailable' : 'Loading…'}</option>}
+              {presenters?.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </label>
+          <label>Captions
+            <select disabled={busy} value={captions} onChange={e => patch({ captions: e.currentTarget.value })}>
+              <option value="">Off</option>
+              {CAPTION_STYLES.map(style => <option key={style.id} value={style.id}>{style.name}</option>)}
+            </select>
+          </label>
+          <a href="#/avatars?new=1">Add a presenter</a>
+          {unavailable && presenters && <small role="alert">Choose another presenter or select No presenter.</small>}
+        </div>
+      </div>
+      <div className="hp-example-start">
+        <button className="hg-btn-cyan" disabled={busy || unavailable} onClick={() => start(project, scene, clear)}>
           Open in Studio <ArrowRight size={17} />
         </button>
         <button className="hg-btn-soft" disabled={busy} onClick={() => start(draftProject({}))}>
           Start blank
         </button>
         {error}
-      </div>
-      <div className="hp-editor">
-        <label>
-          Script
-          <textarea
-            aria-label="Scene script"
-            maxLength={20000}
-            value={project.scenes[scene]!.script}
-            onChange={(e) =>
-              edit({ ...project, scenes: project.scenes.map((s, i) => (i === scene ? { ...s, script: e.target.value } : s)) })
-            }
-          />
-        </label>
-        <div>
-          <SceneThumb project={project} scene={scene} placeholder />
-          <div className="hp-filmstrip">
-            {project.scenes.map((s, i) => (
-              <button key={s.id} aria-label={'Edit scene ' + (i + 1)} aria-pressed={i === scene} onClick={() => select(i)}>
-                <SceneThumb project={project} scene={i} placeholder />
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-export function TemplateGallery() {
-  const [topic, set] = useState('All');
-  const [query, filter] = useState('');
-  const { start, busy, error } = useStart();
-  const cards = useMemo(() => templates.map((t) => ({ ...t, project: projectFromTemplate(t) })), []);
-  const hits = cards.filter(
-    (t) => (topic === 'All' || topic === t.topic) && (t.name + ' ' + t.summary).toLowerCase().includes(query.toLowerCase().trim()),
-  );
-  return (
-    <section className="hp-directory">
-      <h1>Pick a starting layout</h1>
-      <p>Choose a starter layout to edit the script and scenes in your own copy.</p>
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => filter(e.target.value)}
-        placeholder="Search templates"
-        aria-label="Search templates"
-      />
-      <div className="hp-tabs">
-        {['All', ...TOPICS].map((t) => (
-          <button key={t} aria-pressed={topic === t} onClick={() => set(t)}>
-            {t}
-          </button>
-        ))}
-      </div>
-      {error}
-      {!hits.length && <p>No matching templates. Try a different topic or phrase.</p>}
-      <div className="hp-grid">
-        {hits.map((t) => (
-          <button key={t.id} disabled={busy} onClick={() => start(t.project)}>
-            <SceneThumb project={t.project} placeholder />
-            <b>{t.name}</b>
-            {t.summary}
-            <small>
-              {t.aspect} · {t.scenes.length} scenes
-            </small>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
-export function AvatarGallery() {
-  const { start, error } = useStart();
-  return (
-    <section className="hp-directory">
-      <a className="hp-ribbon" href="#/settings?stage=talking-photo">
-        See how to add speech to a portrait <ArrowRight size={16} />
-      </a>
-      <h1>Who will tell your story?</h1>
-      <p>Create a presenter from a photo you have permission to use. Choose an illustrated avatar to start a video right away, then add your own words in Studio.</p>
-      <a className="hg-btn-cyan" href="#/avatars?new=video">
-        Use a portrait <ArrowRight size={17} />
-      </a>{' '}
-      <a className="hg-btn-soft" href="#/avatars">
-        My avatars
-      </a>
-      <div className="cw cw-wide hp-people">
-        {error}
-        <PublicAvatars list={false} onPick={(avatarId) => start(draftProject({ avatarId }))} />
-      </div>
-    </section>
-  );
-}
-const industries = [
-  ['Training', 'Help new teammates feel at home', 'avatar-presenter', 'welcome-aboard'],
-  ['Sales', 'Show customers how your product works', 'hero-commercial', 'product-tour'],
-  ['Education', 'Teach a lesson in three scenes', 'hero-ocean', 'short-lesson'],
-  ['Communications', 'Bring the whole team up to date', 'hero-studio', 'quick-update'],
-] as const;
-export function Enterprise() {
-  const [index, show] = useState(0);
-  const [paused, pause] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const { start, busy, error } = useStart();
-  useEffect(() => {
-    if (paused) return;
-    const timer = setInterval(() => show((i) => (i + 1) % industries.length), 7000);
-    return () => clearInterval(timer);
-  }, [paused]);
-  const [type, heading, img, id] = industries[index]!;
-  return (
-    <section>
-      <div className="hp-cover" style={{ backgroundImage: `linear-gradient(90deg,#0009,#0002),url('./showcase/${img}.jpg')` }}>
-        <b>{type}</b>
-        <h1>{heading}</h1>
-        <button
-          className="hg-btn-cyan"
-          disabled={busy}
-          onClick={() => start(projectFromTemplate(templates.find((t) => t.id === id)!))}
-        >
-          Use this template <ArrowRight size={16} />
-        </button>
-        {error}
-        <div>
-          <button aria-label={paused ? 'Play project gallery' : 'Keep this project on screen'} onClick={() => pause(!paused)}>
-            {paused ? <Play /> : <Pause />}
-          </button>
-          <button
-            aria-label="Show earlier project"
-            onClick={() => {
-              pause(true);
-              show((index - 1 + industries.length) % industries.length);
-            }}
-          >
-            <ArrowLeft />
-          </button>
-          <button
-            aria-label="Show following project"
-            onClick={() => {
-              pause(true);
-              show((index + 1) % industries.length);
-            }}
-          >
-            <ArrowRight />
-          </button>
-        </div>
-      </div>
-      <div className="hp-directory">
-        <h2>Tools for teams</h2>
-        <p>
-          Prepare a reusable brand kit and produce a batch of videos. Share project files directly with your team. This workspace runs
-          in your browser.
-        </p>
-        <div className="hp-tabs">
-          <a href="#/brand">Brand Systems</a>
-          <a href="#/batch">Batch Mode</a>
-          <a href="#/projects?invite=1">Share a project</a>
-        </div>
       </div>
     </section>
   );

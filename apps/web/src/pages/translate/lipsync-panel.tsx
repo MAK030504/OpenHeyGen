@@ -147,13 +147,17 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
     edits.patch({ versions: { ...versions, [mode]: take } });
   });
   const limit = fileLimit(clip, audio, paid);
-  const allowed = !!permission && (paid ? service.ready : ready && useAllowed);
+  const allowed = !!permission && (paid ? service.ready && remote.ready : ready && useAllowed);
   return <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'minmax(0,1fr)', overflowWrap: 'anywhere' }}>
     <p>Use a clip with one visible speaker and a recording or dubbed video. Your original stays unchanged.</p>
     <div className="pg-row">
       {original.input}
       <Button disabled={busy} onClick={original.choose}>{clip ? 'Replace original video' : 'Choose original video'}</Button>
       <Button disabled={busy} onClick={original.library}>Library</Button>
+      {media && clip?.blob !== media.blob && <Button disabled={busy} onClick={() => {
+        seek(0);
+        edits.patch({ clip: media, versions: {} });
+      }}>Use translation source</Button>}
       {clip && <small>{clip.name} · {clip.seconds.toFixed(2)} s</small>}
     </div>
     <div className="pg-row">
@@ -188,6 +192,7 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
         Confirm permission and charges before sending both to fal. Cancelling may still cost money.
       </p>
       {service.setup}
+      {!remote.ready && <a href="#/settings?stage=image&advanced=1">Connect fal for paid lip sync</a>}
     </> : <>
       <p className="small">
         Use 1–30 seconds of video, up to 512 MB total. The result fits within 1280 × 720 or 720 × 1280.

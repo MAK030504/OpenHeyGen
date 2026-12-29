@@ -15,6 +15,7 @@ export function useVideoSetup(active: boolean) {
   const [progress, show] = useState<number>();
   const [action, setAction] = useState<'start' | 'stop'>();
   const request = useRef<AbortController | null>(null);
+  const started = useRef<{ origin:string; token:string; status:VideoStatus } | null>(null);
   const [retry, check] = useState(0);
   const refresh = () => check(n => n + 1);
   useEffect(() => {
@@ -26,7 +27,10 @@ export function useVideoSetup(active: boolean) {
     const { signal } = control;
     const inspect = async () => {
       const credentials = { origin, token };
-      let current = await inspectVideo(credentials, signal);
+      const download = started.current;
+      started.current = null;
+      let current = download?.origin === origin && download.token === token
+        ? download.status : await inspectVideo(credentials, signal);
       signal.throwIfAborted();
       report(current);
       while (current.installing) {
@@ -56,7 +60,10 @@ export function useVideoSetup(active: boolean) {
     fail('');
     try {
       if (operation === 'stop') await cancelVideoInstall({origin, token});
-      else await installVideo({origin, token}, control.signal);
+      else {
+        const status = await installVideo({origin, token}, control.signal);
+        if (!control.signal.aborted) started.current = {origin,token,status};
+      }
     } catch (e) { if (!control.signal.aborted) fail(messageOf(e)); }
     finally { if (request.current === control) { request.current = null; setAction(undefined); refresh(); } }
   };
@@ -66,7 +73,7 @@ export function useVideoSetup(active: boolean) {
     <strong>{status?.name ?? 'Local video'} · Free {status && <span className="small muted">· {status.gb} GB · {status.license}</span>}</strong>
     {error && <p role="alert">{error}</p>}
     {app.checking || token && !status && !error && !action ? <p role="status">Checking your computer…</p>
-      : !token ? <p><a href="#/settings?stage=image&advanced=1">Connect this computer</a> to make video with a local model.</p>
+      : !token ? <p>Open the desktop studio to make video with a local model. <a href="#/settings?stage=image&advanced=1">Connect this computer</a></p>
       : transferring ? <div className="pg-row">
           <span role="status">{action === 'stop' ? 'Stopping download…' : 'Downloading video model…'}</span>
           <progress aria-label="Video download progress" value={progress} max={100} />
@@ -81,5 +88,5 @@ export function useVideoSetup(active: boolean) {
           </div>
         </> : <p className="small muted">Ready on this device. Your description stays on this computer.</p>}
   </div>;
-  return { pair: { origin, token }, status, ready, setup, transferring };
+  return { pair: { origin, token }, status, ready, setup, transferring, refresh: () => { fail(''); refresh(); } };
 }

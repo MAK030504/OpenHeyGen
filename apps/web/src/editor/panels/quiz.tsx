@@ -20,17 +20,17 @@ export function QuizEditor() {
   return <section className="ed-quiz">
     <div className="ed-row"><h3>Quiz</h3><IconButton label="Remove quiz" onClick={() => state.updateScene(scene.id, { quiz: undefined })}><Trash2 size={16}/></IconButton></div>
     <label className="field">Quiz question
-      <textarea className="input" placeholder="What did you learn?" maxLength={240} value={quiz.question} onChange={e => set({ question: e.target.value }, 'question')} />
+      <textarea className="input" data-doc placeholder="What did you learn?" maxLength={240} value={quiz.question} onChange={e => set({ question: e.target.value }, 'question')} />
     </label>
     <p className="small muted">Check every correct answer. Viewers can try again after feedback.</p>
     {quiz.answers.map((a, i) => <div className="ed-row" key={i}>
       <input type="checkbox" aria-label={'Correct answer ' + (i + 1)} checked={a.correct} onChange={e => edit(i, { correct: e.target.checked })} />
-      <input className="input" aria-label={'Answer ' + (i + 1)} placeholder={'Answer ' + (i + 1)} maxLength={160} value={a.label} onChange={e => edit(i, { label: e.target.value }, 'answer' + i)} />
+      <input className="input" data-doc aria-label={'Answer ' + (i + 1)} placeholder={'Answer ' + (i + 1)} maxLength={160} value={a.label} onChange={e => edit(i, { label: e.target.value }, 'answer' + i)} />
       <IconButton label={'Remove answer ' + (i + 1)} disabled={quiz.answers.length <= 2} onClick={() => set({ answers: quiz.answers.filter((_, j) => j !== i) })}><Trash2 size={14} /></IconButton>
     </div>)}
     <Button disabled={quiz.answers.length >= 12} onClick={() => set({ answers: [...quiz.answers, { label: '', correct: false }] })}><Plus size={14}/>Add answer</Button>
     <label className="field">Feedback
-      <textarea className="input" placeholder="Explain the answer (optional)" maxLength={600} value={quiz.explanation} onChange={e => set({ explanation: e.target.value }, 'feedback')}/>
+      <textarea className="input" data-doc placeholder="Explain the answer (optional)" maxLength={600} value={quiz.explanation} onChange={e => set({ explanation: e.target.value }, 'feedback')}/>
     </label>
   </section>;
 }
@@ -56,8 +56,9 @@ export function TryInteractions() {
     {node && index !== null && <Modal title={'Test interactions · Scene ' + (index + 1)} open width={680} onClose={() => go(null)}>
       <div className="ed-trial" style={{ fontFamily: style.font, '--choice':style.accent,
         '--ink': r*.299+g*.587+b*.114 > 145 ? 'black' : 'white' } as CSSProperties}>
+        <div className="ed-trial-frame">
         <Thumb project={live} index={index} images={images} width={620}/>
-        <p className="small muted">Scene preview · {node.wait ? 'Waits for a click' : 'Continues automatically in the player'}</p>
+        <div key={index} className={'ed-trial-choices ' + style.position}>
         {quiz && <>
           <h3>{quiz.question}</h3>
           <p>{multi ? 'Select all correct answers' : 'Choose one answer'}</p>
@@ -75,6 +76,9 @@ export function TryInteractions() {
             <Button key={i} onClick={() => go(action.destination)}>{action.label}</Button>)}
           {node.actions.every(a => a.url) && <Button variant="primary" onClick={() => go(last ? 0 : index + 1)}>{last ? 'Restart' : 'Continue'}</Button>}
         </>}
+        </div>
+        </div>
+        <p className="small muted">Scene preview · {node.wait ? 'Waits for a click' : 'Continues automatically in the player'}</p>
       </div>
     </Modal>}
   </>;

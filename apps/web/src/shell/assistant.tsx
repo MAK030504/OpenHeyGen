@@ -1,28 +1,50 @@
-import { ArrowRight, ArrowUp, Bell, MessageSquareText, Mic, Plus, X } from 'lucide-react';
+import { ArrowRight, ArrowUp, FileVideo, Film, History, MessageSquareText, Mic, Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import Fuse from 'fuse.js';
 import { browserWriter } from '@openheygen/providers';
 import { features } from '../features.ts';
-import { useApp, useProjects } from '../services.tsx';
+import { useApp, useCollection, useProjects } from '../services.tsx';
 import { useRoute } from '../router.ts';
 import { writeDraft } from '../pages/common/draft-text.ts';
 import { draftProject, duplicateProject, openNew } from '../pages/common/projects.ts';
 import { useTask } from '../pages/common/use-task.ts';
 import { useFrame } from './frame.ts';
+import { useT } from './language.ts';
 import { Mark } from './mark.tsx';
 import { useLinger } from './use-linger.ts';
 
 const NAME = 'Vee';
 
+function RecentActivity({ projects, leave }: { projects: ReturnType<typeof useProjects>; leave: () => void }) {
+  const videos = useCollection('exports');
+  const t = useT();
+  if (!projects || !videos) return <p role="status">{t('Loading')}</p>;
+  const rows = [
+    ...projects.map(p => ({ href: '#/studio/' + encodeURIComponent(p.id), title: p.title, time: p.updatedAt, kind: 'Project', Icon: FileVideo })),
+    ...videos.map(v => ({ href: '#/watch/' + encodeURIComponent(v.id), title: v.title, time: v.createdAt, kind: 'Export', Icon: Film })),
+  ].sort((a,b) => b.time - a.time).slice(0, 10);
+  return <section className="sh-answer sh-activity">
+    <h2>{t('Recent activity')}</h2>
+    {rows.length ? <ul>{rows.map(({href,title,time,kind,Icon}) =>
+      <li key={href}><a href={href} onClick={leave}>
+        <Icon size={18} aria-hidden="true" />
+        <span>{title}<small>{t(kind)} · {new Date(time).toLocaleString(document.documentElement.lang)}</small></span>
+      </a></li>
+    )}</ul> : <p>{t('Your saved projects and exports will appear here.')}</p>}
+  </section>;
+}
+
 export function Assistant({ onNavigate }: { onNavigate?: () => void }) {
+  const t = useT();
   const id = useId(); const panel = useRef<HTMLDivElement>(null); const box = useRef<HTMLInputElement>(null); const app = useApp(); const { openCreate } = useFrame();
-  const [open, setOpen] = useState(false); const filled = useLinger(open, 200); const [news, setNews] = useState(false); const [text, setText] = useState('');
+  const [open, setOpen] = useState(false); const filled = useLinger(open, 200); const [activity, setActivity] = useState(false); const [text, setText] = useState('');
   const [question, ask] = useState(''); const [draft, answer] = useState<string>();
   const [clarify,followUp] = useState(false);
   const [listening,listen] = useState(false);
   const selected = app.bound('script');
   const task = useTask(); const autoOpen = useRoute().query.has('ask');
-  const latest = useProjects()?.filter(p => !p.trashedAt).sort((a,b) => b.updatedAt-a.updatedAt)[0];
+  const projects = useProjects();
+  const latest = projects?.toSorted((a,b) => b.updatedAt-a.updatedAt)[0];
   const tall = /tall|portrait|vertical|9:16/i.test(question);
   const search = new Fuse(features.filter(f => f.listed), { keys: ['label', 'page'], threshold: 0.45 });
   const matches = [...new Set(question.toLowerCase().split(/[^a-z]+/).filter(v => v.length >= 4).flatMap(v => search.search(v, {limit: 2}).map(r => r.item)))].slice(0, 3);
@@ -71,7 +93,7 @@ export function Assistant({ onNavigate }: { onNavigate?: () => void }) {
   function submit() {
     const value=text.trim();
     if (!value) return;
-    stopSpeech(); task.cancel(); setNews(false);
+    stopSpeech(); task.cancel(); setActivity(false);
     ask(clarify ? question+'\n'+value : value);
     followUp(false); setText(''); answer(undefined);
   }
@@ -84,10 +106,10 @@ export function Assistant({ onNavigate }: { onNavigate?: () => void }) {
       setOpen(visible);
       if (!visible) {stopSpeech();task.cancel();}
     }} onToggle={(e) => { if (e.newState === 'open') box.current?.focus({ preventScroll: true }); }}>{filled ? <>
-      <header><button type="button" className="icon-btn" aria-label="Start again" onClick={() => { stopSpeech(); setNews(false); setText(''); ask(''); answer(undefined); followUp(false); task.cancel(); box.current?.focus(); }}><Plus size={18} aria-hidden="true" /></button>
-        <div role="group" aria-label="Show"><button type="button" aria-label="Chat" aria-pressed={!news} onClick={() => setNews(false)}><MessageSquareText size={16} aria-hidden="true" /></button><button type="button" aria-label="News" aria-pressed={news} onClick={() => {stopSpeech(); task.cancel(); setNews(true);}}><Bell size={16} aria-hidden="true" /></button></div>
+      <header><button type="button" className="icon-btn" aria-label="Start again" onClick={() => { stopSpeech(); setActivity(false); setText(''); ask(''); answer(undefined); followUp(false); task.cancel(); box.current?.focus(); }}><Plus size={18} aria-hidden="true" /></button>
+        <div role="group" aria-label={t('Show')}><button type="button" aria-label="Chat" aria-pressed={!activity} onClick={() => setActivity(false)}><MessageSquareText size={16} aria-hidden="true" /></button><button type="button" disabled={task.busy} aria-label={t('Recent activity')} title={t('Recent activity')} aria-pressed={activity} onClick={() => {stopSpeech(); setActivity(true);}}><History size={16} aria-hidden="true" /></button></div>
         <button type="button" className="icon-btn" aria-label={`Close ${NAME}`} onClick={close}><X size={18} aria-hidden="true" /></button></header>
-      {news ? <h2>Nothing new</h2> : question ? <div className="sh-answer" aria-live="polite">
+      {activity ? <RecentActivity projects={projects} leave={leave} /> : question ? <div className="sh-answer" aria-live="polite">
         <b>{question}</b>
         {tall && (latest ? <><p>I can make a separate 9:16 copy of “{latest.title}”. Check the framing in Studio before exporting.</p>
           <button className="btn" disabled={task.busy} onClick={() => void task.run(async () => {
@@ -98,8 +120,10 @@ export function Assistant({ onNavigate }: { onNavigate?: () => void }) {
         {clarify ? <p role="status">Who is this for, and what should they do next? Send your details below.</p>
           : <button className="btn" disabled={task.busy} onClick={()=>{ followUp(true);box.current?.focus(); }}>Add details</button>}
         {task.error && <p role="alert">{task.error}</p>}
+        {task.warning && <p role="alert">{task.warning}</p>}
         {task.busy ? <><p role="status">{task.progress?.note || 'Preparing the draft…'}</p><button className="btn" onClick={task.cancel}>Cancel</button></> : <>
           <small>{(selected?.adapter??browserWriter).manifest.dataSent}</small>
+          {!selected && app.settings.sources.script && <a href="#/settings?stage=script" onClick={leave}>Finish setting up your chosen writer</a>}
           <button className="btn" onClick={makeDraft}>{selected?'Draft with script writer':'Draft locally · 367 MB'}</button>
         </>}
         {draft!==undefined && <label>Draft script<textarea rows={5} className="input" aria-label="Draft script" value={draft} onChange={e=>answer(e.target.value)} /></label>}

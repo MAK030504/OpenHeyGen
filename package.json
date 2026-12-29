@@ -21,9 +21,10 @@
     "render:batch": "node scripts/render-batch.mjs",
     "test:runner": "npm test -w @openheygen/runner",
     "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:licenses": "node --test scripts/licenses.test.mjs",
     "notices": "node scripts/notices.mjs",
     "stubs": "node scripts/stubs.mjs",
-    "check": "npm run typecheck && npm run check:boundaries && npm run notices -- --check && npm run stubs -- --check && npm run test && npm run test:runner && npm run build",
+    "check": "npm run typecheck && npm run check:boundaries && npm run check:licenses && npm run notices -- --check && npm run stubs -- --check && npm run test && npm run test:runner && npm run build",
     "local": "npm run build && npm start -w @openheygen/runner"
   },
   "devDependencies": {

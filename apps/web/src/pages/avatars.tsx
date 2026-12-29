@@ -1,7 +1,7 @@
 import { TwinStudio } from './avatars/twins/screen.tsx';
 import { Permissions } from './avatars/permissions.tsx';
 import type { Avatar } from '@openheygen/contracts';
-import { checkPermission, hasConsent } from '@openheygen/studio-core';
+import { checkPermission, hasConsent, permitted } from '@openheygen/studio-core';
 import { AudioLines } from 'lucide-react';
 import { Favorite, searchPeople, useFavorites } from './avatars/library.tsx';
 import { VoiceDialog } from './voices/dialog.tsx';
@@ -76,6 +76,17 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
     return current;
   };
   const pick = (a: Avatar) => { if (hasConsent(a)) void task.run(async () => onStart(await verified(a))); else setConfirming(a); };
+  const edit = (a: Avatar, action: typeof setEditing) => {
+    if (!permitted(a, 'derive')) {
+      setReview(true);
+      return;
+    }
+    void task.run(async () => {
+      const current = await verified(a);
+      await checkPermission(store, current, 'derive');
+      action(current);
+    });
+  };
   const remove = (a: Avatar) => task.run(async () => {
     const uses = projects?.filter((p) => p.scenes.some((s) => s.avatarId === a.id)).length ?? 0;
     await store.avatars.remove(a.id);
@@ -89,15 +100,17 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
   return <Sheet title={selected ? selected.name : 'Avatars'} intro={selected ? 'Switch looks, refine the portrait or start a video.' : 'Choose a presenter to start a new video.'}>
     {selected && comparing && <Suspense fallback={<p role="status">Opening comparison…</p>}>
       <CompareLooks key={selected.id} selected={selected} group={shown} close={() => compare(false)}
-        edit={a => { compare(false); setEditing(a); }}/>
+        edit={a => { compare(false); edit(a, setEditing); }}/>
     </Suspense>}
     {review && <Permissions close={() => setReview(false)} />}
     {selected ? <div className="ppl-details">
       <a href="#/avatars" className="ppl-pill"><ArrowLeft size={16} /> All avatars</a>
       {hasConsent(selected) && shown.some(a => a.id !== selected.id && hasConsent(a)) &&
         <button className="ppl-pill" onClick={() => compare(true)}>Compare looks</button>}
-      <button className="ppl-pill" onClick={() => hasConsent(selected) ? setEditing(selected) : setConfirming(selected)}><SlidersHorizontal size={15}/>Edit appearance</button>
-      <button className="ppl-pill" onClick={() => hasConsent(selected) ? setLook(selected) : setConfirming(selected)}><Plus size={15}/>Add a look</button>
+      {permitted(selected, 'derive') ? <>
+        <button className="ppl-pill" onClick={() => edit(selected, setEditing)}><SlidersHorizontal size={15}/>Edit appearance</button>
+        <button className="ppl-pill" onClick={() => edit(selected, setLook)}><Plus size={15}/>Add a look</button>
+      </> : <button className="ppl-pill" onClick={() => setReview(true)}>Review permission to edit looks</button>}
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setVoiceFor(selected) : setConfirming(selected)}><AudioLines size={15}/>Default voice{selected.voice && ' · ' + selected.voice.name}</button>
       <button className="ppl-pill" onClick={() => setReview(true)}><ShieldCheck size={15}/>Permissions</button>
       <button className="btn btn-primary" onClick={() => pick(selected)}><Clapperboard size={15}/>Use in a video</button>
@@ -121,14 +134,17 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
         <div className="ppl-name">{renaming === a.id ? <RenameForm label="Avatar name" value={a.name} onCancel={() => setRenaming(null)} onSave={(name) => void task.run(async () => { const current = await store.avatars.get(a.id); if (!current) throw Error('The avatar was removed.'); await store.avatars.put({ ...current, name }); setRenaming(null); })} /> : <b title={a.name}>{a.name}</b>}
           {confirmed ? <small>{BASIS[a.consent.basis].label}</small> : <Chip tone="warn">Needs confirmation</Chip>}</div>
         <Favorite person={a} />
-        <a className="ppl-looks" href={'#/avatars/' + encodeURIComponent(a.id)} onClick={() => setQuery('')}>
-          {selected ? selected.id === a.id ? 'Selected' : 'Select look' : plural(groups.get(identity(a))!.length, 'look')}
-        </a>
+        {selected?.id === a.id ? <span className="ppl-looks">Selected</span> :
+          <a className="ppl-looks" href={'#/avatars/' + encodeURIComponent(a.id)} onClick={() => setQuery('')}>
+            {selected ? 'Select look' : plural(groups.get(identity(a))!.length, 'look')}
+          </a>}
         <CardMenu name={a.name} className="ppl-more" actions={[
           confirmed ? { label: 'New video', icon: Clapperboard, onSelect: () => pick(a) } : { label: 'Confirm permission', icon: ShieldCheck, onSelect: () => pick(a) },
-          { label: 'Edit appearance', icon: SlidersHorizontal, onSelect: () => confirmed ? setEditing(a) : setConfirming(a) },
+          ...(permitted(a, 'derive') ? [
+            { label: 'Edit appearance', icon: SlidersHorizontal, onSelect: () => edit(a, setEditing) },
+            { label: 'Add a look', icon: Shirt, onSelect: () => edit(a, setLook) },
+          ] : [{ label: 'Review edit permission', icon: ShieldCheck, onSelect: () => setReview(true) }]),
           { label: 'Rename', icon: Pencil, onSelect: () => setRenaming(a.id) },
-          { label: 'Add a look', icon: Shirt, onSelect: () => confirmed ? setLook(a) : setConfirming(a) },
           { label: 'Delete', icon: Trash2, danger: true, onSelect: () => void remove(a) },
         ]} />
       </li>; })}</ul>}

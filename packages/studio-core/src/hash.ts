@@ -33,7 +33,10 @@ export function voiceInputs(scene: Scene) {
 
 /** Layout, volume and names are applied during playback. Preserve the original key for undirected speech. */
 export function sceneInputHash(scene: Scene, resolution: '480p' | '720p', talkingPhotoProviderId: string): Promise<string> {
-  return sha256(JSON.stringify([1, voiceInputs(scene), scene.avatarId, scene.motionPrompt.trim(), resolution, talkingPhotoProviderId]));
+  const voice = voiceInputs(scene);
+  // Voiceovers have no video settings. Keep the existing key for drafts without a voice or recording.
+  if (!scene.avatarId && (scene.voice || scene.audioAssetId)) return sha256(JSON.stringify([1, voice, null]));
+  return sha256(JSON.stringify([1, voice, scene.avatarId, scene.motionPrompt.trim(), resolution, talkingPhotoProviderId]));
 }
 
 /** The scene as the source sees it. Movement directions are left out when it would ignore them, so typing some never costs a new video. */
@@ -42,7 +45,7 @@ export const seenBySource = (scene: Scene, usesMotion: boolean): Scene => (usesM
 /** The resolution a finished take was made at, or null when the scene has changed since. */
 export async function takeResolution(scene: Scene): Promise<'720p' | '480p' | null> {
   const { take } = scene;
-  if (!take) return null;
+  if (!take || (!scene.avatarId && take.segments.some(s => s.videoAssetId))) return null;
   const seen = seenBySource(scene, !take.ignoresMotion);
   for (const resolution of ['720p', '480p'] as const) if (take.inputHash === await sceneInputHash(seen, resolution, take.talkingPhotoProviderId ?? '')) return resolution;
   return null;

@@ -1,44 +1,84 @@
-import { hasConsent, type StudioStore } from '@openheygen/studio-core';
+import type { Asset, Avatar, BrandKit, Scene } from '@openheygen/contracts';
+import { checkPermission, references, sceneDuration, type StudioStore } from '@openheygen/studio-core';
 import { draftProject, openNew } from '../common/projects.ts';
 import { exportProject } from '../projects/project-file.ts';
 import { download, fileName } from '../common/format.ts';
-import { fitPicture, slideLayout, frame } from './layout.ts';
+import { selectedSlides, type Deck, type PresentationSettings } from './outline.ts';
+import { fitPicture, frame, slideLayout } from './layout.ts';
 import type { Slide } from './read.ts';
 
-export async function openDeck(store: StudioStore, title: string, slides: Slide[], signal: AbortSignal, brandKitId?: string, avatarId?: string, downloadFile=false) {
+type Picture = Pick<Asset, 'id' | 'name' | 'width' | 'height'>;
+
+// Studio paints the presenter underneath the slide layers. Leave room for it,
+// including when a page has no script and would otherwise fill the frame.
+function canvasArea(scene: Scene) {
+  return scene.avatarId ? { left: scene.layout.x < .5 ? .2 : 0, width: .8 } : { left: 0, width: 1 };
+}
+
+/** Use the same editable layers for the page preview, exported movie and Studio. */
+export function slideProject(title: string, slides: Slide[], kit?: BrandKit, avatar?: Avatar, settings: PresentationSettings = {}) {
+  if (!slides.length) throw Error('Include at least one slide in the video.');
+  const voice = settings.voice === undefined ? avatar?.voice : settings.voice;
+  const project = draftProject({ title, scripts: slides.map(s => s.script), avatarId: avatar?.id, voice });
+  if (kit) project.brandKitId = kit.id;
+  const style = settings.captionStyle ?? 'plain';
+  project.captions = { enabled: style !== 'off', styleId: style === 'off' ? 'plain' : style, y: 0.89, scale: 0.8 };
+  for (const [i, slide] of slides.entries()) {
+    const scene = project.scenes[i]!;
+    scene.audioAssetId = slide.audioAssetId ?? null;
+    if (scene.audioAssetId || !scene.script.trim()) scene.voice = null;
+    scene.silentDurationSec = slide.seconds ?? Math.min(3600, Math.max(4, Math.ceil(sceneDuration(scene))));
+    scene.layout = { mode: 'circle', x: settings.presenterLeft ? .1 : .9, y: .5, scale: .54, radius: 0 };
+    const layout = slideLayout(slide, kit, { ...canvasArea(scene), captions: project.captions.enabled });
+    scene.background = { kind: 'color', color: layout.background };
+    const base = () => ({ id: crypto.randomUUID(), from: 0, to: 1 });
+    if (layout.accent) scene.elements.push({
+      ...base(), type: 'shape', shape: 'rect', name: 'Accent', ...layout.accent,
+    });
+    for (const layer of layout.text) {
+      if (layer.text) scene.elements.push({ ...base(), type: 'text', ...layer });
+    }
+  }
+  return project;
+}
+
+export function placePicture(scene: Scene, slide: Slide, asset: Picture, captions = true) {
+  const { picture } = slideLayout(slide, undefined, { ...canvasArea(scene), captions });
+  scene.elements.unshift({
+    id: crypto.randomUUID(), from: 0, to: 1, type: 'image', name: asset.name, assetId: asset.id,
+    ...fitPicture(picture, asset.width || frame.width, asset.height || frame.height),
+  });
+}
+
+export async function openDeck(store: StudioStore, deck: Deck, signal: AbortSignal, downloadFile=false) {
+  const { brandKitId, avatarId } = deck;
+  const title = deck.title.trim(), slides = selectedSlides(deck.slides);
   if (!slides.length) throw Error('Choose at least one slide.');
   const avatar = avatarId ? await store.avatars.get(avatarId) : undefined;
-  if (avatarId && (!avatar || !hasConsent(avatar) || !await store.assets.get(avatar.photoAssetId))) {
+  if (avatarId && (!avatar || (await store.assets.get(avatar.photoAssetId))?.kind !== 'image')) {
     throw Error('This presenter needs permission or a new picture. Choose another presenter or remove it.');
   }
-  const project = draftProject({ title, scripts: slides.map((s) => s.script), avatarId: avatar?.id, voice:avatar?.voice });
   const kit = brandKitId ? await store.brandKits.get(brandKitId) : undefined;
   if (brandKitId && !kit) throw Error('The presentation brand was deleted. Review the brand before continuing.');
-  if (kit) project.brandKitId = kit.id;
-  const ids: string[] = [];
+  const project = slideProject(title, slides, kit, avatar, deck);
   let keeping = false;
+  const assets = new Map<Blob, Asset>();
   try {
     for (const [i, slide] of slides.entries()) {
       signal.throwIfAborted();
-      const scene = project.scenes[i]!;
-      const layout = slideLayout(slide,kit);
-      scene.background = { kind: 'color', color: layout.background };
-      scene.layout = { mode: 'circle', x: 0.88, y: 0.8, scale: 0.5, radius: 0 };
-      const base = () => ({ id: crypto.randomUUID(), from: 0, to: 1 });
-      if (slide.picture) {
-        const asset = await store.addAsset({ name: `${title} · ${i + 1}`, kind: 'image', blob: slide.picture });
-        ids.push(asset.id);
-        scene.elements.push({
-          ...base(), type: 'image', name: asset.name, assetId: asset.id,
-          ...fitPicture(layout.picture, asset.width || frame.width, asset.height || frame.height),
-        });
-      }
-      if (layout.accent) scene.elements.push({
-        ...base(), type: 'shape', shape: 'rect', name: 'Accent', ...layout.accent,
-      });
-      for (const layer of layout.text) {
-        if (layer.text) scene.elements.push({ ...base(), type: 'text', ...layer });
-      }
+      if (!slide.picture) continue;
+      const asset = assets.get(slide.picture) ??
+        await store.addAsset({ name: `${title} · ${i + 1}`, kind: 'image', blob: slide.picture });
+      assets.set(slide.picture, asset);
+      placePicture(project.scenes[i]!, slide, asset, project.captions.enabled);
+    }
+    // Library permissions can change while a saved review is closed or its pictures are being added.
+    if (avatar) await checkPermission(store, avatar);
+    for (const id of references(project).recordings) {
+      signal.throwIfAborted();
+      const recording = await store.assets.get(id);
+      if (recording?.kind !== 'audio') throw Error('A recording is missing. Remove or replace it before opening these slides.');
+      await checkPermission(store, recording);
     }
     signal.throwIfAborted();
     if (downloadFile) {
@@ -50,6 +90,6 @@ export async function openDeck(store: StudioStore, title: string, slides: Slide[
       keeping = true;
     }
   } finally {
-    if (!keeping) await Promise.allSettled(ids.map((id) => store.assets.remove(id)));
+    if (!keeping) await Promise.allSettled([...assets.values()].map(({id}) => store.assets.remove(id)));
   }
 }

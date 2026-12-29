@@ -37,7 +37,7 @@ export function App() {
   useEffect(() => showMarks(marksOn()), []);
   return <Language value={locale}><StubProvider><Tips />{route.page === 'studio' && route.id
     ? <ErrorBoundary key={route.id}><Suspense fallback={<Loading label="Opening the studio" />}><Studio /></Suspense></ErrorBoundary>
-    : <Layout page={route.page} id={route.id} />}</StubProvider></Language>;
+    : <ErrorBoundary><Layout page={route.page} id={route.id} /></ErrorBoundary>}</StubProvider></Language>;
 }
 
 function Layout({ page, id }: { page: string; id: string | null }) {

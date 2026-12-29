@@ -2,12 +2,13 @@ import { reviewPermission } from './review.ts';
 import type { Avatar } from '@openheygen/contracts';
 import { Notice } from '@openheygen/ui-theme';
 import { useState } from 'react';
-import { useApp, useAssetUrl } from '../../services.tsx';
+import { useApp, useAssetState } from '../../services.tsx';
 import { useTask } from '../common/use-task.ts';
 import { ConsentFields, consentFrom, NO_CONSENT } from './consent.tsx';
 
 export function Photo({ avatar }: { avatar: Avatar }) {
-  const url = useAssetUrl(avatar.photoAssetId);
+  const { url, error } = useAssetState(avatar.photoAssetId);
+  if (error) return <span role="status">Portrait unavailable. Add the photo again.</span>;
   return url ? <img src={url} alt="" /> : null;
 }
 /** For avatars that came from a project file. Consent never travels with a file. */

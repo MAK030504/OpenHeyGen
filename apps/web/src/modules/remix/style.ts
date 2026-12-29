@@ -72,17 +72,11 @@ export function filterClip(media: Media, look: typeof LOOKS[number], signal: Abo
     width: media.width, height: media.height, filter: look.filter,
     paint(g) {
       if (colors?.length !== 2) return;
-      // Match the direction, opacity and blend mode of the gallery preview.
-      const angle = 125 * Math.PI / 180;
-      const x = media.width / 2, y = media.height / 2;
-      const length = x * Math.abs(Math.sin(angle)) + y * Math.abs(Math.cos(angle));
-      const dx = length * Math.sin(angle), dy = -length * Math.cos(angle);
-      const wash = g.createLinearGradient(x-dx, y-dy, x+dx, y+dy);
+      const wash = g.createLinearGradient(0, 0, media.width, media.height);
       wash.addColorStop(0, colors[0]!);
       wash.addColorStop(1, colors[1]!);
       g.save();
-      g.globalCompositeOperation = 'hard-light';
-      g.globalAlpha = 0.8;
+      g.globalCompositeOperation = 'overlay';
       g.fillStyle = wash;
       g.fillRect(0, 0, media.width, media.height);
       g.restore();

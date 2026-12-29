@@ -1,7 +1,13 @@
 /** Decides which scenes need work and runs them one at a time. No React in here. */
 import { ProviderError, type Asset, type Avatar, type Estimate, type Progress, type Project, type Scene, type SceneTake } from '@openheygen/contracts';
-import { estimateScene, sceneInputHash, sceneProblems, seenBySource, usesMotion, type BoundProvider, type SceneProblem } from '@openheygen/studio-core';
+import { estimateScene, isSilentScene, sceneInputHash, sceneProblems, seenBySource, usesMotion, type BoundProvider, type SceneProblem } from '@openheygen/studio-core';
+import { getProvider, STILL_PHOTO_ID } from '@openheygen/providers';
 import { directionIssue } from '../lib/voice/narrate.ts';
+
+/** Voiceovers use the built-in browser path even if a paid presenter source was selected elsewhere. */
+export function photoSource(scene: Scene, chosen: BoundProvider | null): BoundProvider | null {
+  return scene.avatarId ? chosen : { adapter: getProvider(STILL_PHOTO_ID)!, credentials: {} };
+}
 
 export type Resolution = '480p' | '720p';
 export interface ScenePlan {
@@ -29,7 +35,7 @@ export function problemsFor(scene: Scene, avatars: Avatar[], voice: BoundProvide
     const issue = directionIssue(voice, scene.voice);
     if (issue) add('no-voice', issue);
   }
-  if (!face) add('no-animation-provider', 'No AI source is set up to animate the photo.');
+  if (scene.avatarId && !face && !isSilentScene(scene)) add('no-animation-provider', 'No AI source is set up to animate the photo.');
   return found;
 }
 
@@ -37,21 +43,23 @@ export function stopsExport(problems: SceneProblem[]) {
   return problems.some(p=>['no-avatar','no-consent','missing-recording','no-recording-consent'].includes(p.code));
 }
 
-export async function planScenes({ project, avatars, resolution, face, voiceFor, assets, inventory }: PlanInput): Promise<ScenePlan[]> {
+export async function planScenes({ project, avatars, resolution, face: chosen, voiceFor, assets, inventory }: PlanInput): Promise<ScenePlan[]> {
   return Promise.all(project.scenes.map(async (scene, index): Promise<ScenePlan> => {
-    const voice = scene.audioAssetId ? null : voiceFor(scene);
+    const face = photoSource(scene, chosen);
+    const voice = scene.audioAssetId || isSilentScene(scene) ? null : voiceFor(scene);
     const problems = problemsFor(scene, avatars, voice, face, assets);
     const length = scene.audioAssetId ? assets?.find((a) => a.id === scene.audioAssetId)?.durationSec : undefined;
     // These also stop an export, so a finished scene is not ready while one is open.
     const photo = avatars.find(a=>a.id===scene.avatarId)?.photoAssetId;
     if(inventory && photo && inventory.get(photo)?.kind!=='image')
       problems.push({code:'no-avatar', message:'The avatar picture is missing. Choose a different avatar.'});
-    if(inventory && scene.audioAssetId && inventory.get(scene.audioAssetId)?.kind!=='audio')
+    if(inventory && scene.audioAssetId && inventory.get(scene.audioAssetId)?.kind!=='audio' && !problems.some(p => p.code === 'missing-recording'))
       problems.push({code:'missing-recording',message:'The recording is missing. Upload a replacement or choose a voice.'});
+    if (isSilentScene(scene)) return { scene, index, state: problems.length ? 'blocked' : 'ready', problems, voice, estimate: null };
     const repair = !!(inventory && scene.take && (!scene.take.segments.length || scene.take.segments.some(s=>
       inventory.get(s.audioAssetId)?.kind!=='audio' || !!s.videoAssetId && inventory.get(s.videoAssetId)?.kind!=='video'
     )));
-    const unusable = repair || stopsExport(problems);
+    const unusable = repair || stopsExport(problems) || (!scene.avatarId && scene.take?.segments.some(s => s.videoAssetId));
     if (!unusable && scene.take && face && scene.take.inputHash === await sceneInputHash(seenBySource(scene, usesMotion(face)), resolution, face.adapter.manifest.id)) {
       // Finished even if its voice source was disconnected since. The estimate is for making it again, null when that is not possible.
       const redo = !problems.length && (voice || face.adapter.manifest.location !== 'browser');
@@ -86,7 +94,7 @@ export function errorMessage(e: unknown): string {
 }
 /** The online sources a scene uses. Work already sent to them may be charged, whatever happens next. */
 export function chargedBy(plan: ScenePlan, face: BoundProvider | null): string[] {
-  return [...new Set([plan.voice, face].flatMap((p) => (p?.adapter.manifest.location === 'remote' ? [p.adapter.manifest.name] : [])))];
+  return [...new Set([plan.voice, plan.scene.avatarId ? face : null].flatMap((p) => (p?.adapter.manifest.location === 'remote' ? [p.adapter.manifest.name] : [])))];
 }
 export const cancelNote = (names: string[]): string => (names.length ? `Cancelled. ${names.join(' and ')} may still charge you for work already sent. Finished parts are kept.` : 'Cancelled. Finished parts are kept.');
 /** These fail the same way for every scene, so stop instead of repeating the error. */

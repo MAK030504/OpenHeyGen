@@ -1,4 +1,4 @@
-import type { Voice, VoicePreview } from '@openheygen/contracts';
+import type { Voice, VoiceChoice, VoicePreview } from '@openheygen/contracts';
 import { decodeAudio, encodeWav } from '@openheygen/studio-core';
 import { Button, Modal, Notice } from '@openheygen/ui-theme';
 import { useEffect, useState } from 'react';
@@ -9,6 +9,7 @@ import { announceWithdrawal, watchVoiceWithdrawals } from '../../lib/voice/withd
 import { useApp } from '../../services.tsx';
 import { useUrl } from '../../modules/common/files.tsx';
 import { progressText, useTask } from '../common/use-task.ts';
+import { voiceChoice } from '../common/sources.tsx';
 import { download, fileName } from '../common/format.ts';
 import { useTabDraft } from '../common/tab-draft.ts';
 import { Enrollment } from './enrollment.tsx';
@@ -30,7 +31,13 @@ function Sample({ blob }: { blob: Blob }) {
   return <audio controls src={src || undefined} style={{ maxWidth: '100%' }} />;
 }
 
-export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: () => void; reload: () => void }) {
+export function VoiceLabDialog({ mode, close, reload, initialFile, onCreated }: {
+  mode: LabMode;
+  close: () => void;
+  reload: () => void;
+  initialFile?: File;
+  onCreated?: (voice: VoiceChoice) => void;
+}) {
   const app = useApp();
   const task = useTask();
   const active = app.bound('voice');
@@ -53,7 +60,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
   if (voice?.owned && lab?.revoke) tools.push('withdraw');
   const title = voice ? 'Voice tools · ' + voice.name : mode === 'design' ? titles.design : local ? 'Clone on this computer' : 'Clone my voice';
   const {draft:{name, description, text}, patch, clear} = useTabDraft('voice-lab.' + (typeof mode === 'object' ? mode.id : mode),initial);
-  const [file, setFile] = useState<File>();
+  const [file, setFile] = useState(initialFile);
   const [grant, setGrant] = useState(false);
   const [live, setLive] = useState(false);
   const [samples, setSamples] = useState<VoicePreview[]>([]);
@@ -136,6 +143,8 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
   });
   const run = (previewId?: string) => task.run(async ctx => {
     if (!source || !lab || !grant || (local && !readyHere)) return;
+    if (file && (!file.type.startsWith('audio/') || !file.size || file.size > 25 * 1024 ** 2))
+      throw Error('Choose a nonempty audio recording up to 25 MB.');
     const what = previewId ? 'the selected preview, voice name and description' :
       tool === 'design' ? 'the voice description' : tool === 'stream' ? 'the script' :
         tool === 'instant' ? 'the name and your recording' : 'your recording';
@@ -153,6 +162,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
       setAudio({blob:result.preview});
       clear();
       if (active?.adapter.manifest.id === localVoiceId) reload();
+      onCreated?.(voiceChoice(localVoiceId, result.voice));
       return;
     }
     const sending = tool === 'instant' || tool === 'convert';
@@ -182,6 +192,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
     if (tool === 'instant' && file) {
       const result = await lab.clone({file, name:name.trim(), confirmedOwnVoice:grant}, context);
       ctx.signal.throwIfAborted();
+      if (!result.requiresVerification) onCreated?.(voiceChoice(source.adapter.manifest.id, { id: result.id, name: name.trim() }));
       setDone(result.requiresVerification ? 'Complete verification with your voice provider before use.' : 'Voice saved to your provider account.');
     } else if (tool === 'design' && previewId) {
       await lab.save({name:name.trim(),description,previewId},context);
@@ -312,7 +323,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
                 setFile(chosen);
               }}/>
             </label>
-            {file && <Sample blob={file}/>}
+            {file && <><small>{file.name}</small><Sample blob={file}/></>}
             <label className="pg-choice"><input type="checkbox" checked={grant} disabled={!file || task.busy} onChange={e=>setGrant(e.target.checked)}/>
               I confirm this recording contains only my own voice. {local ?
                 tool === 'instant' ? 'I agree to store the sample and a reusable voice clone in this browser and use them on the paired computer.' :
@@ -350,6 +361,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
           <Button onClick={()=>{task.cancel();showNotice(local ? 'Cancelled.' : 'Stopped waiting. Check your account before running again.');}}>{local ? 'Cancel' : 'Stop waiting'}</Button>
         </div>}
         {notice && <p role="status">{notice}</p>}
+        {task.warning && <Notice tone="warn">{task.warning}</Notice>}
         {task.error && <Notice tone="danger">{task.error}{!local && ' Check your account before sending another request.'}</Notice>}
         {source.adapter.manifest.credentials.some(field=>field.secret && field.required) &&
           <Button variant="quiet" disabled={task.busy || capture.busy || enrolling} onClick={disconnect}>Disconnect {source.adapter.manifest.name}</Button>}

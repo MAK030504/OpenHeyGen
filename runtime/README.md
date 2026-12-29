@@ -8,6 +8,8 @@ Open [ComfyUI Desktop](https://github.com/Comfy-Org/desktop) or a manual ComfyUI
 
 ### How the launcher works
 
+The portable download includes [desktop dependency notices](licenses/README.md) and each package's original files.
+
 [launch.mjs](launch.mjs) serves the built site on loopback with [sirv](https://github.com/lukeed/sirv), opens the browser with [open](https://github.com/sindresorhus/open) and routes supported local ComfyUI requests through [http-proxy-3](https://github.com/sagemathinc/http-proxy-3). It checks ports 8188 and 8000. On Mac and Linux it can use [pid-port](https://github.com/sindresorhus/pid-port) to find a manually launched copy owned by the current user. Explicit COMFYUI_URL and COMFYUI_DIR settings have priority. A temporary pairing secret is provided only to a same-origin script. Browser tools and online providers have their own requirements. No provider credentials, ComfyUI installation or large model weights ship in the ZIP.
 
 For source checkouts, build the web app first. Then from the repository root run `npm ci --prefix runtime --ignore-scripts` and `npm run launch --prefix runtime`. Set `STUDIO_NO_OPEN=1` to print the address without opening a browser.

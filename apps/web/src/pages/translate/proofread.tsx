@@ -45,13 +45,15 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
   const detect = useTask();
   const choices = useId();
   const speakers = Array.from(new Set(rows.map(row => row.speaker?.trim()).filter((name):name is string => !!name)));
-  const app = useApp(), job = useRender('Translated video'), prep = useTask(), saveAudio = useTask();
+  const app = useApp(), prep = useTask(), saveAudio = useTask();
   const source = app.bound('voice'), stage = source?.adapter.voice;
   const synth = rows.some(c => !c.recording);
   const revoked = rows.some(c => !c.recording && stage?.lab?.isRevoked?.((c.voice ?? voice)?.voiceId ?? ''));
-  const englishOnly = synth && source?.adapter.manifest.id === 'browser-voice' && language && !/^(en(-.*)?|English)$/i.test(language);
+  const englishOnly = synth && source?.adapter.manifest.id === 'browser-voice' && language && !/^en(?:-|$)/i.test(locale(language) || language);
   const cache = useRef(new Map<string,Blob>());
   const providerId = source?.adapter.manifest.id;
+  const unavailable = rows.some(row => !row.recording && (row.voice || voice) &&
+    (row.voice ?? voice)?.providerId !== providerId);
   const say = pronunciations(termStore.use(), language, providerId);
   const provider = JSON.stringify([providerId,source?.credentials,rows.map(r => r.recording ? null : say(r.text))]);
   useEffect(() => { cache.current.clear(); },[providerId, media]);
@@ -65,14 +67,17 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
     new File([audio.wav], fileName(media.name + '-' + language, 'wav'), {type:'audio/wav'}),
     [audio,media.name,language]);
   const [saved, markSaved] = useState<Blob>();
-  useEffect(() => { job.reset(); }, [job.reset, rows, settings, language, media, paintText, provider, revoked]);
+  const revision = useMemo(() => ({rows, settings, language, media, paintText, provider, revoked}),
+    [rows, settings, language, media, paintText, provider, revoked]);
+  const job = useRender('Translated video', revision);
+  useEffect(() => { job.reset(); }, [job.reset, revision]);
   const busy = job.busy || prep.busy || detect.busy || disabled;
   useEffect(() => { onBusy?.(job.busy || prep.busy || detect.busy); }, [job.busy, prep.busy, detect.busy, onBusy]);
   useEffect(() => () => onBusy?.(false), [onBusy]);
-  const wrong = rows.some((c) => !c.text.trim() || !Number.isFinite(c.start+c.end) || c.start < 0 || c.start >= media.seconds || c.end <= c.start || c.end > media.seconds + 0.15);
+  const wrong = rows.some((c) => !c.text.trim() || !Number.isFinite(c.start+c.end) || c.start < 0 || c.start >= media.seconds || c.end <= c.start || c.end > media.seconds + 0.001);
   const missing = rows.filter(c => !c.recording && !c.voice && !voice).length;
   const tooLong = media.seconds > 600 || rows.length > 200;
-  const blocked = wrong || busy || !!missing || revoked || !!englishOnly || (synth && !stage) || tooLong;
+  const blocked = wrong || busy || !!missing || revoked || unavailable || !!englishOnly || (synth && !stage) || tooLong;
   const patch = (i: number, part: Partial<DubCue>) =>
     edit(rows.map((cue, j) => j === i ? changeCue(cue, part) : cue));
   const save = (vtt: boolean) => download(
@@ -81,7 +86,10 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
   );
   const burn = () => job.render((signal, tick) => {
     report('Rendering the captioned video…');
-    return convert(media, { width:media.width, height:media.height, paint:paintTranslation(rows,true,paintText) }, signal, tick);
+    return convert(media, {
+      width:media.width, height:media.height, paint:paintTranslation(rows,true,paintText),
+      paintTimes: rows.flatMap(row => [row.start, row.end]),
+    }, signal, tick);
   });
   const build = async (signal: AbortSignal) => {
     if (audio) return audio.track;
@@ -141,7 +149,7 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
       <h3>Review and edit · {rows.length} {rows.length === 1 ? 'cue' : 'cues'}</h3>
       <Button disabled={busy} onClick={() => choose(-1)}>{voice?.name ?? 'Choose dubbing voice'}</Button>
     </div>
-    <p className="small muted">Set a default voice, override it by cue or attach authorized recordings. Long lines speed up to fit, up to 2×, without raising pitch. Merging keeps the first voice. Dubbing replaces the entire soundtrack.</p>
+    <p className="small muted">Set a default voice, override it by cue or attach authorized recordings. Lock a cue to protect its words and timing. Long lines speed up to fit, up to 2×, without raising pitch. Merging keeps the first voice. Dubbing replaces the entire soundtrack.</p>
     {rows.some(row => row.generated) && <p className="small muted">
       Changing the words, speaker or timing of a generated line clears its recording. Record it again under Dub with original voices.
     </p>}
@@ -230,12 +238,12 @@ export function Proofread({ rows, media, language, edit, disabled, seek, onBusy,
     {synth && <>
       <SetupNotice stage="voice" purpose="Synthesized dubbing">You can also attach a recording to each line.</SetupNotice>
       <DataNote stage="voice"/>
-      {(englishOnly || revoked) && <Notice tone="warn">
-        {revoked ? 'A voice was withdrawn. Select a new one.' : 'This voice source speaks English only.'}{' '}
+      {(englishOnly || revoked || unavailable) && <Notice tone="warn">
+        {revoked ? 'A voice was withdrawn. Select a new one.' : unavailable ? 'A selected voice belongs to another source.' : 'This voice source speaks English only.'}{' '}
         <a href="#/settings?stage=voice">Choose another voice source</a> or attach recordings.
       </Notice>}
     </>}
-    {tooLong && <Notice tone="warn">Dub up to ten minutes and 200 cues at a time.</Notice>}
+    {tooLong && <Notice tone="warn">Dub up to ten minutes and 200 cues at a time. Shorten the video or download the captions.</Notice>}
     {(prep.busy || job.busy) && <span role="status">{progress}</span>}
     {missing > 0 && <p className="small muted">{missing} {missing === 1 ? 'cue needs' : 'cues need'} a voice or recording.</p>}
     <div className="pg-row">

@@ -1,4 +1,4 @@
-import {hasConsent} from '@openheygen/studio-core';
+import {checkPermission,hasConsent} from '@openheygen/studio-core';
 import {Button,Notice,Slider} from '@openheygen/ui-theme';
 import {useEffect,useState} from 'react';
 import {findSubject,renderSubject} from '../../lib/subject/subject.ts';
@@ -6,6 +6,7 @@ import {useUrl} from '../../modules/common/files.tsx';
 import {useApp,useAssetUrl} from '../../services.tsx';
 import {download} from '../../pages/common/format.ts';
 import {useTask} from '../../pages/common/use-task.ts';
+import {saveLook} from '../../pages/avatars/appearance.ts';
 import {useEditor} from '../context.tsx';
 
 interface Target {name:string;id:string;kind:'picture'|'avatar'|'background';layer?:string;avatar?:string}
@@ -55,6 +56,7 @@ function Subject({source}:{source:Target}){
     const avatar=await store.avatars.get(source.avatar);
     if(!avatar||!hasConsent(avatar)||avatar.photoAssetId!==source.id)
       throw Error('Review the presenter and permission in Avatars before continuing.');
+    await checkPermission(store,avatar,'derive');
     return avatar;
   };
   const run=()=>task.run(async({signal})=>{
@@ -73,15 +75,18 @@ function Subject({source}:{source:Target}){
     const blob=await renderSubject(data.photo,data.mask,trim,kind==='mask');
     signal.throwIfAborted();
     if(kind!=='apply')return download(blob,kind==='picture'?'cutout.png':'mask.png');
-    const asset=await store.addAsset({kind:'image',name:source.name+' cutout',blob});
-    signal.throwIfAborted();
     if(avatar){
-      const copy={...avatar,id:crypto.randomUUID(),name:avatar.name+' · Cutout',photoAssetId:asset.id,createdAt:Date.now()};
-      await store.avatars.put(copy);
+      const copy=await saveLook(store,avatar,avatar.name.slice(0,70)+' · Cutout',blob);
       signal.throwIfAborted();
+      if(state.getSnapshot().project.scenes.find(s=>s.id===scene.id)?.avatarId!==avatar.id)
+        throw Error('The presenter changed. Your cutout is saved in Avatars.');
       state.updateScene(scene.id,{avatarId:copy.id});
-    }else if(source.layer)state.updateElement(scene.id,source.layer,{assetId:asset.id});
-    else state.updateScene(scene.id,{background:{kind:'image',assetId:asset.id}});
+    }else{
+      const asset=await store.addAsset({kind:'image',name:source.name+' cutout',blob});
+      signal.throwIfAborted();
+      if(source.layer)state.updateElement(scene.id,source.layer,{assetId:asset.id});
+      else state.updateScene(scene.id,{background:{kind:'image',assetId:asset.id}});
+    }
     toast('Cutout applied. Undo restores the original.');
   });
   return <>

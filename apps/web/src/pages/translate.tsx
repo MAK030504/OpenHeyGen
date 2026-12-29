@@ -75,16 +75,21 @@ function Translator({
       else persist(draft);
     }
   }, [draft,projectId,initial]);
-  const { languages, original, revision, includeLayers, results, transcript, music, speed, captions } = draft;
+  const { revision, includeLayers, results, transcript, music, speed, captions } = draft;
   const [choosing, setChoosing] = useState(false),
     [over, setOver] = useState(false),
     [advanced, showAdvanced] = useState(false);
   const review = useRef<HTMLElement>(null);
   const task = useTask(),
     source = app.bound('translate');
-  const video = useVideoTranslation(original, languages, patch, incoming?.media, incoming?.subtitles);
+  const dubbing = useRoute().id === 'ai-dubbing';
+  const video = useVideoTranslation(targets, incoming);
+  const { languages, original } = projectId ? draft : video.draft.value;
+  const selectLanguages = (change: Partial<Pick<typeof draft, 'languages' | 'original'>>) => {
+    if (projectId) patch(change);
+    else video.draft.set(previous => ({ ...previous, ...change }));
+  };
   const choose = (id: string) => {
-    video.remove();
     onChoose(languages);
     setChoosing(false);
     go(id ? 'translate?project=' + encodeURIComponent(id) : 'translate');
@@ -146,20 +151,23 @@ function Translator({
   };
 
   return (
-    <AppPage title="Give a project a second language" name="Language versions" className="tr">
+    <AppPage title={dubbing ? 'Dub a video' : 'Give a project a second language'} name={dubbing ? 'Dub a video' : 'Language versions'} className="tr">
+      <p className="small muted">{dubbing
+        ? 'Replace the soundtrack with your own recordings or generated voices, one line at a time.'
+        : 'Translate a script or video, review the words and export captions or a dubbed copy.'}</p>
       <nav className="tr-pills" aria-label="Translation">
-        <a href="#/translate" aria-current="page">
+        <a href="#/translate" aria-current={!dubbing ? 'page' : undefined}>
           Translate
         </a>
+        <a href="#/translate/ai-dubbing" aria-current={dubbing ? 'page' : undefined}>Dub video</a>
         <a href="#/glossary">Glossary & Rules</a>
       </nav>
-      <p className="small muted">Turn a video into translated subtitles, a dubbed video or an editable copy.</p>
       <form
-        inert={task.busy || video.busy}
+        inert={task.busy || (!projectId && video.locked)}
         className="tr-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!project && video.media) void video.translate();
+          if (!projectId && video.media) void video.translate();
           else void translate();
         }}
       >
@@ -170,7 +178,7 @@ function Translator({
             className="tr-field"
             value={original}
             disabled={!!results.length}
-            onChange={(e) => patch({ original: e.target.value })}
+            onChange={(e) => selectLanguages({ original: e.target.value })}
           >
             <option value="">Auto-detect</option>
             {LANGUAGES.map((l) => (
@@ -183,17 +191,17 @@ function Translator({
           <span>
             Translate it into<em aria-hidden="true"> *</em>
           </span>
-          <LanguagePicker value={languages} onChange={(languages) => patch({ languages })} />
+          <LanguagePicker value={languages} onChange={(languages) => selectLanguages({ languages })} />
         </div>
         <div>
           Video tools
-          <LipSync media={video.media} />
+          <LipSync media={projectId ? undefined : video.media} />
         </div>
         <Button
           type="submit"
           variant="primary"
           aria-label={count && source?.adapter.translate ? `Translate ${plural(count, 'scene')}` : undefined}
-          disabled={!project && video.media ? !video.ready : !canStart}
+          disabled={!projectId && video.media ? !video.ready : !canStart}
         >
           {project && !source?.adapter.translate ? 'Start' : 'Translate'}
         </Button>
@@ -224,10 +232,12 @@ function Translator({
         </div>
       ) : null}
       {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-      {video.work}
-      {!projects ? (
+      {!projectId && video.work}
+      {!projects || (!projectId && !video.draft.ready) ? (
         <Loading />
-      ) : !project && video.media ? (
+      ) : projectId && !project ? (
+        <Notice tone="warn">This project is missing or in the trash. <a href="#/translate">Choose another source</a>.</Notice>
+      ) : !projectId && video.media ? (
         video.view
       ) : project ? (
         <>
@@ -321,6 +331,7 @@ function Translator({
           {video.open}
           <section
             className={`tr-drop ${over ? 'tr-over' : ''}`}
+            inert={video.locked}
             aria-label="Source clip"
             onDragOver={(e) => {
               e.preventDefault();
@@ -333,7 +344,7 @@ function Translator({
               video.drop.onDrop(e);
             }}
           >
-            <h2>Drop your video here to translate it</h2>
+            <h2>{dubbing ? 'Drop a video here to replace its audio' : 'Drop your video here to translate it'}</h2>
             <p>Choose a video you have permission to use. MP4, MOV or WebM, up to 512 MB.</p>
             <p>The original stays untouched. Direct links need to allow browser access.</p>
             <div>
@@ -341,17 +352,19 @@ function Translator({
                 Browse local files
               </button>
               <Button onClick={video.library}>Select a library video</Button>
-              <Button onClick={() => setChoosing(true)}>Select an existing project</Button>
+              {!dubbing && <Button onClick={() => setChoosing(true)}>Select an existing project</Button>}
             </div>
           </section>
-          <div className="pg-row" inert={video.busy}>{video.example}
+          <div className="pg-row" inert={video.locked}>{video.example}
             <small className="muted">Example · English to Spanish · 5 seconds</small></div>
           <div className="tr-or">OR</div>
-          <button type="button" onClick={video.link} className="tr-field tr-link">
+          <button type="button" disabled={video.locked} onClick={video.link} className="tr-field tr-link">
             <Link2 size={16} aria-hidden="true" />
             <span>Paste the address of a video</span>
           </button>
-          <SetupNotice stage="translate" purpose="Translating" />
+          {dubbing
+            ? <SetupNotice stage="voice" purpose="Generated dubbing">You can still use recordings from this device.</SetupNotice>
+            : <SetupNotice stage="translate" purpose="Automatic translation">You can also enter translated lines yourself.</SetupNotice>}
         </>
       )}
       {project ? (

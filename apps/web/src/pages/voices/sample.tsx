@@ -87,7 +87,7 @@ export function PlayVoice({
         disabled={disabled || !text.trim() || (!voice && !onChoose)}
         aria-busy={busy}
         aria-label={busy ? 'Cancel ' + label : preview.playing === key ? 'Stop ' + label : label}
-        title={busy ? 'Cancel sample' : label}
+        title={busy ? 'Cancel sample' : preview.playing === key ? 'Stop sample' : label}
       >
         {busy ? <i className="pg-spin" /> : preview.playing === key ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
       </button>

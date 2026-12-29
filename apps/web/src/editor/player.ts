@@ -1,6 +1,6 @@
 /** The playhead. Paused, it is a time inside the selected scene. Playing, it follows the core preview. */
 import type { Project } from '@openheygen/contracts';
-import { buildTimeline, createPreview, type PreviewHandle, type StudioStore } from '@openheygen/studio-core';
+import { buildTimeline, createPreview, sceneDuration, type PreviewHandle, type StudioStore } from '@openheygen/studio-core';
 
 export interface PlayerSnapshot { /** Seconds from the start of the selected scene. */ time: number; playing: boolean; loading: boolean; /** What you hear in the studio, 0 to 1. The export is not changed. */ volume: number; rate: number }
 
@@ -27,7 +27,8 @@ export class Player {
   private readonly onScene: (sceneId: string) => void;
   private readonly onError: (e: unknown) => void;
 
-  constructor(store: StudioStore, project: Project, sceneId: string, onScene: (sceneId: string) => void, onError: (e: unknown) => void) {
+  constructor(store: StudioStore, project: Project, sceneId: string, onScene: (sceneId: string) => void, onError: (e: unknown) => void, initial?: Pick<PlayerSnapshot, 'time' | 'rate' | 'volume'>) {
+    if (initial) this.snap = { ...this.snap, time: initial.time, volume: initial.volume, rate: initial.rate };
     this.store = store; this.project = project; this.sceneId = sceneId; this.onScene = onScene; this.onError = onError;
   }
   getSnapshot = (): PlayerSnapshot => this.snap;
@@ -39,11 +40,24 @@ export class Player {
   /** An edit makes the loaded preview out of date, so it is dropped and playback stops. */
   sync(project: Project, sceneId: string): void {
     if (project !== this.project) { this.project = project; this.drop(); }
-    if (sceneId !== this.sceneId) { this.sceneId = sceneId; this.seek(0); }
+    if (sceneId !== this.sceneId) { this.sceneId = sceneId; this.seek(0); return; }
+    const scene = project.scenes.find(s => s.id === sceneId);
+    if (scene && this.snap.time > sceneDuration(scene)) this.seek(sceneDuration(scene));
   }
   toggle(): void { if (this.snap.playing || this.snap.loading) this.pause(); else void this.play(); }
   pause(): void { this.turn++; this.handle?.pause(); this.set({ playing: false, loading: false }); }
   seek(time: number): void { this.set({ time }); void this.handle?.seek(this.start + time).catch(this.onError); }
+  /** Seek from the start of the whole movie, even before audio or video is loaded. */
+  scrub(seconds: number): void {
+    if (!Number.isFinite(seconds)) return;
+    if (this.snap.playing || this.snap.loading) this.pause();
+    const { sceneStarts, duration } = buildTimeline(this.project);
+    const at = Math.max(0, Math.min(seconds, duration));
+    const index = sceneStarts.findLastIndex(start => start <= at);
+    const id = this.project.scenes[index]!.id;
+    if (id !== this.sceneId) { this.sceneId = id; this.onScene(id); }
+    this.seek(at - sceneStarts[index]!);
+  }
   /** A preview that is playing starts again at the same moment, once the slider rests. */
   setRate(rate: number): void {
     const active = this.snap.playing || this.snap.loading;
@@ -67,7 +81,7 @@ export class Player {
         const handle = await createPreview(this.canvas, atVolume(project, this.snap.volume), this.store, (sec, playing) => {
           // The preview reports time 0 while it loads, before `handle` exists.
           if (!this.handle || this.handle !== handle) return;
-          const index = Math.max(0, sceneStarts.findLastIndex((s) => s <= sec + 0.001)); const id = project.scenes[index]!.id;
+          const index = Math.max(0, sceneStarts.findLastIndex((s) => s <= sec)); const id = project.scenes[index]!.id;
           const moved = id !== this.sceneId; this.sceneId = id;
           this.set({ time: Math.max(0, sec - sceneStarts[index]!), playing, ...(playing ? { loading: false } : {}) });
           if (moved) this.onScene(id);

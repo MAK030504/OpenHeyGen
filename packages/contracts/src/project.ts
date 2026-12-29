@@ -76,6 +76,8 @@ export interface SceneTake { inputHash: string; segments: TakeSegment[]; words: 
 export interface SceneAction { label: string; target: string; question?: string; url?: string }
 export interface SceneQuiz { question: string; answers: { label: string; correct: boolean }[]; explanation: string }
 export interface Scene {
+  /** Length of a scene made without narration. A voice, recording or take uses its own clock. */
+  silentDurationSec?: number;
   compositions?: {id:string;name:string;html:string}[];
   interactionStyle?: { accent: string; font: 'system-ui' | 'serif' | 'monospace'; position: 'bottom' | 'right' | 'below' };
   interactions?: SceneAction[];

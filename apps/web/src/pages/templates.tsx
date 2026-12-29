@@ -12,8 +12,10 @@ import { projectAssetIds,removeUnusedAssets } from './common/projects.ts';
 import { SceneThumb } from './common/scene-thumb.tsx';
 import { ASPECTS, Page, SearchBox } from './common/ui.tsx';
 import { useTask } from './common/use-task.ts';
-import { templates, TOPICS, type Template } from './templates-data.ts';
+import { TOPICS, type Template } from './templates-data.ts';
 import { projectFromTemplate } from './templates/build.ts';
+import { findStarters } from './templates/starter.ts';
+import { StarterDetails } from './templates/starter-details.tsx';
 import './common/cards.css';
 import './templates/templates.css';
 
@@ -25,7 +27,7 @@ export default function Templates() {
   const [query, setQuery] = useState(''); const [wide, setWide] = useState(true); const [tab, setTab] = useState<(typeof TABS)[number]>(ready ? 'Recommended' : 'My Templates'); const [chosen, setChosen] = useState<Template | null>(null);
   useEffect(() => { if (ready) setTab('Recommended'); }, [ready]);
   const words = query.trim().toLowerCase();
-  const shown = templates.filter((t) => (tab === 'Recommended' || t.topic === tab) && (t.aspect === '16:9') === wide && `${t.name} ${t.summary}`.toLowerCase().includes(words));
+  const shown = useMemo(() => findStarters(words, tab, wide), [words, tab, wide]);
   const {store}=useApp(),projects=useProjects(),own=useCollection('projects')?.filter(p=>p.template&&!p.trashedAt)??[];
   const latest=new Map<string,Edition>();
   for (const project of own) {
@@ -42,7 +44,6 @@ export default function Templates() {
     pick(undefined);
     await removeUnusedAssets(store,projectAssetIds(p));
   };
-  const built=useMemo(()=>chosen && projectFromTemplate(chosen),[chosen]);
   const find = (value: string) => { setQuery(value); if (!own.length&&value.trim() && tab === 'My Templates') setTab('Recommended'); };
   return <Page title="Templates" intro="Start with a ready-made layout or save a project to reuse its scenes and design." className="pg-lib tp-page"><div className="tp">
     <div className="tp-find"><SearchBox label="Search templates" value={query} onChange={find} />
@@ -56,9 +57,7 @@ export default function Templates() {
     <Modal title={picked?.title??'Template'} open={!!picked} onClose={()=>pick(undefined)} width={820}>
       {picked && <Customize key={picked.id} source={picked} editions={versions(own,picked)} choose={pick} remove={remove}/>}
     </Modal>
-    <Modal title={chosen?.name ?? 'Template'} open={chosen !== null} onClose={() => setChosen(null)} width={820}>
-      {chosen && built && <><p className="muted">{chosen.summary}</p><Customize key={chosen.id} source={built} builtInId={chosen.id} choose={pick}/></>}
-    </Modal>
+    <Modal title={chosen?.name ?? 'Template'} open={chosen !== null} onClose={() => setChosen(null)} width={820}>{chosen ? <StarterDetails key={chosen.id} template={chosen} /> : null}</Modal>
   </Page>;
 }
 function Card({ template: t, onOpen }: { template: Template; onOpen: () => void }) {

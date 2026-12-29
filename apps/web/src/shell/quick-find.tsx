@@ -95,8 +95,9 @@ function Results({ choose }: { choose: (path: string) => void }) {
         .toSorted((a, b) => b.createdAt - a.createdAt)
         .map((v) => ({ path: 'watch/' + encodeURIComponent(v.id), label: v.title, group: 'Export', icon: Film })),
       ...pages.map(item => ({...item,label:t(item.label)})),
-      ...(['ai-speech-cleanup','talking-avatar','audio-to-video-converter','image-to-video','ai-captions','text-to-video'] as const)
-        .map(id => ({ path:screenPath(id).slice(2), label:t(screens[id]), group:'Video tools', icon:Globe })),
+      ...Object.entries(screens)
+        .filter(([id]) => screenPath(id).startsWith('#/tool/'))
+        .map(([id, name]) => ({ path:screenPath(id).slice(2), label:t(name), group:'Video tools', icon:Globe })),
     ].filter((r) => group === 'All' || r.group === group);
     return { rows, engine: new Fuse(rows, { keys: ['label'], threshold: 0.32, ignoreLocation: true }) };
   }, [projects, videos, group, t]);

@@ -68,6 +68,10 @@
 .ed-text { display: block; width: 100%; min-height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; resize: none; overflow: hidden; font-size: 16px; line-height: 24px; } .ed-text::placeholder { color: var(--ink-3); opacity: 1; } .ed-text:focus-visible { outline: 0; box-shadow: -10px 0 0 -8px var(--accent); }
 .ed-start { display: flex; gap: 8px; margin: 17px -5px 5px 0; } .ed-start button { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 12px; border: 1px solid var(--line-soft); border-radius: var(--r-pill); background: var(--surface); font-size: 14px; font-weight: 600; white-space: nowrap; transition: background-color .15s; } .ed-start button + button { padding: 0 11px; } .ed-start button:hover { background: var(--surface-3); }
 .ed-scene-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--ink-2); }
+.ed-quiet, .ed-length { margin-top: 10px; color: var(--ink-2); font-size: 13px; }
+.ed-quiet { background: transparent; padding: 2px 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+.ed-length { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ed-length .input { width: 82px; height: 30px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
 .ed-issue { display: flex; align-items: center; gap: 5px; min-height: 24px; margin: 5px 0; padding: 2px 9px; border: 0; border-radius: var(--r-pill); background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 600; }
 .ed-read { margin: 0; padding: 12px 14px; max-height: 30dvh; overflow-y: auto; border-radius: var(--r-m); background: var(--surface-2); font-size: 17px; white-space: pre-wrap; } .ed-clock { font: 700 30px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 
@@ -107,6 +111,7 @@
 /* Scenes */
 .ed-strip { min-width: 0; height: 168px; display: flex; flex-direction: column; border-radius: 16px 16px 0 0; background: var(--surface); overflow: hidden; } .ed-strip.shut { height: 39px; }
 .ed-transport { flex: none; display: flex; align-items: center; height: 39px; padding: 0 6px 0 4px; } .ed-strip:not(.shut) .ed-transport { height: 40px; border-bottom: 1px solid var(--line-soft); } .ed-play, .ed-fold { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; } .ed-play svg { fill: currentColor; } .ed-fold { width: 24px; height: 24px; margin-left: auto; } .ed-fold svg { transition: rotate var(--normal) var(--ease); } .ed-strip.shut .ed-fold svg { rotate: 180deg; } :is(.ed-play, .ed-fold):hover { background: var(--surface-3); } [aria-busy='true']:is(.ed-play, .ed-save) { opacity: .6; }
+.ed-seek { flex: 1 1 auto; width: 0; min-width: 28px; height: 24px; margin: 0 10px 0 0; accent-color: var(--ink); cursor: pointer; }
 .ed-clocks { min-width: 84px; margin: 0 11px 0 8px; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; } .ed-clocks b { color: var(--ink); font-weight: 600; }
 .ed-chip { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line-soft); border-radius: var(--r-pill); background: var(--surface); font-size: 13px; font-weight: 600; transition: background-color .15s; } .ed-chip:hover { background: var(--surface-3); } .ed-chip.ed-speed { width: 48px; margin-right: 12px; }
 .ed-scenes { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: flex-start; } .ed-lane { min-width: 0; height: 100%; overflow: auto hidden; padding: 11px 5px 0 19px; } .ed-lane ol { display: flex; gap: 8px; width: max-content; } .ed-lane li { position: relative; }
@@ -235,3 +240,5 @@ body:has(.ed) .toasts { pointer-events:none; bottom:auto; top:68px; }
 .ed-points { flex-wrap: wrap; }
 .ed-points button { display: inline-flex; gap: 4px; align-items: center; justify-content: center; min-height: 32px; padding: 6px 10px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; }
 .ed-points button[aria-pressed=true] { background: var(--accent-soft); color: var(--ink); border-color: var(--primary); }
+
+@media (max-width: 1199px) { .ed .ed-cut { display: none; } }

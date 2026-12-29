@@ -30,19 +30,26 @@ export function usePreview() {
     setLoading(id);
     const sound = made.current.get(id) ?? await run(load);
     if (generation.current !== current) return;
-    setLoading(null);
-    if (!sound) return;
+    if (!sound) { setLoading(null); return; }
     const url = typeof sound === 'string' ? sound : URL.createObjectURL(sound);
     if (typeof sound !== 'string') made.current.set(id, url);
-    const el = audio.current ??= new Audio();
+    const el = audio.current = new Audio();
+    const failed = () => {
+      if (generation.current !== current) return;
+      setPlaying(null);
+      setLoading(null);
+      fail('This sample could not be played. Check your sound settings, then try again.');
+    };
+    el.onerror = failed;
     el.src = url;
     el.onended = () => { if (generation.current === current) setPlaying(null); };
     try {
       await el.play();
       if (generation.current === current) setPlaying(id);
-    } catch (e) {
-      if (generation.current === current && !(e instanceof DOMException && e.name === 'AbortError'))
-        fail('This sample could not be played. Check your sound settings, then try again.');
+    } catch {
+      failed();
+    } finally {
+      if (generation.current === current) setLoading(null);
     }
   };
   return { playing, loading, error, toggle, progress, clear, stop };

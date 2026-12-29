@@ -7,14 +7,14 @@ import { fileName } from '../pages/common/format.ts';
 import { messageOf } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
 import type { Editor } from './context.tsx';
-import { runScenes, type RowStatus, type ScenePlan } from './generate.ts';
+import { photoSource, runScenes, type RowStatus, type ScenePlan } from './generate.ts';
 import { takeInputs } from './state.ts';
 import { oldJobs, settleOldJob } from './old-jobs.ts';
 
 export interface Exported { blob: Blob; name: string; durationSec: number; saved: boolean }
 export type ExportState = { kind: 'idle' } | { kind: 'running'; fraction: number } | { kind: 'done'; video: Exported; project: Editor['project'] } | { kind: 'failed'; message: string };
 export interface Generator {
-  rows: ReadonlyMap<string, RowStatus>; generating: boolean; exporting: ExportState; busy: boolean;
+  active: ReadonlySet<string>; rows: ReadonlyMap<string, RowStatus>; generating: boolean; exporting: ExportState; busy: boolean;
   /** Short progress for the button in the top bar, or null when nothing is running. */
   label: string | null;
   /** fresh makes finished scenes again, and pays again. */
@@ -37,7 +37,7 @@ export function useGenerator(ed: Editor): Generator {
   }, [busy]);
 
   const run = async (plans: ScenePlan[], how: { fresh?: boolean; resend?: boolean } = {}) => {
-    if (busy || job.current || !face || !plans.length || plans.some(p=>p.state==='blocked')) return;
+    if (busy || job.current || !plans.length || plans.some(p=>p.state==='blocked')) return;
     const { signal } = job.current = new AbortController(); const ownerId = state.getSnapshot().project.id;
     setActive(new Set(plans.map(p=>p.scene.id)));
     setGenerating(true);
@@ -50,11 +50,13 @@ export function useGenerator(ed: Editor): Generator {
         onTake: ({ scene }, take) => { state.setTake(scene.id, scene, take); void state.flush(); },
         generate: async ({ scene, voice }, onProgress: (p: Progress & { step: string }) => void) => {
           const current = state.getSnapshot().project.scenes.find(s=>s.id===scene.id);
-          const ignore = !usesMotion(face);
+          const source = photoSource(scene, face);
+          if (!source) throw Error('Set up a source for this presenter, then try again.');
+          const ignore = !usesMotion(source);
           if (!current || takeInputs(current,ignore)!==takeInputs(scene,ignore))
             throw Error('This scene changed before its turn. Review it and generate the new version.');
-          const old = asked.get(scene.id); if (old) throw new ProviderError(face.adapter.manifest.id, 'unconfirmed', old);
-          return generateScene({ store, scene, voice, talkingPhoto: face, resolution, signal, onProgress, ownerId, ...how });
+          const old = asked.get(scene.id); if (old) throw new ProviderError(source.adapter.manifest.id, 'unconfirmed', old);
+          return generateScene({ store, scene, voice, talkingPhoto: source, resolution, signal, onProgress, ownerId, ...how });
         },
       });
     } finally { job.current = null; setGenerating(false); }
@@ -77,5 +79,5 @@ export function useGenerator(ed: Editor): Generator {
   const progress = [...rows].filter(([id])=>active.has(id)).map(([,status])=>status);
   const settled = progress.filter((r) => r.kind !== 'waiting' && r.kind !== 'running').length;
   const label = generating ? `Scene ${Math.min(settled + 1, active.size)} of ${active.size}` : exporting.kind === 'running' ? `Exporting ${Math.round(exporting.fraction * 100)}%` : null;
-  return { rows, generating, exporting, busy, label, run, exportVideo, cancel };
+  return { active, rows, generating, exporting, busy, label, run, exportVideo, cancel };
 }

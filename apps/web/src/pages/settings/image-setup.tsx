@@ -212,7 +212,9 @@ export default function FirstLaunch() {
   return <main className="qs-launch">
     <div className="qs">
       <div className="qs-logo"><BrandMark size={32}/>{BRAND.name}</div>
+      <p>Make videos from a script, photos or a recording. You can edit and export without downloading a model.</p>
       <ImageSetup first advanced={advanced}/>
+      <a className="qs-next" href="#/tool/text-to-video">Try a first project with captions <ArrowRight size={16}/></a>
       <div className="qs-links"><a href="#/home">Continue without a model</a><button type="button" onClick={advanced}>Advanced</button></div>
     </div>
   </main>;

@@ -1,5 +1,6 @@
 import { useT } from '../../shell/language.ts';
 import type { Aspect, VoiceChoice } from '@openheygen/contracts';
+import { hasConsent } from '@openheygen/studio-core';
 import { Notice } from '@openheygen/ui-theme';
 import { ArrowUp, AudioLines, ChevronDown, FileText, Paperclip, Plus, Settings2, SwatchBook, TextAlignStart, UserRound, WandSparkles } from 'lucide-react';
 import { useRef } from 'react';
@@ -22,7 +23,7 @@ const STARTERS = [{ label: 'Course Lesson', template: 'short-lesson' }, { label:
 export function Composer({ initialMode = 'script' }: { initialMode?: 'script' | 'agent' }) {
   const t = useT();
   const app = useApp(); const { store } = app; const { openImport } = useFrame(); const task = useTask();
-  const avatars = useCollection('avatars')?.filter((a) => a.consent.attestedAt) ?? []; const kits = useCollection('brandKits') ?? []; const projects = useProjects();
+  const avatars = useCollection('avatars')?.filter(hasConsent) ?? []; const kits = useCollection('brandKits') ?? []; const projects = useProjects();
   const {draft, patch, clear} = useTabDraft('workspace-video', emptyComposer, d=>['16:9','9:16','1:1'].includes(d.aspect) && d.text.length <= 20000);
   const { text, aspect } = draft;
   const setText = (value:string|((s:string)=>string)) => patch({text:typeof value==='function'?value(text):value}); const field = useRef<HTMLTextAreaElement>(null); const brandButton=useRef<HTMLButtonElement>(null);

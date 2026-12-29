@@ -1,106 +1,190 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, useRef } from 'react';
-import useUndo from 'use-undo';
-import { get, set, del } from 'idb-keyval';
-import { bindChoices } from './control.js';
+import { useEffect, useRef, useState } from 'react';
 import { CloudUp } from '../../shell/icons.tsx';
-import {useApp,useCollection} from '../../services.tsx';
-import {useTask} from '../../pages/common/use-task.ts';
-import {useFile,useUrl,type Media} from '../common/files.tsx';
-import {preparePlayer,playerFile,type Player,type Choice} from './export.ts';
+import { useCollection } from '../../services.tsx';
+import { useTask } from '../../pages/common/use-task.ts';
+import { useToolDraft } from '../../pages/common/tool-draft.ts';
+import { inspect, useUrl, type Media } from '../common/files.tsx';
+import { DraftBar, Example, useVideoInput } from '../common/media-draft.tsx';
+import { bindChoices } from './control.js';
+import { preparePlayer, playerFile, questionTime, goals, timings, type Choice, type PlayerData } from './export.ts';
 import { Drop } from '../common/float.tsx';
 import { Pic, Switch } from '../common/parts.tsx';
 import { AppPage } from '../frame.tsx';
 import './interactive.css';
 
-const GOALS = ['Next part', 'Another video', 'A web page', 'End of the video']; const MOST = 4; const WHEN = ['At the start', 'In the middle', 'At the end'];
-
-
-interface Draft { ask:string; when:string; side:string; list:Choice[]; media?:Media }
-const draftKey = 'viewer-choices/v1';
-const example: Draft = { ask:'What would you like to see next?', when:WHEN[2]!, side:'Bottom',
-  list:[{id:1, text:'Watch again', goal:GOALS[0]!, time:0}, {id:2, text:'Finish', goal:GOALS[3]!}] };
-
-function Preview({player, file}:{player:Player;file:Blob}) {
-  const root=useRef<HTMLDivElement>(null);
-  const url=useUrl(file);
-  useEffect(()=>bindChoices(root.current!,player),[player]);
-  return <article className="mg-result">
-    <h2>Test your player</h2>
-    <div ref={root} className="iv-player">
-      <video controls playsInline tabIndex={0} />
+// A blob iframe would inherit the deployed page's restriction on inline scripts.
+function Preview({data}:{data:PlayerData}) {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(()=>bindChoices(root.current!,data),[data]);
+  return <div ref={root} className="iv-player" aria-label="Interactive player">
+    <div className="iv-stage">
+      <video controls playsInline tabIndex={0}/>
       <section hidden/>
-      <button data-restart className="md-btn">Restart</button>
-      <p role="alert"/>
     </div>
-    {url && <a className="md-dark" download="interactive.html" href={url}>Download standalone HTML</a>}
-  </article>;
+    <button data-restart="" className="md-btn">Restart</button>
+    <p role="alert"/>
+  </div>;
 }
 
+type Branch = Choice & { video?: Pick<Media, 'name' | 'blob'> };
+interface Document {
+  media?: Media;
+  ask: string;
+  when: string;
+  second: number;
+  side: string;
+  list: Branch[];
+}
+
+function UploadBranch({choose}: {choose: (media: Media) => void}) {
+  const file = useVideoInput(choose);
+  return <div className="iv-upload">
+    {file.input}
+    <button className="md-btn" type="button" onClick={file.choose}>Upload a branch video</button>
+  </div>;
+}
+const initial: Document = {
+  ask: 'What would you like to see next?', when: timings[2]!, second: 0, side: 'Bottom',
+  list: [{ id:1, text:'Watch again', goal:goals[0]!, time:0 }, { id:2, text:'Finish', goal:goals[3]! }],
+};
+
 export default function InteractiveScreen() {
-  const [{present:draft},{set:edit,reset,canUndo,canRedo,undo,redo}] = useUndo<Draft>(example);
-  const {ask,when,side,list,media} = draft;
-  const [loaded,ready]=useState(false);
-  const [saved,mark]=useState<Draft>();
-  const [message,report]=useState('');
-  const file=useFile(),task=useTask(),{store}=useApp(),assets=useCollection('assets')?.filter(a=>a.kind==='video')??[];
-  const src = useUrl(media?.blob);
-  const [result,show]=useState<{draft:Draft; player:Player; file:Blob}>();
-  const onFile = useRef<Media | undefined>(undefined);
-  useEffect(()=>{
-    let active=true;
-    void get<Draft>(draftKey).then(row=>{
-      if (active && row) {reset(row); mark(row);}
-    }).catch(()=>{if(active)report('The draft could not open. Allow site data and reload to try again.');})
-      .finally(()=>{if(active)ready(true);});
-    return ()=>{active=false;};
-  },[]);
-  useEffect(()=>{
-    if(file.media && file.media !== onFile.current) {
-      onFile.current=file.media;
-      edit({...draft,media:file.media});
-    }
-  },[file.media, draft, edit]);
-  const save = () => task.run(async()=>{
-    await set(draftKey,draft).catch(()=>{throw Error('Could not save. Free some storage or try a smaller file.');});
-    mark(draft);
-    report('');
-  });
-  const discard = () => task.run(async()=>{
-    if (!confirm('Remove the saved choices and start a new draft? Your library files will stay in place.')) return;
-    await del(draftKey);
-    reset(example); file.reset(); onFile.current=undefined; show(undefined); mark(undefined); report('');
-  });
-  const create=()=>task.run(async({signal})=>{
-    if(!media)throw Error('Choose your main video first.');
-    const player=await preparePlayer(media.blob,media.seconds,ask,side,WHEN.indexOf(when),list,async id=>(await store.assets.get(id))?.blob);
+  const draft = useToolDraft('viewer-choices', initial);
+  const { media, ask, when, second, side, list } = draft.value;
+  const field = useRef('');
+  const edit = (patch: Partial<Document>, key = '') => {
+    const update = key && field.current === key && !draft.saved && !draft.canRedo ? draft.replace : draft.set;
+    field.current = key;
+    update(old => ({ ...old, ...patch }));
+  };
+  const file = useVideoInput(media => edit({media}));
+  const task = useTask();
+  const assets = useCollection('assets')?.filter(a=>a.kind==='video');
+  const [player,setPlayer] = useState<{blob:Blob;doc:Document;data:PlayerData}>();
+  const preview = useRef<HTMLVideoElement>(null);
+  const source = useUrl(media?.blob);
+  const url = useUrl(player?.doc === draft.value ? player.blob : undefined);
+  // A finished player contains all the encoded videos. Release it when its draft is replaced.
+  useEffect(() => { if (player && player.doc !== draft.value) setPlayer(undefined); }, [player,draft.value]);
+  // Old drafts stored only library IDs. Keep a private copy of each active branch on the next save.
+  const snapshot = () => {
+    const resolved = list.map(choice => {
+      if (choice.goal !== 'Another video' || !choice.assetId || choice.video) return choice;
+      const asset = assets?.find(item => item.id === choice.assetId);
+      return asset ? {...choice, video: {blob:asset.blob, name:asset.name}} : choice;
+    });
+    return resolved.some((choice,i) => choice !== list[i]) ? {...draft.value, list:resolved} : draft.value;
+  };
+  const videos = new Map<string, NonNullable<Branch['video']>>();
+  for (const choice of list) {
+    if (choice.goal !== 'Another video' || !choice.assetId) continue;
+    const video = choice.video ?? assets?.find(asset => asset.id === choice.assetId);
+    if (video) videos.set(choice.assetId, video);
+  }
+  const bytes = [...videos.values()].reduce((n,video) => n + video.blob.size, media?.blob.size ?? 0);
+  const oversized = bytes > 100 * 1024 ** 2;
+  const missingBranch = list.some(c => c.goal === 'Another video' && c.assetId && !videos.has(c.assetId));
+  const mode = timings.indexOf(when);
+  const duration = media?.seconds ?? 0;
+  const at = duration ? questionTime(duration,mode,Math.max(0,Math.min(second,duration))) : 0;
+  const position = duration ? at / duration : mode === 2 ? 1 : mode === 1 ? .5 : 0;
+  const seek = () => {
+    const el = preview.current;
+    if (el && el.readyState > 0) el.currentTime = Math.min(at, Math.max(0,duration-.03));
+  };
+  useEffect(seek,[at,duration]);
+  const create = () => task.run(async ({signal}) => {
+    if (!media) throw Error('Choose your main video first.');
+    const data = await preparePlayer(media.blob,duration,ask,side,mode,list, async id => {
+      signal.throwIfAborted();
+      const branch = videos.get(id);
+      if (!branch) return;
+      // Library records can come from a different browser with different codecs.
+      await inspect(branch.blob, branch.name);
+      signal.throwIfAborted();
+      return branch.blob;
+    }, second, signal);
     signal.throwIfAborted();
-    show({draft,player,file:playerFile(player)});
+    setPlayer({data,blob:playerFile(data),doc:draft.value});
   });
-  const setList = (list:Choice[]) => edit({...draft,list});
-  const change = (id:number,part:Partial<Choice>) => setList(list.map(c=>c.id===id?{...c,...part}:c));
-  if (!loaded) return <p role="status">Opening your draft…</p>;
-  return <AppPage title="Viewer choices" className="md"><p className="md-sub">Add buttons to a video, so that people choose what they see next.</p>
-    <div className="pg-row iv-toolbar">
-      <button className="md-btn" onClick={undo} disabled={!canUndo}>Undo</button>
-      <button className="md-btn" onClick={redo} disabled={!canRedo}>Redo</button>
-      <button className="md-btn" onClick={()=>void save()} disabled={task.busy || saved===draft}>Save draft</button>
-      <button className="md-btn" onClick={()=>void discard()} disabled={task.busy}>New draft</button>
-      <span role="status">{message || (saved===draft ? 'Saved in this browser' : 'Save to keep one draft in this browser.')}</span>
-    </div>
-    <div className="iv">
-      <section className="iv-video" aria-label="Preview"><div className="iv-screen" data-side={side.toLowerCase()}>{media?<video muted playsInline src={src} style={{width:"100%",height:"100%"}}/>:<Pic of="maker" at="50% 30%" />}<div><b>{ask || 'Your question'}</b><p>{list.map((c) => <span key={c.id}>{c.text || 'Button'}</span>)}</p></div></div>
-        <div className="iv-time" aria-hidden="true"><i data-at={WHEN.indexOf(when)} /></div><p className="iv-when">The question appears {when.toLowerCase()} of the video.</p>
-        <div className="iv-add"><h2>Your video</h2><p>{media?.name ?? 'Choose an MP4, MOV or WebM. The example will replay it or finish.'} Up to 100 MB including linked videos.</p>{file.input}<button onClick={file.choose} className="md-dark"><CloudUp size={16} aria-hidden="true" />{media?'Change video':'Choose a video'}</button><button className="md-btn" onClick={file.library}>Library</button></div></section>
-      <section className="iv-set" aria-label="Question and buttons">
-        <label className="md-label" htmlFor="iv-ask">Question</label><div className="md-box"><input id="iv-ask" type="text" value={ask} maxLength={80} onChange={(e) => edit({...draft,ask:e.target.value})} /></div>
-        <h2>Show it</h2><Switch label="Show it" value={when} onChange={when=>edit({...draft,when})} options={WHEN.map((value) => ({ value }))} />
-        <h2>Place of the buttons</h2><Switch label="Place of the buttons" value={side} onChange={side=>edit({...draft,side})} options={['Bottom', 'Side'].map((value) => ({ value }))} />
-        <h2>Buttons</h2><ul>{list.map((c, i) => <li key={c.id}><div className="md-box"><input type="text" aria-label={`Text of button ${i + 1}`} placeholder="Text on the button" maxLength={40} value={c.text} onChange={(e) => change(c.id, { text: e.target.value })} /></div><Drop label={`Button ${i + 1} leads to`} value={c.goal} options={GOALS} onChange={(goal) => change(c.id, { goal })} /><button type="button" className="md-btn md-round" aria-label={`Remove button ${i + 1}`} disabled={list.length === 1} onClick={() => setList(list.filter((o) => o.id !== c.id))}><Trash2 size={16} aria-hidden="true" /></button>
-        {c.goal==='A web page'?<input style={{gridColumn:'1 / -1'}} className="input" aria-label="Destination URL" type="url" placeholder="https://" value={c.address??''} onChange={e=>change(c.id,{address:e.target.value})}/>:c.goal==='Next part'?<label style={{gridColumn:'1 / -1'}}>Jump to second <input type="number" min={0} step=".1" className="input" value={c.time??0} onChange={e=>change(c.id,{time:Number(e.target.value)})}/></label>:c.goal==='Another video'?<select style={{gridColumn:'1 / -1'}} className="input" aria-label="Next video" value={c.assetId??''} onChange={e=>change(c.id,{assetId:e.target.value})}><option value="">Choose a library video</option>{assets.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>:null}</li>)}</ul>
-        <div className="iv-foot"><button type="button" className="md-btn" disabled={list.length === MOST} onClick={() => setList([...list, { id: Math.max(...list.map((c) => c.id)) + 1, text: '', goal: GOALS[0]! }])}><Plus size={14} aria-hidden="true" />Add a button</button><button disabled={task.busy} onClick={()=>void create()} className="md-dark">Create player</button></div>
+  const change = (id: number, part: Partial<Branch>, key = '') =>
+    edit({list:list.map(c=>c.id===id ? {...c,...part} : c)}, key && id+'-'+key);
+  if (!draft.ready) return <p role="status">Opening your edits…</p>;
+  return <AppPage title="Viewer choices" className="md">
+    <p className="md-sub">Pause a video for a question and let viewers choose what to play or open next.</p>
+    <DraftBar draft={draft} locked={task.busy || (missingBranch && !assets)} snapshot={snapshot} closeTo="#/apps"/>
+    <fieldset className="iv" disabled={task.busy || draft.saving} onBlurCapture={() => {field.current='';}}>
+      <section className="iv-video" aria-label="Preview">
+        <div className="iv-screen" data-side={side.toLowerCase()}>
+          {media ? <video muted playsInline ref={preview} src={source || undefined} onLoadedMetadata={seek}/> : <Pic of="maker" at="50% 30%" />}
+          <div>
+            <b>{ask || 'Your question'}</b>
+            <p>{list.map(c=><span key={c.id}>{c.text || 'Button'}</span>)}</p>
+          </div>
+        </div>
+        <div className="iv-time" aria-hidden="true"><i style={{left:position*100+'%',translate:-position*100+'%'}} /></div>
+        <p className="iv-when">{media ? media.name+' · '+duration.toFixed(2)+'s' : 'Example layout'} · {mode===3 ? second+'s' : when}</p>
+        <div className="iv-add" {...(!task.busy && !draft.saving && file.drop)}>
+          <h2>Your video</h2><p>Use MP4, MOV or WebM. All videos together must fit within 100 MB.</p>
+          {file.input}
+          <button onClick={file.choose} className="md-dark"><CloudUp size={16} aria-hidden="true"/>{media?'Change video':'Choose a video'}</button>
+          <button className="md-btn" onClick={file.library}>Library</button>
+          {!media && <Example load={file.load}/>}
+        </div>
       </section>
-    </div>
-    {task.error?<p role="alert">{task.error}</p>:null}{result?.draft===draft && <Preview player={result.player} file={result.file}/>}
+      <section className="iv-set" aria-label="Question and buttons">
+        <label className="md-label" htmlFor="iv-ask">Question</label>
+        <div className="md-box"><input id="iv-ask" type="text" value={ask} maxLength={80} onChange={e=>edit({ask:e.target.value},'ask')}/></div>
+        <h2>Show it</h2><Switch label="Show it" className="iv-timing" value={when} onChange={when=>edit({when})} options={timings.map(value=>({value}))}/>
+        {mode===3 && <label>Question time (s)<input className="input" type="number" min={0} max={duration || undefined} step=".1"
+          value={second} onChange={e=>edit({second:Number(e.target.value)},'second')}/></label>}
+        <h2>Place of the buttons</h2>
+        <Switch label="Place of the buttons" value={side} onChange={side=>edit({side})} options={['Bottom','Side'].map(value=>({value}))}/>
+        <h2>Buttons</h2>
+        <ul>{list.map((c,i)=><li key={c.id}>
+          <div className="md-box"><input type="text" aria-label={'Text of button '+(i+1)} placeholder="Text on the button"
+            maxLength={40} value={c.text} onChange={e=>change(c.id,{text:e.target.value},'text')}/></div>
+          <Drop label={'Button '+(i+1)+' leads to'} value={c.goal} options={goals} onChange={goal=>{
+            if (c.goal!==goal) change(c.id,{goal,video:undefined,assetId:undefined,address:undefined,time:undefined});
+          }}/>
+          <button type="button" className="md-btn md-round" aria-label={'Remove button '+(i+1)} disabled={list.length===1}
+            onClick={()=>edit({list:list.filter(o=>o.id!==c.id)})}><Trash2 size={16} aria-hidden="true"/></button>
+          {c.goal==='A web page' && <input className="input" aria-label="Destination URL" type="text" inputMode="url" placeholder="https://"
+            value={c.address??''} onChange={e=>change(c.id,{address:e.target.value},'address')}/>}
+          {c.goal==='Next part' && <label>Jump to second <input type="number" min={0} max={duration || undefined} step=".1" className="input"
+            value={c.time??0} onChange={e=>change(c.id,{time:Number(e.target.value)},'time')}/></label>}
+          {c.goal==='Another video' && <>
+            <select className="input" aria-label="Next video" value={c.assetId??''} onChange={e=>{
+              const assetId = e.target.value;
+              const video = videos.get(assetId) ?? assets?.find(asset=>asset.id===assetId);
+              change(c.id,{assetId,video:video && {name:video.name,blob:video.blob}});
+            }}>
+              <option value="">Choose a library video</option>
+              {[...videos].filter(([id])=>!assets?.some(asset=>asset.id===id)).map(([id,video])=>
+                <option key={id} value={id}>{video.name} · In this draft</option>)}
+              {assets?.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+            <UploadBranch choose={({name,blob})=>change(c.id,{assetId:crypto.randomUUID(),video:{name,blob}})}/>
+            {c.assetId && assets && !videos.has(c.assetId) && <p role="alert">The saved video is missing. Choose another video.</p>}
+          </>}
+        </li>)}</ul>
+        <div className="iv-foot">
+          <button type="button" className="md-btn" disabled={list.length===4}
+            onClick={()=>edit({list:[...list,{id:Math.max(...list.map(c=>c.id))+1,text:'',goal:goals[0]!}]})}>
+            <Plus size={14} aria-hidden="true"/>Add a button
+          </button>
+          <button disabled={!media || oversized || missingBranch} onClick={()=>void create()} className="md-dark">Create player</button>
+        </div>
+        {oversized && <p role="alert">These videos exceed 100 MB together. Choose smaller files to create a player.</p>}
+      </section>
+    </fieldset>
+    {task.busy && <p role="status">Preparing the player… <button type="button" className="md-btn" onClick={task.cancel}>Cancel</button></p>}
+    {task.error && <p role="alert">{task.error}</p>}
+    {player && url && <article className="mg-result">
+      <h2>Test your player</h2>
+      <Preview data={player.data}/>
+      <a className="md-dark" download="interactive.html" href={url}>Download standalone HTML</a>
+    </article>}
   </AppPage>;
 }

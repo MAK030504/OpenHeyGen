@@ -1,130 +1,57 @@
-import Fuse from 'fuse.js';
-import { ArrowRight } from 'lucide-react';
-import { useState } from 'react';
-import { useApp } from '../../services.tsx';
-import { KINDS, TOOLS } from '../../modules/integrations/registry.ts';
+import { lazy, Suspense, useState } from 'react';
+import { channels, KINDS } from '../../modules/integrations/registry.ts';
+import { useDirectory } from '../../modules/integrations/directory.ts';
+import '../../modules/integrations/spreadsheet.css';
 
-const search = new Fuse(TOOLS, { keys: ['name', 'text', 'kind'], threshold: 0.32, ignoreLocation: true });
+const Connect = lazy(() => import('../../modules/integrations/tools.tsx').then(({ Connect }) => ({ default: Connect })));
 export function Integrations() {
-  const [query, filter] = useState(''),
-    [kind, select] = useState('All');
-  const hits = (query.trim() ? search.search(query.trim()).map((r) => r.item) : TOOLS).filter(
-    (t) => kind === 'All' || t.kind === kind,
-  );
+  const { query, kind, channel, patch, clear, hits } = useDirectory();
+  const [sheet, show] = useState<'file' | 'example' | null>(null);
   return (
-    <section className="hp-directory">
+    <section className="hp-directory hp-integrations">
       <small>Integrations</small>
-      <h1>Connect OpenHeyGen to your tools</h1>
-      <p>Import a spreadsheet, turn documents into drafts, or send a webhook for a finished video.</p>
+      <h1>Turn a spreadsheet into videos</h1>
+      <p>Fill a template from your spreadsheet, make a video for each row, or connect an app to share finished videos.</p>
+      <div className="sheet-actions">
+        <button className="hg-btn-cyan" onClick={() => show('file')}>Import a spreadsheet</button>
+        <button className="hg-btn-soft" onClick={() => show('example')}>Try an example CSV</button>
+      </div>
       <input
         type="search"
         placeholder="Find a service"
         aria-label="Find a service"
         value={query}
-        onChange={(e) => filter(e.target.value)}
+        onChange={(e) => patch({query: e.target.value})}
       />
-      <div className="hp-tabs">
-        {KINDS.map((k) => (
-          <button key={k} aria-pressed={kind === k} onClick={() => select(k)}>
+      <div className="hp-tabs" role="group" aria-label="Filter tools">
+        {channels.map((k) => (
+          <button key={k} aria-pressed={channel === k} onClick={() => patch({channel: k})}>
             {k}
           </button>
         ))}
+        <label>Use case
+          <select value={kind} onChange={event => patch({ kind: event.target.value })}>
+            {KINDS.map(option => <option key={option}>{option}</option>)}
+          </select>
+        </label>
       </div>
-      {!hits.length && <p>No matching tools. Try a different search.</p>}
+      {!!hits.length && <small role="status">{hits.length} {hits.length === 1 ? 'tool' : 'tools'}</small>}
+      {!hits.length && <div role="status">
+        <p>No matching tools. Try another search or category.</p>
+        <button className="hg-btn-soft" onClick={clear}>Show all tools</button>
+      </div>}
       <div className="hp-grid">
         {hits.map(({ name, text, href, Icon, tint }) => (
           <a key={name} href={href ?? '#/integrations?tool=' + encodeURIComponent(name)}>
-            <Icon style={{ background: tint }} />
+            <Icon aria-hidden="true" style={{ background: tint }} />
             <b>{name}</b>
             {text}
           </a>
         ))}
       </div>
-    </section>
-  );
-}
-
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
-export function Pricing() {
-  const { providers } = useApp();
-  const options = providers.filter((p) => p.talkingPhoto);
-  const [provider, pick] = useState(options[0]?.manifest.id);
-  const [duration, change] = useState(15);
-  const [high, res] = useState(false);
-  const [count, set] = useState(1);
-  const model = options.find((p) => p.manifest.id === provider);
-  const stage = model?.talkingPhoto;
-  const resolution = high && stage?.resolutions.includes('720p') ? '720p' : (stage?.resolutions[0] ?? '480p');
-  const seconds = stage ? Math.min(stage.maxSeconds, Math.max(duration, stage.minSeconds)) : duration;
-  const estimate = stage?.estimate({ durationSec: seconds, resolution });
-  return (
-    <section className="hp-directory">
-      <small>Open-source AI video studio</small>
-      <h1>How much will your video cost?</h1>
-      <p>
-        Editing in your browser is free. Compare a still portrait with animation from a provider. Prices below use the estimates
-        bundled with each adapter. Check your provider’s current rates before generating.
-      </p>
-      <div className="hp-tabs">
-        {[1, 10, 100].map((n) => (
-          <button key={n} aria-pressed={count === n} onClick={() => set(n)}>
-            {n} video{n === 1 ? '' : 's'}
-          </button>
-        ))}
-      </div>
-      <div className="hp-grid">
-        <article>
-          <b>Studio</b>
-          <strong>$0</strong>Use your own recording and a still image. Edit layouts, captions and scripts locally.
-          <a className="hg-btn-cyan" href="#/platform/ai-studio">
-            Start editing <ArrowRight size={15} />
-          </a>
-        </article>
-        <article>
-          <b>Animation</b>
-          <strong aria-live="polite">{estimate?.usd == null ? 'Rate unavailable' : money.format(estimate.usd * count)}</strong>
-          <label>
-            Source
-            <select value={provider} onChange={(e) => pick(e.target.value)}>
-              {options.map((p) => (
-                <option key={p.manifest.id} value={p.manifest.id}>
-                  {p.manifest.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Seconds per video · {seconds}s
-            <input
-              type="range"
-              min={stage?.minSeconds}
-              max={stage?.maxSeconds}
-              value={seconds}
-              onChange={(e) => change(Number(e.target.value))}
-            />
-          </label>
-          <label>
-            Resolution
-            <select value={resolution} onChange={(e) => res(e.target.value === '720p')}>
-              {stage?.resolutions.map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
-          </label>
-          <small>{estimate?.note} Animation only. Voice, writing and hardware costs are separate.</small>
-          <a href="#/settings?stage=talking-photo" className="hg-btn-cyan">
-            Configure source <ArrowRight size={15} />
-          </a>
-        </article>
-        <article>
-          <b>Local runner</b>
-          <strong>Self-hosted</strong>Use your computer for model plugins. Hardware, electricity and model licensing costs depend on
-          your setup.
-          <a className="hg-btn-cyan" href="#/?section=hg-engine">
-            See setup <ArrowRight size={15} />
-          </a>
-        </article>
-      </div>
+      {sheet && <Suspense fallback={<p role="status">Opening spreadsheet tools…</p>}>
+        <Connect key={sheet} name="Spreadsheets" sample={sheet === 'example'} close={() => show(null)}/>
+      </Suspense>}
     </section>
   );
 }

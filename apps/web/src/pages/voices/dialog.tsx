@@ -10,8 +10,8 @@ export function VoiceDialog({ open, value, onPick, onClose }: { open: boolean; v
   return <Modal title="Pick a voice" open={open} onClose={onClose} width={1200} bare><Choose value={value} onPick={onPick} onClose={onClose} /></Modal>;
 }
 function Choose({ value, onPick, onClose }: { value: VoiceChoice | null; onPick: (v: VoiceChoice) => void; onClose: () => void }) {
-  const [marked, setMarked] = useState(value);
   const active = useApp().bound('voice')?.adapter;
+  const [marked, setMarked] = useState(value && value.providerId === active?.manifest.id ? value : null);
   useEffect(() => {
     if (!active?.voice?.lab?.isRevoked) return;
     return watchVoiceWithdrawals(active.manifest.id, id => {

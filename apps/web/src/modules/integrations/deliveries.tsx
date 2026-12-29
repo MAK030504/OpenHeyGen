@@ -1,4 +1,5 @@
 import { Button, Modal, Notice } from '@openheygen/ui-theme';
+import { checkReferences, references } from '@openheygen/studio-core';
 import { useEffect, useState } from 'react';
 import { useTask } from '../../pages/common/use-task.ts';
 import { useApp, useCollection } from '../../services.tsx';
@@ -99,8 +100,15 @@ export function Deliveries({initial,close}:{initial:Destination;close:()=>void})
       : 'This sends the video ID, format and title, duration and creation date for exports, or the project ID and revision for renders. The file stays here.';
     const schedule = timings[trigger]+(first?' · '+date(first):'');
     if (!confirm([titleOf(rule),target,schedule,details,'The service keeps this rule and any queued video until you remove it. Continue?'].join('\n\n'))) return;
-    const file = source==='export' && destination==='dropbox' ? (await store.assets.get(video!.assetId))?.blob : undefined;
-    if (source==='export' && destination==='dropbox' && !file) throw Error('This video is missing. Export it again first.');
+    let file: Blob | undefined;
+    if (source==='export' && destination==='dropbox' && video) {
+      const original = !video.permissions && video.projectId ? await store.projects.get(video.projectId) : undefined;
+      const permissions = video.permissions ?? (original && references(original));
+      if (permissions) await checkReferences(store, permissions, 'share');
+      signal.throwIfAborted();
+      file = (await store.assets.get(video.assetId))?.blob;
+      if (!file) throw Error('This video is missing. Export it again first.');
+    }
     const keys = await call<Credentials>(key,'/rules',signal,requestFor(rule,file));
     setCreated(keys.incoming || keys.outgoing ? keys : undefined);
     say(keys.incoming || keys.outgoing ? 'Copy the signing details below, then enable delivery.' : 'Delivery saved. Follow it under Activity.');

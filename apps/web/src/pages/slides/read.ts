@@ -4,8 +4,12 @@ import { cleanPicture } from '../common/photo.ts';
 export interface Slide {
   text: string;
   script: string;
+  /** A recording follows its slide through reordering and review snapshots. */
+  audioAssetId?: string;
   picture?: Blob;
   page?: boolean;
+  seconds?: number;
+  pictureLeft?: boolean;
   layout?: 'left' | 'center' | 'right';
   omissions?: string[];
   theme?: { colors: string[]; fonts: string[] };
@@ -93,6 +97,8 @@ export async function readPptx(data: Uint8Array, signal: AbortSignal, progress?:
   for (const [index, path] of order.entries()) {
     signal.throwIfAborted();
     progress?.(`Reading slide ${index + 1} of ${order.length}`);
+    if (index % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+    signal.throwIfAborted();
     if (!path || !entries[path]) throw Error(`Cannot read slide ${index + 1}. Export the presentation to PDF and try again.`);
     const doc = xml(entries[path]),
       links = relations(path);

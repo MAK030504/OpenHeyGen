@@ -1,0 +1,61 @@
+.pt-gallery .pt-setup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 940px;
+  gap: 18px;
+  margin: auto;
+  padding: 22px;
+  border: 1px solid #e5e9ed;
+  border-radius: 24px;
+  text-align: left;
+  background: white;
+  scroll-margin-top: 100px;
+}
+.pt-setup > div {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.pt-setup > :is(small, a, [role='alert']) { grid-column: 1 / -1; }
+.pt-setup label > select { width: 100%; }
+.pt-setup textarea { margin-top: 6px; }
+.pt-setup a { color: #056e87; font-size: 14px; }
+.pt-person { display: flex; align-items: center; gap: 12px; }
+.pt-person img { width: 92px; height: 92px; object-fit: cover; border-radius: 18px; }
+.pt-gallery .hp-people .cw-row { flex-wrap: wrap; }
+.pt-gallery .cw-find { min-width: min(220px, 100%); }
+.pt-gallery .hp-people .ht-actions h2 { margin-right: auto; font-size: 24px; }
+.pt-gallery .hp-people .ht-actions button[aria-pressed='true'] { background: #dcf7ff; }
+.pt-gallery .hp-people .cw-list li span { height: 60px; }
+@media (max-width: 700px) {
+  .pt-gallery .pt-setup { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+}
+.hp .pt-video { align-items: start; }
+.pt-video .pt-rate {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 18px;
+  background: #f1f7fb;
+}
+.pt-video .pt-rate p, .pt-example p { font-size: 15px; line-height: 1.5; }
+.pt-video .pt-rate details[open] > * + * { margin-top: 12px; }
+.pt-rate summary { cursor: pointer; font-weight: 600; }
+.pt-example { display: flex; gap: 16px; align-items: center; }
+.pt-example img { width: min(34%, 175px); border-radius: 16px; }
+.pt-example p { margin: 8px 0 12px; }
+.pt-video .pt-ref { padding: 14px; border: 1px solid #dfe5e8; border-radius: 12px; }
+.pt-video .pt-ref legend { padding: 0 6px; }
+.pt-video .pt-ref .pt-person { align-items: start; }
+.pt-video .pt-ref .pt-person img { width: 70px; height: 70px; }
+.pt-video .pt-ref select { max-width: 100%; }
+.pt-video .ht-card > fieldset > label select { width: 100%; }
+.pt-source, .pt-result { display: grid; gap: 10px; }
+.pt-video :is(audio, video) { width: 100%; max-height: 360px; border-radius: 16px; min-width: 0; }
+.pt-video label.btn { cursor: pointer; }
+.pt-video label.btn:focus-within { outline: 2px solid #017995; }
+@media (max-width: 480px) {
+  .pt-example { align-items: start; }
+  .pt-video .pt-rate { padding: 14px; }
+}

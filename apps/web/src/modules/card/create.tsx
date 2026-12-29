@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Modal, Button, Field, Notice } from '@openheygen/ui-theme';
 import { permitted } from '@openheygen/studio-core';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
@@ -8,7 +8,7 @@ import { download } from '../../pages/common/format.ts';
 import { VoiceDialog } from '../../pages/voices/dialog.tsx';
 import { batchRows } from '../../pages/batch/state.ts';
 import { EditBar, useEdits } from '../common/edits.tsx';
-import { previewCard, type Card } from './player.ts';
+import { Preview } from './show.tsx';
 import { blank, buildCard, captureOutputs, checkCardPermission, profileForSave, readyCount, savedCard, savedVideos, type Profile } from './assembly.ts';
 
 const CreateAvatar = lazy(() => import('../../pages/avatars/create-avatar.tsx').then(m => ({ default: m.CreateAvatar })));
@@ -20,12 +20,6 @@ const example = {
 };
 
 type Result = Awaited<ReturnType<typeof buildCard>>;
-
-function Preview({ card }: { card: Card }) {
-  const host = useRef<HTMLDivElement>(null);
-  useEffect(() => previewCard(host.current!, card), [card]);
-  return <div className="bc-preview" role="region" aria-label="Card preview" ref={host}/>;
-}
 
 export function CreateCard({ close }: { close: () => void }) {
   const app = useApp();
@@ -201,7 +195,8 @@ export function CreateCard({ close }: { close: () => void }) {
         {task.error && <Notice tone="danger">{task.error}</Notice>}
         {task.warning && <Notice tone="warn">{task.warning}</Notice>}
       </form>
-      {result && approved && shareable && <div className="pg-stack bc-form">
+      {result && approved && shareable && person?.photoAssetId === result.person.photoAssetId &&
+        person.consent.attestedAt === result.person.consent.attestedAt && <div className="pg-stack bc-form">
           <h3>Card preview</h3>
           <Preview card={result.card}/>
           <div className="pg-row">
@@ -215,7 +210,7 @@ export function CreateCard({ close }: { close: () => void }) {
           </details>
       </div>}
     </Modal>
-    {dialog === 'voice' && <VoiceDialog open value={chosen ?? null} onClose={() => show(undefined)} onPick={v => { patch({ voice: v }); show(undefined); }}/>}
+    {dialog === 'voice' && <VoiceDialog open value={voiceMismatch ? null : chosen ?? null} onClose={() => show(undefined)} onPick={v => { patch({ voice: v }); show(undefined); }}/>}
     <Suspense fallback={<span role="status">Opening portrait tools…</span>}>
       {dialog === 'portrait' && <Modal open title="Add a portrait" width={1012} bare onClose={() => show(undefined)}>
         <CreateAvatar onSaved={a => { patch({ avatar: a.id, voice: null }); show(undefined); }}/>
