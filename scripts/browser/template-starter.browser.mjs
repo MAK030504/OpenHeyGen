@@ -1,0 +1,40 @@
+import { readFile } from 'node:fs/promises';
+import { button, expect, test } from './fixtures.mjs';
+
+for (const width of [1440,390]) test('template choices reopen and reach every scene at '+width, async ({page}) => {
+  await page.setViewportSize({width,height:900});
+  await page.goto('./#/platform/templates');
+  const open = async () => {
+    await page.getByRole('searchbox',{name:'Search templates'}).fill('quick updat');
+    await button(page,'Open the template Quick update').click();
+  };
+  await open();
+  const dialog = page.getByRole('dialog',{name:'Quick update'});
+  await button(dialog,'Try example').click();
+  const name = dialog.getByRole('textbox',{name:'Team name'});
+  await expect(name).toHaveValue('Greenway Garden');
+  await name.fill('Orchard Club');
+  await button(dialog,'Undo').click();
+  await expect(name).toHaveValue('Greenway Garden');
+  await button(dialog,'Redo').click();
+  await expect(name).toHaveValue('Orchard Club');
+  await button(dialog,'Save choices').click();
+  await expect(dialog.getByText('Saved in this browser.')).toBeVisible();
+  await page.reload();
+  await open();
+  await expect(name).toHaveValue('Orchard Club');
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  const event = page.waitForEvent('download');
+  await button(dialog,'Download project').click();
+  const {project}=JSON.parse(await readFile(await (await event).path(),'utf8'));
+  expect(project.scenes).toHaveLength(3);
+  const first = project.scenes[0];
+  expect(first.script).toContain('Orchard Club');
+  expect(first.elements.some(e=>e.text==='Orchard Club, Spring')).toBe(true);
+  expect(first.silentDurationSec).toBeGreaterThan(0);
+  await button(dialog,'Use template').click();
+  await expect(page).toHaveURL(/#\/studio\//);
+  await page.setViewportSize({width:1440,height:900});
+  await expect(page.locator('.ed-text').first()).toHaveValue(first.script);
+  await expect(button(page,'Text: Orchard Club, Spring')).toBeAttached();
+});

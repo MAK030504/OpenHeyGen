@@ -25,7 +25,7 @@ const slate = { bg: '#262b2f', ink: '#f6f7f5', soft: '#b4bcc0', accent: '#a6e05a
 
 export const templates: Template[] = [
   { id: 'quick-update', name: 'Quick update', summary: 'Share what changed and what comes next.', topic: 'Corporate', aspect: '16:9', scenes: [
-    { script: 'Hi everyone. Here is a quick update from [team name]. It will take about a minute.', background: clay.bg, layout: avatar('circle', 0.77, 0.4, 1.2), elements: [
+    { script: 'Hi everyone. Here is a quick update from [team name].', background: clay.bg, layout: avatar('circle', 0.77, 0.4, 1.2), elements: [
       shape('rect', [0, 0, 0.02, 1], clay.accent), text('This week in brief', [0.08, 0.2, 0.44, 0.32], 84, clay.ink, BIG), text('[Team name], [date]', [0.08, 0.56, 0.44, 0.08], 32, clay.soft, LIGHT)] },
     { script: 'Three things changed. First, [change one]. Second, [change two]. And third, [change three].', background: clay.bg, layout: avatar('circle', 0.83, 0.34, 0.85), elements: [
       shape('rect', [0, 0, 0.02, 1], clay.accent), text('What changed', [0.08, 0.12, 0.56, 0.13], 60, clay.ink, BIG),
@@ -79,9 +79,9 @@ export const templates: Template[] = [
   { id: 'results-recap', name: 'Results recap', summary: 'Present two figures and what they mean.', topic: 'Corporate', aspect: '16:9', scenes: [
     { script: 'Let us look at how [period] went, and what we learned from it.', background: slate.bg, layout: avatar('full', 0.735, 0.4, 0.46, 0.08), elements: [
       shape('rect', [0.06, 0.2, 0.07, 0.014], slate.accent), text('[Period] in review', [0.06, 0.25, 0.4, 0.34], 78, slate.ink, BIG)] },
-    { script: '[First measure] came in at [number]. [Second measure] reached [number]. The main reason was [reason].', background: slate.bg, layout: avatar('circle', 0.87, 0.28, 0.6), elements: [
+    { script: '[First measure] came in at [first number]. [Second measure] reached [second number]. The main reason was [reason].', background: slate.bg, layout: avatar('circle', 0.87, 0.28, 0.6), elements: [
       ...[0, 1].flatMap((i) => { const x = 0.06 + i * 0.35; const from = i * 0.3; return [
-        shape('rect', [x, 0.16, 0.32, 0.5], slate.card, from), text('[Number]', [x + 0.025, 0.25, 0.27, 0.16], 66, slate.accent, { ...BIG, from }), text(i ? '[Second measure]' : '[First measure]', [x + 0.025, 0.46, 0.27, 0.14], 32, slate.soft, { from })]; })] },
+        shape('rect', [x, 0.16, 0.32, 0.5], slate.card, from), text(i ? '[Second number]' : '[First number]', [x + 0.025, 0.25, 0.27, 0.16], 66, slate.accent, { ...BIG, from }), text(i ? '[Second measure]' : '[First measure]', [x + 0.025, 0.46, 0.27, 0.14], 32, slate.soft, { from })]; })] },
     { script: 'From here, we will focus on [priority]. Thank you for the work that got us here.', background: slate.accent, layout: avatar('full', 0.735, 0.4, 0.46, 0.08), elements: [
       text('Our focus now', [0.06, 0.18, 0.4, 0.08], 32, slate.bg), text('[Priority]', [0.06, 0.28, 0.4, 0.34], 78, slate.bg, BIG)] }] },
 ];

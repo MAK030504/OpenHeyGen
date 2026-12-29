@@ -4,15 +4,15 @@ import { Monitor, Plus, Smartphone } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useRoute } from '../router.ts';
 import { useApp,useCollection,useProjects } from '../services.tsx';
-import { StubButton } from '../stubs/ui.tsx';
-import { AvatarSelect } from './common/avatar-select.tsx';
 import { plural } from './common/format.ts';
 import { duplicateProject,templateCopy,projectAssetIds,removeUnusedAssets,openNew } from './common/projects.ts';
 import { SceneThumb } from './common/scene-thumb.tsx';
 import { ASPECTS, Page, SearchBox } from './common/ui.tsx';
 import { useTask } from './common/use-task.ts';
-import { templates, TOPICS, type Template } from './templates-data.ts';
+import { TOPICS, type Template } from './templates-data.ts';
 import { projectFromTemplate } from './templates/build.ts';
+import { findStarters } from './templates/starter.ts';
+import { StarterDetails } from './templates/starter-details.tsx';
 import './common/cards.css';
 import './templates/templates.css';
 
@@ -24,14 +24,14 @@ export default function Templates() {
   const [query, setQuery] = useState(''); const [wide, setWide] = useState(true); const [tab, setTab] = useState<(typeof TABS)[number]>(ready ? 'Recommended' : 'My Templates'); const [chosen, setChosen] = useState<Template | null>(null);
   useEffect(() => { if (ready) setTab('Recommended'); }, [ready]);
   const words = query.trim().toLowerCase();
-  const shown = templates.filter((t) => (tab === 'Recommended' || t.topic === tab) && (t.aspect === '16:9') === wide && `${t.name} ${t.summary}`.toLowerCase().includes(words));
+  const shown = useMemo(() => findStarters(words, tab, wide), [words, tab, wide]);
   const {store}=useApp(),projects=useProjects(),own=useCollection('projects')?.filter(p=>p.template&&!p.trashedAt)??[];
   const saved=tab==='My Templates'?own.filter(p=>(p.aspect==='16:9')===wide&&p.title.toLowerCase().includes(words)):[];
   const [adding,show]=useState(false),[picked,pick]=useState<Project>(),task=useTask();
   const save=(p:Project)=>task.run(async()=>{await store.projects.put(templateCopy(p));show(false);setWide(p.aspect==='16:9');setTab('My Templates');setQuery('')});
   const remove=(p:Project)=>task.run(async()=>{if(!confirm(`Remove template “${p.title}”?`))return;await store.projects.remove(p.id);pick(undefined);await removeUnusedAssets(store,projectAssetIds(p))});
   const find = (value: string) => { setQuery(value); if (!own.length&&value.trim() && tab === 'My Templates') setTab('Recommended'); };
-  return <Page title="Templates" className="pg-lib tp-page"><div className="tp">
+  return <Page title="Templates" intro="Choose a layout and fill in your details to start a video in Studio." className="pg-lib tp-page"><div className="tp">
     <div className="tp-find"><SearchBox label="Search templates" value={query} onChange={find} />
       <div className="tp-shapes" role="group" aria-label="Video shape">{SCREENS.map(({ name, wide: w, icon: Icon }) => <button key={name} type="button" aria-pressed={wide === w} aria-label={name} title={name} onClick={() => setWide(w)}><Icon size={17} aria-hidden="true" /></button>)}</div></div>
     <div className="tp-tabs" role="group" aria-label="Kind of template">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
@@ -41,18 +41,10 @@ export default function Templates() {
       {projects?.length?projects.map(p=><Button key={p.id} disabled={task.busy} onClick={()=>void save(p)}>{p.title} · {shapeName(p.aspect)}</Button>):<a href="#/home">Create your first video</a>}
       {task.error?<Notice tone="danger">{task.error}</Notice>:null}</div></Modal>
     <Modal title={picked?.title??'Template'} open={!!picked} onClose={()=>pick(undefined)}>{picked?<><ol className="pg-scenes">{picked.scenes.map((s,i)=><li key={s.id}><div className="pg-thumb"><SceneThumb project={picked} scene={i}/></div><p>{s.script}</p></li>)}</ol><div className="pg-row"><Button onClick={()=>void remove(picked)} disabled={task.busy}>Delete template</Button><Button variant="primary" disabled={task.busy} onClick={()=>void task.run(()=>openNew(store,{...duplicateProject(picked),template:false}))}>Use template</Button></div>{task.error?<Notice tone="danger">{task.error}</Notice>:null}</>:null}</Modal>
-    <Modal title={chosen?.name ?? 'Template'} open={chosen !== null} onClose={() => setChosen(null)} width={820}>{chosen ? <Details template={chosen} /> : null}</Modal>
+    <Modal title={chosen?.name ?? 'Template'} open={chosen !== null} onClose={() => setChosen(null)} width={820}>{chosen ? <StarterDetails key={chosen.id} template={chosen} /> : null}</Modal>
   </Page>;
 }
 function Card({ template: t, onOpen }: { template: Template; onOpen: () => void }) {
   const project = useMemo(() => projectFromTemplate(t), [t]);
   return <li><button type="button" className="tp-tile" style={{ background: t.scenes[0]?.background }} aria-label={`Open the template ${t.name}`} onClick={onOpen}><SceneThumb project={project} placeholder /><span><b>{t.name}</b>{shapeName(t.aspect)}, {plural(t.scenes.length, 'scene')}</span></button></li>;
-}
-function Details({ template }: { template: Template }) {
-  const { store } = useApp(); const [avatarId, setAvatarId] = useState(''); const task = useTask();
-  const project = useMemo(() => projectFromTemplate(template, avatarId || null), [template, avatarId]);
-  return <><p className="muted">{template.summary} Replace the text in [brackets] with your own.</p>
-    <ol className="pg-scenes">{project.scenes.map((s, i) => <li key={s.id}><div className="pg-thumb"><SceneThumb project={project} scene={i} placeholder /></div><p className="small muted">{s.script}</p></li>)}</ol>
-    {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-    <div className="pg-row"><AvatarSelect value={avatarId} onChange={setAvatarId} /><Button variant="primary" disabled={task.busy} onClick={() => void task.run(() => openNew(store, project))}>Use template</Button></div></>;
 }
