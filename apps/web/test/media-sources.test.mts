@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 
 const inventory = readFileSync('docs/media-sources.md', 'utf8');
-const mediaIn = (folder: string) => readdirSync(folder, { recursive: true })
+const mediaIn = (folder: string) => readdirSync(folder, { recursive: true, encoding: 'utf8' })
   .filter((file) => /\.(?:avif|gif|jpe?g|m4a|m4v|mov|mp[34]|ogg|png|svg|wav|web[mp])$/i.test(file))
   .map((file) => join(folder, file));
 const assets = mediaIn('apps/web/public');

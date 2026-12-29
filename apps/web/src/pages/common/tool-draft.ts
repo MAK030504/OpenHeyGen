@@ -76,7 +76,7 @@ export function useToolDraft<T>(key: string, initial: T) {
   const canRedo = following !== undefined && snapshots.has(following);
   const value = snapshots.get(history.present)!;
 
-  async function save(snapshot = snapshots.get(current.current)!): Promise<boolean> {
+  async function save(snapshot: T = snapshots.get(current.current)!): Promise<boolean> {
     if (!ready || busy.current) return false;
     busy.current = true;
     savingNow(true);
