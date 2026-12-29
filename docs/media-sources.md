@@ -32,6 +32,8 @@ The picker displays a circular crop, and the confirmation panel shows the whole 
 
 ## Local demonstration files
 
+The tools include exact copies of the [short narration](../apps/web/public/showcase/speech.wav) and [illustrated postcard](../apps/web/public/showcase/postcard.mp4) shown below. Both are example inputs. They do not depict a customer's work. The postcard uses the same DiceBear and Avataaars credits as the presenter gallery.
+
 Each row names every file in that example, including the screen capture where available. The project supplies the demonstration scripts, text and layouts under Apache-2.0. Each linked run record identifies the model and generated output.
 
 | Files | Origin |
