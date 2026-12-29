@@ -47,7 +47,7 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
     const agreed = consentFrom(consent);
     if (!photo || !agreed) return;
     const asset = await app.store.addAsset({ kind: 'image', name: name.trim(), blob: photo });
-    const avatar: Avatar = { id: crypto.randomUUID(), name: name.trim(), photoAssetId: asset.id, consent: agreed, createdAt: Date.now() };
+    const avatar: Avatar = { id: crypto.randomUUID(), name: name.trim(), photoAssetId: asset.id, voice, consent: agreed, createdAt: Date.now() };
     await app.store.avatars.put(avatar);
     await onSaved(avatar, { script: script.trim(), voice });
   });

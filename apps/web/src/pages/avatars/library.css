@@ -1,0 +1,16 @@
+.cw li:has(> .avatar-star) { position:relative; }
+.cw li button.avatar-star, .ppl-card .avatar-star {
+  position:absolute; bottom:10px; right:12px; display:grid; place-items:center; width:32px; height:32px;
+  padding:0; border:0; border-radius:50%; background:rgb(25 25 25 / .74); color:white;
+}
+.cw li:has(> .avatar-star) b { padding-right:40px; }
+.cw .cw-list li:has(> .avatar-star) > button:first-child { padding-right:52px; }
+.cw .cw-list li button.avatar-star { bottom:calc(50% - 16px); }
+.ppl-card .ppl-name { padding-right:48px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.ppl-list .ppl-card { grid-template-columns:62px minmax(0,1fr) auto auto auto; }
+.ppl-list .ppl-name { padding:0; }
+.ppl-list .ppl-card .avatar-star { position:static; }
+.cw li button.avatar-star[aria-pressed=true], .ppl-card .avatar-star[aria-pressed=true] { color:#ffda71; }
+.ppl-pill[aria-pressed=true] { border-color:var(--accent-line); background:var(--row); }
+.cw .cw-row:has(.ppl-pill) { flex-wrap:wrap; }
+.cw .cw-row:has(.ppl-pill) .cw-find { min-width:135px; }

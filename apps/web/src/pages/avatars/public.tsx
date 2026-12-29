@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../services.tsx';
 import { useTask } from '../common/use-task.ts';
 import '../batch/choose.css';
+import { Favorite, searchPeople, useFavorites } from './library.tsx';
 
 export function PublicAvatars({ list, onPick, used = [] }: { list: boolean; onPick: (id: string) => void; used?: string[] }) {
   const task = useTask(),
@@ -16,9 +17,9 @@ export function PublicAvatars({ list, onPick, used = [] }: { list: boolean; onPi
     task.run(async ({ signal }) => {
       onPick(await saveIllustration(store, person.name, signal));
     });
-  const shown = portraits.filter(
-    (p) =>
-      p.name.toLowerCase().includes(query.trim().toLowerCase()) && (group === 'All' || (group === 'Saved') === used.includes(p.id)),
+  const favorites = useFavorites();
+  const shown = searchPeople(portraits, query).filter(
+    (p) => favorites.matches(p) && (group === 'All' || (group === 'Saved') === used.includes(p.id)),
   );
   return (
     <>
@@ -43,6 +44,7 @@ export function PublicAvatars({ list, onPick, used = [] }: { list: boolean; onPi
           <option>Available</option>
           <option value="Saved">Selected</option>
         </select>
+        {favorites.filter}
       </div>
       <p className="small muted">
         Illustrations by Pablo Stanley via DiceBear. Selecting one saves it locally. Use Still photo and turn on Voice animation in Studio for moving mouths.
@@ -59,6 +61,7 @@ export function PublicAvatars({ list, onPick, used = [] }: { list: boolean; onPi
               <b>{p.name}</b>
               {used.includes(p.id) ? <small>Added</small> : null}
             </button>
+            <Favorite person={p} />
           </li>
         ))}
       </ul>
