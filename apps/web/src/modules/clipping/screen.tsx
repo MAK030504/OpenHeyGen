@@ -6,9 +6,10 @@ import { inspect, useUrl, type Media } from '../common/files.tsx';
 import { Example, useVideoInput } from '../common/media-draft.tsx';
 import { OpenEdit, useEdits } from '../common/edits.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
+import { RATE } from '../../pages/cleanup/speech.ts';
 import { captionColors, paintCaptions } from './segments.ts';
 import { frame, lengths, limit, minimum, shapes, styles } from './clip.ts';
-import { focusAt, initialClips, phrases, type Word } from './takes.ts';
+import { focusAt, initialClips, shotCaptions, shotTimeline, type Word } from './takes.ts';
 import { EditClips } from './edit.tsx';
 import { Drop } from '../common/float.tsx';
 import { Switch } from '../common/parts.tsx';
@@ -31,13 +32,19 @@ const ideas = ['surprise', 'laugh', 'secret', 'lesson', 'why'];
 type Draft = {media:Media; settings:typeof initialClips; position:number};
 
 export default function ClippingScreen() {
-  const [media,setMedia] = useState<Media>();
-  const edits = useEdits(initialClips);
+  const history = useEdits<{media?:Media; settings:typeof initialClips}>({settings:initialClips});
+  const [choosing,choose] = useState(false);
+  const media = choosing ? undefined : history.value.media;
+  const edits = {
+    ...history, value:history.value.settings,
+    patch:(fields:Partial<typeof initialClips>)=>history.patch({settings:{...history.value.settings,...fields}}),
+  };
   const {length, shape, notes, start, end, words, removed} = edits.value;
   const style = styles.indexOf(edits.value.style);
   const max = limit(length);
   const total = media?.seconds ?? 0;
   const [now,at] = useState(0);
+  const [playheads] = useState(()=>new WeakMap<Media,number>());
   const {width,height,position} = frame({shape,media,crop:focusAt(edits.value,now)});
   const {patch} = edits;
   const [link,setLink] = useState('');
@@ -48,68 +55,76 @@ export default function ClippingScreen() {
     const timer = setTimeout(()=>field.current?.focus({preventScroll:true}));
     return ()=>clearTimeout(timer);
   },[]);
-  const open = (media:Media, words:Word[]=[]) => {
-    setMedia(media);
-    edits.reset({...initialClips, length, shape, notes, words, end:Math.min(media.seconds,max),
-      style:words.length && !style ? styles[1]! : edits.value.style});
-    at(0);
+  const select = (media:Media,settings:typeof initialClips,position=0) => {
+    if (history.value.media) history.patch({media,settings});
+    else history.reset({media,settings});
+    playheads.set(media,position);
+    choose(false);
+    at(position);
     setLink('');
   };
+  const open = (media:Media, words:Word[]=[]) => {
+    select(media,{...initialClips, length, shape, notes, words, end:Math.min(media.seconds,max),
+      style:words.length && !style ? styles[1]! : edits.value.style});
+  };
   const restore = async (draft:Draft)=>{
-    setMedia(await inspect(draft.media.blob,draft.media.name));
-    edits.reset({...initialClips,...draft.settings});
-    at(draft.position);
-    setLink('');
+    const media = await inspect(draft.media.blob,draft.media.name);
+    const position = Math.max(0,Math.min(draft.position || 0,media.seconds));
+    select(media,{...initialClips,...draft.settings},position);
   };
   const file = useVideoInput(open);
   const url = useUrl(media?.blob);
   const video = useRef<HTMLVideoElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
-  const previewing = useRef(false);
+  const previewing = useRef<number | undefined>(undefined);
   const reader = useTask();
   const busy = locked || reader.busy;
-  const seek = (seconds:number) => {
-    if (video.current) video.current.currentTime = seconds;
+  const remember = (seconds:number) => {
+    if (media) playheads.set(media,seconds);
     at(seconds);
   };
-  const cues = useMemo(()=>phrases(words,removed),[words,removed]);
+  const seek = (seconds:number) => {
+    if (video.current) video.current.currentTime = seconds;
+    remember(seconds);
+  };
+  const cues = useMemo(()=>shotCaptions({words,removed,start,end}),[words,removed,start,end]);
   useEffect(()=>{
     const ctx = overlay.current?.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0,0,width,height);
     paintCaptions(cues,style,0)(ctx,now);
   },[now,width,height,style,cues,url]);
-  useEffect(()=>{
-    previewing.current=false;
-  },[media,edits.value]);
-  const preview = () => reader.run(async()=>{
+  const stopPreview = () => {
+    if (previewing.current === undefined) return;
+    cancelAnimationFrame(previewing.current);
+    previewing.current = undefined;
+    video.current?.pause();
+  };
+  useEffect(()=>stopPreview,[media,edits.value]);
+  const preview = () => reader.run(async({signal})=>{
     const source = video.current;
-    if (!source) return;
-    seek(start);
-    previewing.current=true;
+    if (!source || !media) return;
+    stopPreview();
+    const spans = shotTimeline(edits.value,media.seconds).spans.map(({from,until})=>
+      ({from:start+from/RATE,until:start+until/RATE}));
+    seek(spans[0]!.from);
     await source.play();
-  });
-  useEffect(()=>{
-    const source = video.current;
-    if (!source) return;
-    let id = 0;
+    if (signal.aborted) { source.pause(); return; }
     const advance=()=>{
-      if (!previewing.current) return;
+      if (source.paused) return;
       const time=source.currentTime;
-      const cut=words.find((w,i)=>removed.has(i) && w.start<=time && time<w.end);
-      if (time>=end || (cut && cut.end>=end)) {
-        source.pause();
-        source.currentTime=end;
-        at(end);
+      const span=spans.find(s=>time<s.until);
+      if (!span) {
+        stopPreview();
+        seek(end);
         return;
       }
-      if (cut) source.currentTime=cut.end;
-      at(source.currentTime);
-      id=requestAnimationFrame(advance);
+      if (time<span.from && !source.seeking) seek(span.from);
+      else remember(time);
+      previewing.current=requestAnimationFrame(advance);
     };
-    source.addEventListener('play',advance);
-    return ()=>{cancelAnimationFrame(id);source.removeEventListener('play',advance);};
-  },[url,words,removed,end]);
+    previewing.current=requestAnimationFrame(advance);
+  });
   const fetchClip = () => reader.run(async({signal})=>{
     if (!URL.canParse(link) || !/^https:\/\//i.test(link.trim())) throw Error('Use a direct HTTPS link to a video file.');
     const address = new URL(link);
@@ -132,20 +147,17 @@ export default function ClippingScreen() {
           <div className="cl-drop">
             {media ? <>
               <div className="cl-film" style={{aspectRatio:width/height,width:'min(100%, '+(295*width/height)+'px)'}}>
-                <video ref={video} src={url || undefined} controls playsInline
+                <video key={url} ref={video} src={url || undefined} controls playsInline
                   style={{objectPosition:position.x*100+'% '+position.y*100+'%'}}
-                  onLoadedMetadata={()=>seek(now)}
-                  onPause={()=>{previewing.current=false;}}
-                  onTimeUpdate={e=>{
-                    const el = e.currentTarget;
-                    if (previewing.current && el.currentTime >= end) el.pause();
-                    at(el.currentTime);
-                  }}/>
+                  onLoadedMetadata={()=>seek(playheads.get(media) ?? 0)}
+                  onPause={stopPreview}
+                  onSeeked={e=>remember(e.currentTarget.currentTime)}
+                  onTimeUpdate={e=>remember(e.currentTarget.currentTime)}/>
                 <canvas ref={overlay} width={width} height={height} aria-hidden="true"/>
               </div>
               <small>{media.name} · {total.toFixed(2)}s</small>
               <div className="cl-buttons">
-                <button className="md-btn" onClick={()=>setMedia(undefined)}>Replace</button>
+                <button className="md-btn" onClick={()=>choose(true)}>Replace</button>
                 <button className="md-btn" onClick={file.library}>Library</button>
               </div>
             </> : <>
@@ -154,6 +166,7 @@ export default function ClippingScreen() {
               <p>MP4, MOV or WebM, up to 512 MB and two hours.</p>
               <button onClick={file.choose} className="md-dark">Browse local files</button>
               <button className="md-btn" onClick={file.library}>Library</button>
+              {choosing && <button className="md-btn" onClick={()=>choose(false)}>Keep current video</button>}
               <Example load={async (blob,name)=>{
                 const media = await inspect(blob,name);
                 open(media,[
@@ -170,7 +183,7 @@ export default function ClippingScreen() {
           </div>
           {link && <button className="md-btn" onClick={()=>void fetchClip()}>Load video link</button>}
         </section>
-        <section className="cl-set" aria-label="Your clips">
+        <fieldset className="cl-set cl-controls" aria-label="Your clips" disabled={choosing}>
           <div className="cl-row">
             <div><h2>Target length</h2><Drop label="Clip duration" value={length} options={lengths}
               onChange={length=>patch({length,end:Math.min(total,start+limit(length))})}/></div>
@@ -192,12 +205,12 @@ export default function ClippingScreen() {
           <div className="md-box"><textarea id="cl-notes" placeholder="For example, waves or fresh air"
             value={notes} onChange={e=>patch({notes:e.target.value})}/></div>
           <p className="mg-hint">Transcribe or add subtitles for suggestions based on keywords, length and punctuation.</p>
-        </section>
+        </fieldset>
       </div>
     </fieldset>
     {reader.busy && <div role="status">Opening… <Button onClick={reader.cancel}>Cancel</Button></div>}
     {reader.error && <Notice tone="danger">{reader.error}</Notice>}
-    {media && <EditClips lock={lock} disabled={reader.busy} media={media} max={max} minimum={minimum(length)}
+    {media && <EditClips lock={lock} disabled={reader.busy || !url} media={media} max={max} minimum={minimum(length)}
       position={now} edits={edits} style={style} seek={seek} preview={()=>void preview()} pause={()=>video.current?.pause()}/>}
   </AppPage>;
 }

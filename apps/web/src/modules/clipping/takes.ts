@@ -14,6 +14,8 @@ export function importWords(text:string, total:number): Word[] {
     const actor = /^([\p{L}\p{N} ._-]{1,40}):\s+(.+)/u.exec(cue.text);
     return actor ? {...cue, speaker:actor[1]!.trim(), text:actor[2]!} : cue;
   }).sort((a,b)=>a.start-b.start);
+  if (words.length < (text.match(/-->/g)?.length ?? 0))
+    throw Error('Some subtitle times are unreadable. Check the file and add it again.');
   if (!words.length || words.length>20000 || words.some(c=>!c.text || c.end>total+.05 || c.start>=total))
     throw Error('Choose word or sentence subtitles timed to this recording.');
   return words;
@@ -46,7 +48,15 @@ export function phrases(words: Word[], removed: Set<number>) {
   return rows;
 }
 
-export function shotTimeline({start,end,words,removed}:Shot, total:number) {
+type Range = Pick<Shot,'start'|'end'|'words'|'removed'>;
+
+/** Group only the words kept in the selected range. A phrase can straddle either trim point. */
+export function shotCaptions({start,end,words,removed}:Range) {
+  const kept = words.filter((word,i)=>!removed.has(i) && word.end>start && word.start<end);
+  return phrases(kept,new Set()).map(cue=>({...cue,start:Math.max(cue.start,start),end:Math.min(cue.end,end)}));
+}
+
+export function shotTimeline({start,end,words,removed}:Range, total:number) {
   if (!(start>=0 && end>start && end<=total+.001)) throw Error('Choose an interval inside this video.');
   const cuts = words.flatMap((word,i) => removed.has(i) && word.start<end && word.end>start ?
     [{label:word.text,start:Math.max(0,word.start-start),end:Math.min(end,word.end)-start}] : []);
