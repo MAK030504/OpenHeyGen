@@ -11,7 +11,7 @@ The [adapter registry](../../packages/providers/src/index.ts) connects these sou
 | Still photo | | The photo stays still | | | | Nothing to collect |
 | Kokoro English | English | | | | | Generate a new take |
 | SmolLM2 English | | | English draft | | | Start a new draft |
-| Local avatar runner | Through a plugin, or macOS voices | Through a plugin | | | | Collects the same job |
+| Local avatar runner | English after `npm run voices`, macOS voices, or through a plugin | Through a plugin | | | | Collects the same job |
 | Image runner | | | | | ComfyUI or a session with fal or Replicate | Check provider history before retrying a paid request |
 | ImagineArt | | 1 to 60 seconds, 480p or 720p | | | Yes | Collects the same video job |
 | ElevenLabs | Yes, with word timing | | | | | Asks before sending again |
