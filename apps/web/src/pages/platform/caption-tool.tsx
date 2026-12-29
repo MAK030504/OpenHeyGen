@@ -76,18 +76,24 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
   const video = useRef<HTMLVideoElement>(null),
     list = useRef<HTMLDivElement>(null),
     overlay = useRef<HTMLCanvasElement>(null);
+  const revision = useMemo(() => ({rows, look, aspect}), [rows, look, aspect]);
   const importTask = useTask(),
     transcription = useTask(), preset = useTask(), saved = savedLook.use(),
-    job = useRender('Last export');
+    job = useRender('Captioned video', revision);
   const issue = captionIssue(rows, media.seconds);
   const locked = job.busy || importTask.busy || transcription.busy || draft.saving;
   const size = captionSize(media, aspect);
   const paint = useMemo(() => linePaint(rows, look), [rows, look]);
   const snapshot = (current = draft.value): CaptionSession => {
-    const time = video.current?.readyState ? video.current.currentTime : now;
+    const el = video.current;
+    const time = el?.readyState ? el.currentTime : now;
+    const volume = el?.readyState ? el.volume : current.volume;
+    const muted = el?.readyState ? el.muted : current.muted;
+    const rate = el?.readyState ? el.playbackRate : current.rate;
     const scroll = list.current?.scrollTop ?? 0;
-    return time === current.now && scroll === current.scroll
-      ? current : {...current,now:time,scroll};
+    return time === current.now && scroll === current.scroll && volume === current.volume
+      && muted === current.muted && rate === current.rate
+      ? current : {...current,now:time,scroll,volume,muted,rate};
   };
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = draft.value.scroll;
@@ -102,7 +108,7 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
       seek(draft.value.now);
     }
   }, [draft.value.now,draft.value.volume,draft.value.rate]);
-  const player = (patch: Partial<Pick<CaptionSession, 'native' | 'muted' | 'volume' | 'rate' | 'customize' | 'language'>>) =>
+  const player = (patch: Partial<Pick<CaptionSession, 'native' | 'muted' | 'volume' | 'rate' | 'customize' | 'advanced'>>) =>
     draft.replace(current => ({ ...current, ...patch }));
   const rememberTime = (time: number) => {
     seek(time);
@@ -120,6 +126,14 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
   const change = (i: number, patch: Partial<Cue>) => {
     const { start, end, text } = rows[i]!;
     update({ rows: rows.with(i, { start, end, text, ...patch }) }, i + '-' + Object.keys(patch)[0]);
+  };
+  const insertion = (time: number) => {
+    if (rows.length >= 1000 || rows.some(row => row.start <= time && time < row.end)) return;
+    // A transcript imported from plain text can contain sub-millisecond boundaries.
+    const previous = rows.findLast(row => row.end <= time);
+    const start = Math.max(previous?.end ?? 0, Math.floor(time * 1000) / 1000);
+    const end = Math.min(start + 2, media.seconds, rows.find(row => row.start > time)?.start ?? Infinity);
+    if (Math.round(end * 1000) > Math.round(start * 1000)) return {start, end, text:''};
   };
   useEffect(() => {
     const ctx = overlay.current?.getContext('2d');
@@ -147,7 +161,7 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
         <Heading title="Edit captions">
           {media.name} · {media.seconds.toFixed(2)} seconds
         </Heading>
-        <DraftBar draft={draft} locked={locked} snapshot={snapshot} />
+        <DraftBar draft={draft} locked={locked} snapshot={snapshot} closeTo="#/tool"/>
         <div className="ht-player" style={{ maxWidth: Math.min(600, (400 * size.width) / size.height) }}>
           <video
             ref={video}
@@ -199,12 +213,10 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
           <Button disabled={locked} onClick={() => { draft.replace(snapshot()); changeVideo(); }}>
             Change video
           </Button>
-          <Button disabled={locked} onClick={async () => {
-            if (await draft.save(snapshot())) location.hash = '#/tool';
-          }}>Save and close</Button>
         </div>
         <CaptionTranscription media={media} task={transcription} locked={locked} onCues={set}
-          language={draft.value.language} onLanguage={language => player({language})}/>
+          language={draft.value.language} onLanguage={language => update({language})}
+          advanced={draft.value.advanced ?? false} onAdvanced={advanced => player({advanced})}/>
       </div>
       <div className="hp-box ht-card">
         <fieldset disabled={locked}>
@@ -342,19 +354,14 @@ function CaptionEditor({ media, url, draft, changeVideo }: {
             ))}
           </div>
           <Button
-            disabled={rows.length >= 1000 || now >= media.seconds || rows.some((r) => r.start <= now && now < r.end)}
+            disabled={!insertion(now)}
             onClick={() => {
-              const start = Math.floor(now * 1000) / 1000;
-              set(
-                [
-                  ...rows,
-                  {
-                    start,
-                    end: Math.min(start + 2, media.seconds, rows.find((r) => r.start > start)?.start ?? Infinity),
-                    text: '',
-                  },
-                ].sort((a, b) => a.start - b.start),
-              );
+              video.current?.pause();
+              const cue = insertion(video.current?.currentTime ?? now);
+              if (!cue) return;
+              const next = [...rows, cue].sort((a, b) => a.start - b.start);
+              set(next);
+              requestAnimationFrame(() => list.current?.querySelectorAll('textarea')[next.indexOf(cue)]?.focus());
             }}
           >
             Add caption at playhead

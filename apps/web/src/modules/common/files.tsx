@@ -168,10 +168,12 @@ export function Output({ blob, title = 'Result' }: { blob: Blob; title?: string 
     </article>
   );
 }
-export function useRender(resultTitle?:string) {
+export function useRender(resultTitle?:string, revision?:unknown) {
   const task = useTask(),
     [progress, set] = useState<number>(),
-    [result, show] = useState<Blob>();
+    [result, show] = useState<{blob:Blob;revision:unknown}>();
+  // An edited document must not offer a download from an earlier render.
+  useEffect(() => { show(old => old?.revision === revision ? old : undefined); }, [revision]);
   const render = (fn: (signal: AbortSignal, progress: (fraction: number) => void, report: (note: string) => void) => Promise<Blob>) =>
     task.run(async ({ signal, onProgress }) => {
       set(undefined);
@@ -179,7 +181,7 @@ export function useRender(resultTitle?:string) {
         if (!signal.aborted) set(fraction);
       }, note => onProgress({ phase: 'running', note }));
       signal.throwIfAborted();
-      show(blob);
+      show({blob, revision});
     });
   const status = (
     <>
@@ -193,7 +195,7 @@ export function useRender(resultTitle?:string) {
       ) : null}
       {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
       {task.warning && <Notice tone="warn">{task.warning}</Notice>}
-      {result ? <Output blob={result} title={resultTitle} /> : null}
+      {result && result.revision === revision ? <Output blob={result.blob} title={resultTitle} /> : null}
     </>
   );
   return { render, status, busy: task.busy };
