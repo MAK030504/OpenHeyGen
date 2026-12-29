@@ -39,3 +39,15 @@
 
 .ap-workflows { display:inline-flex; margin-top:12px; align-items:center; gap:6px; text-decoration:none; color:var(--ink-2); font-weight:600; }
 .ap-workflows:hover { color:var(--ink); text-decoration:underline; }
+
+.ap-tools { display:flex; flex-wrap:wrap; margin-top:var(--ap-gap); align-items:center; justify-content:center; gap:12px; }
+.ap-tools .ap-filter { margin:0; }
+.ap-tools .ap-filter button { width:auto; padding-inline:12px; }
+.ap-tools input { width: min(100%, 220px); height:40px; border-radius:20px; padding-inline:16px; }
+.ap-empty { margin-top:32px; text-align:center; }
+.ap-group h3, .ap-featured h2 { white-space:normal; }
+.ap-new { width:auto; padding-inline:8px; }
+@media(max-width:799px) {
+  .ap-tools input { width:100%; }
+  .ap-tools .ap-filter button { padding-inline:6px; }
+}

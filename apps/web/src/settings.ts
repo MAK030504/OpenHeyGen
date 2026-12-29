@@ -5,6 +5,7 @@ export interface Settings {
   /** Which provider runs each stage. Chosen by the user, never changed automatically. */
   sources: Partial<Record<Stage, string>>;
   resolution: '480p' | '720p';
+  language?: 'en' | 'es';
   theme: 'system' | 'light' | 'dark';
 }
 const SETTINGS = 'ov.settings'; const KEYS = 'ov.keys.';
