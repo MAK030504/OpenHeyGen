@@ -47,6 +47,10 @@ test('Whisper Tiny detects English, shows word offsets, cancels and runs again o
   await expect(page.getByLabel('Cue 1 text')).not.toHaveValue('Checking the offline pass');
   await expect(words.locator('button')).toHaveText(times);
   await expect(page.getByText(/could not get this tool/i)).toHaveCount(0);
+  await page.getByText('Language downloads and licenses').click();
+  await expect(page.getByText(/7 of 7 files saved/)).toBeVisible();
+  await button(page,'Remove Whisper Tiny').click();
+  await expect(page.getByText(/0 of 7 files saved/)).toBeVisible();
 });
 
 test('OPUS translates unlocked English lines locally, keeps glossary terms and reopens edited language drafts',async({page})=>{
