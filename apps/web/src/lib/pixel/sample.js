@@ -31,13 +31,38 @@ function gaussian(seed) {
   return noise
 }
 
-export async function denoise(seed, predict) {
+export async function denoise(seed, predict, reference) {
   const state = gaussian(seed)
   const times = Array.from({ length: 16 }, (_, i) => 1 - 0.95 * i / 15).concat(0)
-  for (let step = 0; step < 16; step++) {
+  // An image-conditioned start uses the same flow path and prediction head.
+  // Keep a fixed clean/noise pair outside the selection throughout sampling.
+  let start = 0, clean, mask, noise
+  if (reference) {
+    const {rgba, strength, region} = reference
+    if (rgba?.length !== 1024 || !(strength > 0 && strength <= 1)) throw Error('Invalid reference.')
+    start = Math.min(15, Math.round((1-strength)*15/.95))
+    clean = new Float32Array(1024)
+    mask = new Uint8Array(256)
+    noise = state.slice()
+    for (let p=0; p<256; ++p) {
+      const x = (p%16 + .5)/16, y = (Math.floor(p/16) + .5)/16
+      mask[p] = +(x>=region.x && x<region.x+region.w && y>=region.y && y<region.y+region.h)
+      for (let channel=0; channel<4; ++channel) {
+        const i = p+channel*256
+        clean[i] = rgba[p*4+channel]/127.5 - 1
+        state[i] = times[start]*noise[i]+(1-times[start])*clean[i]
+      }
+    }
+    if (!mask.some(Boolean)) throw Error('The picture selection is too small. Choose a larger area.')
+  }
+  for (let step = start; step < 16; step++) {
     const output = await predict(state, times[step], step)
     const ratio = times[step + 1] / times[step]
     for (let i = 0; i < state.length; i++) {
+      if (mask && !mask[i%256]) {
+        state[i] = times[step+1]*noise[i]+(1-times[step+1])*clean[i]
+        continue
+      }
       const base = output[1024 + i]
       const guidance = i < 768 ? 1.5 : 1
       state[i] = ratio * state[i] + (1 - ratio) * (base + guidance * (output[i] - base))

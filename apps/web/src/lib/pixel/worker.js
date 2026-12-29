@@ -12,7 +12,7 @@ const palette = file('palette.bin', 12291, 'c847f2c7a43df1354a77813c5dc68a2cefbc
 const model = { name:'Mini Pixel Art', files:{ wasm:weights, webgpu:weights } }
 const update = (percent, label) => self.postMessage({ percent:Math.round(percent), label })
 
-self.onmessage = async ({data:{prompt, seed}}) => {
+self.onmessage = async ({data:{prompt, seed, reference}}) => {
   try {
     const vocab = await fetchVerified(dictionary, 'word list', (_, label) => update(1, label))
     const tokens = caption(prompt, JSON.parse(new TextDecoder().decode(vocab)))
@@ -29,7 +29,7 @@ self.onmessage = async ({data:{prompt, seed}}) => {
           cap_ids,
         })
         return output[session.outputNames[0]].data
-      })
+      }, reference)
     }, (fraction,label) => update(3 + 56 * fraction, label))
     const canvas = new OffscreenCanvas(16, 16)
     canvas.getContext('2d').putImageData(new ImageData(decode(state, new Uint8Array(colors)), 16, 16), 0, 0)
