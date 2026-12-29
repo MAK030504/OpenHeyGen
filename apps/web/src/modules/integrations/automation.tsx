@@ -31,7 +31,7 @@ export async function deliver(url:URL, videos:ExportedVideo[], signal:AbortSigna
   }
 }
 
-export function Automation({webhooks,close}:{webhooks:boolean;close:()=>void}) {
+export function Automation({webhooks,close,background}:{webhooks:boolean;close:()=>void;background:()=>void}) {
   const app = useApp(); const task = useTask();
   const avatars = useCollection('avatars')?.filter(hasConsent) ?? [];
   const videos = useCollection('exports') ?? [];
@@ -74,6 +74,8 @@ export function Automation({webhooks,close}:{webhooks:boolean;close:()=>void}) {
   });
   return <><Modal title={webhooks?'Webhooks':'Automation Tools'} open onClose={close} width={560}>
     <div className="pg-stack">
+      <Button disabled={task.busy} onClick={background}>Schedule delivery or receive signed requests</Button>
+      <p>Keep the delivery service running to continue after closing this tab. For a one-time send while this tab is open, use the controls below.</p>
       {webhooks ? <label>Finished video<select className="input" disabled={task.busy} value={selected} onChange={e=>select(e.target.value)}>
         <option value="">Choose a video</option>{videos.map(v=><option value={v.id} key={v.id}>{v.title}</option>)}
       </select></label> : <>
