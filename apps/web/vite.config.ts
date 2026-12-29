@@ -35,4 +35,31 @@ const notebooks: Plugin = {
 const notebookFiles = ['Studio-Colab.ipynb', 'LICENSE-colab.txt', 'NOTICE-colab.txt'];
 const readNotebook = (name: string) => readFileSync(new URL('../../runtime/' + name, import.meta.url));
 
-export default defineConfig({ base: './', plugins: [react(), cspPlugin, notebooks], server: { host: '127.0.0.1', port: 5183 }, build: { target: 'es2023' } });
+// Dependencies installed for the build (e.g. Lightning CSS) must stay out
+// of the application. Check the resolved modules, including worker chunks.
+function requireCredits(): Plugin {
+  return {
+    name: 'openheygen-package-credits',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const text = readFileSync(new URL('./public/third-party-notices.txt', import.meta.url), 'utf8');
+      const credited = new Set(Array.from(text.matchAll(/^(\S+) \d[\w.+-]* \([^)]+\)$/gm), match => match[1]));
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        for (const id of chunk.moduleIds) {
+          const parts = id.replaceAll('\\', '/').split('/node_modules/');
+          if (parts.length < 2) continue;
+          const name = parts.at(-1)?.match(/^((?:@[^/]+\/)?[^/?]+)/)?.[1];
+          if (name && !name.startsWith('@openheygen/') && !credited.has(name))
+            this.error('Review the licence and add credits for ' + name + ' in ' + chunk.fileName);
+        }
+      }
+    },
+  };
+}
+
+export default defineConfig({
+  base: './', plugins: [react(), cspPlugin, notebooks, requireCredits()],
+  worker: { plugins: () => [requireCredits()] },
+  server: { host: '127.0.0.1', port: 5183 }, build: { target: 'es2023' },
+});

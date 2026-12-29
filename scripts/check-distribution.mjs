@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { auditPackages, excludedModule } from './license-policy.mjs';
 
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 const lock = json('package-lock.json').packages;
@@ -10,16 +11,7 @@ const transformers = '@huggingface/transformers';
 const version = manifest.devDependencies[transformers];
 assert.equal(version, lock['node_modules/' + transformers].version, 'Pin the browser Transformers dependency to the lockfile version.');
 
-const allowed = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'Unlicense', 'CC0-1.0', 'OFL-1.1', 'Zlib']);
 const native = /(?:^|\/)(?:sharp|@img\/sharp-[^/]+|onnxruntime-node)(?:\/|$)/;
-for (const [name, entry] of Object.entries(lock)) {
-  if (!name.includes('node_modules/') || entry.dev || entry.link) continue;
-  // Avataaars has separate code and design terms, both checked below.
-  if (name !== 'node_modules/@dicebear/avataaars') {
-    assert(allowed.has(entry.license), 'Review package licence for ' + name + ' (' + entry.license + ')');
-  }
-  assert(!native.test(name), 'Node-only image or inference runtime in production dependencies: ' + name);
-}
 
 const dist = process.argv[2] || 'apps/web/dist';
 const notices = readFileSync(join(dist, 'third-party-notices.txt'), 'utf8');
@@ -38,6 +30,8 @@ const expected = '143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83d
 const original = readFileSync('scripts/licenses/onnxruntime-third-party.txt');
 assert.equal(createHash('sha256').update(original).digest('hex'), expected, 'Unexpected ONNX Runtime consolidated notice.');
 assert(notices.includes(upstream + '\n\n' + original.toString('utf8')), 'Missing ONNX Runtime consolidated notice.');
+auditPackages(lock, 'browser', notices);
+auditPackages(json('runtime/package-lock.json').packages, 'desktop');
 
 let speech = false;
 let writing = false;
@@ -47,6 +41,7 @@ for (const name of readdirSync(dist, { recursive: true })) {
   if (!/\.m?js$/.test(name)) continue;
   const source = readFileSync(join(dist, name), 'utf8');
   assert(!nodeOnly.test(source), 'Unexpected Node-only import in ' + name);
+  assert(!excludedModule(source), 'Unexpected development or excluded browser dependency in ' + name);
   if (name.includes('transcribe-worker') && source.includes('whisper-tiny')) speech = true;
   if (name.includes('worker-') && source.includes('SmolLM2-360M')) writing = true;
 }
