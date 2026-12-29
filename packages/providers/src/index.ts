@@ -14,6 +14,12 @@ export { browserWriter, setBrowserWriter } from './adapters/browser-writer.ts';
 export { browserVoice, setBrowserSpeechEngine } from './adapters/browser-voice.ts';
 export { voices as browserVoices, speechFiles } from './adapters/voice-files.ts';
 export { STILL_PHOTO_ID } from './adapters/still-photo.ts';
-export const providers: ProviderAdapter[] = [stillPhoto, browserVoice, browserWriter, imagineart, localRunner, elevenlabs, openaiCompatible, fal, ...imageRunners];
+export const providers: ProviderAdapter[] = [stillPhoto, browserVoice, browserWriter, imagineart, localRunner, elevenlabs, openaiCompatible, fal, ...imageRunners.filter(p => p.imageRunner?.provider !== imagineart.manifest.id)];
 export const getProvider = (id: string): ProviderAdapter | undefined => providers.find((p) => p.manifest.id === id);
 export const providersFor = (stage: Stage): ProviderAdapter[] => providers.filter((p) => p.manifest.stages.includes(stage));
+export { default as rates } from './rates.json' with { type: 'json' };
+export { runImagineModel, readDraftSeconds, officialProviderId } from './adapters/imagineart.ts';
+export { officialProvider, officialPricingUrl, loadImagineModels, savedImagineModels, estimateImagineModel, validateImagineInput,
+  type ImagineModel, type ImagineField } from './adapters/imagineart-sdk.ts';
+export { catalogueWithRates } from './adapters/imagineart-sdk.ts';
+export type { PublicRate, PublicRateModel } from './imagineart-rates.mjs';

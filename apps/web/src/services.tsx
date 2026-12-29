@@ -3,7 +3,7 @@ import type { ImageRunnerStatus } from '@openheygen/contracts';
 import { setPairing } from './lib/media.ts';
 /** The only place the page wires modules together: storage, settings, keys, providers and navigation. */
 import { type Asset, type Project, type ProviderAdapter, type Stage } from '@openheygen/contracts';
-import { getProvider, providers } from '@openheygen/providers';
+import { getProvider, providers, officialProviderId, loadImagineModels } from '@openheygen/providers';
 import { type BoundProvider, type StudioStore } from '@openheygen/studio-core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { loadCredentials, loadSettings, saveCredentials, saveSettings, type Settings } from './settings.ts';
@@ -71,6 +71,18 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
     }).catch(()=>{if (!signal.aborted) failed(true);}).finally(()=>{if (!signal.aborted) check(false);});
     return ()=>controller.abort();
   },[connectDevice]);
+  // Classic Studio uses the same current quotes as the catalogue when paired.
+  const paired = !!keys[officialProviderId]?.enabled;
+  const [rateDate, refreshQuotes] = useState('');
+  useEffect(() => {
+    if (!paired) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void loadImagineModels({ signal, credentials: {} }).then(list => {
+      if (!signal.aborted) refreshQuotes(list[0]?.readAt || '');
+    }).catch(() => { /* The adapter labels its dated fallback. */ });
+    return () => controller.abort();
+  }, [paired]);
   const [toasts, setToasts] = useState<Array<{ id: number; message: string }>>([]);
   const toast = useCallback((message: string) => {
     const id = Date.now() + Math.random();
@@ -117,7 +129,7 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
         return p && p.manifest.stages.includes(stage) && isReady(p) ? { adapter: p, credentials: credentialsFor(p.manifest.id) } : null;
       },
     };
-  }, [store, settings, shortcut, keys, toast, device, connectDevice, checking, connectionFailed]);
+  }, [store, settings, shortcut, keys, toast, device, connectDevice, checking, connectionFailed, rateDate]);
   return <Ctx.Provider value={value}>{children}<div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast">{t.message}</div>)}</div></Ctx.Provider>;
 }
 
