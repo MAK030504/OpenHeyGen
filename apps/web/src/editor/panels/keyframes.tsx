@@ -26,6 +26,13 @@ export function Keyframes() {
   const { toast } = useApp();
   const [name,setName] = useState('');
   const here = usePlayer(player, s=>page === 'keyframes' ? s.time : 0);
+  if (!element && !scene.avatarId) return <div className="ed-stack">
+    <p className="small">Choose a layer to animate, or add one to this scene.</p>
+    {scene.elements.map(layer=><Button key={layer.id} onClick={()=>state.select(scene.id,layer.id)}>{layer.name}</Button>)}
+    <Button onClick={()=>openTool('elements')}>Add text or a shape</Button>
+    <Button onClick={()=>openTool('media')}>Add a picture or clip</Button>
+    <Button onClick={()=>openTool('avatar','replace')}>Choose a presenter</Button>
+  </div>;
   const active = live.scenes[sceneIndex]!;
   const seconds = sceneDuration(active);
   const {from,to} = element ? layerTiming(active,element) : {from:0,to:1};
@@ -62,7 +69,7 @@ export function Keyframes() {
   return <div className="ed-stack">
     <label className="field">Animate layer
       <select className="input" value={element?.id ?? AVATAR} onChange={e=>state.select(scene.id,e.target.value)}>
-        <option value={AVATAR}>Avatar</option>
+        {scene.avatarId && <option value={AVATAR}>Avatar</option>}
         {scene.elements.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
       </select>
     </label>
@@ -92,7 +99,7 @@ export function Keyframes() {
     {keys.length>=51 && <p className="small">Remove a point before adding another.</p>}
     <Fold title="Saved motion">
       <label className="field">Motion name
-        <input className="input" data-doc value={name} maxLength={48} onChange={e=>setName(e.target.value)} />
+        <input className="input" value={name} maxLength={48} onChange={e=>setName(e.target.value)} />
       </label>
       <Button disabled={!name.trim() || presets.length>=24 || presets.some(p=>p.name===name.trim())} onClick={save}>Save motion</Button>
       {presets.map((p,i)=><div className="ed-row" key={i}>
