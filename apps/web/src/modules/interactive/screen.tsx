@@ -1,10 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CloudUp } from '../../shell/icons.tsx';
-import { useApp, useCollection } from '../../services.tsx';
+import { useCollection } from '../../services.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
 import { useToolDraft } from '../../pages/common/tool-draft.ts';
-import { useUrl, type Media } from '../common/files.tsx';
+import { inspect, useUrl, type Media } from '../common/files.tsx';
 import { DraftBar, Example, useVideoInput } from '../common/media-draft.tsx';
 import { bindChoices } from './control.js';
 import { preparePlayer, playerFile, questionTime, goals, timings, type Choice, type PlayerData } from './export.ts';
@@ -60,7 +60,6 @@ export default function InteractiveScreen() {
   };
   const file = useVideoInput(media => edit({media}));
   const task = useTask();
-  const { store } = useApp();
   const assets = useCollection('assets')?.filter(a=>a.kind==='video');
   const [player,setPlayer] = useState<{blob:Blob;doc:Document;data:PlayerData}>();
   const preview = useRef<HTMLVideoElement>(null);
@@ -85,6 +84,7 @@ export default function InteractiveScreen() {
   }
   const bytes = [...videos.values()].reduce((n,video) => n + video.blob.size, media?.blob.size ?? 0);
   const oversized = bytes > 100 * 1024 ** 2;
+  const missingBranch = list.some(c => c.goal === 'Another video' && c.assetId && !videos.has(c.assetId));
   const mode = timings.indexOf(when);
   const duration = media?.seconds ?? 0;
   const at = duration ? questionTime(duration,mode,Math.max(0,Math.min(second,duration))) : 0;
@@ -96,8 +96,15 @@ export default function InteractiveScreen() {
   useEffect(seek,[at,duration]);
   const create = () => task.run(async ({signal}) => {
     if (!media) throw Error('Choose your main video first.');
-    const data = await preparePlayer(media.blob,duration,ask,side,mode,list,
-      async id => videos.get(id)?.blob ?? (await store.assets.get(id))?.blob,second);
+    const data = await preparePlayer(media.blob,duration,ask,side,mode,list, async id => {
+      signal.throwIfAborted();
+      const branch = videos.get(id);
+      if (!branch) return;
+      // Library records can come from a different browser with different codecs.
+      await inspect(branch.blob, branch.name);
+      signal.throwIfAborted();
+      return branch.blob;
+    }, second, signal);
     signal.throwIfAborted();
     setPlayer({data,blob:playerFile(data),doc:draft.value});
   });
@@ -106,7 +113,7 @@ export default function InteractiveScreen() {
   if (!draft.ready) return <p role="status">Opening your edits…</p>;
   return <AppPage title="Viewer choices" className="md">
     <p className="md-sub">Pause a video for a question and let viewers choose what to play or open next.</p>
-    <DraftBar draft={draft} locked={task.busy} snapshot={snapshot}/>
+    <DraftBar draft={draft} locked={task.busy || (missingBranch && !assets)} snapshot={snapshot} closeTo="#/apps"/>
     <fieldset className="iv" disabled={task.busy || draft.saving} onBlurCapture={() => {field.current='';}}>
       <section className="iv-video" aria-label="Preview">
         <div className="iv-screen" data-side={side.toLowerCase()}>
@@ -143,7 +150,7 @@ export default function InteractiveScreen() {
           }}/>
           <button type="button" className="md-btn md-round" aria-label={'Remove button '+(i+1)} disabled={list.length===1}
             onClick={()=>edit({list:list.filter(o=>o.id!==c.id)})}><Trash2 size={16} aria-hidden="true"/></button>
-          {c.goal==='A web page' && <input className="input" aria-label="Destination URL" type="url" placeholder="https://"
+          {c.goal==='A web page' && <input className="input" aria-label="Destination URL" type="text" inputMode="url" placeholder="https://"
             value={c.address??''} onChange={e=>change(c.id,{address:e.target.value},'address')}/>}
           {c.goal==='Next part' && <label>Jump to second <input type="number" min={0} max={duration || undefined} step=".1" className="input"
             value={c.time??0} onChange={e=>change(c.id,{time:Number(e.target.value)},'time')}/></label>}
@@ -167,12 +174,12 @@ export default function InteractiveScreen() {
             onClick={()=>edit({list:[...list,{id:Math.max(...list.map(c=>c.id))+1,text:'',goal:goals[0]!}]})}>
             <Plus size={14} aria-hidden="true"/>Add a button
           </button>
-          <button disabled={!media || oversized} onClick={()=>void create()} className="md-dark">Create player</button>
+          <button disabled={!media || oversized || missingBranch} onClick={()=>void create()} className="md-dark">Create player</button>
         </div>
         {oversized && <p role="alert">These videos exceed 100 MB together. Choose smaller files to create a player.</p>}
       </section>
     </fieldset>
-    {task.busy && <p role="status">Preparing the player…</p>}
+    {task.busy && <p role="status">Preparing the player… <button type="button" className="md-btn" onClick={task.cancel}>Cancel</button></p>}
     {task.error && <p role="alert">{task.error}</p>}
     {player && url && <article className="mg-result">
       <h2>Test your player</h2>

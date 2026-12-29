@@ -6,20 +6,25 @@ import { useFile, videos, type Media } from './files.tsx';
 
 export type MediaDraft<T> = ReturnType<typeof useToolDraft<T>>;
 
-export function DraftBar<T>({ draft, locked, snapshot, embedded, savedMessage = 'Saved in this browser' }: {
+export function DraftBar<T>({ draft, locked, snapshot, embedded, closeTo, savedMessage = 'Saved in this browser' }: {
   draft: MediaDraft<T>;
   locked?: boolean;
   snapshot?: () => T;
   embedded?: boolean;
+  closeTo?: string;
   savedMessage?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const disabled = !draft.ready || locked || draft.saving;
-  const save = async (clear = false) => {
+  const save = async (action: 'save' | 'clear' | 'close' = 'save') => {
     if (disabled) return;
-    if (clear && !confirm('Clear this draft and its saved copy from this browser? Your original file stays untouched.')) return;
-    if (clear) await draft.clear();
-    else await draft.save(snapshot?.());
+    if (action === 'clear') {
+      if (confirm('Clear this draft and its saved copy from this browser? Your original file stays untouched.')) await draft.clear();
+      return;
+    }
+    const route = location.hash;
+    if (await draft.save(snapshot?.()) && action === 'close' && closeTo && location.hash === route && ref.current)
+      location.hash = closeTo;
   };
   const keydown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey)) return;
@@ -43,7 +48,8 @@ export function DraftBar<T>({ draft, locked, snapshot, embedded, savedMessage = 
     <Button disabled={disabled || !draft.canUndo} onClick={draft.undo}>Undo</Button>
     <Button disabled={disabled || !draft.canRedo} onClick={draft.redo}>Redo</Button>
     <Button disabled={disabled} onClick={() => void save()}>Save draft</Button>
-    <Button disabled={disabled} onClick={() => void save(true)}>Clear draft</Button>
+    {closeTo && <Button disabled={disabled} onClick={() => void save('close')}>Save and close</Button>}
+    <Button disabled={disabled} onClick={() => void save('clear')}>Clear draft</Button>
     <small role="status">{draft.saving ? 'Saving…' : draft.saved ? savedMessage :
       embedded ? 'Save edits for this recording.' : 'Save to reopen this file and its edits in this browser.'}</small>
     {draft.error && <Notice tone="danger">{draft.error}</Notice>}
