@@ -55,7 +55,7 @@ export async function runRender({chromium,root,input,destination,signal,progress
       const state=await page.locator('output').evaluate(el=>({...el.dataset,error:el.textContent}));
       if (state.state==='failed') throw Error(state.error||'Studio could not render this file.');
       if (!plan && state.plan) plan=JSON.parse(state.plan);
-      if (state.progress && Number(state.progress)>last) progress(last=Number(state.progress));
+      if (state.progress && Number(state.progress)>last) await progress(last=Number(state.progress));
       if (state.state==='done' && (mode==='plan' || output)) break;
       if (Date.now()-start>180000+Math.max(0,plan?.duration??0)*2000)
         throw Error('The renderer stopped making progress. Check media and available memory.');

@@ -43,3 +43,7 @@
 }
 .bt-report { display: grid; gap: 10px; scroll-margin-top: 75px; }
 .bt-report:empty { display: none; }
+.bt-runner { padding: 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; line-height: 1.5; }
+.bt-runner summary { cursor: pointer; font-weight: 600; }
+.bt-runner p { margin: 10px 0; }
+.bt-runner code { overflow-wrap: anywhere; }
