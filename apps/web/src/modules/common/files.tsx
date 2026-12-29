@@ -15,17 +15,18 @@ export interface Media {
   seconds: number;
 }
 export function useUrl(blob?: Blob) {
-  const [url, set] = useState('');
+  const [entry, set] = useState<{ blob: Blob; url: string }>();
   useEffect(() => {
     if (!blob) {
-      set('');
+      set(undefined);
       return;
     }
     const u = URL.createObjectURL(blob);
-    set(u);
+    set({ blob, url: u });
     return () => URL.revokeObjectURL(u);
   }, [blob]);
-  return url;
+  // A change of asset must never display the previous blob under the new label.
+  return entry && entry.blob === blob ? entry.url : '';
 }
 export async function inspect(blob: Blob, name: string, accept = videos): Promise<Media> {
   if (!accept.split(',').includes(blob.type.split(';')[0]!.toLowerCase()))

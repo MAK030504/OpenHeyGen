@@ -1,5 +1,5 @@
 // A disposable worker makes cancellation effective during both downloads and inference.
-export function makeSprite({ prompt, seed = 42, signal, onProgress }) {
+export function makeSprite({ prompt, seed = 42, reference, signal, onProgress }) {
   return new Promise((resolve, reject) => {
     if (!prompt?.trim()) throw new Error('Describe a small object in English.')
     signal?.throwIfAborted()
@@ -20,6 +20,6 @@ export function makeSprite({ prompt, seed = 42, signal, onProgress }) {
       else if (data.blob?.type === 'image/png') finish(null, data.blob)
       else onProgress?.(data.percent, data.label)
     }
-    worker.postMessage({ prompt, seed })
+    worker.postMessage({ prompt, seed, reference })
   })
 }

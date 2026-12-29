@@ -1,6 +1,7 @@
 import type { Aspect, Asset } from '@openheygen/contracts';
 import { Button, Notice, Segmented } from '@openheygen/ui-theme';
 import { useState } from 'react';
+import { EditPicture } from './edit-picture.tsx';
 import { makeSprite } from '../../lib/pixel/client.js';
 import { useApp, useAssetUrl } from '../../services.tsx';
 import { download, fileName, money } from '../common/format.ts';
@@ -15,6 +16,7 @@ interface Props { id:string; text:string; onText:(text:string)=>void; pixel:bool
 export function ImageCard({ id, text, onText, pixel, onPixel }:Props) {
   const app = useApp(); const source = app.bound('image'); const task = useTask();
   const [aspect, setAspect] = useState<Aspect>('16:9');
+  const [editing,edit]=useState<'new'|'result'>();
   const [seed, setSeed] = useState('42');
   const [made, setMade] = useState<{ asset: Asset; aspect: Aspect; pixel:boolean }>();
   const url = useAssetUrl(made?.asset.id);
@@ -47,6 +49,7 @@ export function ImageCard({ id, text, onText, pixel, onPixel }:Props) {
         <Button aria-pressed={pixel} variant={pixel?'primary':'default'} disabled={task.busy} onClick={()=>onPixel(true)}>Pixel art</Button>
         {stage ? <Button aria-pressed={!pixel} variant={pixel?'default':'primary'} disabled={task.busy} onClick={()=>onPixel(false)}>Full detail</Button>
           : <a href="#/settings?stage=image">Set up full detail</a>}
+        <Button disabled={task.busy} onClick={()=>edit('new')}>Edit a reference</Button>
       </div>
       <label htmlFor={id}>Describe your image</label>
       <textarea id={id} maxLength={2000} value={text} onChange={(e) => onText(e.target.value)} placeholder={pixel?'A green apple with a leaf':'A quiet desk by a tall window, soft morning light, one green plant'} />
@@ -62,8 +65,13 @@ export function ImageCard({ id, text, onText, pixel, onPixel }:Props) {
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {task.warning ? <Notice tone="warn">{task.warning}</Notice> : null}
     {made && url ? <figure><img className={made.pixel?'cr-pixel':undefined} src={url} alt={made.asset.name} /><figcaption>Saved in Media{made.pixel?' · 16 × 16 PNG':''}
+      <Button disabled={task.busy} onClick={()=>edit('result')}>Edit this picture</Button>
       <Button disabled={task.busy} onClick={() => void usePicture()}>Use as background in a new video</Button>
       <Button onClick={() => download(made.asset.blob, fileName(made.asset.name, made.asset.blob.type.split('/')[1] || 'png'))}>Download image</Button>
     </figcaption></figure> : null}
+    {editing?<EditPicture initial={editing==='result'?made?.asset:undefined} close={()=>edit(undefined)} saved={asset=>{
+      const ratio=(asset.width??1)/(asset.height??1);
+      setMade({asset,aspect:ratio>1.3?'16:9':ratio<.78?'9:16':'1:1',pixel:asset.width===16});
+    }}/> : null}
   </div>;
 }

@@ -1,0 +1,23 @@
+{
+  "model": "Mini Pixel Art l-p1",
+  "licence": "MIT",
+  "prompt": "red apple",
+  "seconds": 4.403,
+  "strength": 0.95,
+  "changes": {
+    "inside": 60,
+    "outside": 0,
+    "red": 51
+  },
+  "sha256": "2edd52d87035973a9e2d2e46de002e3d22727aa1c37f080f1d3fff20364b3da5",
+  "reference": "d7c35913966c1651a0ac676d2b25faa6eded5ec017e3d6e1312c6c45427ec069",
+  "loaded": [
+    "/__models/mini-pixel-art/vocab.json",
+    "/__models/mini-pixel-art/palette.bin",
+    "/__models/mini-pixel-art/model.onnx"
+  ],
+  "started": "2026-12-29T01:46:10.358Z",
+  "browser": "159.0.8154.113",
+  "platform": "darwin",
+  "arch": "arm64"
+}

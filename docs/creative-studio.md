@@ -44,3 +44,11 @@ Describe a small object in up to 12 English words. Change **Variation** for a di
 Verify the original downloads offline with `node scripts/prove-browser-model.mjs pixel` and `node scripts/prove-browser-model.mjs workflow`. Adding `--record` runs production Chrome against the shared, already installed files. This command refuses hosted requests and requires the local runtime and a production build.
 
 [The sample WAV](local-runs/speech.wav) was generated with the Heart voice in [the production screen](local-runs/speech-screen.jpg) on this Mac. A Chrome run synthesized English, played the result, and downloaded 5.51 seconds of mono speech. The worker synthesizes at 24 kHz. The voice page exports the edited result at the browser audio context rate, 44.1 kHz in this run. Use `node scripts/prove-speech.mjs` to check the recorded file and its digest offline.
+
+## Edit a reference
+
+Choose **Edit a reference** on the Image tab, **Edit this picture** on a generated result or **Edit picture** on an asset in Studio's Media panel. Describe the new picture, set **Change strength** and optionally turn on **Edit only a region**. Drag a rectangle or adjust the four sliders. Compare the original and result with the divider, undo, try another edit, then choose **Save a new picture**. The saved result is a separate PNG. Uploads are cleaned of camera data and reduced to at most 2048 pixels on the long edge before use.
+
+The browser option guides Mini Pixel Art with a 16 × 16 copy of the reference. It mixes the reference with noise according to strength and keeps the surrounding pixels during sampling. The local full-detail option sends a square-padded reference to the selected local image service. Its mask is applied after generation. Both paths replace only the selection in the saved result. The full-detail service receives the entire reference, so avoid sensitive pictures.
+
+[The local edit](local-runs/edit.jpg) used the [original apple](local-runs/pixel.png), a rectangular 8 × 8 selection and 95% change strength. In [the downloaded copy](local-runs/edit.png), 60 selected pixels changed and all 192 pixels outside the selection were identical. `node scripts/prove-edit.mjs` verifies those pixels offline. The browser suite also tests undo, repeat edits, phone controls, Studio handoff and a simulated full-detail service.
