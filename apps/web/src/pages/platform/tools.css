@@ -266,3 +266,33 @@
 .hp .ht-card .hg-btn-soft {
   margin: 0;
 }
+.hp-talking-avatar .ht-split { align-items: start; }
+.ht-presenters {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px auto 8px;
+}
+.ht-presenters button {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  gap: 3px;
+  padding: 4px 2px;
+  color: #30313a;
+  font-size: 13px;
+  background: #fff;
+  border-radius: 12px;
+  border: 2px solid transparent;
+}
+.ht-presenters img { width: min(60px, 100%); border-radius: 50%; }
+.ht-presenters button[aria-pressed=true] { background: #e5f7ff; border-color: #17b5ed; }
+.ht-presenters button:hover { background: #edf8fc; }
+.ht-presenters + small { color: #535c6d; line-height: 1.4; }
+.hp-talking-avatar .ht-card details { margin: 0; padding: 0; }
+.hp-talking-avatar .ht-card summary { cursor: pointer; font-size: 15px; font-weight: 600; }
+.hp-talking-avatar .ht-card details[open] > * { margin-bottom: 8px; }
+@media (max-width: 500px) {
+  .ht-presenters { gap: 3px; }
+  .ht-presenters button { font-size: 11px; }
+}

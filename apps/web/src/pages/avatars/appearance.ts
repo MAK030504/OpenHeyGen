@@ -59,6 +59,7 @@ export async function saveLook(store: StudioStore, base: Avatar, name: string, b
   const asset = await store.addAsset({ kind: 'image', name: name.trim(), blob });
   const next: Avatar = {
     ...avatar,
+    illustration: undefined,
     identityId: identity(avatar),
     id: crypto.randomUUID(),
     name: name.trim(),

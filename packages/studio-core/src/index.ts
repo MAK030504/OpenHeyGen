@@ -1,4 +1,5 @@
 export type * from './api.ts';
+export { poseAt, setSpeakerSource, type SpeakerFrames } from './speaker.ts';
 export {prepareBrand,brandFont,loadBrand,registerFont} from './brand-fonts.ts';
 export { openStore, type DbMigration } from './store.ts';
 export { createProject, createScene, hasConsent, migrateProject, sceneProblems } from './project.ts';

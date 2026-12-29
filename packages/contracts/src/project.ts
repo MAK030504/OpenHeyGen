@@ -11,7 +11,7 @@ export type Background = { kind: 'color'; color: string } | { kind: 'image'; ass
 /** full = photo fills the frame, circle = round cut-out, closeup = zoomed on the face. */
 export type Animation = 'none' | 'fade' | 'rise' | 'slide' | 'grow';
 export interface LayerEffects { opacity?: number; zoom?: boolean; enter?: Animation; exit?: Animation; transitionMs?: number }
-export interface AvatarLayout extends LayerEffects { mode: 'full' | 'circle' | 'closeup'; radius: number; x: number; y: number; scale: number }
+export interface AvatarLayout extends LayerEffects { speechMotion?: 'gentle' | 'lively'; mode: 'full' | 'circle' | 'closeup'; radius: number; x: number; y: number; scale: number }
 
 /** Zero-based script word, scene boundary (null), or a deleted word awaiting repair. */
 export type WordAnchor = number | null | 'missing';
@@ -102,7 +102,7 @@ export interface Asset { id: string; kind: AssetKind; name: string; blob: Blob; 
 }
 /** Nobody's face or recorded voice can be used without one of these. */
 export interface Consent { basis: 'self' | 'permission' | 'synthetic'; attestedAt: number; note?: string }
-export interface Avatar { starterId?: string; identityId?: string; voice?: VoiceChoice | null; voiceDescription?: string; id: string; name: string; photoAssetId: string; consent: Consent; createdAt: number }
+export interface Avatar { illustration?: string; starterId?: string; identityId?: string; voice?: VoiceChoice | null; voiceDescription?: string; id: string; name: string; photoAssetId: string; consent: Consent; createdAt: number }
 export type FontRole='Body'|'Title'|'Label';
 export interface BrandFont {id:string;name:string;file?:Blob}
 export interface BrandMotion {id:string;kind:'Opening'|'Ending'|'Lower third';title:string;subtitle:string;enter:Animation;exit:Animation;ms:number}

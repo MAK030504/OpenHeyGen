@@ -1,5 +1,6 @@
-import type { Aspect, Consent } from '@openheygen/contracts';
-import type { StudioStore } from '@openheygen/studio-core';
+import type { Aspect, Consent, AvatarLayout } from '@openheygen/contracts';
+import { saveIllustration } from '../avatars/illustration.ts';
+import { poseAt, type SpeakerFrames, type StudioStore } from '@openheygen/studio-core';
 import { movie } from '../../modules/common/convert.ts';
 import type { Media } from '../../modules/common/files.tsx';
 import { cleanPicture } from '../common/photo.ts';
@@ -16,6 +17,7 @@ export interface VideoOptions {
   recording?: Recording;
   picture?: Media;
   waveform: boolean;
+  speaker?: { name: string; frames: SpeakerFrames; motion: NonNullable<AvatarLayout['speechMotion']> };
   consent: Consent | null;
 }
 export function waveform(samples: Float32Array, count = 80) {
@@ -57,6 +59,24 @@ export function drawFrame(ctx: CanvasRenderingContext2D, v: VideoOptions, t: num
     ctx.fillStyle = fill;
     ctx.fillRect(0, 0, w, h);
   }
+  if (v.speaker) {
+    const buffer = v.recording?.buffer;
+    const time = t * (buffer?.duration ?? 0);
+    const pose = buffer ? poseAt(buffer, time, v.speaker.motion) : Math.round(Math.min(1, Math.max(0, t)) * 5);
+    const avatar = v.speaker.frames[pose]!;
+    const size = Math.min(w, h) * 0.66;
+    const y = h * (v.title.trim() || v.waveform ? 0.4 : 0.5);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(w / 2, y, size / 2 + 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffffce';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(w / 2, y, size / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(avatar, (w - size) / 2, y - size / 2, size, size);
+    ctx.restore();
+  }
   if (v.title.trim()) {
     const size = Math.min(w, h) * 0.069;
     ctx.font = 'bold ' + size + 'px system-ui';
@@ -64,22 +84,24 @@ export function drawFrame(ctx: CanvasRenderingContext2D, v: VideoOptions, t: num
     ctx.fillStyle = 'white';
     ctx.shadowBlur = 8;
     ctx.shadowColor = '#000b';
-    ctx.fillText(v.title.trim(), w / 2, v.recording && v.waveform ? h * 0.43 : h * 0.79, w * 0.88);
+    ctx.fillText(v.title.trim(), w / 2, v.speaker ? h * 0.835 : v.recording && v.waveform ? h * 0.43 : h * 0.79, w * 0.88);
     ctx.shadowBlur = 0;
   }
   if (v.recording && v.waveform) {
+    const speaker = v.speaker;
     const bars = v.recording.peaks;
     const step = (w * 0.77) / bars.length;
     bars.forEach((v, i) => {
-      const height = Math.max(4, v * h * 0.22);
+      const height = Math.max(4, v * h * (speaker ? .1 : .22));
       ctx.fillStyle = i / bars.length <= t ? '#58e8f8' : '#ffffffba';
-      ctx.fillRect(0.115 * w + i * step, h * 0.63 - height / 2, step * 0.67, height);
+      ctx.fillRect(0.115 * w + i * step, h * (speaker ? .92 : .63) - height / 2, step * 0.67, height);
     });
   }
   ctx.restore();
 }
 function check(v: VideoOptions) {
-  if (v.recording && !v.consent) throw Error('Confirm permission for the recording.');
+  if (v.speaker && !v.recording) throw Error('Add a voice recording to animate the presenter.');
+  if (v.recording && !v.consent?.attestedAt) throw Error('Confirm permission for the recording.');
   if (!v.recording && !v.picture) throw Error('Choose a picture or a recording.');
 }
 export async function renderQuick(v: VideoOptions, mp4: boolean, signal: AbortSignal, tick: (n: number) => void) {
@@ -116,6 +138,12 @@ export async function editSources(store: StudioStore, v: VideoOptions, signal: A
       scene.background = { kind: 'image', assetId: asset.id };
     } else scene.background = { kind: 'color', color: '#0c4358' };
     if (v.title.trim()) applyStyle(project, { intro: 'Quiet frame' }, false);
+    if (v.speaker) {
+      scene.avatarId = await saveIllustration(store, v.speaker.name, signal, true);
+      scene.layout = { ...scene.layout, speechMotion: v.speaker.motion, mode: 'circle', scale: 1.2, y: v.title.trim() ? .4 : .5 };
+      const heading = scene.elements.find(element => element.type === 'text');
+      if (heading) { heading.y = .77; heading.h = .15; }
+    }
     if (v.recording && v.consent) {
       signal.throwIfAborted();
       const asset = await store.addAsset({ kind: 'audio', blob: v.recording.file, name: v.recording.file.name });

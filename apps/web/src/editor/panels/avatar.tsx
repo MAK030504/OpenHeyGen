@@ -3,6 +3,7 @@ import { hasConsent, usesMotion } from '@openheygen/studio-core';
 import { Button, Notice, Slider, Tabs } from '@openheygen/ui-theme';
 import { ChevronDown, ChevronRight, CircleArrowUp, CirclePause, Play, Settings2, UserRound, Wand } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { illustration } from '../../pages/avatars/illustration.ts';
 import { EditAppearance } from '../../pages/avatars/edit-appearance.tsx';
 import { ChooseAvatar } from '../../pages/batch/choose.tsx';
 import { cleanPicture, PICTURE_TYPES } from '../../pages/common/photo.ts';
@@ -75,6 +76,15 @@ function Presenter({ avatar }: { avatar: Avatar | undefined }) {
           <button type="button" aria-expanded={open === 'voice'} title={voice ? 'Change voice' : undefined} onClick={() => toggle('voice')}>{voice ? voice.name : 'Choose a voice'}</button></div>
         {open === 'voice' ? <VoicePicker value={voice} onPick={(v) => { set({ voice: v }); setOpen(null); }} /> : null}</>}
     </Part>
+
+    {avatar && hasConsent(avatar) && illustration(avatar) &&
+      <Part title="Voice animation">
+        <select className="input" aria-label="Voice animation" value={layout.speechMotion ?? 'off'}
+          onChange={e => setLayout({ speechMotion: e.target.value === 'off' ? undefined : e.target.value as AvatarLayout['speechMotion'] })}>
+          <option value="off">Off</option><option value="gentle">Gentle</option><option value="lively">Lively</option>
+        </select>
+        <p className="small muted">{manifest?.location === 'browser' ? 'Generate the scene to animate the illustrated mouth and eyes from the narration. Preview and export run here.' : 'Choose Still photo in Motion Engine to use voice animation locally. Generated face videos take priority.'}</p>
+      </Part>}
 
     <Part title="Motion Engine">
       <div className="ed-engine"><a href="#/settings?stage=talking-photo" title="Change the animation source"><i aria-hidden="true">{(manifest?.name ?? '?').slice(0, 1)}</i><span>{manifest?.name ?? 'Choose a source'}</span><ChevronDown size={16} aria-hidden="true" /></a>

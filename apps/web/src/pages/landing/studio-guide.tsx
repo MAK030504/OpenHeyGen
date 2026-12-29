@@ -17,7 +17,7 @@ const workflows: Array<[string, LucideIcon, string, string, string, string]> = [
 ];
 
 const answers = [
-  ['Can I make a video without an API key?', 'Yes. Add a photo and your own recording to each scene, then choose the still photo option. You can edit, preview and export right in this browser. Animated lip sync needs a compatible local or hosted model.'],
+  ['Can I make a video without an API key?', 'Yes. Add a photo and your own recording to each scene, then choose the still photo option. You can edit, preview and export right in this browser. Talking Avatar can animate our illustrations locally. Lip sync for photos needs a compatible local or hosted model.'],
   ['Where do my projects live?', 'This browser stores your projects and media on this device. Download a project backup before you clear browser data or switch devices. A connected provider receives the inputs it needs when you run its tools.'],
   ['Who can I use as a presenter?', 'Use your own image or a photo you have permission to animate. You can also create a fictional presenter. You’ll confirm permission for the portrait and any voice recording. Exports include an AI disclosure by default.'],
   ['What does a generation cost?', 'Editing and still-photo rendering run in the browser. Hosted models may charge your account. Review the estimate and data sharing details before generating. Changes to captions, layers and layout reuse completed takes.'],

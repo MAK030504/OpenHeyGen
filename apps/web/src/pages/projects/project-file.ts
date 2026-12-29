@@ -9,7 +9,7 @@ const FORMAT = 'talking-video-project'; const VERSION = 1;
 /** Browsers cannot hold much more than this in one string. */
 export const MAX_FILE_BYTES = 350 * 1024 * 1024;
 interface FileAsset { id: string; kind: AssetKind; name: string; type: string; data: string }
-interface FileAvatar { id: string; name: string; photoAssetId: string }
+interface FileAvatar { illustration?: string; id: string; name: string; photoAssetId: string }
 interface ProjectFile { project: Project; assets: FileAsset[]; avatars: FileAvatar[] }
 
 // Export
@@ -37,7 +37,7 @@ export async function exportProject(store: StudioStore, project: Project): Promi
   const avatars = candidates.filter((a) => found.has(a.photoAssetId));
   const clean = withoutMissing(project, (id) => found.has(id), new Set(avatars.map((a) => a.id)));
   const wanted = new Set([...projectAssetIds(clean), ...avatars.map((a) => a.photoAssetId)]);
-  const parts: string[] = [`{"format":"${FORMAT}","version":${VERSION},"project":${JSON.stringify(clean)},"avatars":${JSON.stringify(avatars.map(({ id, name, photoAssetId }) => ({ id, name, photoAssetId })))},"assets":[`];
+  const parts: string[] = [`{"format":"${FORMAT}","version":${VERSION},"project":${JSON.stringify(clean)},"avatars":${JSON.stringify(avatars.map(({ id, name, photoAssetId, illustration }) => ({ id, name, photoAssetId, illustration: illustration ?? (id.startsWith('illustrated-') ? id.slice(12) : undefined) })))},"assets":[`];
   let first = true;
   for (const { id, kind, name, blob } of found.values()) {
     if (!wanted.has(id)) continue;
@@ -139,7 +139,7 @@ function readScene(v: unknown, at: string): Scene {
     }) }),
     id: id(s.id, at), script: str(s.script, at, 200_000), avatarId: maybe(s.avatarId, (x) => id(x, at)), voice: maybe(s.voice, (x) => readVoice(x, `${at} voice`)),
     audioAssetId: maybe(s.audioAssetId, (x) => id(x, at)), motionPrompt: str(s.motionPrompt, at, 10_000), background: readBackground(s.background, `${at} background`),
-    layout: { ...readEffects(l, at), mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },
+    layout: { ...readEffects(l, at), ...(l.speechMotion === 'gentle' || l.speechMotion === 'lively' ? { speechMotion: l.speechMotion } : {}), mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },
     elements: list(s.elements, `${at} element`, 1000, readElement), take: maybe(s.take, (x) => readTake(x, `${at} take`)),
   };
   for (const { cue } of scene.elements) {
@@ -175,7 +175,7 @@ export function parseProjectFile(text: string): ProjectFile {
     if (!TYPES[kind].test(type)) throw damaged(at);
     return { id: id(a.id, at), kind, name: str(a.name, at, 1000), type, data: str(a.data, at, MAX_FILE_BYTES) };
   });
-  const avatars = list(root.avatars, 'avatar', 1000, (x, at): FileAvatar => { const a = obj(x, at); return { id: id(a.id, at), name: str(a.name, at), photoAssetId: id(a.photoAssetId, at) }; });
+  const avatars = list(root.avatars, 'avatar', 1000, (x, at): FileAvatar => { const a = obj(x, at); return { id: id(a.id, at), name: str(a.name, at), ...(typeof a.illustration === 'string' ? { illustration: str(a.illustration, at) } : {}), photoAssetId: id(a.photoAssetId, at) }; });
   const kinds = new Map(assets.map((a) => [a.id, a.kind])); const people = new Set(avatars.map((a) => a.id));
   if (kinds.size !== assets.length || people.size !== avatars.length) throw damaged('repeated item');
   const need = (assetId: string | null | undefined, kind: AssetKind, at: string) => { if (assetId && kinds.get(assetId) !== kind) throw damaged(`${at} is missing`); };
@@ -229,7 +229,7 @@ export async function importProject(store: StudioStore, text: string): Promise<{
     for (const a of file.avatars) {
       const newId = avatarIds.get(a.id)!;
       // attestedAt 0 means nobody here has confirmed permission yet, so the avatar cannot be animated.
-      if (newId !== a.id) people.push({ id: newId, name: a.name, photoAssetId: asset(a.photoAssetId), consent: { basis: 'permission', attestedAt: 0 }, createdAt: Date.now() });
+      if (newId !== a.id) people.push({ id: newId, name: a.name, ...(a.illustration && { illustration: a.illustration }), photoAssetId: asset(a.photoAssetId), consent: { basis: 'permission', attestedAt: 0 }, createdAt: Date.now() });
     }
     const scenes = await Promise.all(file.project.scenes.map((s) => rehash(s, {
       ...s, avatarId: s.avatarId && (avatarIds.get(s.avatarId) ?? null), audioAssetId: s.audioAssetId && asset(s.audioAssetId),

@@ -22,7 +22,7 @@
 
 ## From a brief to an editable video
 
-The screenshots show the [preview branch](#quick-start). The deployed version can differ. Use the preview for the storyboard exchange, Identity Vault and browser export tests.
+[Browse desktop and mobile screens](https://imagine-art.github.io/OpenHeyGen/screen-guide/) or [run a local copy](#quick-start) to try the storyboard editor, Identity Vault and video export.
 
 [![OpenHeyGen homepage with the script composer and example gallery](docs/screens/preview/landing-1440.jpg)](docs/local-screen-check.md)
 
@@ -35,6 +35,7 @@ The screenshots show the [preview branch](#quick-start). The deployed version ca
 | ![Identity Vault and its local permission controls](docs/screens/preview/platform-identity-vault-1440.jpg) | ![Browser video encoding experiment](docs/screens/preview/platform-research-1440.jpg) |
 
 - **Try it without an API key.** Choose **MCP → Load example**, preview three scenes and open them in Studio. To use your own script, paste it on the homepage with blank lines between scenes. Attach a picture, document or reference clip.
+- **Make an illustrated presenter talk.** Open [Talking Avatar](https://imagine-art.github.io/OpenHeyGen/#/tool/talking-avatar), choose one of 12 characters and record or upload your voice. Preview the animation, export a video or edit the scene in Studio. This runs in your browser without a model download.
 - **Bring a plan from chat.** Copy the prompt from Studio for agents and paste the resulting JSON back. A [standalone MCP server](apps/web/public/openheygen-mcp.mjs) checks storyboards in compatible desktop clients. The user reviews the plan before Studio saves a project.
 - **Manage a presenter.** Capture a portrait, save alternate looks and use Identity Vault to review or withdraw local photo permissions. Existing exports remain unchanged.
 - **Finish locally.** Add narration, check captions and export. The [video tools](https://imagine-art.github.io/OpenHeyGen/#/tool) support direct video creation, subtitle editing and captioned exports. Translation drafts keep completed languages when you retry.
@@ -78,6 +79,14 @@ The picker uses these starting estimates for a single image. It prefers a compat
 
 Open **Tools** from the public page. [Audio to Video](https://imagine-art.github.io/OpenHeyGen/#/tool/audio-to-video-converter) and [Image to Video](https://imagine-art.github.io/OpenHeyGen/#/tool/image-to-video) can render MP4 or WebM in a compatible browser. [Captions](https://imagine-art.github.io/OpenHeyGen/#/tool/ai-captions) edits timed text, exports SRT and VTT and burns subtitles into a video. [Text to Video](https://imagine-art.github.io/OpenHeyGen/#/tool/text-to-video) starts a Studio project with one scene per paragraph. These links point to the Pages deployment and require a build containing these routes.
 
+## Animate a character with a voice recording
+
+[![Talking Avatar with the local voice recorder and illustrated character picker](docs/screens/preview/tool-talking-avatar-1440.jpg)](docs/creator-workflows.md#animate-an-illustrated-presenter)
+
+Choose **Tools → Talking Avatar**. Try the expressions slider, add a recording and confirm whose voice it is. Use **Gentle** or **Lively** and check the preview. Download MP4 or WebM, save the clip to Media or choose **Edit in Studio**. In Studio, keep **Still photo** as the motion engine and generate the scene. **Avatar → Voice animation** changes the expression strength.
+
+This mode animates Avataaars by Pablo Stanley through DiceBear. Sound levels drive three mouth positions and the eyes blink. The tool does not identify individual sounds or animate an uploaded photo.
+
 ## Make your first talking avatar video
 
 The [creator guide](docs/creator-workflows.md) shows how to take a webcam portrait, edit an avatar look, add a quiz, dub a clip from recordings and import Colab results.
@@ -91,7 +100,7 @@ The [creator guide](docs/creator-workflows.md) shows how to take a webcam portra
 
 | Mode | What you can do | What you need |
 | --- | --- | --- |
-| **Browser only** | Edit scenes and play recorded audio over a still photo. | A browser, a portrait, and audio. No API key required. |
+| **Browser only** | Animate a bundled illustration with narration or play recorded audio over a still photo. | A compatible browser and a recording. No API key required. |
 | **Image runner** | Create images with a local ComfyUI checkpoint or a hosted API. | [Image runner setup](runtime/README.md) and either ComfyUI or your provider key. |
 | **Avatar runner** | Generate speech or animate a portrait on your own machine. | Node.js 22.18 or later and a [local model plugin](apps/runner/README.md). On a Mac, the built-in voices work without one. |
 | **Hosted APIs** | Animate a portrait with ImagineArt or fal, generate speech with ElevenLabs or fal, create pictures with ImagineArt, or use an OpenAI-compatible service for scripts, speech, and translation. | Your own API keys. Providers may charge for generation. |
@@ -118,7 +127,7 @@ The [control registry](docs/todo.md) has no remaining placeholders. Public cloud
 [Try the web studio](https://imagine-art.github.io/OpenHeyGen/) or run it locally with **Node.js 22.18 or later**.
 
 ```bash
-git clone --branch studio-preview-20261229 --single-branch https://github.com/imagine-art/OpenHeyGen.git
+git clone https://github.com/imagine-art/OpenHeyGen.git
 cd OpenHeyGen
 npm ci
 npm run dev
@@ -133,6 +142,8 @@ npm run local
 Open `http://127.0.0.1:7717`, go to **AI sources → Local runner**, and paste the access token printed in your terminal. See [`apps/runner/README.md`](apps/runner/README.md) for adding local CLI or HTTP model plugins.
 
 ## Verification
+
+On 29 December 2026, all 519 checks passed, including 453 web and core tests, 30 avatar runner tests, 19 image runtime tests and 17 Playwright tests in Chrome. [See the workflows and limits](docs/creator-workflows.md#verification-on-29-december-2026).
 
 ```bash
 # TypeScript strict check, module boundaries and vendor neutrality, stub list, Vitest, runner tests, and the production build
