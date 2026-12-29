@@ -1,8 +1,9 @@
-import type { Voice, VoicePreview } from '@openheygen/contracts';
+import type { Voice, VoiceChoice, VoicePreview } from '@openheygen/contracts';
 import { Button, Modal, Notice } from '@openheygen/ui-theme';
 import { useState, useEffect } from 'react';
 import { useApp } from '../../services.tsx';
-import { useTask } from '../common/use-task.ts';
+import { progressText, useTask } from '../common/use-task.ts';
+import { voiceChoice } from '../common/sources.tsx';
 import { download, fileName } from '../common/format.ts';
 
 export type LabMode = 'clone' | 'design' | Voice;
@@ -15,7 +16,13 @@ function Sample({ blob }: { blob: Blob }) {
   }, [blob]);
   return <audio controls src={url || undefined} style={{ maxWidth: '100%' }} />;
 }
-export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: () => void; reload: () => void }) {
+export function VoiceLabDialog({ mode, close, reload, initialFile, onCreated }: {
+  mode: LabMode;
+  close: () => void;
+  reload: () => void;
+  initialFile?: File;
+  onCreated?: (voice: VoiceChoice) => void;
+}) {
   const app = useApp(),
     task = useTask(),
     source = app.bound('voice'),
@@ -24,7 +31,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
     clone = mode === 'clone',
     convert = typeof mode === 'object';
   const title = design ? 'Design a voice' : clone ? 'Clone my voice' : 'Speak as ' + mode.name;
-  const [file, setFile] = useState<File>();
+  const [file, setFile] = useState(initialFile);
   const [grant, setGrant] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -34,6 +41,8 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
   const run = (previewId?: string) =>
     task.run(async (ctx) => {
       if (!source || !lab || (!design && (!grant || !file))) return;
+      if (file && (!file.type.startsWith('audio/') || !file.size || file.size > 25 * 1024 ** 2))
+        throw Error('Choose a nonempty audio file up to 25 MB.');
       const confirmed = window.confirm(
         'Send ' +
           (design ? 'the voice description' : 'your recording') +
@@ -45,11 +54,15 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
       if (!confirmed) return;
       const context = { ...ctx, credentials: source.credentials };
       if (convert && file) {
-        setAudio(await lab.convert({ voiceId: mode.id, file, confirmedOwnVoice: grant }, context));
+        const result = await lab.convert({ voiceId: mode.id, file, confirmedOwnVoice: grant }, context);
+        ctx.signal.throwIfAborted();
+        setAudio(result);
         return;
       }
       if (clone && file) {
         const result = await lab.clone({ file, name: name.trim(), confirmedOwnVoice: grant }, context);
+        ctx.signal.throwIfAborted();
+        if (!result.requiresVerification) onCreated?.(voiceChoice(source.adapter.manifest.id, { id: result.id, name: name.trim() }));
         setDone(
           result.requiresVerification
             ? 'Complete verification with your voice provider before use.'
@@ -57,9 +70,12 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
         );
       } else if (design && previewId) {
         await lab.save({ name: name.trim(), description, previewId }, context);
+        ctx.signal.throwIfAborted();
         setDone('Voice saved to your provider account.');
       } else if (design) {
-        setSamples(await lab.design(description, context));
+        const previews = await lab.design(description, context);
+        ctx.signal.throwIfAborted();
+        setSamples(previews);
         return;
       }
       reload();
@@ -83,7 +99,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
             {!convert && (
               <label className="field">
                 Voice name
-                <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+                <input className="input" value={name} maxLength={80} disabled={task.busy} onChange={(e) => setName(e.target.value)} />
               </label>
             )}
             {design ? (
@@ -104,7 +120,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
             ) : (
               <>
                 <label className="field">
-                  Upload your own recording
+                  Upload your own recording (up to 25 MB)
                   <input
                     className="input"
                     type="file"
@@ -117,7 +133,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
                     }}
                   />
                 </label>
-                {file && <Sample blob={file} />}
+                {file && <><small>{file.name}</small><Sample blob={file} /></>}
                 <label className="pg-choice">
                   <input
                     type="checkbox"
@@ -134,7 +150,10 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
               </>
             )}
             {task.busy ? (
-              <Button onClick={task.cancel}>Stop waiting</Button>
+              <>
+                <p role="status">{progressText(task.progress, 'Waiting for your voice provider…')}</p>
+                <Button onClick={task.cancel}>Stop waiting</Button>
+              </>
             ) : (
               <Button
                 variant="primary"
@@ -159,6 +178,7 @@ export function VoiceLabDialog({ mode, close, reload }: { mode: LabMode; close: 
               </>
             )}
             {task.error && <Notice tone="danger">{task.error}</Notice>}
+            {task.warning && <Notice tone="warn">{task.warning}</Notice>}
           </>
         )}
       </div>
