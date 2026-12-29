@@ -152,6 +152,8 @@ function readTake(v: unknown, at: string): SceneTake {
 }
 function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
+  const style = s.interactionStyle === undefined ? null : obj(s.interactionStyle, at);
+  if (style && !/^#[0-9a-f]{6}$/i.test(str(style.accent, at, 7))) throw damaged(at);
   const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
   const scene: Scene = {
     ...(s.compositions!==undefined&&{compositions:list(s.compositions,at,16,(value,part)=>{
@@ -159,6 +161,11 @@ function readScene(v: unknown, at: string): Scene {
       return {id:id(item.id,part),name:str(item.name,part,80),html:str(item.html,part,16000)};
     })}),
     ...(s.language !== undefined && { language: str(s.language, at, 120) }),
+    ...(style && { interactionStyle: {
+      accent: str(style.accent, at, 7),
+      font: oneOf(style.font, at, ['system-ui', 'serif', 'monospace'] as const),
+      position: oneOf(style.position, at, ['bottom', 'right', 'below'] as const),
+    } }),
     ...(s.waitForClick !== undefined && { waitForClick: bool(s.waitForClick, at) }),
     ...(quiz && { quiz: {
       question: str(quiz.question, at, 240), explanation: str(quiz.explanation, at, 600),
@@ -185,11 +192,17 @@ function readScene(v: unknown, at: string): Scene {
 }
 function readProject(v: unknown): Project {
   const p = obj(v, 'project'); const c = obj(p.captions, 'captions');
+  const course = p.course === undefined ? null : obj(p.course, 'course');
   if (typeof p.schemaVersion === 'number' && p.schemaVersion > PROJECT_SCHEMA_VERSION) throw new Error('This file was made by a newer version of the app. Reload the page to update, then try again.');
   const scenes = list(p.scenes, 'scene', 1000, readScene);
   if (!scenes.length || new Set(scenes.map((s) => s.id)).size !== scenes.length) throw damaged('scenes');
   return {
     schemaVersion: oneOf(p.schemaVersion, 'project version', [PROJECT_SCHEMA_VERSION] as const), id: id(p.id, 'project'), title: str(p.title, 'title', 1000), aspect: oneOf(p.aspect, 'video shape', ['16:9', '9:16', '1:1'] as const),
+    ...(course && {course:{
+      version:oneOf(course.version, 'course', ['1.2', '2004'] as const),
+      threshold:num(course.threshold, 'course', 1, 100), hosted:bool(course.hosted, 'course'),
+      address:str(course.address,'course',2048),
+    }}),
     ...(p.motionPresets === undefined ? {} : { motionPresets: list(p.motionPresets,'motion preset',24,(v,at)=>{
       const preset=obj(v,at);
       const name=str(preset.name,at,48).trim();
