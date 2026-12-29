@@ -17,8 +17,21 @@ export function Pick({ opener, label, className, trigger, width = 260, place: si
     const room = innerHeight - b.bottom - 6 - EDGE;
     Object.assign(p.style, { width: `${wide}px`, left: `${Math.max(EDGE, Math.min(b.left, innerWidth - wide - EDGE))}px`, top: `${b.bottom + 6}px`, bottom: 'auto', maxHeight: `${Math.max(180, Math.min(340, room))}px` });
   };
-  // The list is fixed to the window, so it would drift away from its button.
-  useEffect(() => { if (!open) return; const hide = (e: Event) => { if (!panel.current?.contains(e.target as Node)) panel.current?.hidePopover(); }; addEventListener('scroll', hide, true); addEventListener('resize', hide); return () => { removeEventListener('scroll', hide, true); removeEventListener('resize', hide); }; }, [open]);
+  // A phone can finish scrolling the trigger into view after opening its menu.
+  // Keep it anchored until the trigger leaves the viewport.
+  useEffect(() => {
+    if (!open) return;
+    const reposition = (e:Event) => {
+      if (panel.current?.contains(e.target as Node)) return;
+      const bounds=button.current?.getBoundingClientRect();
+      if (!bounds || bounds.bottom<=0 || bounds.top>=innerHeight || bounds.right<=0 || bounds.left>=innerWidth) {
+        panel.current?.hidePopover();
+      } else place();
+    };
+    addEventListener('scroll',reposition,true);
+    addEventListener('resize',reposition);
+    return ()=>{removeEventListener('scroll',reposition,true);removeEventListener('resize',reposition);};
+  },[open,width,side]);
   return <><button ref={button} type="button" className={className} aria-label={label} title={label} aria-expanded={open} popoverTarget={id}>{trigger}</button>
     <div ref={panel} id={id} popover="auto" className={`menu hm-list ${look}`} role="group" aria-label={label} onBeforeToggle={(e) => { if (e.newState === 'open') { setOpen(true); place(); } }}
       onToggle={(e) => { if (e.newState === 'closed') setOpen(false); else panel.current?.querySelector<HTMLElement>('[aria-pressed=true], button, a')?.focus({ preventScroll: true }); }}>{filled ? children(close) : null}</div></>;
