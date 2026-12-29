@@ -16,6 +16,9 @@ export interface Speaker {
   at: string;
 }
 export interface Episode {
+  title?: string;
+  /** A saved mix belongs to these lines and voices. Visual changes do not alter the mix. */
+  audioAssetId?: string;
   cast: [Speaker, Speaker];
   own: boolean;
   topic: string;
@@ -62,10 +65,13 @@ export function writerDialogue(scenes: string[]) {
   return parts.map((part, i) => (i % 2 ? 'Guest: ' : 'Host: ') + part).join('\n');
 }
 
-function episodeScenes(episode: Episode) {
+export function episodeScenes(episode: Episode) {
   const lines = turns(episode.script);
+  const long = lines.findIndex(line => line.text.length > 200_000);
+  if (long !== -1) throw Error('Split turn ' + (long + 1) + ' into shorter turns of up to 200,000 characters.');
+  if (episode.scene.length > 10_000) throw Error('Shorten the presenter movement to 10,000 characters.');
   const project = draftProject({
-    title: 'Podcast · ' + lines[0]!.text.slice(0, 55),
+    title: episode.title?.trim() || 'Podcast · ' + lines[0]!.text.slice(0, 55),
     aspect: episode.layout.startsWith('9') ? '9:16' : '16:9',
     scripts: lines.map(line => line.text),
   });
