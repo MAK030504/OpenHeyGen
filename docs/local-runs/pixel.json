@@ -1,0 +1,22 @@
+{
+  "model": "Mini Pixel Art l-p1",
+  "licence": "MIT",
+  "route": "#/creative/image?mode=pixel",
+  "prompt": "green apple with a leaf",
+  "seconds": 4.391,
+  "width": 16,
+  "height": 16,
+  "colors": 35,
+  "steps": [],
+  "loaded": [
+    "/__models/mini-pixel-art/vocab.json",
+    "/__models/mini-pixel-art/palette.bin",
+    "/__models/mini-pixel-art/model.onnx"
+  ],
+  "ext": "png",
+  "sha256": "d7c35913966c1651a0ac676d2b25faa6eded5ec017e3d6e1312c6c45427ec069",
+  "started": "2026-12-29T01:36:42.467Z",
+  "platform": "darwin",
+  "arch": "arm64",
+  "browser": "159.0.8154.113"
+}

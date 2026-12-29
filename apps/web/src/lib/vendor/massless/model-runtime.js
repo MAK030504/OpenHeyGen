@@ -4,7 +4,7 @@ import * as ort from 'onnxruntime-web/wasm';
 import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import mjs from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
 
-const CACHE_NAME = 'openheygen-voice-v1';
+const CACHE_NAME = 'openheygen-models-v1';
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 
 async function sha256(buf) {
@@ -91,7 +91,7 @@ export async function withModel(model, fn, progress) {
   if (!session) {
     const file = model.files.wasm;
     const bytes = await fetchVerified(file, model.name, progress);
-    progress(1, 'Preparing the voice…');
+    progress(1, 'Preparing the model…');
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.proxy = false;
     ort.env.wasm.wasmPaths = { wasm:new URL(wasm,self.location.href).href, mjs:new URL(mjs,self.location.href).href };

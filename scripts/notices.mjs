@@ -15,6 +15,7 @@ const parts = bundled.map((name) => {
 });
 for (const [name,notice] of [
   ['OpenHiggsfield browser-studio speech worker (adapted), Kokoro-82M and its English token vocabulary (Apache-2.0)','kokoro'],
+  ['AnticPan mini-pixel-art (MIT), local ONNX sampling and model weights','mini-pixel-art'],
   ['CMUdict pronunciation dictionary, Carnegie Mellon University, revision 74790861','cmudict'],
   ['massless by Chuck Crawley (MIT), adapted model download and verification code','massless'],
 ]) parts.push(name+'\n\n'+readFileSync('scripts/licenses/'+notice+'.txt','utf8').replace(/[ \t]+$/gm,'').trim()+'\n');

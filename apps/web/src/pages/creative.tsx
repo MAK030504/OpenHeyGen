@@ -6,7 +6,6 @@ import { AppPage } from '../modules/frame.tsx'
 import { go, useRoute } from '../router.ts'
 import { modelLabel } from '../lib/device.ts'
 import { useApp } from '../services.tsx'
-import { SetupNotice } from './common/sources.tsx'
 import { ImageCard } from './creative/image.tsx'
 
 import { Kept } from './creative/kept.ts'
@@ -62,7 +61,10 @@ const KINDS: Array<{ id: Kind; label: string; ideas: Array<[name: string, text: 
 export default function CreativeStudio() {
   const image = useApp().bound('image'),
     voice = useApp().bound('voice')
-  const wanted = useRoute().id
+  const route = useRoute()
+  const wanted = route.id
+  const [pixel, setPixel] = useState(route.query.get('mode') === 'pixel')
+  const sprite = pixel || !image
   const at = Math.max(
     0,
     KINDS.findIndex((k) => k.id === wanted),
@@ -111,7 +113,7 @@ export default function CreativeStudio() {
             </a>
           ) : kind === 'image' ? (
             <a className="cr-model" href="#/settings?stage=image">
-              {image?.adapter.imageRunner && !image.adapter.imageRunner.keyVariable && image.credentials.model
+              {sprite ? 'Mini Pixel Art · Free' : image?.adapter.imageRunner && !image.adapter.imageRunner.keyVariable && image.credentials.model
                 ? modelLabel(image.credentials.model)
                 : image?.adapter.manifest.name ?? 'Set up an image source'}
             </a>
@@ -134,16 +136,15 @@ export default function CreativeStudio() {
           )}
         </div>
         <div id={`${field}-panel`} role="tabpanel" aria-labelledby={`${field}-${kind}`} className="cr-panel">
-          {image ? (
-            <div hidden={kind !== 'image'}>
+          <div hidden={kind !== 'image'}>
               <ImageCard
                 id={field + '-picture'}
+                pixel={sprite}
+                onPixel={setPixel}
                 text={texts.image}
                 onText={(value) => setTexts((all) => ({ ...all, image: value }))}
               />
-            </div>
-          ) : null}
-          {kind === 'image' && !image ? <SetupNotice stage="image" purpose="Generating a picture" /> : null}
+          </div>
           <div hidden={kind !== 'video'}>
             <VideoCard
               id={field + '-shot'}
