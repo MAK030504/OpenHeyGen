@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type DragEvent } from 'react';
+import { useState, useRef, useEffect, useCallback, type DragEvent } from 'react';
 import { Modal, Button, Notice } from '@openheygen/ui-theme';
 import { useApp, useCollection } from '../../services.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
@@ -189,5 +189,10 @@ export function useRender(resultTitle?:string) {
       {result ? <Output blob={result} title={resultTitle} /> : null}
     </>
   );
-  return { render, status, busy: task.busy };
+  const reset = useCallback(()=>{
+    task.cancel();
+    set(0);
+    show(undefined);
+  },[task.cancel]);
+  return { render, status, busy: task.busy, reset, result };
 }
