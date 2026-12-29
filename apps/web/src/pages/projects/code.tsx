@@ -1,9 +1,12 @@
 import { renderProject } from '@openheygen/studio-core';
 import { Button, Modal } from '@openheygen/ui-theme';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { go } from '../../router.ts';
 import { useApp } from '../../services.tsx';
 import { importProject } from './project-file.ts';
+import { checkBrand } from './developer/permissions.ts';
+
+const LocalConsole=lazy(()=>import('./developer/console.tsx'));
 
 export function CodeAccess() {
   const { store } = useApp(); const [enabled, enable] = useState(false);
@@ -23,6 +26,8 @@ export function CodeAccess() {
         stop.signal.throwIfAborted();
         const project = await store.projects.get(id);
         if (!project || project.trashedAt) throw Error('Choose an active project.');
+        await checkBrand(store,project);
+        stop.signal.throwIfAborted();
         return renderProject({ store, project, signal: stop.signal, onProgress });
       }
     };
@@ -30,8 +35,12 @@ export function CodeAccess() {
     browser.openHeyGen = api;
     return () => { stop.abort(); delete browser.openHeyGen; };
   }, [store, enabled]);
-  return <Modal title="Make videos from code" open onClose={() => go('projects')} width={570}>
-    <div className="ov-stack">
+  return <Modal title="Make videos from code" open onClose={() => go('projects')} width={650}>
+    <div className="ov-stack" style={{minWidth:0,overflowWrap:'anywhere'}}>
+      <p>Automate a Studio export, or let another app request an editable video draft.</p>
+      <a href="#/mcp">Connect an agent</a>
+      <Suspense fallback={<p role="status">Opening local app access…</p>}><LocalConsole /></Suspense>
+      <h3>Run a trusted script in this tab</h3>
       <p>Enable the browser API for trusted scripts in this tab. Closing this window stops rendering and disables the API. Only run code you trust.</p>
       <Button onClick={() => enable(!enabled)}>{enabled ? 'Disable browser API' : 'Enable browser API'}</Button>
       <p>Use the developer console to render a project with finished takes. The result includes a video Blob. Generation stays in Studio.</p>
