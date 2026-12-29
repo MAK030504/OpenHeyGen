@@ -5,6 +5,8 @@
 
 .in .pg-search { width: 100%; max-width: 540px; margin: 24px auto 0; }
 .in .pg-search .input { width: 100%; }
+.in-channel { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:12px; }
+.in-channel select { max-width:60%; width:auto; }
 .in .in-kinds { margin-top: 16px; }
 .in > [role=status] { text-align: center; }
 .in > [role=status] button { margin-top: 12px; }

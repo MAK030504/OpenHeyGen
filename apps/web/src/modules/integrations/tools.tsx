@@ -2,13 +2,16 @@ import { Modal, Button, Notice } from '@openheygen/ui-theme';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, useCollection } from '../../services.tsx';
-import { useTask } from '../../pages/common/use-task.ts';
-import { draftProject, openNew } from '../../pages/common/projects.ts';
+import { messageOf, useTask } from '../../pages/common/use-task.ts';
+import { useToolDraft } from '../../pages/common/tool-draft.ts';
+import { openNew } from '../../pages/common/projects.ts';
+import { SceneThumb } from '../../pages/common/scene-thumb.tsx';
 import { readDocument } from '../../pages/common/draft-text.ts';
 import { paragraphs, titleFrom } from '../../pages/common/script-text.ts';
 import { download, plural } from '../../pages/common/format.ts';
 import { go } from '../../router.ts';
 import { importSpreadsheet, readSheet, sheetDrafts, starterCSV, type Sheet } from './spreadsheet.ts';
+import { availableLayouts, checkedDraft, makeDraft, mapLayout, type Columns, type ImportRow } from './template-sheets.ts';
 import './spreadsheet.css';
 
 const RenderBatch = lazy(() => import('./automation.tsx').then(({ RenderBatch }) => ({ default: RenderBatch })));
@@ -51,9 +54,31 @@ export function parseRows(tool: string, text: string) {
 }
 
 interface Props { name: string; close: () => void; sample?: boolean; background?: () => void }
+interface SavedImport {
+  sheet: Sheet | null;
+  label: string;
+  entries: ReturnType<typeof parseRows>;
+  layoutId: string;
+  columns: Columns;
+  index: number;
+}
 export function Connect(props: Props) {
   if (Object.hasOwn(intros, props.name)) return <ImportDrafts {...props} name={props.name as InputTool}/>;
   return <Transfer name={props.name} close={props.close}/>;
+}
+
+function LayoutPreview({ row }: { row: ImportRow }) {
+  const project = useMemo(() => makeDraft(row), [row]);
+  const [scene, select] = useState(0);
+  const index = Math.min(project.scenes.length - 1, scene);
+  return <div className="sheet-preview">
+    <SceneThumb project={project} scene={index} />
+    <label>Preview scene
+      <select className="input" value={index} onChange={event => select(Number(event.target.value))}>
+        {row.scripts.map((_, i) => <option key={i} value={i}>Scene {i + 1}</option>)}
+      </select>
+    </label>
+  </div>;
 }
 
 function ImportDrafts({ name, close, sample, background }: Props & { name: InputTool }) {
@@ -64,18 +89,48 @@ function ImportDrafts({ name, close, sample, background }: Props & { name: Input
   const [sheet, map] = useState<Sheet | null>(() => sample && spreadsheet ? readSheet(starterCSV) : null);
   const [label, describe] = useState(sample ? 'Example spreadsheet' : '');
   const [entries, set] = useState<ReturnType<typeof parseRows>>([]);
-  const rows = useMemo(() => sheet ? sheetDrafts(sheet) : entries, [sheet, entries]);
+  const projects = useCollection('projects');
+  const layouts = useMemo(() => availableLayouts(projects ?? []), [projects]);
+  const [layoutId, chooseLayout] = useState('');
+  const [columns, match] = useState<Columns>({});
+  const layout = layouts.find(option => option.id === layoutId)?.project;
+  const mapping = useMemo(() => {
+    if (!sheet || !layoutId) return;
+    if (!layout) return { rows: [], slots: [], errors: ['This template is missing. Choose another one.'] };
+    try { return mapLayout(sheet, layout, columns); }
+    catch (reason) { return { rows: [], slots: [], errors: [messageOf(reason)] }; }
+  }, [columns, layout, layoutId, sheet]);
+  const rows: ImportRow[] = useMemo(() => mapping?.rows ?? (sheet ? sheetDrafts(sheet) : entries), [sheet, mapping, entries]);
   const [index, preview] = useState(0);
-  const [render, prepare] = useState(false);
+  const [render, prepare] = useState<ImportRow[]>();
   const [saved, count] = useState<number>();
-  const current = rows[index];
+  const draft = useToolDraft<SavedImport | null>('integration-' + name, null);
+  const current = rows[index] ?? rows[0];
   const oversized = rows.findIndex(row => row.scripts.length > 1000);
   const long = rows.findIndex(row => row.scripts.join('\n\n').length > 2000);
+  const silent = rows.some(row => row.scripts.some(script => !script.trim()));
   const accept = automatic ? Object.values(formats).join(',') : formats[name];
+
+  function reopen(snapshot: SavedImport) {
+    task.cancel();
+    map(snapshot.sheet);
+    describe(snapshot.label);
+    set(snapshot.entries);
+    chooseLayout(snapshot.layoutId);
+    match(snapshot.columns);
+    preview(snapshot.index);
+  }
+  async function saveImport() {
+    if (await draft.save({ sheet, label, entries, layoutId, columns, index })) {
+      app.toast('Saved the import and column choices in this browser.');
+    }
+  }
 
   const read = (file: File) => task.run(async ({ signal }) => {
     set([]);
     map(null);
+    match({});
+    chooseLayout('');
     preview(0);
     describe('');
     if (file.size > 1024 * 1024) throw Error('Choose a file up to 1 MB.');
@@ -99,6 +154,8 @@ function ImportDrafts({ name, close, sample, background }: Props & { name: Input
   function example() {
     task.cancel();
     preview(0);
+    match({});
+    chooseLayout('');
     describe(spreadsheet ? 'Example spreadsheet' : name === 'Calendar' ? 'Example calendar' : 'Example script');
     if (spreadsheet) map(readSheet(starterCSV));
     else set(parseRows(name, name === 'Calendar' ? gardenCalendar : gardenVisit));
@@ -108,14 +165,14 @@ function ImportDrafts({ name, close, sample, background }: Props & { name: Input
     if (!current) return;
     if (!all) {
       count(undefined);
-      return openNew(app.store, draftProject(current));
+      return openNew(app.store, await checkedDraft(app.store, current, signal));
     }
     const ids: string[] = [];
     count(0);
     try {
       for (const row of rows) {
         signal.throwIfAborted();
-        const project = draftProject(row);
+        const project = await checkedDraft(app.store, row, signal);
         await app.store.projects.put(project);
         ids.push(project.id);
         count(ids.length);
@@ -130,8 +187,8 @@ function ImportDrafts({ name, close, sample, background }: Props & { name: Input
   });
 
   if (render) return createPortal(
-    <Suspense fallback={<Modal title="Video setup" open onClose={() => prepare(false)}><p role="status">Opening video settings…</p></Modal>}>
-      <RenderBatch rows={rows} close={close} back={() => prepare(false)} />
+    <Suspense fallback={<Modal title="Video setup" open onClose={() => prepare(undefined)}><p role="status">Opening video settings…</p></Modal>}>
+      <RenderBatch rows={render} close={close} back={() => prepare(undefined)} />
     </Suspense>, document.body,
   );
 
@@ -140,7 +197,7 @@ function ImportDrafts({ name, close, sample, background }: Props & { name: Input
       <div className="pg-stack sheet-intake">
         <p>{intros[name]} Use up to 1 MB and 100 entries. A blank line in a script starts a new scene.</p>
         <input type="file" aria-label={name === 'Spreadsheets' ? 'Import CSV or Excel' : 'Import ' + name}
-          accept={accept} disabled={task.busy} onChange={e => {
+          accept={accept} disabled={task.busy || draft.saving} onChange={e => {
             const file = e.target.files?.[0];
             e.target.value = '';
             if (file) void read(file);
@@ -151,41 +208,88 @@ function ImportDrafts({ name, close, sample, background }: Props & { name: Input
             Download example CSV
           </Button>}
         </div>
+        {draft.saved && draft.value && <div className="sheet-actions">
+          <Button disabled={task.busy || draft.saving} onClick={() => reopen(draft.value!)}>
+            Reopen saved import · {draft.value.label}
+          </Button>
+          <Button disabled={task.busy || draft.saving} onClick={() => {
+            if (confirm('Delete this saved import? Projects and the current preview will stay.')) void draft.clear();
+          }}>Delete saved import</Button>
+        </div>}
+        {draft.error && <Notice tone="warn">{draft.error}</Notice>}
         {label && <strong>{label}</strong>}
         {sheet && <>
+          <label>Make videos from
+            <select className="input" value={layoutId} disabled={task.busy} onChange={e => {
+              preview(0);
+              match({});
+              chooseLayout(e.target.value);
+            }}>
+              <option value="">A script column</option>
+              {layouts.map(item => <option key={item.id} value={item.id}>Template · {item.name}</option>)}
+            </select>
+          </label>
+          {!layoutId && label === 'Example spreadsheet' &&
+            <small>Choose the Quick update template to see how these columns fill titles and narration.</small>}
           <div className="sheet-columns">
-            {(['script', 'title'] as const).map(key => (
+            {mapping?.slots.map(slot => (
+              <label key={slot.key}>{slot.label} · {slot.kind}
+                <select className="input" disabled={task.busy} value={slot.column} onChange={e => {
+                  match({ ...columns, [slot.key]: Number(e.target.value) });
+                  preview(0);
+                }}>
+                  <option value="-1">Choose a column</option>
+                  {sheet.headers.map((header, i) => <option key={i} value={i}>{header}</option>)}
+                </select>
+              </label>
+            ))}
+            {(['script', 'title'] as const).filter(key => !mapping || key === 'title').map(key => (
               <label key={key}>{key === 'script' ? 'Script column' : 'Title column'}
                 <select disabled={task.busy} className="input" value={sheet[key]} onChange={e => {
                   const column = Number(e.target.value);
                   preview(0);
                   map({ ...sheet, [key]: column });
                 }}>
-                  <option value="-1">{key === 'title' ? 'Use the first words' : 'Choose a column'}</option>
+                  <option value="-1">{key !== 'title' ? 'Choose a column' : mapping ? 'Use template name and number' : 'Use the first words'}</option>
                   {sheet.headers.map((header, i) => <option key={i} value={i}>{header}</option>)}
                 </select>
               </label>
             ))}
           </div>
-          {sheet.script < 0 ? <Notice>Choose the column that contains the words to say.</Notice>
+          {mapping ? (mapping.errors.length > 0 && <Notice tone="warn">
+            {rows.length > 0 && <p>Only the {plural(rows.length, 'valid row')} below will be included.</p>}
+            <div className="sheet-errors">{mapping.errors.map((error, i) => <p key={i}>{error}</p>)}</div>
+          </Notice>) : sheet.script < 0 ? <Notice>Choose the column that contains the words to say.</Notice>
             : sheet.script === sheet.title ? <Notice tone="warn">Choose different columns for the script and title.</Notice>
             : !rows.length ? <Notice tone="warn">That column has no scripts. Choose a different column.</Notice>
             : rows.length < sheet.data.length && <Notice tone="warn">Skipped {sheet.data.length - rows.length} entries without a script.</Notice>}
         </>}
+        {label && <>
+          <small>Save the imported text and column choices in this browser before leaving to set up a voice or presenter.</small>
+          <div className="sheet-actions">
+            <Button disabled={!draft.ready || draft.saving || task.busy} onClick={() => void saveImport()}>
+              {draft.saving ? 'Saving…' : draft.value ? 'Replace saved import' : 'Save import'}
+            </Button>
+          </div>
+        </>}
         {oversized >= 0 ? <Notice tone="danger">Draft {oversized + 1} has more than 1,000 scenes. Split it into smaller projects and import again.</Notice>
           : current && <>
             {rows.length > 1 ? <label>Draft to preview
-              <select value={index} className="input" disabled={task.busy} onChange={e => preview(Number(e.target.value))}>
+              <select value={rows[index] ? index : 0} className="input" disabled={task.busy} onChange={e => preview(Number(e.target.value))}>
                 {rows.map((row, i) => <option key={i} value={i}>{i + 1}. {row.title}</option>)}
               </select>
             </label> : <strong>{current.title}</strong>}
+            {current.template && <LayoutPreview row={current} />}
             <ol aria-label="Scene preview" key={index}>
               {current.scripts.map((script, i) => <li key={i} dir="auto">{script}</li>)}
             </ol>
             {long >= 0 ? <Notice>Draft {long + 1} is over the 2,000 character batch limit. Shorten it or edit in Studio.</Notice>
+              : silent ?
+                <Notice>This template includes a silent scene. Open in Studio to edit or export it.</Notice>
               : <p>Choose a presenter and voice next. Review costs before rendering. You can also save drafts for free.</p>}
             <div className="sheet-actions">
-              {long < 0 && <Button variant="primary" disabled={task.busy} onClick={() => prepare(true)}>Set up {plural(rows.length, 'video')}</Button>}
+              {long < 0 && !silent &&
+                <Button variant="primary" disabled={task.busy || draft.saving} onClick={() => prepare(rows)}>Set up {plural(rows.length, 'video')}</Button>}
               <Button variant={long < 0 ? 'default' : 'primary'} disabled={task.busy} onClick={() => void create(false)}>Open in Studio</Button>
               {rows.length > 1 && <Button disabled={task.busy} onClick={() => void create(true)}>Create {rows.length} drafts</Button>}
             </div>

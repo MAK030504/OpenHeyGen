@@ -8,12 +8,11 @@ import { ChooseAvatar } from '../../pages/batch/choose.tsx';
 import { runBatch } from '../../pages/batch/queue.ts';
 import { batchRows, forgetBatch, pendingIds } from '../../pages/batch/state.ts';
 import { BatchResults } from '../../pages/batch/results.tsx';
-import { draftProject } from '../../pages/common/projects.ts';
 import { SetupNotice, DataNote } from '../../pages/common/sources.tsx';
 import { ASPECTS } from '../../pages/common/ui.tsx';
 import { plural } from '../../pages/common/format.ts';
 import { useTask } from '../../pages/common/use-task.ts';
-import type { sheetDrafts } from './spreadsheet.ts';
+import { checkedDraft, type ImportRow } from './template-sheets.ts';
 import '../../pages/batch/batch.css';
 import './spreadsheet.css';
 
@@ -109,7 +108,7 @@ export function Webhooks({ close, background }: { close: () => void; background:
 }
 
 interface BatchProps {
-  rows: ReturnType<typeof sheetDrafts>;
+  rows: ImportRow[];
   close: () => void;
   back: () => void;
 }
@@ -132,6 +131,7 @@ export function RenderBatch({ rows, close, back }: BatchProps) {
   const source = app.bound('voice');
   const compatible = speaker && source && source.adapter.manifest.id === speaker.providerId;
   const ready = avatar && compatible && app.bound('talking-photo');
+  const template = rows[0]?.template;
   const ours = ids.length > 0 && ids.length === queue.length && queue.every((row, i) => row.id === ids[i]);
   const unfinished = pendingIds(queue).length > 0;
   const finished = ours ? queue.flatMap(row => {
@@ -141,7 +141,19 @@ export function RenderBatch({ rows, close, back }: BatchProps) {
 
   const render = () => task.run(async ({ signal }) => {
     if (!ready || !speaker || !avatar) return;
-    const projects = rows.map(row => draftProject({ ...row, aspect, avatarId: avatar.id, voice: speaker }));
+    progress('Checking templates and media…');
+    const projects = [];
+    for (const row of rows) {
+      const project = await checkedDraft(app.store, row, signal);
+      if (!row.template) project.aspect = aspect;
+      for (const scene of project.scenes) {
+        scene.avatarId = avatar.id;
+        scene.voice = speaker;
+        scene.audioAssetId = null;
+        delete scene.silentDurationSec;
+      }
+      projects.push(project);
+    }
     identify(projects.map(p => p.id));
     progress('Checking costs and permissions…');
     await runBatch({ app, projects, signal, progress });
@@ -167,11 +179,12 @@ export function RenderBatch({ rows, close, back }: BatchProps) {
         </> : <>
           <p>Make {plural(rows.length, 'video')} with one presenter and voice. Each video also stays in Projects for editing.</p>
           <ol aria-label="Videos to create">{rows.map((row, i) => <li key={i} dir="auto">{row.title}</li>)}</ol>
+          {template ? <p>Keeping the {template.aspect} template layout. Your selected presenter and voice replace any presenters and narration in these copies.</p> :
           <label>Video shape
             <select className="input" disabled={task.busy} value={aspect} onChange={e => shape(e.target.value as Aspect)}>
               {ASPECTS.map(a => <option key={a.value} value={a.value}>{a.name} · {a.value}</option>)}
             </select>
-          </label>
+          </label>}
           <div className="sheet-actions">
             <Button disabled={task.busy} onClick={() => choose('presenter')}>{avatar?.name || 'Choose a presenter'}</Button>
             <Button disabled={task.busy || !source} onClick={() => choose('voice')}>{speaker?.name || 'Choose a voice'}</Button>

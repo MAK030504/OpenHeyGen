@@ -6,10 +6,16 @@ export const starterCSV = Papa.unparse([
   {
     title: 'Our first morning',
     script: 'Welcome to the garden, everyone.\n\nPick up a pair of gloves at the gate.',
+    'team name': 'Greenway Garden', date: 'March', 'change one': 'the seeds are in',
+    'change two': 'the herbs have sprouted', 'change three': 'the paths are clear',
+    'one clear action': 'pick a watering day', day: 'Friday', contact: 'the welcome desk',
   },
   {
     title: 'Planting time',
     script: 'Find the bed marked "Herbs".\n\nLeave a hand’s width between the seedlings.',
+    'team name': 'Orchard Club', date: 'April', 'change one': 'the apple trees are in bloom',
+    'change two': 'our bees are back', 'change three': 'the greenhouse is open',
+    'one clear action': 'book a garden tour', day: 'Sunday', contact: 'the tour desk',
   },
 ], { escapeFormulae: true });
 

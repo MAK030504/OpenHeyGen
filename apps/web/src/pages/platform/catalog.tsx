@@ -1,24 +1,17 @@
-import Fuse from 'fuse.js';
-import { useState } from 'react';
-import { KINDS, TOOLS } from '../../modules/integrations/registry.ts';
-import { Connect } from '../../modules/integrations/tools.tsx';
-import { useTabDraft } from '../common/tab-draft.ts';
+import { lazy, Suspense, useState } from 'react';
+import { channels, KINDS } from '../../modules/integrations/registry.ts';
+import { useDirectory } from '../../modules/integrations/directory.ts';
+import '../../modules/integrations/spreadsheet.css';
 
-const search = new Fuse(TOOLS, { keys: ['name', 'text', 'kind'], threshold: 0.32, ignoreLocation: true });
-const initial = { query: '', kind: 'All' };
+const Connect = lazy(() => import('../../modules/integrations/tools.tsx').then(({ Connect }) => ({ default: Connect })));
 export function Integrations() {
-  const { draft: { query, kind }, patch, clear } = useTabDraft(
-    'integration-filters', initial, draft => KINDS.some(k => k === draft.kind),
-  );
+  const { query, kind, channel, patch, clear, hits } = useDirectory();
   const [sheet, show] = useState<'file' | 'example' | null>(null);
-  const hits = (query.trim() ? search.search(query.trim()).map((r) => r.item) : TOOLS).filter(
-    (t) => kind === 'All' || t.kind === kind,
-  );
   return (
     <section className="hp-directory hp-integrations">
       <small>Integrations</small>
       <h1>Turn a spreadsheet into videos</h1>
-      <p>Make a draft for each row, or find another tool to bring in scripts and share finished videos.</p>
+      <p>Fill a template from your spreadsheet, make a video for each row, or connect an app to share finished videos.</p>
       <div className="sheet-actions">
         <button className="hg-btn-cyan" onClick={() => show('file')}>Import a spreadsheet</button>
         <button className="hg-btn-soft" onClick={() => show('example')}>Try an example CSV</button>
@@ -31,12 +24,18 @@ export function Integrations() {
         onChange={(e) => patch({query: e.target.value})}
       />
       <div className="hp-tabs" role="group" aria-label="Filter tools">
-        {KINDS.map((k) => (
-          <button key={k} aria-pressed={kind === k} onClick={() => patch({kind: k})}>
+        {channels.map((k) => (
+          <button key={k} aria-pressed={channel === k} onClick={() => patch({channel: k})}>
             {k}
           </button>
         ))}
+        <label>Use case
+          <select value={kind} onChange={event => patch({ kind: event.target.value })}>
+            {KINDS.map(option => <option key={option}>{option}</option>)}
+          </select>
+        </label>
       </div>
+      {!!hits.length && <small role="status">{hits.length} {hits.length === 1 ? 'tool' : 'tools'}</small>}
       {!hits.length && <div role="status">
         <p>No matching tools. Try another search or category.</p>
         <button className="hg-btn-soft" onClick={clear}>Show all tools</button>
@@ -50,7 +49,9 @@ export function Integrations() {
           </a>
         ))}
       </div>
-      {sheet && <Connect name="Spreadsheets" sample={sheet === 'example'} close={() => show(null)}/>}
+      {sheet && <Suspense fallback={<p role="status">Opening spreadsheet tools…</p>}>
+        <Connect key={sheet} name="Spreadsheets" sample={sheet === 'example'} close={() => show(null)}/>
+      </Suspense>}
     </section>
   );
 }
