@@ -9,3 +9,10 @@ test('reads the language and accent the way each source writes them', () => {
   expect(of('32 languages')).toEqual({ language: '32 languages' });
   expect(of()).toEqual({});
 });
+
+test('keeps the supplied accent even when a language code includes a region', () => {
+  const voice = {id:'v', name:'Moss',accent:'Welsh'};
+  expect(speech(voice)).toEqual({accent:'Welsh'});
+  expect(speech({...voice,language:'en-GB'})).toEqual({language:'English',accent:'Welsh'});
+  expect(speech({...voice,language:'English (UK)'})).toEqual({language:'English',accent:'Welsh'});
+});
