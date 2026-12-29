@@ -7,6 +7,7 @@ import { tokenMatches } from './config.mjs';
 import { RunnerError } from './errors.mjs';
 import { Jobs } from './jobs.mjs';
 import { identify } from './media.mjs';
+import { podcastRoutes } from './podcast/index.mjs';
 import { runPlugin } from './run.mjs';
 import { serveStatic } from './static.mjs';
 
@@ -41,7 +42,7 @@ function voiceTable(plugins) {
   return table;
 }
 
-export function createRunner({ token, version, webRoot, allowOrigins = [], plugins = [], talkingPhoto = null, keepMs }) {
+export function createRunner({ token, version, webRoot, home, allowOrigins = [], plugins = [], talkingPhoto = null, keepMs }) {
   const jobs = new Jobs({ keepMs });
   const voicePlugins = plugins.filter((p) => p.stage === 'voice');
   const photoPlugin = plugins.find((p) => p.stage === 'talking-photo' && (!talkingPhoto || p.id === talkingPhoto)) ?? null;
@@ -55,6 +56,7 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
   }
 
   const routes = {
+    ...podcastRoutes({ home, jobs, json, readBody }),
     'GET /v1/health': (req, res) => json(res, 200, { ok: true, version }),
     'GET /v1/capabilities': (req, res) => {
       const notice = (list) => list.filter((p) => p.license.commercialUse !== true).map((p) => `${p.name}: ${p.license.notice ?? 'commercial use is not confirmed.'}`).join(' ') || undefined;
@@ -113,8 +115,8 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
     const job = jobs.get(id);
     if (req.method === 'DELETE' && !wantsResult) { await jobs.remove(id); res.writeHead(204); return void res.end(); }
     if (req.method !== 'GET') throw bad('This address does not accept that kind of request.', 405, 'method');
-    if (!wantsResult) return json(res, 200, { status: job.status, error: job.error });
-    if (job.status !== 'done') throw bad(job.error ?? 'The video is not ready yet.', 409, 'not-ready');
+    if (!wantsResult) return json(res, 200, { status: job.status, error: job.error, progress: job.progress });
+    if (job.status !== 'done') throw bad(job.error ?? 'The result is not ready yet.', 409, 'not-ready');
     await sendFile(res, job.result);
   }
 
