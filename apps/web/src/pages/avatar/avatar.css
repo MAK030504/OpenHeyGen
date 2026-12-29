@@ -72,6 +72,15 @@
 .av-selection {margin-block:14px;}
 .av-selection label {display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap;}
 .av-selection select {width:auto;}
+.av-movement {display:grid; grid-template-columns:minmax(0,1fr); gap:10px; min-width:0; margin-bottom:14px;}
+.av-movement>div {display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px;}
+.av-movement select {width:auto; max-width:100%;}
+.av-movement a {color:var(--accent-text);}
+.av .av-movement section,.av .av-narration {margin-top:0;}
+.av-movement .field {min-width:0;}
+.av-movement p {line-height:1.5; overflow-wrap:anywhere;}
+.av-directions button {border:1px solid var(--line);border-radius:var(--r-pill);padding:6px 10px;background:var(--surface);color:var(--ink-2);}
+.av-directions button:is(:hover,:focus-visible,[aria-pressed=true]) {background:var(--accent-soft);color:var(--accent-text);}
 .av-narration {display:grid;justify-items:start;gap:10px;margin-bottom:22px;min-width:0;font-size:14px;overflow-wrap:anywhere;}
 .av-narration audio,.av-narration .pg-set,.av-audio-options {width:100%;min-width:0;}
 .av-narration audio {height:42px;}

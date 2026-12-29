@@ -1,0 +1,38 @@
+diff --git a/avatars/base_avatar.py b/avatars/base_avatar.py
+index 28c826a..d483cb5 100644
+--- a/avatars/base_avatar.py
++++ b/avatars/base_avatar.py
+@@ -101,5 +101,7 @@ class BaseAvatar:
+         }
+ 
+-        if opt.tts in _tts_modules:
++        if not opt.tts:
++            self.tts = None
++        elif opt.tts in _tts_modules:
+             importlib.import_module(_tts_modules[opt.tts])
+             self.tts = registry.create("tts", opt.tts, opt=opt, parent=self)
+@@ -447,5 +449,4 @@ class BaseAvatar:
+                     combine_frame = current_frame
+ 
+-            cv2.putText(combine_frame, "LiveTalking", (10, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.3, (128,128,128), 1)
+             
+             # 使用统一输出接口推送视频帧
+@@ -471,5 +472,6 @@ class BaseAvatar:
+         
+         self.init_customindex()
+-        self.tts.render(quit_event)
++        if self.tts is not None:
++            self.tts.render(quit_event)
+ 
+         infer_quit_event = mp.Event()
+diff --git a/avatars/musetalk_avatar.py b/avatars/musetalk_avatar.py
+index 9394362..1215784 100644
+--- a/avatars/musetalk_avatar.py
++++ b/avatars/musetalk_avatar.py
+@@ -57,5 +57,5 @@ logger.info('Using {} for inference.'.format(device))
+ def load_model():
+     # load model weights
+-    vae, unet, pe = load_all_model()
++    vae, unet, pe = load_all_model(device=device)
+     #device = torch.device("cuda" if torch.cuda.is_available() else ("mps" if (hasattr(torch.backends, "mps") and torch.backends.mps.is_available()) else "cpu"))
+     timesteps = torch.tensor([0], device=device)

@@ -1,6 +1,7 @@
 /** Decides which scenes need work and runs them one at a time. No React in here. */
 import { ProviderError, type Asset, type Avatar, type Estimate, type Progress, type Project, type Scene, type SceneTake } from '@openheygen/contracts';
 import { estimateScene, sceneInputHash, sceneProblems, seenBySource, usesMotion, type BoundProvider, type SceneProblem } from '@openheygen/studio-core';
+import { directionIssue } from '../lib/voice/narrate.ts';
 
 export type Resolution = '480p' | '720p';
 export interface ScenePlan {
@@ -24,6 +25,10 @@ export function problemsFor(scene: Scene, avatars: Avatar[], voice: BoundProvide
   const found = [...sceneProblems(scene, avatars, assets)];
   const add = (code: SceneProblem['code'], message: string) => { if (!found.some((p) => p.code === code)) found.push({ code, message }); };
   if (!scene.audioAssetId && scene.voice && !voice) add('no-voice-provider', `The voice "${scene.voice.name}" is not from your chosen voice source. Pick another voice, or change the source.`);
+  if (!scene.audioAssetId && scene.voice && voice) {
+    const issue = directionIssue(voice, scene.voice);
+    if (issue) add('no-voice', issue);
+  }
   if (!face) add('no-animation-provider', 'No AI source is set up to animate the photo.');
   return found;
 }

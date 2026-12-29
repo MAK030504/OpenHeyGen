@@ -47,4 +47,52 @@ test('Whisper Tiny detects English, shows word offsets, cancels and runs again o
   await expect(page.getByLabel('Cue 1 text')).not.toHaveValue('Checking the offline pass');
   await expect(words.locator('button')).toHaveText(times);
   await expect(page.getByText(/could not get this tool/i)).toHaveCount(0);
+  await page.getByText('Language downloads and licenses').click();
+  await expect(page.getByText(/7 of 7 files saved/)).toBeVisible();
+  await button(page,'Remove Whisper Tiny').click();
+  await expect(page.getByText(/0 of 7 files saved/)).toBeVisible();
+});
+
+test('OPUS translates unlocked English lines locally, keeps glossary terms and reopens edited language drafts',async({page})=>{
+  await source(page);
+  await page.getByLabel('Source video language').selectOption('English');
+  await button(page,'Translate to: Choose languages').click();
+  await page.getByRole('checkbox',{name:'Spanish',exact:true}).check();
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>localStorage.setItem('ov.glossary',JSON.stringify([
+    {id:'site',text:'North Bay',createdAt:1,keep:true,say:[],translate:[]}
+  ])));
+  await page.getByLabel('Import subtitles or script').setInputFiles({
+    name:'example.srt',mimeType:'text/plain',
+    buffer:Buffer.from('1\n00:00:00,125 --> 00:00:01,500\nHello.\n\n2\n00:00:01,625 --> 00:00:04,000\nThe house is blue. North Bay\n')
+  });
+  const one = page.getByLabel('Cue 1 text');
+  const two = page.getByLabel('Cue 2 text');
+  await page.getByLabel('Create a manual translation').selectOption('Spanish');
+  await one.fill('Texto aprobado.');
+  await button(page,'Lock cue 1').click();
+  await two.fill('Revisar');
+  await button(page,'Undo').click();
+  await expect(two).toHaveValue('The house is blue. North Bay');
+  await button(page,'Redo').click();
+  await expect(two).toHaveValue('Revisar');
+  page.on('dialog',dialog=>dialog.accept());
+  await button(page,'Translate').click();
+  await expect(two).toHaveValue(/casa.*azul.*North Bay/i,{timeout:180000});
+  await expect(one).toBeDisabled();
+  await expect(one).toHaveValue('Texto aprobado.');
+  const spanish=await two.inputValue();
+  await page.getByLabel('Create a manual translation').selectOption('French');
+  await one.fill('Bonjour.');
+  await button(page,'Save draft').click();
+  await expect(page.getByText('Draft saved in this browser.')).toBeVisible();
+  await page.reload();
+  await button(page,'Open saved draft').click();
+  await expect(one).toHaveValue('Bonjour.');
+  await button(page,'Spanish').click();
+  await expect(two).toHaveValue(spanish);
+  await expect(one).toBeDisabled();
+  await button(page,'Original').click();
+  await expect(one).toHaveValue('Hello.');
+  await expect(two).toHaveValue('The house is blue. North Bay');
 });

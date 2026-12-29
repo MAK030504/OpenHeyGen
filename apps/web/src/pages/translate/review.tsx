@@ -12,6 +12,8 @@ import { reviewedCopy, type TranslationLine } from './copy.ts';
 export interface Result {
   language: string;
   texts: string[];
+  voiceId?: string;
+  providerId?: string;
 }
 
 interface ReviewProps {
@@ -30,12 +32,13 @@ export function Review({ ref, project, speed, lines, results, onEdit, onSaved, t
   const { store, toast } = useApp();
   const { voices, source, loading, error } = useVoices();
   const [open, setOpen] = useState(results[0]!.language);
-  const [picked, setPicked] = useState(new Map<string, string>());
   const now = results.find((r) => r.language === open) ?? results[0]!;
-  const voiceId = picked.get(now.language) ?? '';
+  const voiceId = now.providerId === source?.adapter.manifest.id ? now.voiceId ?? '' : '';
   const incomplete = results.filter((r) => r.texts.some((s) => !s.trim()));
   const voiceFor = (language: string): VoiceChoice | null => {
-    const voice = voices?.find((v) => v.id === picked.get(language));
+    const choice = results.find(r=>r.language===language);
+    const voice = voices?.find((v) => v.id === choice?.voiceId && source?.adapter.manifest.id === choice.providerId);
+    if (choice?.voiceId && !voice) throw Error('Select an available voice for ' + language + ' and try again.');
     return voice && source ? voiceChoice(source.adapter.manifest.id, voice) : null;
   };
   const create = () =>
@@ -114,7 +117,7 @@ export function Review({ ref, project, speed, lines, results, onEdit, onSaved, t
             id="translation-voice"
             className="input"
             value={voiceId}
-            onChange={(e) => setPicked(new Map(picked).set(now.language, e.target.value))}
+            onChange={(e) => onEdit({...now,voiceId:e.target.value,providerId:source?.adapter.manifest.id})}
           >
             <option value="">Keep the current voices</option>
             {voices?.map((v) => (
@@ -124,6 +127,9 @@ export function Review({ ref, project, speed, lines, results, onEdit, onSaved, t
             ))}
           </select>
         </Field>
+        {now.voiceId && !loading && !voices?.some(v=>v.id===voiceId) && <Notice tone="warn">
+          This voice is unavailable. <Button onClick={()=>onEdit({...now,voiceId:undefined,providerId:undefined})}>Keep original voices</Button>
+        </Notice>}
         {loading ? <Loading label="Getting the voice list" /> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
         <SetupNotice stage="voice" purpose="Choosing a new voice" />

@@ -1,3 +1,4 @@
+import { ExampleFile } from '../../modules/common/example-file.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { ArrowRight, FileAudio, Scissors, Upload } from 'lucide-react';
@@ -197,6 +198,7 @@ export default function Cleanup() {
         <p>Cut long pauses and retakes, review filler words and reduce background noise. Keep your original recording and export a cleaned copy on this device.</p>
         <button className="sc-start" onClick={()=>input.current?.click()}>Upload audio or video <ArrowRight size={18}/></button>
         <small>Drop a file up to 250 MB and five minutes here.</small>
+        <ExampleFile load={(blob,name)=>pick({blob,name})}/>
         <OpenEdit<Recording> id="cleanup" load={pick}/>
       </div>
       <button className="sc-art" aria-label="Choose a recording" onClick={()=>input.current?.click()}>

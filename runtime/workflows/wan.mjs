@@ -182,8 +182,19 @@ export function createWan({
   inspect = inspectWan,
 } = {}) {
   const owned = new Map()
+  let installation
+  let installVersion = 0
   return async (input, context) => {
     if (input.model !== wan.id) throw Error('Choose the local video model.')
+    if (input.action === 'cancel-install') {
+      // A stop can arrive while the launcher is still checking the disk and loaders.
+      installVersion++
+      if (installation) {
+        installation.controller.abort()
+        await installation.done
+      }
+      return { installing: false, model: wan.id }
+    }
     if (input.action === 'status' || input.action === 'cancel') {
       const key = owned.get(input.id)
       if (!key) throw Error('Reopen the clip from the same studio session.')
@@ -217,30 +228,34 @@ export function createWan({
       check(input)
       if (input.images?.length) picture = frameBlob(input.images[0])
     }
+    const version = installVersion
     const { directory, result } = await context.status()
     const report = await inspect(result, call)
-    if (input.action === 'inspect') return report
+    if (input.action === 'inspect') return { ...report, installing: context.state?.installingModel === wan.id }
     if (input.action === 'install') {
+      if (version !== installVersion) return { installing: false, model: wan.id }
       if (!report.canInstall || !directory) throw Error(report.reason)
-      if (context.locked()) throw Error('Wait for the current job to finish.')
+      if (installation || context.locked()) throw Error('Wait for the current job to finish.')
       const state = context.state
+      const controller = new AbortController()
+      const pack = report.variant === 'compact' ? compactWan : wan
       Object.assign(state, { installing: true, progress: 0, error: undefined, installingModel: wan.id })
-      void Promise.resolve()
-        .then(() =>
-          context.install(report.variant === 'compact' ? compactWan : wan, directory, (n) => {
-            state.progress = n
-          }),
-        )
+      const done = Promise.resolve()
+        .then(() => context.install(pack, directory, (n) => { state.progress = n }, controller.signal))
         .catch((err) => {
+          if (controller.signal.aborted) return
           state.error =
             err?.code === 'ENOSPC'
               ? 'Free space on the computer and try again.'
               : 'The download stopped. Choose Download again to retry.'
         })
         .finally(() => {
+          if (controller.signal.aborted) state.progress = 0
           state.installing = false
           delete state.installingModel
+          installation = undefined
         })
+      installation = { controller, done }
       return { installing: true, progress: 0, model: wan.id }
     }
     if (!report.ready) throw Error(report.reason)

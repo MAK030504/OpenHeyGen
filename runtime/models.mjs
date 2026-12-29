@@ -85,8 +85,8 @@ export function installationChoice(result, input) {
 export { download };
 
 // Publish only verified files. A hard link fails safely if another install won the race.
-export async function install(model, directory, report, source = download) {
-  if(model.files) return installPack(model,directory,report,source);
+export async function install(model, directory, report, source = download, signal) {
+  if(model.files) return installPack(model,directory,report,source,signal);
   const destination = join(directory, model.name);
   const partial = join(directory, '.' + randomUUID() + '.part');
   const hash = createHash('sha256');

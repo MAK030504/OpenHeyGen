@@ -1,9 +1,11 @@
 import { DEFAULT_ORIGIN, installed, launched, type Pair } from './lib/device.ts';
 import type { ImageRunnerStatus } from '@openheygen/contracts';
 import { setPairing } from './lib/media.ts';
+import { portrait, portraitId, portraitInstalled } from './lib/portrait.ts';
+import { localVoice, localVoiceId } from './lib/voice/local.ts';
 /** The only place the page wires modules together: storage, settings, keys, providers and navigation. */
 import { type Asset, type Project, type ProviderAdapter, type Stage } from '@openheygen/contracts';
-import { getProvider, providers, officialProviderId, loadImagineModels } from '@openheygen/providers';
+import { providers as builtInProviders, officialProviderId, loadImagineModels } from '@openheygen/providers';
 import { type BoundProvider, type StudioStore } from '@openheygen/studio-core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { loadCredentials, loadSettings, saveCredentials, saveSettings, type Settings } from './settings.ts';
@@ -13,6 +15,8 @@ export interface AppServices {
   checking: boolean;
   connectionFailed: boolean;
   connectDevice(status:ImageRunnerStatus, pair:Pair, selected?:string):void;
+  setPortraitReady?(ready: boolean): void;
+  setLocalVoiceReady?(ready: boolean): void;
   store: StudioStore;
   providers: ProviderAdapter[];
   settings: Settings;
@@ -28,16 +32,38 @@ const Ctx = createContext<AppServices | null>(null);
 export function useApp(): AppServices { const v = useContext(Ctx); if (!v) throw new Error('useApp needs AppProvider'); return v; }
 
 export function AppProvider({ store, children }: { store: StudioStore; children: ReactNode }) {
+  const providers = useMemo(() => [...builtInProviders, portrait, localVoice], []);
   const [stored, setSettings] = useState(loadSettings);
   const [shortcut, prefer] = useState<string>();
   const settings = useMemo(()=>shortcut ? {...stored,sources:{...stored.sources,image:shortcut}} : stored,[stored,shortcut]);
   const [keys, setKeys] = useState<Record<string, Record<string, string>>>(() => Object.fromEntries(providers.map((p) => [p.manifest.id, p.imageRunner ? {} : loadCredentials(p.manifest.id)])));
   const [device,setDevice] = useState<ImageRunnerStatus>();
+  const [portraitReady, setPortraitReady] = useState(false);
+  const [localVoiceReady, setLocalVoiceReady] = useState(false);
+  useEffect(() => {
+    if (!device || settings.sources['talking-photo'] !== portraitId) return;
+    const controller = new AbortController();
+    void portraitInstalled(controller.signal).then(ready => {
+      if (!controller.signal.aborted) setPortraitReady(ready);
+    }).catch(() => { if (!controller.signal.aborted) setPortraitReady(false); });
+    return () => controller.abort();
+  }, [device, settings.sources['talking-photo']]);
+  useEffect(() => {
+    if (!device || settings.sources.voice !== localVoiceId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void localVoice.check({signal, credentials:{}}).then(({ok}) => {
+      if (!signal.aborted) setLocalVoiceReady(ok);
+    }).catch(() => { if (!signal.aborted) setLocalVoiceReady(false); });
+    return () => controller.abort();
+  }, [device, settings.sources.voice]);
   const [checking,check] = useState(false);
   const [connectionFailed,failed] = useState(false);
   const connectDevice = useCallback((status:ImageRunnerStatus, pair:Pair, selected='')=>{
     const model = installed(status,selected);
     setPairing(pair.token,pair.origin);
+    setPortraitReady(false);
+    setLocalVoiceReady(false);
     setDevice(status); failed(false);
     setKeys(previous=>{
       const next = {...previous};
@@ -47,7 +73,7 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
       }
       return next;
     });
-  },[]);
+  },[providers]);
   useEffect(()=>{
     const pair=launched();
     const local=providers.find(p=>p.imageRunner && !p.imageRunner.keyVariable);
@@ -70,7 +96,7 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
       });
     }).catch(()=>{if (!signal.aborted) failed(true);}).finally(()=>{if (!signal.aborted) check(false);});
     return ()=>controller.abort();
-  },[connectDevice]);
+  },[connectDevice, providers]);
   // Classic Studio uses the same current quotes as the catalogue when paired.
   const paired = !!keys[officialProviderId]?.enabled;
   const [rateDate, refreshQuotes] = useState('');
@@ -90,14 +116,20 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
   }, []);
   const value = useMemo<AppServices>(() => {
+    const getProvider = (id: string) => providers.find(p => p.manifest.id === id);
     const credentialsFor = (id: string) => {
       const p = getProvider(id); const saved = keys[id] ?? {};
       if (p?.imageRunner) return { ...saved, origin:saved.origin || DEFAULT_ORIGIN };
       return Object.fromEntries((p?.manifest.credentials ?? []).map((f) => [f.key, saved[f.key] || f.defaultValue || '']));
     };
-    const isReady = (p: ProviderAdapter) => { const c = credentialsFor(p.manifest.id); return p.manifest.credentials.every((f) => !f.required || c[f.key]); };
+    const isReady = (p: ProviderAdapter) => {
+      if (p.manifest.id === portraitId) return portraitReady;
+      if (p.manifest.id === localVoiceId) return localVoiceReady;
+      const c = credentialsFor(p.manifest.id);
+      return p.manifest.credentials.every((f) => !f.required || c[f.key]);
+    };
     return {
-      store, providers, settings, toast, device, connectDevice, checking, connectionFailed, credentialsFor, isReady,
+      store, providers, settings, toast, device, connectDevice, checking, connectionFailed, credentialsFor, isReady, setPortraitReady, setLocalVoiceReady,
       updateSettings: (patch) => {
         const keepShortcut = shortcut && patch.sources && patch.sources.image===shortcut;
         if (patch.sources && !keepShortcut) prefer(undefined);
@@ -111,6 +143,8 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
       },
       setCredentials: (id, values, remember) => {
         if (getProvider(id)?.imageRunner) {
+          setPortraitReady(false);
+          setLocalVoiceReady(false);
           if (!values.token) { setDevice(undefined); prefer(undefined); }
           setPairing(values.token ?? '', values.origin);
           // One loopback token. Never persist it, even in sessionStorage.
@@ -129,7 +163,7 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
         return p && p.manifest.stages.includes(stage) && isReady(p) ? { adapter: p, credentials: credentialsFor(p.manifest.id) } : null;
       },
     };
-  }, [store, settings, shortcut, keys, toast, device, connectDevice, checking, connectionFailed, rateDate]);
+  }, [store, settings, shortcut, keys, toast, device, connectDevice, checking, connectionFailed, providers, portraitReady, localVoiceReady, rateDate]);
   return <Ctx.Provider value={value}>{children}<div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast">{t.message}</div>)}</div></Ctx.Provider>;
 }
 
