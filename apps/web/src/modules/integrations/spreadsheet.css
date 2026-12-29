@@ -4,6 +4,8 @@
 .hp-directory.hp-integrations { max-width: 1248px; }
 .hp-integrations .hp-grid > a { overflow-wrap: anywhere; }
 .hp-integrations .hp-grid > a:hover { border-color: #00a9d6; }
+.hp-integrations .hp-tabs label { padding-block: 6px; }
+.hp-integrations > small[role='status'] { display: block; margin: 0 auto 14px; }
 @media (min-width: 1180px) {
   .hp-integrations .hp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hp-integrations .hp-grid b { font-size: 24px; }
@@ -26,6 +28,9 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 10px;
 }
+.sheet-errors { max-height: 140px; overflow: auto; }
+.sheet-preview { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.sheet-preview canvas, .hp .sheet-preview canvas { width: 100%; height: auto; max-height: 26dvh; object-fit: contain; }
 .sheet-actions {
   display: flex;
   align-items: center;
