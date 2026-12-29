@@ -80,6 +80,8 @@ const es = {
   'No brand systems yet':'Aún no hay marcas','Skip to content':'Saltar al contenido','Loading':'Cargando',
   'Preferences':'Preferencias','Language':'Idioma','Theme':'Tema','Match device':'Según dispositivo','Light':'Claro','Dark':'Oscuro',
   'For contributors':'Para colaboradores','Mark unfinished parts':'Marcar partes incompletas','About':'Acerca de',
+  'Unfinished controls registered in this version':'Controles incompletos registrados en esta versión',
+  'Could not save this preference. Allow site storage and try again.':'No se guardó tu preferencia. Permite el almacenamiento del sitio y vuelve a intentarlo.',
   'Voice':'Voz','Animation':'Animación','Set up':'Configurar','Add key':'Añadir clave','Sources':'Fuentes','AI sources':'Fuentes de IA',
   'Open menu':'Abrir menú','Close menu':'Cerrar menú','Menu':'Menú','Show menu':'Mostrar menú','Hide menu':'Ocultar menú',
   'Invite people':'Invitar a personas','Make videos from code':'Crear vídeos con código',
