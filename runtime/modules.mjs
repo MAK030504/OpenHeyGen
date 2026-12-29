@@ -10,15 +10,15 @@ import huggingface from './adapters/huggingface.mjs';
 import media from './adapters/media.mjs';
 import agent from './adapters/agent.mjs';
 
-const bundled = { score, media, agent, comfyui, fal, replicate, imagineart, hardware, huggingface };
+const bundled = { score, media, agent, comfyui, imagineart, fal, replicate, hardware, huggingface };
 const contracts = {
   score: ['local-score/1', 'run'],
   media: ['fal-media/1','run'],
   agent: ['local-chat/1','run'],
   comfyui: ['local-image/1', 'inventory', 'generate'],
+  imagineart: ['hosted-image/1', 'generate'],
   fal: ['hosted-image/1', 'generate'],
   replicate: ['hosted-image/1', 'generate'],
-  imagineart: ['hosted-image/1', 'generate'],
   hardware: ['hardware/1', 'detect'],
   huggingface: ['checkpoint/1', 'download']
 };
