@@ -42,12 +42,12 @@ async function seed(page){
 for(const width of widths) test('home chooses avatar, voice and brand, saves files and reopens recent work at '+width,async({page})=>{
   await screen(page,width);
   if(width===1440){
-    await expect(page.locator('.hm-steps')).toContainText('Create your free Avatar');
+    await expect(page.locator('.hm-steps')).toContainText('Choose your presenter');
     await expect(page.locator('.hm-box')).toBeVisible();
   }else{
     const order=await page.evaluate(()=>['.hm-two','.hm-recent','.hm-ideas'].map(s=>document.querySelector(s).getBoundingClientRect().y));
     expect(order[0]).toBeLessThan(order[1]);expect(order[1]).toBeLessThan(order[2]);
-    await expect(page.getByRole('link',{name:'Create Avatar'})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Add a portrait'})).toBeVisible();
   }
   await screenshot(page,'home-fresh',width);
   await seed(page);

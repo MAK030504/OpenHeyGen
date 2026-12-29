@@ -28,14 +28,14 @@ export function Studio() {
         <nav aria-label="Breadcrumb">
           <a href="#/">Home</a>
           <ArrowRight size={15} />
-          AI Studio
+          Scene editor
         </nav>
         <h1>
-          Every Word.
+          Line up the script,
           <br />
-          Every Gesture.
+          the voice and
           <br />
-          Your Way.
+          the picture.
         </h1>
         <p>
           Edit a scene in the sample project, then open your copy in Studio. Choose a presenter, add a recording and adjust the timing
@@ -85,7 +85,7 @@ export function TemplateGallery() {
   );
   return (
     <section className="hp-directory">
-      <h1>Video templates</h1>
+      <h1>Pick a starting layout</h1>
       <p>Choose a starter layout to edit the script and scenes in your own copy.</p>
       <input
         type="search"
@@ -123,12 +123,12 @@ export function AvatarGallery() {
   return (
     <section className="hp-directory">
       <a className="hp-ribbon" href="#/settings?stage=talking-photo">
-        Explore animation sources for your personal avatar <ArrowRight size={16} />
+        See how to add speech to a portrait <ArrowRight size={16} />
       </a>
-      <h1>AI Avatar Generator</h1>
+      <h1>Who will tell your story?</h1>
       <p>Create a presenter from a photo you have permission to use. Choose an illustrated avatar to start a video right away, then add your own words in Studio.</p>
       <a className="hg-btn-cyan" href="#/avatars?new=video">
-        Create an avatar <ArrowRight size={17} />
+        Use a portrait <ArrowRight size={17} />
       </a>{' '}
       <a className="hg-btn-soft" href="#/avatars">
         My avatars
@@ -170,11 +170,11 @@ export function Enterprise() {
         </button>
         {error}
         <div>
-          <button aria-label={paused ? 'Play slides' : 'Pause slides'} onClick={() => pause(!paused)}>
+          <button aria-label={paused ? 'Play project gallery' : 'Keep this project on screen'} onClick={() => pause(!paused)}>
             {paused ? <Play /> : <Pause />}
           </button>
           <button
-            aria-label="Previous use case"
+            aria-label="Show earlier project"
             onClick={() => {
               pause(true);
               show((index - 1 + industries.length) % industries.length);
@@ -183,7 +183,7 @@ export function Enterprise() {
             <ArrowLeft />
           </button>
           <button
-            aria-label="Next use case"
+            aria-label="Show following project"
             onClick={() => {
               pause(true);
               show((index + 1) % industries.length);

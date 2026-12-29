@@ -15,7 +15,7 @@ async function open(page,width){
 }
 
 async function choose(page,width){
-  await button(line(page,1),'Choose voice').click();
+  await button(line(page,1),'Pick a voice').click();
   await button(page,'Choose a voice').click();
   await page.locator('.ed-voice').filter({hasText:'Heart'}).click();
   if(width===390) await button(page,'Script').click();
@@ -110,5 +110,5 @@ test('applying a voice across scenes leaves an uploaded recording and its prior 
   await script(page,2).click();
   await expect(button(page,'Add a pause')).toHaveAttribute('aria-disabled','true');
   await button(recorded,'Remove the recording').click();
-  await expect(button(recorded,'Choose voice')).toBeVisible();
+  await expect(button(recorded,'Pick a voice')).toBeVisible();
 });

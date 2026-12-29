@@ -1,4 +1,4 @@
-/** Video agent: a brief goes in, a storyboard comes out that you can change, and the studio opens with it. */
+/** Scene planner: a brief goes in, a storyboard comes out that you can change, and the studio opens with it. */
 import type { Aspect, VoiceChoice } from '@openheygen/contracts';
 import { estimateSpeechSeconds, hasConsent } from '@openheygen/studio-core';
 import { Button, IconButton, Notice, MenuItem, Popover } from '@openheygen/ui-theme';
@@ -179,7 +179,7 @@ export default function VideoAgent() {
   const inspiration=wide ? null : <Look look={look} patch={patch} follow={clip=>{
       patch({clip}); setAspect(clip.aspect); setChoices(c=>({...c,seconds:clip.seconds}));
     }} {...choices} onChange={(patch) => setChoices((c) => ({ ...c, ...patch }))} writes={writes} kits={kits} kit={kit} onKit={setKitId} />;
-  return <AppPage title="What will your next video be about?" name="Video Agent" className="ag">
+  return <AppPage title="What will your next video be about?" name="Scene planner" className="ag">
     <Glow area="near" />
     <div className="ag-cards">{!phone && inspiration}
       <section className={`ag-card ${wide ? 'ag-wide' : ''}`} aria-label="Your video"><i className="ag-edge" aria-hidden="true" />
@@ -188,7 +188,7 @@ export default function VideoAgent() {
         <form onSubmit={(e) => { e.preventDefault(); if (brief && !files.busy) void make(); }}>
           <textarea ref={field} aria-label="Your idea or script" maxLength={20_000} placeholder="Write down your idea or paste a script." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
           <BriefOptions kits={kits} kit={kit} onKit={setKitId} notes={instructions} onNotes={instruct} attach={()=>files.choose()} count={files.files.length} writes={writes} disabled={task.busy||files.busy}/>
-          <footer><WriterPart writes={writes} busy={task.busy} onWrite={(idea) => void write(idea)} /><ModePart chat={chat} choose={mode} /><button type="submit" className="ag-go" title="Makes a storyboard first" disabled={!brief || files.busy || (chat && !!history.length && !text.trim())}><i className="ag-edge" aria-hidden="true" />{chat?'Send message':'Generate video'}<ArrowRight size={16} aria-hidden="true" /></button></footer></form></section></div>
+          <footer><WriterPart writes={writes} busy={task.busy} onWrite={(idea) => void write(idea)} /><ModePart chat={chat} choose={mode} /><button type="submit" className="ag-go" title="Makes a storyboard first" disabled={!brief || files.busy || (chat && !!history.length && !text.trim())}><i className="ag-edge" aria-hidden="true" />{chat?'Send message':'Draft scenes'}<ArrowRight size={16} aria-hidden="true" /></button></footer></form></section></div>
     <div className="ag-below">{files.picker}
     {phone && <><Button onClick={()=>setWide(!wide)} aria-expanded={!wide}>{wide?'Add inspiration and set the style':'Close style options'}</Button>{inspiration}</>}
     <BoardHistory board={board} restore={restore} disabled={task.busy||files.busy}/>

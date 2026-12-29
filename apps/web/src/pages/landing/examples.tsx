@@ -84,10 +84,10 @@ export function Examples({ index, onChange, onUse, frozen }: {
       {side(1)}
     </div>
     <div className="example-navigation">
-      <button type="button" aria-label="Previous example" onClick={() => choose(index - 1)}><ArrowLeft size={19} /></button>
+      <button type="button" aria-label="Previous sample script" onClick={() => choose(index - 1)}><ArrowLeft size={19} /></button>
       {examples.map(({ title }, i) => <button type="button" key={title} className="example-index" aria-current={index === i ? 'true' : undefined}
         aria-label={`Preview ${title}`} onClick={() => choose(i)}><i /></button>)}
-      <button type="button" aria-label="Next example" onClick={() => choose(index + 1)}><ArrowRight size={19} /></button>
+      <button type="button" aria-label="Next sample script" onClick={() => choose(index + 1)}><ArrowRight size={19} /></button>
     </div>
   </section>;
 }

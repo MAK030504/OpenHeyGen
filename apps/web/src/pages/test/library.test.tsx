@@ -94,7 +94,7 @@ test('the focus stays in the list when a project goes away', async () => {
 });
 
 test('no window on the avatar page puts a form inside a form', async () => {
-  await open('avatar'); await click(await until('the plus tile', () => document.querySelector<HTMLElement>('.av-add'))); await press('Avatar'); await press('Create avatar');
+  await open('avatar'); await click(await until('the plus tile', () => document.querySelector<HTMLElement>('.av-add'))); await press('Avatar'); await press('Add a portrait');
   await until('the questions for a new avatar', () => document.querySelector('dialog[open] form')); expect(document.querySelector('form form')).toBeNull();
 });
 

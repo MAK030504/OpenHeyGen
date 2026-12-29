@@ -28,15 +28,15 @@ const CARDS = {
 } satisfies Record<string, Card>;
 const ROWS: Array<{ tab: string; title: string; icon: LucideIcon; cards: Array<keyof typeof CARDS> }> = [
   { tab: 'Personal Brand', title: 'Grow your personal brand', icon: Rocket, cards: ['tips', 'expert', 'school', 'course', 'news', 'sales'] },
-  { tab: 'Course & E-learning', title: 'Make lessons that people keep', icon: Lightbulb, cards: ['course', 'micro', 'training', 'school', 'expert', 'tips'] },
+  { tab: 'Lessons and demos', title: 'Make lessons that people keep', icon: Lightbulb, cards: ['course', 'micro', 'training', 'school', 'expert', 'tips'] },
   { tab: 'Corporate Training', title: 'Turn know-how into training', icon: GraduationCap, cards: ['training', 'course', 'onboard', 'policy', 'skills', 'update'] },
   { tab: 'Creator Channels', title: 'Make videos for your channel', icon: Clapperboard, cards: ['ads', 'school', 'expert', 'tips', 'news', 'podcast'] },
-  { tab: 'Real Estate', title: 'Show homes in better videos', icon: House, cards: ['market', 'hosted', 'listing', 'cinema', 'meet'] },
+  { tab: 'Property tours', title: 'Show homes in better videos', icon: House, cards: ['market', 'hosted', 'listing', 'cinema', 'meet'] },
 ];
 export function Rows({ onIdea }: { onIdea: (idea: string) => void }) {
   const [tab, setTab] = useState('For You');
   const card = (id: keyof typeof CARDS) => {
-    const [name, ink, of, [zoom, x, y], wash, idea] = CARDS[id] as Card; const label = name.join(' '); const action = idea ? 'Create yours' : 'Try it now'; const style = { color: ink, '--wash': wash } as object;
+    const [name, ink, of, [zoom, x, y], wash, idea] = CARDS[id] as Card; const label = name.join(' '); const action = idea ? 'Create yours' : 'Open podcast'; const style = { color: ink, '--wash': wash } as object;
     const inside = <><Photo of={of} style={{ scale: String(zoom), translate: `${-x}% ${y}%` }} /><b>{name[0]}{name[1] ? <><br />{name[1]}</> : null}</b><span>{action}<ArrowRight size={14} aria-hidden="true" /></span></>;
     return idea ? <button key={id} type="button" style={style} aria-label={`${label}, ${action}`} onClick={() => onIdea(idea)}>{inside}</button> : <a key={id} href="#/podcast" style={style} aria-label={`${label}, ${action}`}>{inside}</a>;
   };

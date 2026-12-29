@@ -60,7 +60,7 @@ export function CreateCard({ close }: { close: () => void }) {
       set(cardPage({name:read('name'),role:read('role'),email:read('email'),intro,img,faq,videos}));
     });
   return (
-    <><Modal title="Create my Personal Avatar" open onClose={close}>
+    <><Modal title="Build my profile card" open onClose={close}>
       <form
         className="pg-stack"
         onSubmit={(e) => {
@@ -79,7 +79,7 @@ export function CreateCard({ close }: { close: () => void }) {
             ))}
           </select>
         </label>
-        <a href="#/avatars?new=1">Create an avatar</a>
+        <a href="#/avatars?new=1">Add a portrait</a>
         {['name', 'role', 'email', 'intro'].map((k) => (
           <label key={k}>
             {k === 'intro' ? 'Welcome message' : k[0]!.toUpperCase() + k.slice(1)}
@@ -96,7 +96,7 @@ export function CreateCard({ close }: { close: () => void }) {
         </p>
         <label><input type="checkbox" checked={video} disabled={task.busy} onChange={e=>animate(e.target.checked)} /> Include generated avatar videos</label>
         {video && <><p>Renders one greeting and one video per answer. Review the total first. Saved projects and exports stay here. Your sources may charge for submitted jobs.</p>
-          <Button type="button" onClick={()=>choose(true)}>{voice?.name ?? 'Choose voice or use avatar default'}</Button></>}
+          <Button type="button" onClick={()=>choose(true)}>{voice?.name ?? 'Pick a voice or use avatar default'}</Button></>}
         <label>
           <input type="checkbox" required /> I have permission to share this information.
         </label>

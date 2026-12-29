@@ -42,21 +42,21 @@ const examples = [
   ],
 ] as const;
 const directory = [
-  ['Speech Cleanup', '../apps/ai-speech-cleanup', 'model-cinema', 'Trim pauses and reduce noise in recordings and videos.'],
+  ['Recording cleanup', '../apps/ai-speech-cleanup', 'model-cinema', 'Trim pauses and reduce noise in recordings and videos.'],
   ['Talking Avatar', 'talking-avatar', 'avatar-presenter', 'Animate an illustrated presenter with a recording.'],
   [
-    'Audio to Video',
+    'Narrated picture',
     'audio-to-video-converter',
     'model-cinema',
     'Make a video with an audio waveform, title and cover.',
   ],
-  ['Image to Video', 'image-to-video', 'hero-commercial', 'Move across a photograph or product shot.'],
-  ['AI Captions', 'ai-captions', 'hero-studio', 'Transcribe, correct and style subtitles.'],
-  ['Text to Video', 'text-to-video', 'hero-ocean', 'Split your script into editable scenes.'],
+  ['Photo in motion', 'image-to-video', 'hero-commercial', 'Move across a photograph or product shot.'],
+  ['Subtitle editor', 'ai-captions', 'hero-studio', 'Transcribe, correct and style subtitles.'],
+  ['Scripted scenes', 'text-to-video', 'hero-ocean', 'Split your script into editable scenes.'],
   ['Photo avatar', '../avatars?new=1', 'avatar-presenter', 'Create a presenter from your own photo.'],
   ['Presentation to video', '../slides', 'hero-studio', 'Turn slides into editable video scenes.'],
   ['Video podcast', '../podcast', 'model-cinema', 'Prepare a two-host conversation.'],
-  ['AI dubbing', '../translate', 'hero-ocean', 'Translate speech and mix new recordings.'],
+  ['Dub a script', '../translate', 'hero-ocean', 'Translate speech and mix new recordings.'],
 ] as const;
 export function Tools() {
   const [query, setQuery] = useState('');
@@ -113,8 +113,8 @@ function AspectSelect({ value, onChange }: { value: Aspect; onChange: (a: Aspect
     <label>
       Format
       <select value={value} onChange={(e) => onChange(e.target.value as Aspect)}>
-        <option value="16:9">16:9 Landscape</option>
-        <option value="9:16">9:16 Portrait</option>
+        <option value="16:9">16:9 Wide</option>
+        <option value="9:16">9:16 Tall</option>
         <option value="1:1">1:1 Square</option>
       </select>
     </label>
@@ -138,8 +138,8 @@ export function TextTool() {
   return (
     <section className="hp-split ht-split">
       <div>
-        <Heading title="Text to Video">
-          Write a script with blank lines between scenes. Edit the layout in Studio, or ask Video Agent to plan a
+        <Heading title="Scripted scenes">
+          Write a script with blank lines between scenes. Edit the layout in Studio, or ask the scene planner to plan a
           storyboard first.
         </Heading>
         <div className="ht-examples">
@@ -414,7 +414,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
     <>
       <section className="hp-split ht-split">
         <div>
-          <Heading title={talking ? 'Talking Avatar' : audioFirst ? 'Audio to Video Converter' : 'Image to Video'}>
+          <Heading title={talking ? 'Talking Avatar' : audioFirst ? 'Make a clip from a recording' : 'Photo in motion'}>
             {talking ? 'Choose an illustrated presenter and add a voice. The mouth responds to the recording. Everything runs in your browser.'
               : audioFirst
               ? 'Turn a voiceover or podcast recording into a video with a waveform, cover image and title.'
@@ -437,7 +437,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
               </button>)}
             </div>
             <small>Avataaars by Pablo Stanley via DiceBear. The mouth follows sound levels, without recognizing words.</small>
-            {blocked && <Notice tone="danger">Permission for this saved presenter was withdrawn. Choose another presenter or <a href="#/platform/identity-vault">review permission in Identity Vault</a>.</Notice>}
+            {blocked && <Notice tone="danger">Permission for this saved presenter was withdrawn. Choose another presenter or <a href="#/platform/identity-vault">review permission in Portrait permissions</a>.</Notice>}
             {failure && <Notice tone="danger">{failure}</Notice>}
           </>}
         </div>

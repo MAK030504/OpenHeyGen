@@ -5,10 +5,10 @@ export type Start = (target: Launch) => void;
 interface Workflow { label: string; hint: string; icon: LucideIcon; target: Launch | `#/${string}` }
 
 export const workflows = {
-  studio: { label: 'AI Studio', hint: 'Start with an empty scene', icon: icons.studio, target: 'studio' },
-  agent: { label: 'Video Agent', hint: 'Plan and arrange scenes', icon: icons.agent, target: '#/agent' },
+  studio: { label: 'Scene editor', hint: 'Start with an empty scene', icon: icons.studio, target: 'studio' },
+  agent: { label: 'Scene planner', hint: 'Plan and arrange scenes', icon: icons.agent, target: '#/agent' },
   photo: { label: 'Photo to video', hint: 'Create a presenter from a portrait', icon: icons.photo, target: '#/avatars?new=video' },
-  audio: { label: 'Audio to video', hint: 'Upload or record narration', icon: icons.audio, target: 'audio' },
+  audio: { label: 'Narrated picture', hint: 'Upload or record narration', icon: icons.audio, target: 'audio' },
   templates: { label: 'Templates', hint: 'Choose an editable layout', icon: icons.templates, target: '#/templates' },
   importScript: { label: 'Import a script', hint: 'Text, Markdown or subtitle file', icon: icons.import, target: 'importScript' },
   captions: { label: 'Captions', hint: 'Time and style subtitles', icon: Captions, target: 'captions' },

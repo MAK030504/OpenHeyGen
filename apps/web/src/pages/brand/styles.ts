@@ -2,7 +2,7 @@
 export type Look = 'glow' | 'panel' | 'frame' | 'bars' | 'grid' | 'serif' | 'line' | 'soft' | 'block' | 'stripe' | 'band' | 'split';
 export type Purpose = 'personal' | 'course' | 'training' | 'channel' | 'property';
 export interface Style { id: string; name: string; group: 'Modern' | 'Minimal' | 'Bold'; look: Look; fits: Purpose[]; colors: [background: string, text: string, accent: string, panel: string, ...rest: string[]] }
-export const PURPOSES: Array<{ value: Purpose; label: string }> = [{ value: 'personal', label: 'Personal Brand' }, { value: 'course', label: 'Course & E-Learning' }, { value: 'training', label: 'Corporate Training' }, { value: 'channel', label: 'Creator Channels' }, { value: 'property', label: 'Real Estate' }];
+export const PURPOSES: Array<{ value: Purpose; label: string }> = [{ value: 'personal', label: 'Personal Brand' }, { value: 'course', label: 'Lessons and demos' }, { value: 'training', label: 'Corporate Training' }, { value: 'channel', label: 'Creator Channels' }, { value: 'property', label: 'Property tours' }];
 /** What each colour of a system is for, in order. */
 export const ROLES = ['Background', 'Main Text', 'Accent 1', 'Panel Background', 'Dark Panel', 'Secondary Text'];
 export const MAX_COLORS = 8;

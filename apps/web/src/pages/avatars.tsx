@@ -86,7 +86,7 @@ function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a:
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setLook(selected) : setConfirming(selected)}><Plus size={15}/>Add a look</button>
       <button className="ppl-pill" onClick={() => hasConsent(selected) ? setVoiceFor(selected) : setConfirming(selected)}><AudioLines size={15}/>Default voice{selected.voice && ' · ' + selected.voice.name}</button>
       <button className="btn btn-primary" onClick={() => pick(selected)}><Clapperboard size={15}/>Use in a video</button>
-    </div> : <div className="ppl-bar"><PillTabs label="Show" value={tab} onChange={v => { setQuery(''); go('avatars?tab=' + v); }} options={[{ value: 'mine', label: 'My Avatars' }, { value: 'public', label: 'Public Avatars' }, { value: 'how', label: 'How It Works' }]} />
+    </div> : <div className="ppl-bar"><PillTabs label="Show" value={tab} onChange={v => { setQuery(''); go('avatars?tab=' + v); }} options={[{ value: 'mine', label: 'My Avatars' }, { value: 'public', label: 'Public Avatars' }, { value: 'how', label: 'Portrait guide' }]} />
       {tab === 'mine' ? <SearchBox label="Search avatars" value={query} onChange={setQuery} /> : null}
       {tab === 'mine' && favorites.filter}
       {tab !== 'how' && <Switch label="View" className="dr-small" value={view} onChange={setView} options={[{ value:'Grid', label:'', name:'Grid', icon:LayoutGrid },{ value:'List', label:'', name:'List', icon:ListIcon }]} />}

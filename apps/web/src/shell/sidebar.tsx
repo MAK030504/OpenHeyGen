@@ -11,7 +11,7 @@ import { Preferences } from './preferences.tsx';
 import { useDialog } from './use-dialog.ts';
 
 /** On a phone the agent has the place of Brand, which moves to the menu at the bottom. */
-const PHONE_SECTIONS = sections.map((s) => (s.id === 'brand' ? { ...s, label: 'Video Agent', icon: WandSparkles, page: 'agent', thin: undefined } : s));
+const PHONE_SECTIONS = sections.map((s) => (s.id === 'brand' ? { ...s, label: 'Scene planner', icon: WandSparkles, page: 'agent', thin: undefined } : s));
 interface RailProps { page: string; section: SectionId | undefined; /** Something has been made here before. */ settled: boolean; phone?: boolean; onNavigate?: () => void; /** Above the sections. */ top?: ReactNode; /** Moves the sections down. */ unfold?: ReactNode; /** Below the sections, which stay where they are. */ low?: ReactNode }
 function Rail({ page, section, settled, phone = false, onNavigate, top, unfold, low }: RailProps) {
   const [menu, setMenu] = useState(false); const shown = phone ? PHONE_SECTIONS : sections;

@@ -34,7 +34,7 @@ for (const width of [1440,390]) {
       {name:'guide.md',mimeType:'text/markdown',buffer:Buffer.from('Put them in the basket.')},
     ]);
     await expect(page.getByLabel('Attached files').getByRole('listitem')).toHaveCount(2);
-    await button(page,'Generate video').click();
+    await button(page,'Draft scenes').click();
     const scene=i=>page.getByLabel('Script of scene '+i,{exact:true});
     await expect(scene(2)).toHaveValue('Put them in the basket.');
     await button(page,'Move scene 2 up').click();
@@ -115,7 +115,7 @@ test('agent reads six local reference frames and applies the observed color and 
   await expect(result).toContainText(/Applied 16:9 · 5s · #[a-f0-9]{6}/,{timeout:12000});
   const color=(await result.innerText()).match(/#[a-f0-9]{6}/)[0];
   await page.getByLabel('Your idea or script').fill('A sunny orchard.');
-  await button(page,'Generate video').click();
+  await button(page,'Draft scenes').click();
   await button(page,'Open in the studio').click();
   await expect(page.locator('textarea.ed-text').first()).toHaveValue('A sunny orchard.');
   const [project]=await stored(page,'projects');

@@ -29,7 +29,7 @@ for(const width of [1440,390]) {
       await expect(button(page,'Hide the Home menu')).toBeFocused();
     }
     const rail=page.getByRole('navigation',{name:'Main',exact:true});
-    expect(await rail.getByRole('link').allTextContents()).toEqual(phone?['Home','Avatar','Video Agent','Apps','Projects']:['Home','Avatar','Brand','Apps','Projects']);
+    expect(await rail.getByRole('link').allTextContents()).toEqual(phone?['Home','Avatar','Scene planner','Apps','Projects']:['Home','Avatar','Brand','Apps','Projects']);
     await rail.getByRole('link',{name:'Apps',exact:true}).click();
     await expect(page).toHaveURL(/#\/apps$/);
     if(phone) await expect(drawer).toBeVisible();
@@ -46,18 +46,18 @@ for(const width of [1440,390]) {
     await page.setViewportSize({width,height:860});
     await page.goto('./#/home');
     await expect(page.getByRole('region',{name:'Recent creations'})).toBeVisible();
-    const create=button(page,phone?'Create Video':'Create New');
+    const create=button(page,phone?'New video':'Create New');
     const panel=page.getByRole('dialog',{name:'Create',exact:true});
     await create.click();
     await expect(panel).toBeVisible();
     await screen(page,width,'create');
-    await button(panel,'Translate a video').click();
+    await button(panel,'Make a translation').click();
     await expect(button(panel,'Translate a project')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(create).toBeFocused();
     await page.keyboard.press('Alt+c');
     await expect(panel).toBeVisible();
-    await button(panel,'Create a video').click();
+    await button(panel,'Start a project').click();
     await button(panel,'Open the studio, Portrait 9:16').click();
     await expect(page).toHaveURL(/#\/studio\//);
     await expect(page.locator('.ed-text').first()).toBeAttached();

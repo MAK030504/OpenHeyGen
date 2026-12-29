@@ -18,8 +18,8 @@ export function Integrations() {
       <p>Import a spreadsheet, turn documents into drafts, or send a webhook for a finished video.</p>
       <input
         type="search"
-        placeholder="Search integrations"
-        aria-label="Search integrations"
+        placeholder="Find a service"
+        aria-label="Find a service"
         value={query}
         onChange={(e) => filter(e.target.value)}
       />

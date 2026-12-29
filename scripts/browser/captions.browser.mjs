@@ -30,10 +30,10 @@ for(const width of [1440,390]){
     if(phone)await button(page,'Tools').click();
     await button(page,'Captions').click();
     await button(page,'Marker captions').click();
-    await slider(page,'Caption size').press('ArrowRight');
+    await slider(page,'Subtitle size').press('ArrowRight');
     await slider(page,'Safe margin').press('End');
     await slider(page,'Height on screen').press('End');
-    await expect(slider(page,'Caption size')).toHaveValue('1.05');
+    await expect(slider(page,'Subtitle size')).toHaveValue('1.05');
     await expect(slider(page,'Safe margin')).toHaveValue('0.2');
     await burn(page).uncheck();
     await screen(page,'controls',width);
@@ -159,11 +159,11 @@ for(const width of [1440,390])test('edit and round-trip captions for a local MP4
   await page.getByLabel('Caption style').selectOption('5');
   await slider(page,'Caption position').press('Home');
   await expect(slider(page,'Caption position')).toHaveValue('12');
-  await button(page,'Mute video').click();
-  await button(page,'Play video').click();
+  await button(page,'Mute preview').click();
+  await button(page,'Play preview').click();
   await expect.poll(()=>page.locator('.ht-player video').evaluate(el=>el.currentTime)).toBeGreaterThan(.1);
-  await button(page,'Pause video').click();
-  await button(page,'Unmute video').click();
+  await button(page,'Pause preview').click();
+  await button(page,'Unmute preview').click();
   await button(page,'Browser controls').click();
   await expect(page.locator('.ht-player video')).toHaveJSProperty('controls',true);
   await button(page,'Caption controls').click();

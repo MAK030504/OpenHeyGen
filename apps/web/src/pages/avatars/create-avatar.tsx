@@ -62,8 +62,8 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
       <span className="mk-hint"><b>{making.busy ? 'Preparing the photo...' : photo ? 'Choose a different photo' : 'Choose a photo, or drop one here'}</b>{url ? null : <small>JPEG, PNG or WebP, up to 20 MB. Location and camera details are removed.</small>}</span>
       <i><ImagePlus size={16} aria-hidden="true" /></i>
       <input ref={file} type="file" className="sr-only" accept={PICTURE_TYPES.join(',')} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} /></label>
-    <div className="mk-form"><h2>Create your<em>Personal Avatar</em></h2>
-      <p>Add one photo of yourself, or of someone who agreed, and it will speak the words you write.</p>
+    <div className="mk-form"><h2>Start with <em>one face</em></h2>
+      <p>Use a photo of yourself or someone who agreed to appear. Add a voice in Studio. Moving lips need a compatible animation model.</p>
       <div className={`mk-card mk-${step}`}>
         {step === 'first' ? <>{withScript ? <label className="mk-script"><span>Your script</span><textarea maxLength={MAX_SCRIPT} value={script} onChange={(e) => setScript(e.target.value)} placeholder="Write the first words of your video..." /></label>
           : <div className="mk-script"><span>Photos that work well</span><ul><li>One person, looking at the camera.</li><li>Head and shoulders in view, mouth closed.</li><li>Even light, with nothing over the mouth.</li><li>At least 512 pixels on each side.</li></ul></div>}
@@ -71,7 +71,7 @@ export function CreateAvatar({ withScript = false, startsVideo = false, begin = 
           {withScript ? <div className="mk-under"><button type="button" onClick={() => setScript(SAMPLE)}><PenLine size={14} aria-hidden="true" />Sample script</button><small aria-label={`${script.length} of ${MAX_SCRIPT} characters`}>{script.length}/{MAX_SCRIPT}</small></div> : null}
           <div className="mk-chips">
             {withScript ? <div><span>Voice</span><button type="button" className="mk-chip" aria-haspopup="dialog" aria-label={voice ? `Voice: ${voice.name}` : 'Choose a voice'} onClick={() => setChoosing(true)}><AudioLines size={14} aria-hidden="true" /><b>{voice?.name ?? 'Any voice'}</b></button></div> : null}
-            <div><span>Presenter</span><Pop label="Where your avatar comes from" align="start" className="mk-chip mk-dashed" trigger={<><CircleUserRound size={14} aria-hidden="true" /><b>{name.trim() || 'Your avatar'}</b></>}>{(close) => <div className="ppl-menu">
+            <div><span>Presenter</span><Pop label="Where your avatar comes from" align="start" className="mk-chip mk-dashed" trigger={<><CircleUserRound size={14} aria-hidden="true" /><b>{name.trim() || 'Select photo'}</b></>}>{(close) => <div className="ppl-menu">
               <button type="button" onClick={() => { close(); file.current?.click(); }}><ImagePlus size={18} aria-hidden="true" />Upload a photo</button>
               <button type="button" onClick={() => { close(); setStep('generate'); }}><Sparkles size={18} aria-hidden="true" />Generate a person</button>
               <button type="button" onClick={()=>{close();setStep('camera')}}><Camera size={18} aria-hidden="true" />Use webcam</button>
