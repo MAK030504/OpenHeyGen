@@ -3,7 +3,7 @@ import { readDocument } from '../common/draft-text.ts';
 import { titleFrom } from '../common/script-text.ts';
 import { maximum, type Slide } from './read.ts';
 
-export type Card = Omit<Slide, 'text'> & { heading: string; body: string };
+export type Card = Omit<Slide, 'text'> & { heading: string; body: string; excluded?: boolean };
 export type Deck = { title: string; slides: Card[] };
 const blocks = (text: string) => text.trim().replace(/\r\n?/g, '\n').split(/\n\s*\n/).filter(Boolean);
 
@@ -15,9 +15,10 @@ export function importSlide({text, ...source}: Slide): Card {
   const [first = '', ...lines] = text.trim().split(/\r?\n/);
   return {...source, heading:first.slice(0,100), body:[first.slice(100),...lines].filter(Boolean).join('\n')};
 }
-export function studioSlide({heading, body, ...source}: Card): Slide {
+export function studioSlide({heading, body, excluded: _excluded, ...source}: Card): Slide {
   return {...source, text: source.page ? '' : [heading.trim(), body.trim()].filter(Boolean).join('\n')};
 }
+export const selectedSlides = (cards: Card[]) => cards.filter(card => !card.excluded).map(studioSlide);
 export function manualSlides(input: string) {
   return deck(blocks(input).map(text => importSlide({text, script:text.split('\n').slice(1).join(' ').trim() || text})));
 }
