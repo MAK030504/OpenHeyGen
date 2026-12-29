@@ -1,8 +1,10 @@
+import { Share } from './videos/share.tsx';
+import { Collect, collections, CollectionPlayer } from './videos/collections.tsx';
 import type { ExportedVideo } from '@openheygen/contracts';
 import { EmptyState, Notice } from '@openheygen/ui-theme';
-import { Clapperboard, Download, Film, Play, Trash2 } from 'lucide-react';
-import { useCallback, useState } from 'react';
-import { go } from '../router.ts';
+import { Clapperboard, Download, Film, LibraryBig, Play, Share2, Trash2 } from 'lucide-react';
+import { useCallback,useState } from 'react';
+import { go, useRoute } from '../router.ts';
 import { useApp, useAssetUrl, useCollection, useProjects } from '../services.tsx';
 import { CardMenu } from './common/card-menu.tsx';
 import { clock, relativeTime } from './common/format.ts';
@@ -14,14 +16,19 @@ import { useTask } from './common/use-task.ts';
 import { extension, saveVideo } from './videos/file.ts';
 
 export default function Videos() {
+  const { id } = useRoute(); const groups = collections.use(); const [add, select] = useState(''); const [sharing, share] = useState<ExportedVideo>();
   const { store } = useApp(); const videos = useCollection('exports'); const projects = useProjects();
   const [query, setQuery] = useState(''); const task = useTask(); const undo = useUndo();
   const remove = (v: ExportedVideo) => task.run(async () => {
     await store.exports.remove(v.id);
-    undo.offer({ label: `Deleted "${v.title}"`, key: v.id, undo: () => store.exports.put(v), finish: () => removeUnusedAssets(store, [v.assetId]) });
+    undo.offer({ label: `Deleted "${v.title}"`, key: v.id, undo: () => store.exports.put(v), finish: () => { localStorage.removeItem('ov.review.' + v.id); return removeUnusedAssets(store, [v.assetId]); } });
   });
   const shown = videos?.filter((v) => v.title.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => b.createdAt - a.createdAt);
-  return <Page title="Exported videos" className="pg-lib" beside={videos?.length ? <SearchBox label="Search videos" value={query} onChange={setQuery} /> : undefined}>
+  if (id) return <Page title="Video collection" className="pg-lib pg-wide"><CollectionPlayer key={id} id={id} /></Page>;
+  return <Page title="Exported Videos"  className="pg-lib pg-wide" beside={videos?.length ? <SearchBox label="Search videos" value={query} onChange={setQuery} /> : undefined}>
+    {!!groups.length && <nav className="ov-collections" aria-label="Collections">{groups.map(g => <a className="btn" key={g.id} href={'#/videos/' + encodeURIComponent(g.id)}>{g.title}</a>)}</nav>}
+    {sharing && <Share video={sharing} close={() => share(undefined)} />}
+    {add && <Collect videos={[add]} close={() => select('')} />}
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     {!videos || !shown ? <Loading /> : !videos.length ? <EmptyState icon={<Film />} title="No videos yet" action={<a className="btn" href="#/projects">Go to projects</a>}>Open a project and export it. The finished video appears here.</EmptyState>
       : !shown.length ? <EmptyState icon={<Film />} title="No videos match">Try a different name.</EmptyState>
@@ -29,13 +36,15 @@ export default function Videos() {
           menu={<CardMenu name={v.title} actions={[
             { label: 'Play', icon: Play, onSelect: () => go(`watch/${encodeURIComponent(v.id)}`) }, { label: 'Download', icon: Download, onSelect: () => void task.run(() => saveVideo(store, v)) },
             ...(projects?.some((p) => p.id === v.projectId) ? [{ label: 'Open project', icon: Clapperboard, onSelect: () => go(`studio/${v.projectId}`) }] : []),
+            { label: 'Share', icon: Share2, onSelect: () => share(v) },
+            { label: 'Add to a collection', icon: LibraryBig, onSelect: () => select(v.id) },
             { label: 'Delete', icon: Trash2, danger: true, onSelect: () => void remove(v) },
           ]} />} />)}</ul>}
     {videos?.length ? <p className="small muted">Videos are kept in this browser only, so download the ones you need.</p> : null}
     {undo.bar}
   </Page>;
 }
-function Poster({ assetId }: { assetId: string }) {
+export function Poster({ assetId }: { assetId: string }) {
   const url = useAssetUrl(assetId);
   const preview = useCallback((video: HTMLVideoElement | null) => {
     if (!video || !url) return;

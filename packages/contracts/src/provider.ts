@@ -61,7 +61,7 @@ export interface RunContext {
 export interface Estimate { usd: number | null; note: string }
 export interface CheckResult { ok: boolean; message: string }
 
-export interface Voice { id: string; name: string; language?: string; gender?: string; description?: string; previewUrl?: string }
+export interface Voice { age?: string; style?: string; use?: string; id: string; name: string; language?: string; gender?: string; description?: string; previewUrl?: string }
 export interface WordTiming { text: string; start: number; end: number }
 export interface VoiceRequest { text: string; voiceId: string; /** 0.5 to 2, 1 is normal */ speed: number; language?: string }
 export interface VoiceResult { audio: Blob; words?: WordTiming[] }
@@ -69,7 +69,18 @@ export interface VoiceResult { audio: Blob; words?: WordTiming[] }
 export interface TalkingPhotoRequest { photo: Blob; audio: Blob; durationSec: number; resolution: '480p' | '720p'; motionPrompt?: string }
 export interface TalkingPhotoResult { video: Blob }
 
+export interface VoicePreview { id: string; audio: Blob }
+export interface VoiceLab {
+  version: 1;
+  design(description: string, ctx: RunContext): Promise<VoicePreview[]>;
+  save(req: { name: string; description: string; previewId: string }, ctx: RunContext): Promise<string>;
+  clone(req: { name: string; file: File; confirmedOwnVoice: boolean }, ctx: RunContext): Promise<{ id: string; requiresVerification: boolean }>;
+  convert(req: { voiceId: string; file: File; confirmedOwnVoice: boolean }, ctx: RunContext): Promise<Blob>;
+}
 export interface VoiceStage {
+  /** A free initial choice when provided by a browser voice. */
+  defaultVoice?: Voice;
+  lab?: VoiceLab;
   maxChars: number;
   /** Speeds it can speak at. 0.5 to 2 when absent. */
   speed?: { min: number; max: number };
@@ -86,14 +97,38 @@ export interface TalkingPhotoStage {
   animate(req: TalkingPhotoRequest, ctx: RunContext): Promise<TalkingPhotoResult>;
   estimate(req: { durationSec: number; resolution: '480p' | '720p' }): Estimate;
 }
-export interface ScriptStage { write(req: { instruction: string; language?: string; targetSeconds?: number }, ctx: RunContext): Promise<{ scenes: string[] }> }
-export interface TranslateStage { translate(req: { texts: string[]; targetLanguage: string }, ctx: RunContext): Promise<{ texts: string[] }> }
+export interface ScriptStage { write(req: { instruction: string; language?: string; targetSeconds?: number; format?: 'slides' }, ctx: RunContext): Promise<{ scenes: string[] }> }
+export interface TranslateStage { translate(req: { texts: string[]; sourceLanguage?: string; targetLanguage: string }, ctx: RunContext): Promise<{ texts: string[] }> }
 export interface ImageStage {
-  create(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1' }, ctx: RunContext): Promise<{ image: Blob }>;
+  edit?(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1'; image: string; strength: number }, ctx: RunContext): Promise<{ image: Blob }>;
+  create(req: { prompt: string; aspect: '16:9' | '9:16' | '1:1'; quality?: 'full' }, ctx: RunContext): Promise<{ image: Blob }>;
   estimate(): Estimate;
 }
 
+export interface ImageModel {
+  id: string; name: string; gb: number; license: string; url: string; installed: boolean;
+}
+export interface ImageRunnerStatus {
+  gpu: string; memoryGB: number; vramGB: number; diskGB: number | null;
+  comfy: boolean; models: string[]; providers: string[];
+  desktop?: 'start' | 'install' | 'opening' | 'manual' | 'restart';
+  recommendation: ImageModel | null;
+  manualOptions?: ImageModel[];
+  reason: string; installing: boolean; progress: number; error?: string;
+}
+/** Pairing credentials are held in memory and shared only among the image runner adapters. */
+export interface ImageRunner {
+  provider: string;
+  keyVariable?: string;
+  status(ctx: RunContext): Promise<ImageRunnerStatus>;
+  startDesktop?(ctx: RunContext): Promise<void>;
+  install(id: string, acceptLicense: boolean, ctx: RunContext): Promise<void>;
+}
+
 export interface ProviderAdapter {
+  imageRunner?: ImageRunner;
+  /** Probe installed capabilities without submitting a paid job. */
+  availableStages?(ctx: RunContext):Promise<Stage[]>;
   manifest: ProviderManifest;
   /** Cheap call that proves the key or server works. Must never start paid work. */
   check(ctx: RunContext): Promise<CheckResult>;

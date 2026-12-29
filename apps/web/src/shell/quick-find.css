@@ -1,0 +1,48 @@
+.qf {
+  display: grid;
+  gap: 12px;
+}
+.qf > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.qf button {
+  border: none;
+  background: none;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.qf button[aria-pressed='true'],
+.qf button[data-current='true'],
+.qf button:hover {
+  background: var(--row);
+}
+.qf ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow: auto;
+  max-height: 48dvh;
+}
+.qf li button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 12px;
+}
+.qf li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qf small {
+  margin-left: auto;
+  color: var(--ink-3);
+}
+.qf svg {
+  flex: none;
+}

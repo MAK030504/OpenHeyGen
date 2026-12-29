@@ -13,13 +13,13 @@ export function GlossaryHome() {
   const terms = termStore.use(); const task = useTask(); const undo = useUndo(); const { save } = useTransfer(task.run);
   const sum = (f: 'say' | 'translate') => terms.reduce((n, t) => n + t[f].length, 0);
   const clear = () => task.run(async () => { const before = termStore.get(); termStore.set([]); undo.offer({ label: 'Deleted every term', undo: async () => termStore.set(before) }); });
-  return <Page title="Brand glossary" className="pg-lib gh-page">
+  return <Page title="Brand Glossary" className="pg-lib gh-page">
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-    <section className="gh" aria-label="Overview"><div className="gh-top"><i aria-hidden="true"><Languages size={26} /></i><div><h2><a href="#/glossary/terms">Brand glossary</a></h2><p>Kept in this browser</p></div>
+    <section className="gh" aria-label="Overview"><div className="gh-top"><i aria-hidden="true"><Languages size={26} /></i><div><h2><a href="#/glossary/terms">Brand Glossary</a></h2><p>Kept in this browser</p></div>
       <a className="icon-btn" href="#/glossary/terms" aria-label="Edit the terms" title="Edit the terms"><Pencil size={16} aria-hidden="true" /></a>
       <CardMenu name="the glossary" actions={[{ label: 'Edit the terms', icon: Pencil, onSelect: () => go('glossary/terms') }, { label: 'Export', icon: FileDown, disabled: !terms.length, onSelect: save }, { label: 'Delete all terms', icon: Trash2, danger: true, disabled: !terms.length, onSelect: () => void clear() }]} /></div>
-      <dl>{([['Terms', terms.length], ['Pronunciations', sum('say')], ['Translations', sum('translate')], ['Kept as they are', terms.filter((t) => t.keep).length]] as const).map(([name, n]) => <div key={name}><dt>{name}</dt><dd>{n}</dd></div>)}</dl></section>
-    <div className="pg-row"><p className="muted">Write down how names and product words are said and translated. Videos and translations do not use the glossary yet.</p><StubButton stub="glossary-use" className="btn">What is missing</StubButton></div>
+      <dl>{([['Terms', terms.length], ['Pronunciations', sum('say')], ['Translations', sum('translate')], [`Don't translate`, terms.filter((t) => t.keep).length]] as const).map(([name, n]) => <div key={name}><dt>{name}</dt><dd>{n}</dd></div>)}</dl></section>
+    <div className="pg-row"><p className="muted">Write down how names and product words are said and translated. Studio applies pronunciations when you generate speech. Translations use the target language rules. A keep rule always wins.</p><a href="#/glossary/terms" className="btn">Manage terms</a></div>
     {undo.bar}
   </Page>;
 }

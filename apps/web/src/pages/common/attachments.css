@@ -1,0 +1,7 @@
+.pg-attachments { margin: 8px 0 16px; }
+.pg-attachments ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0 0 6px; padding: 0; }
+.pg-attachments li { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.pg-attachments img { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; }
+.pg-attachments li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; font-size: 13px; }
+.pg-attachments small { color: var(--ink-2); line-height: 1.5; }
+.pg-attachments li small, .pg-attachments li button, .pg-attachments img { flex-shrink: 0; }

@@ -1,7 +1,9 @@
 import { Button, IconButton } from '@openheygen/ui-theme';
-import { ChevronDown, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Info, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState, type Ref } from 'react';
-import { StubButton } from '../../stubs/ui.tsx';
+import { PlayVoice } from '../voices/sample.tsx';
+import { VoiceDialog } from '../voices/dialog.tsx';
+import type { VoiceChoice } from '@openheygen/contracts';
 import { inItem, useFocusBack, useKeepFocus } from '../common/focus.ts';
 import { LANGUAGES } from '../common/languages.ts';
 import { line } from '../common/local.ts';
@@ -11,21 +13,22 @@ type Kind = 'say' | 'translate';
 /** The open term, with how to say it and how to translate it. */
 export function Detail({ term, ref, onChange, onDelete }: { term: Term; ref: Ref<HTMLElement>; onChange: (t: Term) => void; onDelete: () => void }) {
   const [kind, setKind] = useState<Kind>(!term.say.length && term.translate.length ? 'translate' : 'say'); const [editing, setEditing] = useState<string | null>(null); const add = useRef<HTMLButtonElement>(null); const keep = useKeepFocus();
+ const [voice,pick]=useState<VoiceChoice|null>(null),[choosing,show]=useState(false);
   const list = term[kind]; const one = kind === 'say' ? 'pronunciation' : 'translation';
   const put = (e: Entry) => { onChange({ ...term, [kind]: list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e] }); setEditing(null); };
   const form = (entry?: Entry) => <EntryForm key={entry?.id ?? 'new'} kind={kind} entry={entry} back={() => (entry ? inItem(entry.id) : add.current)} onSave={put} onCancel={() => setEditing(null)} />;
-  return <section ref={ref} className="gd" aria-label={term.text}><div className="gd-top"><h2>{term.text}</h2><IconButton label={`Delete ${term.text}`} onClick={onDelete}><Trash2 size={17} /></IconButton></div>
+  return <section ref={ref} className="gd" aria-label={term.text}><div className="gd-top"><h2>{term.text}</h2><IconButton label={`Delete ${term.text}`} onClick={onDelete}><Trash2 size={18} /></IconButton></div>
     <div className="gd-tabs" role="group" aria-label="Rules of this term">{([['say', 'Pronunciations'], ['translate', 'Translations']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setEditing(null); }}>{label}</button>)}</div>
     {kind === 'translate' ? <label className="pg-check"><input type="checkbox" checked={term.keep} onChange={(e) => onChange({ ...term, keep: e.target.checked })} />Do not translate it, keep it as it is in every language</label> : null}
     {list.map((e) => editing === e.id ? form(e) : <article key={e.id} data-key={e.id} className="gd-entry"><div className="gd-row"><span className="gd-lang">{e.language || 'All languages'}</span><IconButton label={`Edit ${e.text}`} onClick={() => setEditing(e.id)}><Pencil size={15} /></IconButton><IconButton label={`Delete ${e.text}`} onClick={() => { onChange({ ...term, [kind]: list.filter((x) => x.id !== e.id) }); keep(() => add.current); }}><Trash2 size={15} /></IconButton></div>
-      <div className="gd-word"><b>{e.text}</b>{kind === 'say' ? <StubButton stub="glossary-hear" aria-label={`Hear ${e.text}`}><Play size={14} aria-hidden="true" /></StubButton> : null}</div>
-      {kind === 'say' ? <Phrase term={term.text} /> : null}</article>)}
+      <div className="gd-word"><b>{e.text}</b>{kind === 'say' ? <PlayVoice text={e.text} label={`Hear ${e.text}`} voice={voice} onChoose={()=>show(true)}/> : null}</div>
+      {kind === 'say' ? <Phrase term={term.text} sound={e.text} voice={voice} choose={()=>show(true)} /> : null}</article>)}
     {editing === 'new' ? form() : <button ref={add} type="button" className="btn btn-block gd-new" disabled={list.length >= TERM_LIMIT.entries} onClick={() => setEditing('new')}><Plus size={16} aria-hidden="true" />New {one}</button>}
-  </section>;
+ {choosing?<VoiceDialog open value={voice} onClose={()=>show(false)} onPick={v=>{pick(v);show(false)}}/>:null}</section>;
 }
-function Phrase({ term }: { term: string }) {
+function Phrase({ term,sound,voice,choose }: { term: string;sound:string;voice:VoiceChoice|null;choose:()=>void }) {
   const [text, setText] = useState(`This is how we say "${term}"`);
-  return <div className="gd-phrase"><span>Hear it in a phrase</span><div><input className="input" aria-label="Phrase to hear" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} /><StubButton stub="glossary-hear" className="gd-voice"><Play size={14} aria-hidden="true" /><i />Voice<ChevronDown size={14} aria-hidden="true" /></StubButton></div></div>;
+  return <div className="gd-phrase"><span>Hear it in a phrase</span><div><input className="input" aria-label="Phrase to hear" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} /><PlayVoice label="Play phrase" text={text.replaceAll(term,()=>sound)} voice={voice} onChoose={choose}/><button type="button" className="gd-voice" onClick={choose}>{voice?.name??'Voice'}<ChevronDown size={14}/></button><a href="#/glossary" className="gd-about" aria-label="Where the glossary is used"><Info size={16}/></a></div></div>;
 }
 function EntryForm({ kind, entry, back, onSave, onCancel }: { kind: Kind; entry?: Entry; back: () => HTMLElement | null; onSave: (e: Entry) => void; onCancel: () => void }) {
   const [text, setText] = useState(entry?.text ?? ''); const [language, setLanguage] = useState(entry?.language ?? ''); const ready = Boolean(line(text, TERM_LIMIT.entry)) && (kind === 'say' || Boolean(language));

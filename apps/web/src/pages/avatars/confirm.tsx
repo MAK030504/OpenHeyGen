@@ -16,7 +16,7 @@ export function Confirm({ avatar, onDone }: { avatar: Avatar; onDone: () => void
   return <div className="mk"><form className="mk-in" onSubmit={(e) => { e.preventDefault(); if (consent) void task.run(async () => { await store.avatars.put({ ...avatar, consent }); onDone(); }); }}>
     <div className="mk-pic"><Photo avatar={avatar} /></div>
     <div className="mk-form"><h2>Permission<em>for {avatar.name}</em></h2>
-      <p>This photo came from an imported project. It cannot be animated until you confirm that you may use it.</p>
+      <p>Confirm that you may use this photo before animating it.</p>
       <div className="mk-card mk-who"><ConsentFields value={draft} onChange={setDraft} /></div>
       {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
       <button type="submit" className="mk-go" disabled={!consent || task.busy}>Confirm</button></div>

@@ -1,36 +1,36 @@
-import { ArrowRight, AudioLines, Check, Lock, UserRound, Video, type LucideIcon } from 'lucide-react';
+import { ArrowRight, AudioLines, Check, CircleUserRound, LockKeyhole, Video, type LucideIcon } from 'lucide-react';
 import { useProgress } from './progress.ts';
 
 interface Step { title: string; short: string; hint: string; icon: LucideIcon; done: boolean; /** Where it is done. Without one it starts a video. */ href?: string; /** Where the result is, once done. */ result: { label: string; href: string }; /** Why it cannot be done yet. */ locked?: string | false }
 /** The way to a first video. The next step to do is the wide card. */
 export function Steps({ busy, onCreate }: { busy: boolean; onCreate: () => void }) {
   const progress = useProgress();
-  if (!progress) return <div className="hm-steps" aria-hidden="true" />;
+  if (!progress) return <div className="hm-steps hm-wait" aria-hidden="true" />;
   const steps: Step[] = [
-    { title: 'Create your avatar', short: 'Create avatar', hint: 'One clear photo is enough', icon: UserRound, done: progress.avatar, href: '#/avatars?new=1', result: { label: 'Avatars', href: '#/avatars' } },
-    { title: 'Choose a voice', short: 'Choose voice', hint: 'Your computer or your own account', icon: AudioLines, done: progress.voice, href: '#/settings?stage=voice', result: { label: 'Voices', href: '#/voices' } },
-    { title: 'Create a video', short: 'Create video', hint: 'Write the script, then pick a look', icon: Video, done: progress.video, result: { label: 'Projects', href: '#/projects' }, locked: !progress.avatar && 'Add an avatar first' },
+    { title: 'Create your free Avatar', short: 'Create Avatar', hint: 'Start with one photo', icon: CircleUserRound, done: progress.avatar, href: '#/avatars?new=1', result: { label: 'Avatars', href: '#/avatars' } },
+    { title: 'Choose a Voice', short: 'Choose Voice', hint: 'Listen to a sample', icon: AudioLines, done: progress.voice, href: '#/voices', result: { label: 'Voices', href: '#/voices' } },
+    { title: 'Create your first Video', short: 'Create Video', hint: 'Starts from a script', icon: Video, done: progress.video, result: { label: 'Projects', href: '#/projects' }, locked: !progress.avatar && 'Add an avatar first, then make a video' },
   ];
   const next = steps.findIndex((s) => !s.done);
   return <ol className="hm-steps" aria-label="Steps to your first video" data-next={next + 1}>{steps.map((s, i) => i === next ? <li key={s.title} className="hm-wide" aria-current="step">
-    <Petals /><span className="hm-emblem" aria-hidden="true"><s.icon size={44} strokeWidth={1.5} /></span>
+    <Petals /><span className="hm-emblem" aria-hidden="true"><s.icon size={96} strokeWidth={1.7} /><s.icon size={96} strokeWidth={1.1} /></span>
     <div><p>Step {i + 1}</p><h2>{s.title}</h2><span className="hm-hint">{s.hint}</span></div>
     {s.href ? <a className="hm-glass" href={s.href}>Continue</a> : <button type="button" className="hm-glass" disabled={busy} onClick={onCreate}>Continue</button>}
-  </li> : <li key={s.title} className="hm-step"><s.icon className="hm-ghost" size={80} strokeWidth={1.75} aria-hidden="true" /><p>Step {i + 1}{s.done ? <span className="sr-only"> (done)</span> : null}</p>
+  </li> : <li key={s.title} className="hm-step">{i === 1 ? <Listen /> : <s.icon className="hm-ghost" size={80} aria-hidden="true" />}<p>Step {i + 1}{s.done ? <span className="sr-only"> (done)</span> : null}</p>
     {s.done ? <a className="hm-do" href={s.result.href}>{s.result.label}<Check size={14} aria-hidden="true" /></a>
-      : s.locked ? <span className="hm-do hm-locked" title={s.locked}>{s.short}<Lock size={14} aria-hidden="true" /><span className="sr-only">. {s.locked}</span></span>
+      : s.locked ? <span className="hm-do hm-locked" data-tip={s.locked}>{s.short}<LockKeyhole size={14} aria-hidden="true" /><span className="sr-only">. {s.locked}</span></span>
         : s.href ? <a className="hm-do" href={s.href}>{s.short}<ArrowRight size={14} aria-hidden="true" /></a>
           : <button type="button" className="hm-do" disabled={busy} onClick={onCreate}>{s.short}<ArrowRight size={14} aria-hidden="true" /></button>}
   </li>)}</ol>;
 }
-/** Blades around a middle that lies above the card, like a lens closing. Each has a lit edge and a darker side for its thickness. They turn very slowly. */
-const BLADE = 'M46 6 188-52 166 82Z';
-const BLADES = ['a', 'c', 'b', 'a', 'b'] as const;
+/** Five blades around a middle, like a lens closing, thick enough to have a lit edge. They turn, tilt and drift behind the button, each at its own pace. */
+const BLADE = 'M22-3 116-45 103 48Z';
+const COLOURS = [['#fda1ff', '#97c5ff'], ['#4fdb5e', '#00cdc2'], ['#b78efa', '#97c5ff'], ['#3ce6ac', '#00e3ff'], ['#97c5ff', '#fda1ff']] as const;
+const DEEP = 7;
 function Petals() {
-  const tint = (id: string, from: string, to: string) => <linearGradient id={`hm-petal-${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={from} /><stop offset="1" stopColor={to} /></linearGradient>;
-  return <svg className="hm-petals" viewBox="-220 -220 440 440" aria-hidden="true"><defs>
-    {tint('a', '#8fc8ff', '#ff9ffa')}{tint('b', '#5fe3ff', '#62e39a')}{tint('c', '#7ff0b5', '#35d79a')}{tint('a-side', '#5b8fd8', '#c46fd0')}{tint('b-side', '#23a9cf', '#1fae74')}{tint('c-side', '#3cc489', '#1a9f72')}</defs>
-    <g strokeLinejoin="round">{BLADES.map((c, i) => <g key={i} transform={`rotate(${100 + i * 72})`}>
-      <path d={BLADE} transform="translate(7 5)" fill={`url(#hm-petal-${c}-side)`} stroke={`url(#hm-petal-${c}-side)`} strokeWidth="24" />
-      <path d={BLADE} fill="none" stroke="#fff" strokeOpacity=".6" strokeWidth="26" /><path d={BLADE} fill={`url(#hm-petal-${c})`} stroke={`url(#hm-petal-${c})`} strokeWidth="23" /></g>)}</g></svg>;
+  return <div className="hm-petals" aria-hidden="true"><i><i><i>{Array.from({ length: DEEP }, (_, n) => { const top = n === DEEP - 1; return <svg key={n} viewBox="-118 -118 236 236" style={{ transform: `translateZ(${(n - DEEP + 1) * 1.17}px)` }} strokeLinejoin="round">
+    {top ? <defs>{COLOURS.map(([a, b], c) => <linearGradient key={c} id={`hm-blade-${c}`} x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stopColor={a} /><stop offset=".8" stopColor={b} /></linearGradient>)}</defs> : null}
+    {COLOURS.map((_c, c) => { const paint = `url(#hm-blade-${c})`; return <g key={c} transform={`rotate(${c * 72 + 18})`}><path d={BLADE} fill="none" stroke={paint} strokeWidth="22" /><path d={BLADE} fill="none" stroke={top ? '#fff' : '#14142d'} strokeOpacity={top ? 0.45 : 0.22} strokeWidth="22" />{top ? <path d={BLADE} fill={paint} stroke={paint} strokeWidth="20" /> : null}</g>; })}</svg>; })}</i></i></i></div>;
 }
+/** A turning arrow of dashes around a play mark, for the step that is about listening. */
+function Listen() { return <svg className="hm-ghost" width={80} height={80} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 0 0 0 19" /><path d="M16.2 3.500l.9.5M20.3 7.2l.5.9M21.5 11.5v1M20.8 15.9l-.5.9M17.100 20l-.9.5" /><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none" /></svg>; }

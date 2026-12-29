@@ -9,7 +9,13 @@ export interface Collection<T extends { id: string }> {
   put(value: T): Promise<void>;
   remove(id: string): Promise<void>;
 }
+export interface StoredBoard {
+  id: string; title: string; createdAt: number; content: unknown;
+}
 export interface StudioStore {
+  /** One read and write transaction. Return undefined to leave a project alone or null to delete it. */
+  changeProject?(id: string, edit: (current: Project | undefined) => Project | null | undefined): Promise<void>;
+  storyboards: Collection<StoredBoard>;
   projects: Collection<Project>; avatars: Collection<Avatar>; assets: Collection<Asset>;
   brandKits: Collection<BrandKit>; exports: Collection<ExportedVideo>;
   /** Paid work that was sent and not collected yet. */
@@ -25,7 +31,7 @@ export interface PendingJob { id: string; providerId: string; ticket: string | n
 /** A provider plus the credentials to use. Built by the app, so core never sees key storage. */
 export interface BoundProvider { adapter: ProviderAdapter; credentials: Record<string, string> }
 
-export interface SceneProblem { code: 'no-avatar' | 'no-consent' | 'no-recording-consent' | 'no-script' | 'no-voice' | 'no-voice-provider' | 'no-animation-provider'; message: string }
+export interface SceneProblem { code: 'no-avatar' | 'no-consent' | 'missing-recording' | 'no-recording-consent' | 'no-script' | 'no-voice' | 'no-voice-provider' | 'no-animation-provider'; message: string }
 export interface GenerateOptions {
   store: StudioStore; scene: Scene;
   /** null is allowed only when the scene has uploaded audio. */
@@ -34,7 +40,8 @@ export interface GenerateOptions {
   resolution: '480p' | '720p'; signal: AbortSignal;
   onProgress?: (p: Progress & { step: string }) => void;
 }
-export interface RenderOptions { store: StudioStore; project: Project; signal: AbortSignal; onProgress?: (fraction: number) => void }
+export type ExportFormat = 'mp4' | 'webm';
+export interface RenderOptions { format?: ExportFormat; store: StudioStore; project: Project; signal: AbortSignal; onProgress?: (fraction: number) => void }
 export interface RenderResult { blob: Blob; mimeType: string; durationSec: number }
 export interface PreviewHandle { play(): Promise<void>; pause(): void; seek(sec: number): Promise<void>; destroy(): void; readonly durationSec: number }
 

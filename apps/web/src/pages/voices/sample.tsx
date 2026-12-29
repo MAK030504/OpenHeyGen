@@ -1,0 +1,61 @@
+import type { VoiceChoice } from '@openheygen/contracts';
+import { Play, Pause } from 'lucide-react';
+import { useApp } from '../../services.tsx';
+import { money } from '../common/format.ts';
+import { usePreview } from './preview.ts';
+
+export function PlayVoice({
+  voice,
+  text = 'Here is a short sample of my voice.',
+  label,
+  onChoose,
+  className,
+}: {
+  voice?: VoiceChoice | null;
+  text?: string;
+  label: string;
+  className?: string;
+  onChoose?: () => void;
+}) {
+  const app = useApp(),
+    preview = usePreview();
+  const key = JSON.stringify([voice, text]);
+  const play = () => {
+    if (!voice) return onChoose?.();
+    const source = app.bound('voice'),
+      stage = source?.adapter.voice;
+    if (!stage || !source || source.adapter.manifest.id !== voice.providerId) {
+      app.toast('Choose a voice from the active source first.');
+      return;
+    }
+    void preview.toggle(key, async (ctx) => {
+      const request = { voiceId: voice.voiceId, speed: voice.speed, text };
+      const estimate = stage.estimate(request);
+      if (
+        (estimate.usd !== 0 || source.adapter.manifest.location === 'remote') &&
+        !confirm(`Send this sample to ${source.adapter.manifest.name}? Estimate: ${money(estimate)}`)
+      )
+        throw Error('Sample cancelled.');
+      return (await stage.speak(request, { credentials: source.credentials, ...ctx })).audio;
+    });
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className={className}
+        onClick={play}
+        disabled={!text.trim() || (!voice && !onChoose)}
+        aria-label={label}
+        title={label}
+      >
+        {preview.playing === key ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
+      </button>
+      {preview.error ? (
+        <span role="alert" className="small">
+          {preview.error}
+        </span>
+      ) : null}
+    </>
+  );
+}

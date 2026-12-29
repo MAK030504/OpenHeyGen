@@ -23,9 +23,9 @@ export function useEditor(): Editor { const v = useContext(EditorContext); if (!
 export function usePlayer<T>(player: Player, pick: (s: PlayerSnapshot) => T): T { return useSyncExternalStore(player.subscribe, () => pick(player.getSnapshot())); }
 
 /** Shown at the top of the open panel in place of the tool's name. */
-export function usePanelHead(title: string | null): void {
+export function usePanelHead(title: string | null, detail?: string): void {
   const { setHead } = useEditor();
-  useLayoutEffect(() => { setHead(title && <span>{title}</span>); return () => setHead(null); }, [setHead, title]);
+  useLayoutEffect(() => { setHead(title && <span>{title}{detail ? <small> {detail}</small> : null}</span>); return () => setHead(null); }, [setHead, title, detail]);
 }
 
 /** Only ever the source the user chose. A project file can name any source, so its scripts must not follow it there. */
@@ -42,7 +42,7 @@ export function findProblems(project: Project, avatars: Avatar[] | undefined, vo
   return new Map(avatars ? project.scenes.map((s) => [s.id, problemsFor(s, avatars, voiceFor(s), face, assets)]) : []);
 }
 export const PROBLEM_LABEL: Record<SceneProblem['code'], string> = {
-  'no-avatar': 'No avatar', 'no-consent': 'No permission', 'no-recording-consent': 'Confirm the recording', 'no-script': 'No script', 'no-voice': 'No voice', 'no-voice-provider': 'No voice source', 'no-animation-provider': 'No photo source',
+  'no-avatar': 'No avatar', 'no-consent': 'No permission', 'missing-recording': 'Missing recording', 'no-recording-consent': 'Confirm the recording', 'no-script': 'No script', 'no-voice': 'No voice', 'no-voice-provider': 'No voice source', 'no-animation-provider': 'No photo source',
 };
 
 /** A box as tall as the picture needs at this width, both as fractions of the frame. */

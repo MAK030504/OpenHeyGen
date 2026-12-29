@@ -11,6 +11,9 @@ export function stopSound(): void {
   url = null;
   if (playing !== null) set(null);
 }
+export function stopSoundFor(key: string): void {
+  if (playing === key) stopSound();
+}
 /** Rejects when the browser cannot play the file. */
 export async function playSound(key: string, source: Blob | string, volume = 1): Promise<void> {
   stopSound();

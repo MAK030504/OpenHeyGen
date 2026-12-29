@@ -15,15 +15,14 @@ for (const [area, list] of Object.entries(stubAreas)) for (const [id, s] of Obje
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 const text = `# What is left to build
 
-Every control below is in its final place in the app, but the part that does the work is missing. Pressing it says so.
-Pick one, open an issue so nobody does it twice, and read [CONTRIBUTING.md](../CONTRIBUTING.md#finish-a-stub).
+${seen.size ? 'Each listed control opens a help dialog describing the implementation still needed. See [CONTRIBUTING.md](../CONTRIBUTING.md#finish-a-stub).' : 'There are no remaining registered placeholder controls. This check covers the local registry only. See the [implementation notes](implemented-modules.md) and [Creative Studio guide](creative-studio.md) for feature limits, external services, and verification.'}
 
 This file is written by \`npm run stubs\`. Change the lists in \`apps/web/src/stubs\` instead.
 
 ${Object.entries(stubAreas).filter(([, l]) => Object.keys(l).length).map(([area, list]) => `## ${TITLES[area]}
 
 ${Object.entries(list).map(([id, s]) => `### ${s.title}\n\n${s.will}\n\n- Needs: ${s.needs}\n- ${RUNS[s.runs]}\n- Start in [${s.start}](../${s.start}), id \`${id}\``).join('\n\n')}`).join('\n\n')}
-`;
+`.trimEnd() + '\n';
 if (process.argv.includes('--check')) {
   if (!existsSync(OUT) || readFileSync(OUT, 'utf8') !== text) { console.error('The list of unfinished parts is out of date. Run: npm run stubs'); process.exit(1); }
   console.log(`Unfinished parts listed: ${seen.size}`);

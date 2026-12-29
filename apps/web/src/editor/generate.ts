@@ -5,12 +5,16 @@ import { estimateScene, sceneInputHash, sceneProblems, seenBySource, usesMotion,
 export type Resolution = '480p' | '720p';
 export interface ScenePlan {
   scene: Scene; index: number; state: 'ready' | 'needed' | 'blocked';
+  /** Missing take media can be regenerated. Missing inputs must be replaced first. */
+  repair?: boolean;
   problems: SceneProblem[]; voice: BoundProvider | null; estimate: Estimate | null;
 }
 export interface PlanInput {
   project: Project; avatars: Avatar[]; resolution: Resolution; face: BoundProvider | null;
   /** Stored files, so recordings can be checked. */
   assets?: Asset[] | undefined;
+  /** Only set when the complete project asset inventory has loaded. */
+  inventory?: ReadonlyMap<string, Asset>;
   /** The chosen voice source, or null when it is not the one this scene's voice came from. A script never goes to a source nobody chose. */
   voiceFor(scene: Scene): BoundProvider | null;
 }
@@ -24,20 +28,32 @@ export function problemsFor(scene: Scene, avatars: Avatar[], voice: BoundProvide
   return found;
 }
 
-export async function planScenes({ project, avatars, resolution, face, voiceFor, assets }: PlanInput): Promise<ScenePlan[]> {
+export function stopsExport(problems: SceneProblem[]) {
+  return problems.some(p=>['no-avatar','no-consent','missing-recording','no-recording-consent'].includes(p.code));
+}
+
+export async function planScenes({ project, avatars, resolution, face, voiceFor, assets, inventory }: PlanInput): Promise<ScenePlan[]> {
   return Promise.all(project.scenes.map(async (scene, index): Promise<ScenePlan> => {
     const voice = scene.audioAssetId ? null : voiceFor(scene);
     const problems = problemsFor(scene, avatars, voice, face, assets);
     const length = scene.audioAssetId ? assets?.find((a) => a.id === scene.audioAssetId)?.durationSec : undefined;
     // These also stop an export, so a finished scene is not ready while one is open.
-    const unusable = problems.some((p) => p.code === 'no-avatar' || p.code === 'no-consent' || p.code === 'no-recording-consent');
+    const photo = avatars.find(a=>a.id===scene.avatarId)?.photoAssetId;
+    if(inventory && photo && inventory.get(photo)?.kind!=='image')
+      problems.push({code:'no-avatar', message:'The avatar picture is missing. Choose a different avatar.'});
+    if(inventory && scene.audioAssetId && inventory.get(scene.audioAssetId)?.kind!=='audio')
+      problems.push({code:'missing-recording',message:'The recording is missing. Upload a replacement or choose a voice.'});
+    const repair = !!(inventory && scene.take && (!scene.take.segments.length || scene.take.segments.some(s=>
+      inventory.get(s.audioAssetId)?.kind!=='audio' || !!s.videoAssetId && inventory.get(s.videoAssetId)?.kind!=='video'
+    )));
+    const unusable = repair || stopsExport(problems);
     if (!unusable && scene.take && face && scene.take.inputHash === await sceneInputHash(seenBySource(scene, usesMotion(face)), resolution, face.adapter.manifest.id)) {
       // Finished even if its voice source was disconnected since. The estimate is for making it again, null when that is not possible.
       const redo = !problems.length && (voice || face.adapter.manifest.location !== 'browser');
       return { scene, index, state: 'ready', problems: [], voice, estimate: redo ? estimateScene(scene, voice, face, resolution, length) : null };
     }
-    if (problems.length || !face) return { scene, index, state: 'blocked', problems, voice, estimate: null };
-    return { scene, index, state: 'needed', problems, voice, estimate: estimateScene(scene, voice, face, resolution, length) };
+    if (problems.length || !face) return { scene, index, state: 'blocked', repair, problems, voice, estimate: null };
+    return { scene, index, state: 'needed', repair, problems, voice, estimate: estimateScene(scene, voice, face, resolution, length) };
   }));
 }
 

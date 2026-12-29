@@ -1,14 +1,34 @@
 import '@openheygen/ui-theme/theme.css';
-import { openStore } from '@openheygen/studio-core';
+import { pronunciations } from './pages/glossary/apply.ts';
+import { termStore } from './pages/glossary/terms.ts';
+import { openStore, setPronouncer, setSpeakerSource } from '@openheygen/studio-core';
 import { BRAND } from '@openheygen/ui-theme';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { setBrowserSpeechEngine, setBrowserWriter } from '@openheygen/providers';
+import { launched } from './lib/device.ts';
 import { Root } from './root.tsx';
 import { AppProvider } from './services.tsx';
 
+setBrowserWriter(async request => {
+  const { writeLocal } = await import('./lib/writer/client.js');
+  return writeLocal({ ...request, localFiles:Boolean(launched()) });
+});
+setBrowserSpeechEngine(async request => {
+  const { speak } = await import('./lib/voice/client.ts');
+  return speak({ ...request, localFiles:Boolean(launched()) });
+});
+setSpeakerSource(async avatar => (await import('./pages/avatars/illustration.ts')).loadIllustration(avatar));
+setPronouncer((text,language)=>pronunciations(termStore.get(),language)(text));
 document.title = BRAND.name;
-const root = createRoot(document.getElementById('root')!);
-openStore().then(
-  (store) => root.render(<StrictMode><AppProvider store={store}><Root /></AppProvider></StrictMode>),
-  () => root.render(<div className="empty"><h3>This browser is blocking storage</h3><p>Projects are saved in your browser. Turn off private mode or allow site data, then reload.</p></div>),
-);
+const renderMode=location.origin==='http://127.0.0.1' && location.hash==='#/render' &&
+  (window as Window & { studioRenderMode?: string }).studioRenderMode;
+if (renderMode && ['plan','webm','mp4'].includes(renderMode)) {
+  void import('./editor/render-host.ts').then(({openRenderer})=>openRenderer(renderMode));
+} else {
+  const root = createRoot(document.getElementById('root')!);
+  openStore().then(
+    (store) => root.render(<StrictMode><AppProvider store={store}><Root /></AppProvider></StrictMode>),
+    () => root.render(<div className="empty"><h3>This browser is blocking storage</h3><p>Projects are saved in your browser. Turn off private mode or allow site data, then reload.</p></div>),
+  );
+}

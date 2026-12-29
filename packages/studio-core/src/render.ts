@@ -1,12 +1,18 @@
+import type { ExportFormat } from './api.ts';
+import { layerTiming, isVisible } from './layer-timing.ts';
 /** Preview and export. Both run the same player, so what you see is what you get. */
 import { FRAME_SIZE, type Project, type TakeSegment } from '@openheygen/contracts';
 import type { FrameImages, PreviewHandle, RenderOptions, RenderResult, StudioStore } from './api.ts';
+import {loadBrand} from './brand-fonts.ts';
 import { assetKey, avatarKey, drawFrame, loadFrameFonts, projectText, stillFrameKey } from './compose.ts';
 import { cancellable, throwIfCancelled } from './errors.ts';
 import { isTakeCurrent } from './hash.ts';
 import { FrameVideo, loadImage } from './media.ts';
-import { sceneProblems } from './project.ts';
+import { loadSpeaker, poseAt, type SpeakerFrames } from './speaker.ts';
+import { hasConsent, sceneProblems } from './project.ts';
 import { buildTimeline, clipIndexAt, speechRanges, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
+import { sceneDuration } from './captions.ts';
+import { audibleParts, clipAudio, videoAt } from './video-timing.ts';
 import { addWebmDuration } from './webm.ts';
 
 export const EXPORT_TAB_HINT = 'Keep this tab visible until your video is ready. Some browsers pause export in the background.';
@@ -34,6 +40,7 @@ export async function loadFrameImages(project: Project, store: StudioStore): Pro
 }
 
 interface PlayerHooks {
+  rate?: number;
   /** Export must stop when something is missing. Preview carries on without it. */
   strict: boolean;
   onTime?: (sec: number, playing: boolean) => void;
@@ -58,15 +65,17 @@ class Player {
   private frame = 0;
   private sources: AudioScheduledSourceNode[] = [];
   private nodes: AudioNode[] = [];
+  private readonly layers = new Map<string, FrameVideo>();
   private readonly videos = new Map<number, FrameVideo>();
   private readonly holds = new Set<'video' | 'hidden'>();
   private readonly paint: CanvasRenderingContext2D;
   private lastStill?: string;
 
   constructor(
-    canvas: HTMLCanvasElement, private readonly project: Project, private readonly audio: AudioContext, private readonly output: AudioNode,
+    private readonly canvas: HTMLCanvasElement, private readonly project: Project, private readonly audio: AudioContext, private readonly output: AudioNode,
+    private readonly speakers: Map<number, SpeakerFrames>,
     private readonly images: Map<string, CanvasImageSource>, private readonly speech: Map<string, AudioBuffer>, private readonly videoBlobs: Map<string, Blob>,
-    private readonly music: AudioBuffer | null, private readonly hooks: PlayerHooks,
+    private readonly clipSounds: Map<string, AudioBuffer>, private readonly music: AudioBuffer | null, private readonly hooks: PlayerHooks,
   ) {
     this.timeline = buildTimeline(project);
     const { width, height } = FRAME_SIZE[project.aspect];
@@ -77,11 +86,12 @@ class Player {
     this.paint = paint;
   }
 
+  private get rate() { return this.hooks.rate ?? 1; }
   get time(): number {
     if (!this.playing) return this.position;
     // In preview, sound reaches the ear a little after the clock (more with wireless headphones).
     const late = this.hooks.strict ? 0 : this.audio.outputLatency || 0;
-    return Math.min(this.timeline.duration, Math.max(this.startedFrom, this.startedFrom + this.audio.currentTime - this.startedAt - late));
+    return Math.min(this.timeline.duration, Math.max(this.startedFrom, this.startedFrom + (this.audio.currentTime - this.startedAt - late) * this.rate));
   }
 
   /** `onStart` runs at the exact moment sound is scheduled. */
@@ -136,8 +146,8 @@ class Player {
   destroy(): void {
     if (this.destroyed) return;
     this.turn++; this.halt(this.position); this.destroyed = true;
-    for (const v of this.videos.values()) v.destroy();
-    this.videos.clear(); this.speech.clear(); this.videoBlobs.clear(); this.images.clear();
+    for (const v of [...this.videos.values(), ...this.layers.values()]) v.destroy();
+    this.speakers.clear(); this.layers.clear(); this.videos.clear(); this.speech.clear(); this.clipSounds.clear(); this.videoBlobs.clear(); this.images.clear();
     if (this.audio.state !== 'closed') void this.audio.close();
   }
 
@@ -146,7 +156,7 @@ class Player {
     if (on) this.holds.add(reason); else this.holds.delete(reason);
     const now = this.holds.size > 0;
     if (before === now || this.destroyed) return;
-    if (now) { void this.audio.suspend(); for (const v of this.videos.values()) v.el.pause(); } else if (this.playing) void this.audio.resume();
+    if (now) { void this.audio.suspend(); for (const v of [...this.videos.values(), ...this.layers.values()]) v.el.pause(); } else if (this.playing) void this.audio.resume();
     this.hooks.onHold?.(now);
   }
 
@@ -156,7 +166,7 @@ class Player {
     for (const s of this.sources) { try { s.stop(); } catch { /* already finished */ } }
     for (const n of this.nodes) n.disconnect();
     this.sources = []; this.nodes = [];
-    for (const v of this.videos.values()) v.el.pause();
+    for (const v of [...this.videos.values(), ...this.layers.values()]) v.el.pause();
     this.holds.clear();
   }
 
@@ -175,17 +185,46 @@ class Player {
     this.video(index + 1);
     return current;
   }
+  /** Each layer has its own clock, including copies of the same clip with different in points. */
+  private activeLayers(index: number, time: number) {
+    const clip = this.timeline.clips[index]!;
+    const scene = this.project.scenes[clip.sceneIndex]!;
+    const elapsed = clip.inScene + time - clip.start;
+    const duration = sceneDuration(scene);
+    const active = new Map<string, { video: FrameVideo; offset: number; frozen: boolean; trimmed: boolean }>();
+    for (const e of scene.elements) {
+      if (e.type !== 'image' || !e.clipAssetId) continue;
+      const timing = e.cue ? layerTiming(scene,e) : e;
+      if (!isVisible(e,elapsed/(duration || 1),timing)) continue;
+      const blob = this.videoBlobs.get(e.clipAssetId);
+      if (!blob) continue;
+      const key = 'clip:' + e.id;
+      let video = this.layers.get(key);
+      if (!video) this.layers.set(key, video = new FrameVideo(blob));
+      active.set(key, { video, trimmed: !!e.video, ...videoAt(e.video, elapsed - timing.from * duration) });
+    }
+    for (const [key, video] of this.layers) if (!active.has(key)) { video.destroy(); this.layers.delete(key); }
+    return active.values();
+  }
   /** Paints a still moment, waiting for the right video frame. */
   private async show(time: number, turn: number): Promise<void> {
     const index = clipIndexAt(this.timeline, time);
     const video = this.openAround(index);
     if (video && !await video.seek(time - this.timeline.clips[index]!.start) && this.hooks.strict) throw this.videoError(index);
-    if (turn === this.turn) this.draw(time, index);
+    if (turn !== this.turn) return;
+    for (const layer of this.activeLayers(index, time)) {
+      if (!await layer.video.seek(layer.offset) && this.hooks.strict) throw this.videoError(index);
+      if (turn !== this.turn) return;
+    }
+    this.draw(time, index);
   }
-  /** Export can reuse an unchanged still, but a talking portrait must advance every frame. */
+  /** Export can reuse an unchanged still, but a talking portrait, speaker pose or video layer must advance every frame. */
   async drawExportFrame(time: number): Promise<boolean> {
     const clip = this.timeline.clips[clipIndexAt(this.timeline, time)]!;
-    const key = clip.segment?.videoAssetId ? undefined : stillFrameKey(this.project, clip.sceneIndex, clip.inScene + (time - clip.start));
+    const scene = this.project.scenes[clip.sceneIndex]!;
+    const moving = !!clip.segment?.videoAssetId || this.speakers.has(clip.sceneIndex)
+      || scene.elements.some((e) => e.type === 'image' && e.clipAssetId && !e.hidden);
+    const key = moving ? undefined : stillFrameKey(this.project, clip.sceneIndex, clip.inScene + (time - clip.start));
     if (key && key === this.lastStill) return false;
     await this.show(time, this.turn);
     this.lastStill = key;
@@ -195,9 +234,15 @@ class Player {
     const clip = this.timeline.clips[index];
     if (!clip) return;
     const video = this.videos.get(index); const key = avatarKey(clip.sceneIndex);
+    const speaker = this.speakers.get(clip.sceneIndex);
+    const offset = time - clip.start;
+    const speech = clip.segment && this.speech.get(clip.segment.audioAssetId);
+    const pose = speaker && speech && !clip.segment?.videoAssetId
+      ? speaker[poseAt(speech, offset, this.project.scenes[clip.sceneIndex]!.layout.speechMotion, clip.inScene + offset)]
+      : undefined;
     const frame = video?.snapshot();
-    const portrait = frame ?? (video && !video.failed && video.el.readyState >= 2 ? video.el : null);
-    const frames: FrameImages = { get: (k) => k === key && portrait ? portrait : this.images.get(k) };
+    const presenter = frame ?? (video && !video.failed && video.el.readyState >= 2 ? video.el : pose);
+    const frames: FrameImages = { get: (k) => (k === key && presenter ? presenter : this.layers.get(k)?.ready ? this.layers.get(k)!.el : this.images.get(k)) };
     try { drawFrame(this.paint, this.project, clip.sceneIndex, clip.inScene + (time - clip.start), frames); }
     finally { frame?.close(); }
   }
@@ -210,7 +255,7 @@ class Player {
   private schedule(audio: BaseAudioContext, output: AudioNode, from: number, at: number): void {
     const { clips, duration } = this.timeline;
     const gain = (value: number) => { const g = audio.createGain(); g.gain.value = value; g.connect(output); this.nodes.push(g); return g; };
-    const source = (buffer: AudioBuffer, to: AudioNode) => { const s = audio.createBufferSource(); s.buffer = buffer; s.connect(to); this.sources.push(s); this.nodes.push(s); return s; };
+    const source = (buffer: AudioBuffer, to: AudioNode) => { const s = audio.createBufferSource(); s.buffer = buffer; s.playbackRate.value = this.rate; s.connect(to); this.sources.push(s); this.nodes.push(s); return s; };
     const sceneGains = new Map<number, GainNode>();
     for (const clip of clips) {
       const buffer = clip.segment && this.speech.get(clip.segment.audioAssetId);
@@ -218,19 +263,39 @@ class Player {
       if (!buffer || skip >= clip.duration) continue;
       let to = sceneGains.get(clip.sceneIndex);
       if (!to) sceneGains.set(clip.sceneIndex, to = gain(Math.max(0, Math.min(2, this.project.scenes[clip.sceneIndex]!.voice?.volume ?? 1))));
-      source(buffer, to).start(at + Math.max(0, clip.start - from), skip, clip.duration - skip);
+      source(buffer, to).start(at + Math.max(0, clip.start - from) / this.rate, skip, clip.duration - skip);
     }
+    this.project.scenes.forEach((scene, index) => {
+      for (const layer of scene.elements) {
+        if (layer.type !== 'image' || !layer.clipAssetId) continue;
+        const buffer = this.clipSounds.get(layer.clipAssetId);
+        const plan = buffer && clipAudio(scene, layer, this.timeline.sceneStarts[index]!, from);
+        if (!buffer || !plan) continue;
+        const output = gain(plan.volume);
+        for (const part of audibleParts(plan,buffer.duration)) {
+          const track = source(buffer,output);
+          const start = at + part.delay / this.rate;
+          if (part.loop) {
+            track.loop = true;
+            track.loopStart = part.loopStart;
+            track.loopEnd = part.loopEnd;
+          }
+          track.start(start, part.offset);
+          track.stop(start + part.length / this.rate);
+        }
+      }
+    });
     if (!this.music || !this.project.music) return;
-    const full = Math.max(0, Math.min(1, this.project.music.volume)); const end = at + duration - from;
+    const full = Math.max(0, Math.min(1, this.project.music.volume)); const end = at + (duration - from) / this.rate;
     const ranges = speechRanges(this.project);
     const music = gain(ranges.some((r) => r.start <= from && from < r.end) ? full * MUSIC_DUCK : full);
     for (const r of ranges) {
-      if (r.start > from) music.gain.setTargetAtTime(full * MUSIC_DUCK, Math.max(at, at + r.start - from - 0.15), 0.12);
-      if (r.end > from) music.gain.setTargetAtTime(full, at + r.end - from, 0.3);
+      if (r.start > from) music.gain.setTargetAtTime(full * MUSIC_DUCK, Math.max(at, at + (r.start - from - 0.15) / this.rate), 0.12 / this.rate);
+      if (r.end > from) music.gain.setTargetAtTime(full, at + (r.end - from) / this.rate, 0.3 / this.rate);
     }
     const fade = audio.createGain(); this.nodes.push(fade);
     music.disconnect(); music.connect(fade); fade.connect(output);
-    fade.gain.setValueAtTime(1, Math.max(at, end - 0.6)); fade.gain.linearRampToValueAtTime(0, end);
+    fade.gain.setValueAtTime(1, Math.max(at, end - 0.6 / this.rate)); fade.gain.linearRampToValueAtTime(0, end);
     const track = source(this.music, music);
     track.loop = true; track.start(at, from % this.music.duration); track.stop(end);
   }
@@ -251,16 +316,28 @@ class Player {
     for (const [i, v] of this.videos) if (i !== index) v.el.pause();
     if (video && !video.failed) {
       if (!video.ready) { void this.waitForVideo(video, clip, index, time); return; }
-      video.follow(time - clip.start);
+      video.follow(time - clip.start, this.rate);
     }
     if (video?.failed && this.hooks.strict) { this.fail(this.videoError(index)); return; }
+    for (const layer of this.activeLayers(index, time)) {
+      if (layer.video.failed) {
+        if (this.hooks.strict) { this.fail(this.videoError(index)); return; }
+        continue;
+      }
+      const el = layer.video.el;
+      const target = Number.isFinite(el.duration) ? Math.min(layer.offset, Math.max(0, el.duration - .04)) : layer.offset;
+      const jump = layer.trimmed && Math.abs(el.currentTime - target) > (layer.frozen ? .03 : .12);
+      if (!layer.video.ready || jump) { void this.waitForVideo(layer.video, clip, index, time, target); return; }
+      if (layer.frozen) el.pause();
+      else layer.video.follow(layer.offset, this.rate);
+    }
     this.draw(time, index);
     this.hooks.onTime?.(time, true);
   };
-  private async waitForVideo(video: FrameVideo, clip: Clip, index: number, time: number): Promise<void> {
+  private async waitForVideo(video: FrameVideo, clip: Clip, index: number, time: number, offset = time - clip.start): Promise<void> {
     const { turn } = this;
     this.hold('video', true);
-    const ok = await video.seek(time - clip.start);
+    const ok = await video.seek(offset);
     if (turn !== this.turn) return;
     if (!ok && this.hooks.strict) { this.fail(this.videoError(index)); return; }
     this.hold('video', false);
@@ -278,6 +355,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
   const audio = new AudioContext();
   try {
     const sceneName = (i: number) => `Scene ${i + 1}`;
+    const clipSounds = new Map<string, AudioBuffer>();
     const speech = new Map<string, AudioBuffer>(); const videoBlobs = new Map<string, Blob>();
     const loadSegment = async ({ audioAssetId, videoAssetId }: TakeSegment): Promise<boolean> => {
       const voice = await store.assets.get(audioAssetId); const video = videoAssetId ? await store.assets.get(videoAssetId) : null;
@@ -293,12 +371,27 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
     };
     const scenes = [];
     for (const [i, scene] of source.scenes.entries()) {
+      for (const layer of scene.elements) {
+        if (layer.type !== 'image' || !layer.clipAssetId || layer.hidden) continue;
+        const asset = await store.assets.get(layer.clipAssetId);
+        if (asset?.kind === 'video') {
+          videoBlobs.set(asset.id, asset.blob);
+          if (layer.video?.volume && !clipSounds.has(asset.id)) {
+            const buffer = await asset.blob.arrayBuffer().then(bytes => audio.decodeAudioData(bytes)).catch(() => null);
+            throwIfCancelled(signal);
+            if (!buffer) throw new Error(sceneName(i) + ' cannot play the sound of ' + layer.name + '. Mute the clip in Media or choose a video with a supported audio track.');
+            clipSounds.set(asset.id, buffer);
+          }
+        }
+        else if (hooks.strict) throw new Error(sceneName(i) + ' is missing a video layer. Replace it before exporting.');
+      }
       let whole = true;
       for (const segment of scene.take?.segments ?? []) whole = await loadSegment(segment) && whole;
       if (!whole && hooks.strict) throw new Error(`${sceneName(i)} has files that are missing or damaged. Generate it again, then export.`);
       scenes.push(whole ? scene : { ...scene, take: null });
     }
-    const project = { ...source, scenes };
+    const captions = hooks.strict && source.captions.burnIn === false ? { ...source.captions, enabled:false } : source.captions;
+    const project = { ...source, scenes, captions };
     const { images, missing } = await loadFrameImages(project, store);
     if (hooks.strict && missing.length) {
       const i = project.scenes.findIndex((s) => [...pictureAssets({ ...project, scenes: [s] })].some((id) => missing.includes(id)));
@@ -311,15 +404,25 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
       music = track ? await track.blob.arrayBuffer().then((b) => audio.decodeAudioData(b)).catch(() => null) : null;
       if (!music && hooks.strict) throw new Error(`The music file ${project.music.name} is missing or damaged. Choose another track, then export.`);
     }
-    await loadFrameFonts(projectText(project));
+    await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId)]);
     throwIfCancelled(signal);
-    return new Player(canvas, project, audio, output(audio), images, speech, videoBlobs, music, hooks);
+    const speakers = new Map<number, SpeakerFrames>();
+    const cache = new Map<string, SpeakerFrames>();
+    for (const [i, scene] of project.scenes.entries()) {
+      if (!scene.layout.speechMotion || !scene.avatarId || !scene.take?.segments.some(s => !s.videoAssetId)) continue;
+      const avatar = await store.avatars.get(scene.avatarId);
+      if (!avatar || !hasConsent(avatar)) continue;
+      const frames = cache.get(avatar.id) ?? await loadSpeaker(avatar);
+      if (frames) { speakers.set(i, frames); cache.set(avatar.id, frames); }
+      throwIfCancelled(signal);
+    }
+    return new Player(canvas, project, audio, output(audio), speakers, images, speech, videoBlobs, clipSounds, music, hooks);
   } catch (error) { void audio.close(); throw error; }
 }
 
 /** Scenes that are not generated yet, or changed since, play silently with estimated timing. Drawing starts paused at 0. */
-export async function createPreview(canvas: HTMLCanvasElement, project: Project, store: StudioStore, onTime?: (sec: number, playing: boolean) => void): Promise<PreviewHandle> {
-  const player = await loadPlayer({ canvas, project: await withCurrentTakes(project), store, hooks: { strict: false, ...(onTime ? { onTime } : {}) }, output: (a) => a.destination });
+export async function createPreview(canvas: HTMLCanvasElement, project: Project, store: StudioStore, onTime?: (sec: number, playing: boolean) => void, rate = 1): Promise<PreviewHandle> {
+  const player = await loadPlayer({ canvas, project: await withCurrentTakes(project), store, hooks: { strict: false, rate, ...(onTime ? { onTime } : {}) }, output: (a) => a.destination });
   await player.seek(0);
   return {
     play: () => player.play(), pause: () => player.pause(), seek: (sec) => player.seek(sec), destroy: () => player.destroy(),
@@ -331,7 +434,9 @@ const RECORDING_TYPES = [
   'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.64001F,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2',
   'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4',
 ];
-export function pickRecordingType(supported: (type: string) => boolean): string | null { return RECORDING_TYPES.find(supported) ?? null; }
+export function pickRecordingType(supported: (type: string) => boolean, format?: ExportFormat): string | null {
+  return RECORDING_TYPES.find(type=>(!format || type.startsWith('video/'+format)) && supported(type)) ?? null;
+}
 
 /** Why a project cannot be exported yet, in words for the user. Empty when it is ready. */
 export async function renderProblems(project: Project, store: StudioStore): Promise<string[]> {
@@ -347,22 +452,30 @@ export async function renderProblems(project: Project, store: StudioStore): Prom
   return problems.filter((p) => p !== null);
 }
 
-const recordingType = () => (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream ? null : pickRecordingType((t) => MediaRecorder.isTypeSupported(t)));
+const recordingType = (format?: ExportFormat) =>
+  typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream
+    ? null : pickRecordingType(t=>MediaRecorder.isTypeSupported(t),format);
 function hasWebCodecs(): boolean {
   return typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined' && typeof OfflineAudioContext !== 'undefined'
     && !!document.createElement('video').canPlayType('video/webm; codecs="vp8, opus"');
 }
+export function exportFormats(): ExportFormat[] {
+  const first=recordingType();
+  if (!first) return hasWebCodecs() ? ['webm'] : [];
+  const choices: ExportFormat[] = first.startsWith('video/mp4') ? ['mp4','webm'] : ['webm','mp4'];
+  return choices.filter(format=>recordingType(format) || (format==='webm' && hasWebCodecs()));
+}
 /** Check before the user pays for anything that could then not be exported. */
 export const canExport = (): boolean => recordingType() !== null || hasWebCodecs();
 
-/** Preserve native MP4 where available. For WebM, render on the project clock whenever possible. */
-export async function renderProject({ store, project, signal, onProgress }: RenderOptions): Promise<RenderResult> {
+/** Preserve native MP4 where available. For WebM, render on the project clock whenever possible. Rejects before exporting if any scene is not ready. */
+export async function renderProject({ store, project, signal, onProgress, format }: RenderOptions): Promise<RenderResult> {
   throwIfCancelled(signal);
   const problems = await renderProblems(project, store);
   if (problems.length) throw new Error(problems.join(' '));
-  const type = recordingType();
+  const type = recordingType(format);
   const { width, height } = FRAME_SIZE[project.aspect];
-  const encoder = !type?.startsWith('video/mp4') && hasWebCodecs() ? await import('./encode.ts') : null;
+  const encoder = format !== 'mp4' && !type?.startsWith('video/mp4') && hasWebCodecs() ? await import('./encode.ts') : null;
   const mode = await encoder?.webmMode(width, height);
   throwIfCancelled(signal);
 
@@ -379,8 +492,9 @@ export async function renderProject({ store, project, signal, onProgress }: Rend
       return { blob, mimeType: blob.type, durationSec };
     } finally { player.destroy(); }
   }
+  if (!type && format) throw new Error('This browser cannot export '+format.toUpperCase()+'. Choose a supported format and try again.');
   if (!type) throw new Error('This browser cannot record video or export a file. Use a current version of Chrome, Edge, Firefox or Safari.');
-  return recordProject({ store, project, signal, onProgress }, canvas, type);
+  return recordProject({ store, project, signal, onProgress, format }, canvas, type);
 }
 
 async function loadForExport(options: LoadOptions & { signal: AbortSignal }): Promise<Player> {

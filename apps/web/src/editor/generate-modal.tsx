@@ -1,15 +1,15 @@
 /** Shows what will be made, by whom and for how much, before anything is sent. */
-import type { ProviderManifest } from '@openheygen/contracts';
-import { canExport, EXPORT_TAB_HINT, isTakeCurrent } from '@openheygen/studio-core';
+import { FRAME_SIZE, type ProviderManifest } from '@openheygen/contracts';
+import { canExport, EXPORT_TAB_HINT, exportFormats, isTakeCurrent, type ExportFormat } from '@openheygen/studio-core';
 import { Button, Chip, Modal, Notice, ProgressBar, Segmented } from '@openheygen/ui-theme';
 import { Check, Download, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { download, plural } from '../pages/common/format.ts';
+import { download, fileName, plural } from '../pages/common/format.ts';
 import { useLicences } from '../pages/common/sources.tsx';
-import { messageOf } from '../pages/common/use-task.ts';
+import { messageOf, useTask } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
 import { useEditor } from './context.tsx';
-import { chargedBy, costLabel, describeCost, planScenes, totalCost, type RowStatus, type ScenePlan } from './generate.ts';
+import { chargedBy, costLabel, describeCost, planScenes, stopsExport, totalCost, type RowStatus, type ScenePlan } from './generate.ts';
 import { AiLabelSwitch } from './controls.tsx';
 import type { Generator } from './generator.tsx';
 import { clock } from './geometry.ts';
@@ -20,15 +20,19 @@ export function GenerateModal({ open, onClose, generator }: { open: boolean; onC
 
 function usePlans(): { plans: ScenePlan[] | null; exportable: boolean; error: string | null } {
   const { project, avatars, assets, resolution, face, voiceFor } = useEditor(); const { settings } = useApp();
-  const [result, setResult] = useState<{ plans: ScenePlan[] | null; exportable: boolean; error: string | null }>({ plans: null, exportable: false, error: null });
+  // Never offer the previous version's Generate or Export buttons while checking edited inputs.
+  const version = useMemo(()=>({}),[project, avatars, assets, resolution, settings, face?.adapter]);
+  const [result, setResult] = useState<{ version: object; plans: ScenePlan[] | null; exportable: boolean; error: string | null }>();
   useEffect(() => {
+    if (!assets) return;
     let live = true;
-    Promise.all([planScenes({ project, avatars, assets, resolution, face, voiceFor }), Promise.all(project.scenes.map(isTakeCurrent))])
-      .then(([plans, current]) => { if (live) setResult({ plans, exportable: current.every(Boolean), error: null }); }, (e: unknown) => { if (live) setResult({ plans: null, exportable: false, error: messageOf(e) }); });
+    const inventory = new Map(assets.map(a=>[a.id,a]));
+    Promise.all([planScenes({ project, avatars, assets, inventory, resolution, face, voiceFor }), Promise.all(project.scenes.map(isTakeCurrent))])
+      .then(([plans, current]) => { if (live) setResult({ version, plans, exportable: current.every(Boolean) && plans.every(p=>!p.repair && !stopsExport(p.problems)), error: null }); }, (e: unknown) => { if (live) setResult({ version, plans: null, exportable: false, error: messageOf(e) }); });
     return () => { live = false; };
     // voiceFor and face are new on every render. The settings they come from are not.
-  }, [project, avatars, assets, resolution, settings, face?.adapter]);
-  return result;
+  }, [version]);
+  return result?.version === version ? result : { plans: null, exportable:false, error:null };
 }
 
 function Content({ generator, onClose }: { generator: Generator; onClose: () => void }) {
@@ -77,32 +81,60 @@ function PlanRow({ plan, status, busy, onRun, onFix }: { plan: ScenePlan; status
     <div className="ed-grow">
       <p className="ed-clip">{words || (scene.audioAssetId ? 'Recording' : 'No script yet')}</p>
       {running ? <><p className="small muted" role="status">{running.step}</p><ProgressBar value={running.fraction ?? 0} label={`Scene ${index + 1} progress`} /></> : null}
+      {plan.repair && !running && !problems.length ? <p className="small ed-problem">Part of the saved take is missing. Generate this scene to recover it.</p> : null}
       {failed ? <p className="small ed-bad" role="alert">{failed.message}</p> : null}
       {cancelled ? <p className="small ed-problem" role="status">{cancelled.message}</p> : null}
       {problems.map((p) => <p key={p.code} className="small ed-problem"><TriangleAlert size={13} /><span>{p.message}</span><button type="button" onClick={() => onFix(p)}>Fix</button></p>)}
     </div>
-    {running ? null : failed && !busy ? <Button onClick={() => onRun(failed.unconfirmed ?? false)}><RotateCcw size={14} />{failed.unconfirmed ? 'Send again' : 'Retry'} ({costLabel(estimate).toLowerCase()})</Button>
+    {running ? null : failed && !busy && state!=='blocked' ? <Button onClick={() => onRun(failed.unconfirmed ?? false)}><RotateCcw size={14} />{failed.unconfirmed ? 'Send again' : 'Retry'} ({costLabel(estimate).toLowerCase()})</Button>
       : state === 'ready' ? <span className="ed-row"><Chip tone="ok"><Check size={12} />Up to date</Chip>{estimate && !busy ? <Button aria-label={`Make scene ${index + 1} again`} title="Replaces the voice and face with a new version" onClick={() => onRun(false)}><RotateCcw size={14} />Make again ({costLabel(estimate).toLowerCase()})</Button> : null}</span> : state === 'blocked' ? <Chip tone="warn">Needs fixing</Chip>
       : status?.kind === 'waiting' ? <Chip>Waiting</Chip> : <span className="small muted">{status?.kind === 'stopped' ? 'Not started. ' : ''}{costLabel(estimate)}</span>}
   </li>;
 }
 
 function ExportBox({ generator, ready, outdated }: { generator: Generator; ready: boolean; outdated: boolean }) {
-  const { timeline } = useEditor(); const { exporting } = generator;
+  const { timeline,project } = useEditor(); const { exporting } = generator;
+  const formats = exportFormats();
+  const [format,choose] = useState<ExportFormat|undefined>(formats[0]);
+  const {width,height} = FRAME_SIZE[project.aspect];
   return <section className="ed-export">
     <div className="ed-grow"><b>{exporting.kind === 'running' ? 'Exporting' : ready ? 'Ready to export' : 'Not ready to export again'}</b>
       <p className="small muted">Video length {clock(timeline.duration)}. {EXPORT_TAB_HINT}{outdated ? ' Your scenes were made with other settings. You can export them as they are.' : ''}</p></div>
-    {exporting.kind === 'running' ? <Button onClick={generator.cancel}>Cancel</Button> : !ready ? null : <Button variant={outdated ? 'default' : 'primary'} onClick={() => void generator.exportVideo()}>Export video</Button>}
+    {ready && formats.length>0 && exporting.kind!=='running' && <div className="ed-row">
+      <span className="small muted">{width} × {height} px</span>
+      {formats.length>1 ? <Segmented label="Video file type" value={format ?? formats[0]!} onChange={choose}
+        options={formats.map(f=>({value:f,label:f==='mp4'?'MP4':'WebM'}))}/> : <b>{format==='mp4'?'MP4':'WebM'}</b>}
+    </div>}
+    {exporting.kind === 'running' ? <Button onClick={generator.cancel}>Cancel</Button> : !ready ? null : <Button variant={outdated ? 'default' : 'primary'} onClick={() => void generator.exportVideo(format)}>Export video</Button>}
     {ready && exporting.kind !== 'running' ? <AiLabelSwitch /> : null}
+    {ready && format && exporting.kind !== 'running' && <RunnerFile format={format}/>}
     {exporting.kind === 'running' ? <ProgressBar value={exporting.fraction} label="Export progress" /> : null}
     {exporting.kind === 'failed' ? <Notice tone="danger">{exporting.message}</Notice> : null}
   </section>;
 }
+function RunnerFile({ format }: {format: ExportFormat}) {
+  const {project}=useEditor(), {store}=useApp(), task=useTask();
+  const save=()=>task.run(async ({signal})=>{
+    const {renderFile}=await import('./render-file.ts');
+    const blob=await renderFile(store,project,format);
+    signal.throwIfAborted();
+    download(blob,fileName(project.title,'render.json'));
+  });
+  return <details className="small" style={{flexBasis:'100%'}}>
+    <summary>Advanced · Render in the local runner</summary>
+    <p>For a long video, save this job and run it on the same computer. It includes media, fonts and permission records. Keep it private.</p>
+    <Button disabled={task.busy} onClick={()=>void save()}>{task.busy?'Preparing…':'Save render file'}</Button>
+    <p>In the OpenHeyGen folder, use the downloaded filename in this command.</p>
+    <code style={{overflowWrap:'anywhere'}}>npm run render -- video.render.json result.{format}</code>
+    {task.error && <Notice tone="danger">{task.error}</Notice>}
+  </details>;
+}
+
 function Exported({ generator: { exporting } }: { generator: Generator }) {
   const { project } = useEditor();
   if (exporting.kind !== 'done') return null;
   const { video } = exporting;
   return <Notice icon={<Check size={17} />}><div className="ed-stack">
-    <p>{video.name} is ready ({clock(video.durationSec)}). {video.saved ? <>It is also in <a href="#/videos">Videos</a>.</> : 'Your browser had no room to keep a copy, so download it now.'}{project.scenes !== exporting.project.scenes ? ' You have edited the project since.' : ''}</p>
+    <p>{video.name} is ready ({clock(video.durationSec)}). {video.saved ? <>It is also in <a href="#/videos">Videos</a>.</> : 'Your browser had no room to keep a copy, so download it now.'}{project !== exporting.project ? ' You have edited the project since.' : ''}</p>
     <Button variant="primary" onClick={() => download(video.blob, video.name)}><Download size={15} />Download</Button></div></Notice>;
 }

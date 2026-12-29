@@ -1,47 +1,56 @@
 /** Hearing and choosing voices. */
 import type { Scene, Voice, VoiceChoice } from '@openheygen/contracts';
-import type { BoundProvider } from '@openheygen/studio-core';
-import { Button, IconButton, Notice, Popover, Slider } from '@openheygen/ui-theme';
+import { spokenText, type BoundProvider } from '@openheygen/studio-core';
+import { Button, IconButton, Notice, Slider } from '@openheygen/ui-theme';
 import { AudioLines, Check, Pause, Play } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { SetupNotice, useVoices, voiceChoice } from '../pages/common/sources.tsx';
 import { SearchBox } from '../pages/common/ui.tsx';
-import { messageOf, useTask } from '../pages/common/use-task.ts';
+import { messageOf, progressText, useTask } from '../pages/common/use-task.ts';
 import { useApp } from '../services.tsx';
 import { useEditor } from './context.tsx';
 import { percent } from './controls.tsx';
 import { describeEstimate } from './generate.ts';
-import { playSound, stopSound, usePlaying } from './sound.ts';
+import { Popover } from './menu.tsx';
+import { playSound, stopSound, stopSoundFor, usePlaying } from './sound.ts';
 
 const SAMPLE = 'Hello. This is how I sound when I read your script.';
 const MAX_SAMPLE = 160;
 /** Enough of the script to judge the voice, cut at a word, because every character may cost money. */
-export function sampleText(script: string): string {
-  const text = script.replace(/\s+/g, ' ').trim();
-  if (text.length <= MAX_SAMPLE) return text || SAMPLE;
-  const cut = text.slice(0, MAX_SAMPLE + 1); const space = cut.lastIndexOf(' ');
-  return cut.slice(0, space > MAX_SAMPLE / 2 ? space : MAX_SAMPLE);
+export function sampleText(script: string, maxChars = MAX_SAMPLE): string {
+  const limit = Math.max(1, Math.min(MAX_SAMPLE, maxChars));
+  const text = script.replace(/\s+/g, ' ').trim() || SAMPLE;
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit + 1); const space = cut.lastIndexOf(' ');
+  return cut.slice(0, space > limit / 2 ? space : limit);
 }
 /** Paid samples, kept until the page is reloaded so the same words in the same voice are never paid for twice. */
 const samples = new Map<string, Blob>();
 const sampleKey = (v: VoiceChoice, text: string) => JSON.stringify([v.providerId, v.voiceId, v.speed, text]);
 
 export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { scene: Scene; voice: VoiceChoice; source: BoundProvider | null; className?: string }) {
-  const { toast } = useApp();
-  const text = sampleText(scene.script); const key = sampleKey(voice, text); const stage = source?.adapter.voice;
-  const playing = usePlaying(key); const { run, busy, error, cancel } = useTask();
+  const { toast } = useApp(); const size = className === 'ed-mini' ? 13 : 16;
+  const stage = source?.adapter.voice; const text = sampleText(spokenText(scene), stage?.maxChars); const key = sampleKey(voice, text);
+  // Share cached words, not a playback session. A duplicate line or the other panel may still be playing.
+  const playback = `${useId()}:${scene.id}:${key}:${voice.volume}`;
+  const playing = usePlaying(playback); const { run, busy, error, cancel, progress, warning } = useTask();
+  useEffect(() => () => { cancel(); stopSoundFor(playback); }, [playback, cancel]);
   if (!stage || !source) return null;
   const { name, location } = source.adapter.manifest; const cost = stage.estimate({ text, voiceId: voice.voiceId, speed: voice.speed });
-  const play = (blob: Blob) => playSound(key, blob, voice.volume).catch((e: unknown) => toast(messageOf(e)));
+  const play = (blob: Blob) => playSound(playback, blob, voice.volume).catch((e: unknown) => toast(messageOf(e)));
   const make = async (close?: () => void) => {
     const made = await run((ctx) => stage.speak({ text, voiceId: voice.voiceId, speed: voice.speed }, { credentials: source.credentials, ...ctx }));
     if (made) { samples.set(key, made.audio); close?.(); await play(made.audio); }
   };
   const saved = samples.get(key); const free = cost.usd === 0 && location !== 'remote';
-  if (saved || playing) return <button type="button" className={className} aria-label={playing ? 'Stop the sample' : `Play a sample of ${voice.name}`} title={playing ? 'Stop' : 'Play the sample again. No extra cost.'} onClick={() => (playing ? stopSound() : saved && void play(saved))}>{playing ? <Pause size={13} /> : <Play size={13} />}</button>;
-  return <Popover label={`Hear a sample of ${voice.name}`} title={`Hear this script in ${voice.name}. ${free ? 'Free.' : `Cost: ${describeEstimate(cost)}.`}`} className={className} width={250} trigger={<Play size={13} />}>
+  if (saved || playing) return <button type="button" className={className} aria-label={playing ? 'Stop the sample' : `Play a sample of ${voice.name}`} title={playing ? 'Stop' : 'Play the sample again. No extra cost.'} onClick={() => (playing ? stopSound() : saved && void play(saved))}>{playing ? <Pause size={size} /> : <Play size={size} />}</button>;
+  return <Popover label={`Hear a sample of ${voice.name}`} title={`Hear this script in ${voice.name}. ${free ? 'Free.' : `Cost: ${describeEstimate(cost)}.`}`} className={className} width={250} trigger={<Play size={size} />}>
     {(close) => <div className="ed-form">
-      <p className="small">Sends {text.length} characters to {name}. Cost: {describeEstimate(cost)}. {cost.usd === null ? cost.note : ''}</p>
+      {location === 'browser'
+        ? <p className="small">{name} reads up to {text.length} characters for free. {source.adapter.manifest.dataSent}</p>
+        : <p className="small">Sends {text.length} characters to {name}. Cost: {describeEstimate(cost)}. {cost.usd === null ? cost.note : ''}</p>}
+      {busy ? <p role="status" className="small">{progressText(progress, 'Preparing your sample…')}</p> : null}
+      {warning ? <Notice tone="warn">{warning}</Notice> : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {busy ? <Button block onClick={cancel}>Making the sample. Cancel</Button> : <Button variant="primary" block onClick={() => void make(close)}><Play size={15} />{error ? 'Try again' : 'Play sample'}</Button>}
     </div>}

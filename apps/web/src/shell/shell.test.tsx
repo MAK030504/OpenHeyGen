@@ -35,9 +35,9 @@ const addAvatar = async () => {
 const step = () => until('the next step', () => document.querySelector('[aria-current=step] h2')?.textContent);
 
 test('home leads through the steps, using what is really there', async () => {
-  await open('home'); expect(await step()).toBe('Create your avatar');
+  await open('home'); expect(await step()).toBe('Create your free Avatar');
   expect(document.body.textContent).toContain('Add an avatar first');
-  await act(addAvatar); await until('step 2', async () => (await step()) === 'Choose a voice');
+  await act(addAvatar); await until('step 2', async () => (await step()) === 'Choose a Voice');
   expect(document.body.textContent).not.toContain('Add an avatar first');
   await press('Create new video'); await press('Open the studio'); await until('the studio', () => location.hash.startsWith('#/studio/'));
   expect(await store.projects.list()).toHaveLength(1);
@@ -68,26 +68,43 @@ test('contributors can outline every unfinished part', async () => {
 
 test('the script box starts a project with the script, the avatar and the shape', async () => {
   await addAvatar(); await open('avatar');
-  const box = await until('the script box', () => document.querySelector<HTMLTextAreaElement>('.av-card textarea')); const start = await named('button', 'Start video') as HTMLButtonElement; expect(start.disabled).toBe(true);
-  const set = (e: HTMLTextAreaElement | HTMLSelectElement, value: string) => act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value')!.set!.call(e, value); e.dispatchEvent(new Event(e instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); });
-  await set(box, 'First scene.\n\nSecond scene.'); await set(document.querySelector<HTMLSelectElement>('.av-choice select')!, '9:16'); await press('Start video');
+  const box = await until('the script box', () => document.querySelector<HTMLTextAreaElement>('.av-card textarea')); expect((await named('button', 'Generate') as HTMLButtonElement).disabled).toBe(true);
+  await until('the avatar', () => document.querySelector('.av-face'));
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'First scene.\n\nSecond scene.'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  await press('Video shape: Landscape'); await press('Portrait'); await press('Generate');
   const made = await until('a project', async () => (await store.projects.list())[0]);
   expect(made).toMatchObject({ title: 'First scene', aspect: '9:16', scenes: [{ script: 'First scene.', avatarId: 'a' }, { script: 'Second scene.', avatarId: 'a' }] });
 });
 
-test('the second panel can be hidden, stays hidden, and comes back', async () => {
-  await open('avatars'); await named('.sh-panel a', 'Voices'); await press('Hide the Manage avatars menu');
-  expect(document.querySelector('.sh-panel')).toBeNull(); expect(localStorage.getItem('ov.sidebar')).toBe('1');
-  await press('Show the Manage avatars menu'); await named('.sh-panel a', 'Voices'); expect(localStorage.getItem('ov.sidebar')).toBe('0');
+test('without a script source the avatar page says so and leaves the length alone', async () => {
+  await open('avatar'); await named('.av-info span', 'Enhancing needs a script source'); await press('Length: auto'); expect((await named('button', 'Custom') as HTMLButtonElement).disabled).toBe(true);
+  await press('Add an avatar or a file'); await press('Avatar'); await named('dialog h2', 'Choose Avatar'); await named('h3', 'Make your first avatar'); await press('Create avatar'); await until('the form', () => document.querySelector('dialog[open] form')); expect(document.querySelector('form form')).toBeNull();
+});
+
+test('the second panel can be folded, stays folded, and comes back', async () => {
+  await open('avatars'); await named('.sh-panel a', 'Voices'); await press('Hide the Manage Avatars menu');
+  // It stays in the page to fade out, but nothing in it can be reached.
+  expect(document.querySelector('.sh-panel')?.hasAttribute('inert')).toBe(true); expect(localStorage.getItem('ov.sidebar')).toBe('1');
+  await press('Show the Manage Avatars menu'); expect(document.querySelector('.sh-panel')?.hasAttribute('inert')).toBe(false); expect(localStorage.getItem('ov.sidebar')).toBe('0');
+});
+
+test('the assistant suggests tools and creates a separate portrait project', async () => {
+  await store.projects.put(createProject('16:9','Tour')); await open('home'); expect(document.querySelector('.sh-vee a')).toBeNull(); await press('Ask Vee');
+  const links = await until('its rows', () => { const all = [...document.querySelectorAll('.sh-vee li a')]; return all.length > 0 && all; }); for (const a of links) expect(features.map((f) => f.page)).toContain(/^#\/(\w+)/.exec(a.getAttribute('href')!)?.[1]);
+  const box = document.querySelector('.sh-vee input')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'Make a tall video'); box.dispatchEvent(new Event('input', {bubbles:true})); });
+  await press('Send'); await press('Create portrait copy');
+  const copy = await until('portrait',async () => (await store.projects.list()).find(p => p.aspect === '9:16'));
+  expect(copy.title).toBe('Copy of Tour'); expect(await store.projects.list()).toHaveLength(2);
 });
 
 test('every app opens something that exists', async () => {
-  const pages = features.map((f) => f.page);
-  for (const { target } of apps) if (typeof target === 'object' && 'href' in target) expect(pages).toContain(/^#\/(\w+)/.exec(target.href)?.[1]);
-  expect(sections.every((s) => pages.includes(s.page))).toBe(true); expect(featured.every((id) => apps.some((a) => a.id === id))).toBe(true); expect(apps.every((a) => groups.some((g) => g.id === a.group))).toBe(true);
-  await open('apps'); await named('button', 'All apps'); expect(document.querySelectorAll('.ap-create li')).toHaveLength(7); expect(document.querySelectorAll('.ap-edit li')).toHaveLength(3);
-  // The create menu has these two as well, so they only show under their own filter.
-  await press('Edit'); await press('Open Import a script'); await named('dialog h2', 'Import a script');
+  const pages = features.map((f) => f.page); const items = Object.values(apps);
+  for (const { href } of items) if (href) expect(pages).toContain(/^#\/(\w+)/.exec(href)?.[1]);
+  expect(sections.every((s) => pages.includes(s.page))).toBe(true); expect(featured.every((id) => apps[id])).toBe(true); expect(Object.keys(apps).every((id) => groups.some((g) => g.all.includes(id as never)))).toBe(true);
+  await open('apps'); await named('button', 'All Apps'); expect(document.querySelectorAll('.ap-create li')).toHaveLength(7); expect(document.querySelectorAll('.ap-edit li')).toHaveLength(3);
+  await press('Interactive'); expect(document.querySelectorAll('.ap-group li')).toHaveLength(2); expect(document.querySelector('.ap-featured')).toBeNull();
+  await press('Create'); await press('Try AI Studio'); await until('the studio', () => location.hash.startsWith('#/studio/'));
 });
 
 test('light is the look until someone chooses another one', () => {

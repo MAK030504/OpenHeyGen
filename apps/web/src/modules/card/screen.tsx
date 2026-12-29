@@ -1,0 +1,15 @@
+import { useState } from 'react';
+import { CreateCard } from './create.tsx';
+import { BackToApps, useTitle } from '../frame.tsx';
+import { Show } from './show.tsx';
+import './card.css';
+
+export default function CardScreen() {
+  useTitle('AI Business Card');const [open,show]=useState(false);
+  return <div className="af md bc"><BackToApps /><div className="bc-shapes" aria-hidden="true"><i /><i /><i /><i /></div>
+    <h1>Your card, ready to&nbsp;answer&nbsp;people</h1><p className="bc-sub">Build a downloadable profile with a spoken greeting, FAQ answers and a direct email link.</p>
+    <Show />
+    <button onClick={()=>show(true)} className="md-dark bc-go">Create my Personal Avatar</button>{open?<CreateCard close={()=>show(false)}/>:null}
+    <p className="bc-sub">Your card opens as an HTML file. Share or host it yourself when ready. No public page is created here.</p>
+  </div>;
+}

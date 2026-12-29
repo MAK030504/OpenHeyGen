@@ -102,3 +102,33 @@ it('gives every brand style its own id, whole colours and a readable logo colour
   for (const s of styles) { expect(s.colors.every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true); expect(s.fits.length).toBeGreaterThan(0); }
   expect([readable('#ffffff'), readable('#101010'), readable('nonsense')]).toEqual(['#111111', '#ffffff', '#111111']);
 });
+
+it('preserves word cues and local animation settings through project transfer and validates imported anchors', async () => {
+  const source = draftProject({scripts:['Stop, then go.']});
+  source.scenes[0]!.elements.push({
+    id:'tag',type:'shape',shape:'rect',color:'#4038ba',x:.1,y:.2,w:.5,h:.5,name:'Tag',
+    cue:{start:1,end:2},from:.2,to:1,enter:'rise',transitionMs:320,
+  });
+  const json = await (await exportProject(store,source)).text();
+  const copy = await importProject(store,json);
+  expect(copy.project.scenes[0]?.elements[0]).toMatchObject({cue:{start:1,end:2},enter:'rise',transitionMs:320});
+  for(const cue of [{start:4,end:null},{start:1,end:0},{start:1.2,end:2},{start:'other',end:null}]){
+    const data=JSON.parse(json);
+    data.project.scenes[0].elements[0].cue=cue;
+    await expect(importProject(store,JSON.stringify(data))).rejects.toThrow();
+  }
+});
+
+it('retains edits while moving across tabs and advances revisions within a clock tick', async () => {
+  const p = { ...draftProject({ title: 'A' }), updatedAt: Date.now()+1000 };
+  await store.projects.put(p);
+  await Promise.all([
+    patchProjects(store, [p.id], { folderId: 'new' }),
+    patchProjects(store, [p.id], { title: 'B', updatedAt: p.updatedAt - 10 }),
+  ]);
+  expect(await store.projects.get(p.id)).toMatchObject({ title: 'B', folderId: 'new', updatedAt: p.updatedAt + 2 });
+  await patchProjects(store, [p.id], { trashedAt: 1 });
+  await patchProjects(store, [p.id], { trashedAt: null });
+  await deleteForEver(store, [p.id]);
+  expect(await store.projects.get(p.id)).toMatchObject({ title: 'B', folderId: 'new', updatedAt: p.updatedAt + 4 });
+});

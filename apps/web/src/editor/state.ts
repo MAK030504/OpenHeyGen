@@ -1,11 +1,15 @@
 /** The open project: edits, undo, selection and autosave. No React in here. */
 import type { Project, Scene, SceneElement, SceneNote, SceneTake } from '@openheygen/contracts';
-import { rebaseCues, type StudioStore } from '@openheygen/studio-core';
+import { createScene, rebaseCues, spokenText, type StudioStore } from '@openheygen/studio-core';
+
+import { changeProject, nextRevision } from '../lib/project-change.ts';
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'failed';
 /** Set when storage no longer holds the version this tab last read or wrote. Saving stops until the user decides. */
 export type Conflict = 'newer' | 'deleted';
+type Clip = {kind:'scene';scene:Scene} | {kind:'layer';layer:SceneElement;script:string;sceneId:string};
 export interface Snapshot {
+  clipKind?:Clip['kind'];
   project: Project; sceneId: string; elementId: string | null;
   save: SaveStatus; conflict: Conflict | null; canUndo: boolean; canRedo: boolean;
 }
@@ -22,12 +26,11 @@ const MERGE_MS = 1000; const SAVE_MS = 700; const HISTORY = 100;
 /** Saves still running after an editor closed, so reopening the project does not read the old copy. */
 const closing = new Map<string, Promise<void>>();
 
-/** Two tabs must not both pass the "is it still my version" test before either writes. */
-const exclusive = <T,>(id: string, fn: () => Promise<T>): Promise<T> =>
-  typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(`ov.project.${id}`, fn) as Promise<T> : fn();
-
 /** What the voice and face are made from. A new take belongs to every undo step that shares these. */
-const takeInputs = (s: Scene) => JSON.stringify([s.script, s.avatarId, s.voice?.providerId, s.voice?.voiceId, s.voice?.speed, s.audioAssetId, s.motionPrompt]);
+export const takeInputs = (s: Scene, ignoresMotion=false) => JSON.stringify([
+  s.avatarId, ignoresMotion ? '' : s.motionPrompt.trim(),
+  s.audioAssetId ? ['recording',s.audioAssetId] : ['speech',spokenText(s),s.voice?.providerId,s.voice?.voiceId,s.voice?.speed],
+]);
 
 export async function openProject(store: StudioStore, id: string): Promise<EditorState | null> {
   await closing.get(id);
@@ -45,6 +48,7 @@ export class EditorState {
   private listeners = new Set<() => void>();
   private snap: Snapshot;
   private closed = false;
+  private clip?:Clip;
 
   constructor(store: StudioStore, project: Project) {
     this.store = store; this.saved = project; this.base = project.updatedAt;
@@ -112,6 +116,36 @@ export class EditorState {
       return { ...p, scenes: p.scenes.map((s) => (s.id === sceneId ? { ...s, elements: next } : s)) };
     });
   }
+  /** Copies are scoped to the open editor. Asset references never go to the system clipboard. */
+  copy(sceneId:string, layerId?:string):boolean {
+    const scene=this.snap.project.scenes.find(s=>s.id===sceneId);
+    if (!scene) return false;
+    if (layerId) {
+      const layer=scene.elements.find(e=>e.id===layerId);
+      if (!layer) return false;
+      this.clip={kind:'layer',layer:structuredClone(layer),script:scene.script,sceneId};
+    } else this.clip={kind:'scene',scene:structuredClone(scene)};
+    this.set({clipKind:this.clip.kind});
+    return true;
+  }
+  paste(sceneId:string):boolean {
+    const clip=this.clip;
+    const scene=this.snap.project.scenes.find(s=>s.id===sceneId);
+    if (!clip || !scene) return false;
+    if (clip.kind==='scene') this.addScene(createScene(clip.scene),sceneId);
+    else {
+      const layer=structuredClone(clip.layer);
+      layer.id=crypto.randomUUID();
+      if (clip.script!==scene.script) delete layer.cue;
+      if (clip.sceneId===sceneId) {
+        layer.x=Math.max(0,Math.min(1-layer.w,layer.x+0.02));
+        layer.y=Math.max(0,Math.min(1-layer.h,layer.y+0.02));
+      }
+      this.select(sceneId);
+      this.addElements(sceneId,[layer]);
+    }
+    return true;
+  }
   addScene(scene: Scene, afterId?: string): void {
     this.update((p) => { const at = afterId ? p.scenes.findIndex((s) => s.id === afterId) + 1 : p.scenes.length; return { ...p, scenes: [...p.scenes.slice(0, at), scene, ...p.scenes.slice(at)] }; });
     this.select(scene.id);
@@ -134,10 +168,18 @@ export class EditorState {
   setNotes(change: (notes: SceneNote[]) => SceneNote[]): void { this.update((p) => ({ ...p, notes: change(p.notes ?? []) })); }
   /** Not an undo step: a take costs money, so undo must never throw one away. */
   setTake(sceneId: string, from: Scene, take: SceneTake): void {
-    const inputs = takeInputs(from);
-    const apply = (p: Project, always = false): Project => ({ ...p, scenes: p.scenes.map((s) => (s.id === sceneId && (always || takeInputs(s) === inputs) ? { ...s, take } : s)) });
-    this.past = this.past.map((p) => apply(p)); this.future = this.future.map((p) => apply(p));
-    this.commit(apply(this.snap.project, true));
+    const inputs = takeInputs(from,take.ignoresMotion);
+    const apply = (p: Project): Project => {
+      const index = p.scenes.findIndex(s=>s.id===sceneId && takeInputs(s,take.ignoresMotion)===inputs);
+      if (index < 0) return p;
+      const scenes = p.scenes.slice();
+      scenes[index] = {...scenes[index]!,take};
+      return {...p,scenes};
+    };
+    this.past = this.past.map(apply); this.future = this.future.map(apply);
+    // A late result belongs to its own script. Keep an edited scene's newer take intact.
+    const next = apply(this.snap.project);
+    if (next !== this.snap.project) this.commit(next);
   }
   undo(): void { const p = this.past.at(-1); if (!p) return; this.past = this.past.slice(0, -1); this.future = [this.snap.project, ...this.future]; this.lastKey = undefined; this.commit(p); }
   redo(): void { const p = this.future[0]; if (!p) return; this.future = this.future.slice(1); this.past = [...this.past, this.snap.project]; this.lastKey = undefined; this.commit(p); }
@@ -158,16 +200,17 @@ export class EditorState {
   async abandon(): Promise<void> { this.closed = true; clearTimeout(this.timer); await this.queue; }
   async loadLatest(): Promise<boolean> {
     const project = await this.store.projects.get(this.snap.project.id);
-    if (!project?.scenes.length) return false;
+    if (!project?.scenes.length || project.trashedAt) return false;
     this.past = []; this.future = []; this.saved = project; this.base = project.updatedAt;
-    this.set({ project, conflict: null, save: 'saved', ...this.selectionIn(project) });
+    this.clip=undefined;
+    this.set({ project, clipKind:undefined, conflict: null, save: 'saved', ...this.selectionIn(project) });
     return true;
   }
   keepMine(): Promise<void> { return this.enqueue(() => this.write(true)); }
 
   private get dirty(): boolean { return !this.closed && this.saved !== this.snap.project; }
   private enqueue(job: () => Promise<void>): Promise<void> { return this.queue = this.queue.then(job, job); }
-  private compare(stored: Project | undefined): Conflict | null { return !stored ? 'deleted' : stored.updatedAt !== this.base ? 'newer' : null; }
+  private compare(stored: Project | undefined): Conflict | null { return !stored || stored.trashedAt ? 'deleted' : stored.updatedAt !== this.base ? 'newer' : null; }
   private async check(): Promise<void> {
     if (this.closed || this.snap.conflict) return;
     const conflict = await this.store.projects.get(this.snap.project.id).then((p) => this.compare(p), () => null);
@@ -178,19 +221,26 @@ export class EditorState {
     const project = this.snap.project;
     this.set({ save: 'saving' });
     try {
-      await exclusive(project.id, async () => {
-        const stored = await this.store.projects.get(project.id); const conflict = force ? null : this.compare(stored);
-        if (conflict) { this.set({ conflict, save: 'unsaved' }); return; }
-        await this.store.projects.put({ ...project, updatedAt: Math.max(Date.now(), (stored?.updatedAt ?? this.base) + 1) });
-        // Read back, in case the store stamps its own time.
-        this.base = (await this.store.projects.get(project.id))?.updatedAt ?? this.base;
-        this.saved = project;
-        this.set({ conflict: null, save: this.dirty ? 'unsaved' : 'saved' });
+      let revision = this.base;
+      let conflict: Conflict | null = null;
+      await changeProject(this.store, project.id, stored => {
+        conflict = force ? null : this.compare(stored);
+        if (conflict) return undefined;
+        revision = nextRevision(stored?.updatedAt ?? this.base);
+        return { ...project, updatedAt: revision };
       });
+      if (conflict) { this.set({ conflict, save: 'unsaved' }); return; }
+      this.base = revision;
+      this.saved = project;
+      this.set({ conflict: null, save: this.dirty ? 'unsaved' : 'saved' });
     } catch { this.set({ save: 'failed' }); }
   }
   private selectionIn(project: Project): Pick<Snapshot, 'sceneId' | 'elementId'> {
-    const scene = project.scenes.find((s) => s.id === this.snap.sceneId) ?? project.scenes[0]!;
+    // Undoing an inserted scene returns to the point where it was pasted.
+    const index=this.snap.project.scenes.findIndex(s=>s.id===this.snap.sceneId);
+    const previous=this.snap.project.scenes[index-1]?.id;
+    const scene = project.scenes.find(s=>s.id===this.snap.sceneId)
+      ?? project.scenes.find(s=>s.id===previous) ?? project.scenes[0]!;
     return { sceneId: scene.id, elementId: this.snap.elementId === AVATAR || scene.elements.some((e) => e.id === this.snap.elementId) ? this.snap.elementId : null };
   }
   private commit(project: Project): void {
