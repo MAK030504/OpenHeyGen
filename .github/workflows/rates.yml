@@ -1,0 +1,60 @@
+name: Update model rates
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: openheygen-weekly-rates
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    if: github.event_name == 'schedule' || github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: next
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.24.0
+      - name: Read public prices and refresh the snapshot and README together
+        run: node scripts/rates/fetch-rates.mjs
+      - name: Propose new rates for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          snapshot=packages/providers/src/rates.json
+          git add -- "$snapshot" README.md
+          if git diff --cached --quiet; then
+            echo 'The saved models and rates are current.'
+            exit 0
+          fi
+
+          # Keep human edits on an open proposal intact. Each new review
+          # starts from next on a fresh branch, including workflow reruns.
+          existing=$(gh pr list --base next --state open --limit 500 \
+            --json url,headRefName,isCrossRepository \
+            --jq 'map(select(.isCrossRepository == false and (.headRefName | startswith("automation/model-rates-")))) | .[0].url // empty')
+          if [[ -n "$existing" ]]; then
+            echo "Rates are already under review at $existing"
+            exit 0
+          fi
+          branch="automation/model-rates-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh model prices and the 1K image comparison'
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --base next --head "$branch" \
+            --title 'Refresh model prices and the 1K image comparison' \
+            --body 'Review the public model catalogue, provider quotes and comparable 1K image rates. The updater uses public pages and needs no generation key.'
