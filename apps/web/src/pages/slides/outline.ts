@@ -3,6 +3,7 @@ import type { VoiceChoice } from '@openheygen/contracts';
 import { readDocument } from '../common/draft-text.ts';
 import { titleFrom } from '../common/script-text.ts';
 import { maximum, type Slide } from './read.ts';
+import { slideText, splitSentences } from './sentences.ts';
 
 export type Card = Omit<Slide, 'text'> & {
   heading: string; body: string; excluded?: boolean; sourceIndex?: number; notes?: string;
@@ -54,7 +55,12 @@ export function manualSlides(input: string) {
 export function writtenSlides(scenes: string[]) {
   return deck(scenes.map(text => {
     const [heading = '', line, ...rest] = text.trim().split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
-    if (!line) return { heading:titleFrom(heading), body:heading, script:heading };
+    if (!line) {
+      // Some writers return one paragraph per slide, without a heading of its own.
+      const slide = slideText(heading);
+      return slide ? { heading:slide.title, body:slide.points.join('\n'), script:heading }
+        : { heading:titleFrom(heading), body:heading, script:heading };
+    }
     return importSlide({text:heading+'\n'+line, script:rest.join('\n') || line});
   }));
 }
@@ -96,7 +102,6 @@ export const summarize: Extractor = (lines, heading) => {
 export function extractNotes(text: string, extract: Extractor = summarize) {
   if (text.length > 100000) throw Error('Split the notes into sections under 100,000 characters.');
   const paragraphs = blocks(text.replace(/^(?=#{1,6}\s)/gm,'\n\n'));
-  const sentences = new Intl.Segmenter(undefined,{granularity:'sentence'});
   const cards: Card[] = [];
   let heading = '', n = 0;
   for (const paragraph of paragraphs) {
@@ -105,7 +110,7 @@ export function extractNotes(text: string, extract: Extractor = summarize) {
     if (/^#{1,6}\s/.test(first) || (lines.length > 1 && first.length < 70 && !/[.!?。！？]$/.test(first) && !/^[-*+]\s/.test(paragraph))) {
       heading = lines.shift()!.replace(/^#{1,6}\s+/, '');
     }
-    const parts = lines.flatMap(line => [...sentences.segment(line)].map(s=>s.segment.trim()).filter(Boolean));
+    const parts = lines.flatMap(splitSentences);
     n += parts.length;
     for (let i=0; i<parts.length; i+=5) {
       const group = parts.slice(i,i+5);
