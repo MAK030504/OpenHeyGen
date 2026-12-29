@@ -1,17 +1,13 @@
 import { people, publicPortrait, speakerFrames } from '../avatars/illustration.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Aspect } from '@openheygen/contracts';
-import { ArrowRight, ImagePlus, AudioLines, FileText } from 'lucide-react';
+import { ArrowRight, ImagePlus, AudioLines } from 'lucide-react';
 import { Recorder } from '../../editor/audio.tsx';
 import { Button, Notice, Modal } from '@openheygen/ui-theme';
 import { images, useFile, useRender, useUrl } from '../../modules/common/files.tsx';
 import { useApp, useCollection } from '../../services.tsx';
 import { ConsentFields, consentFrom, NO_CONSENT } from '../avatars/consent.tsx';
 import { useTask } from '../common/use-task.ts';
-import { parseScript, titleFrom } from '../common/script-text.ts';
-import { draftProject, openNew } from '../common/projects.ts';
-import { handBrief } from '../agent/brief.ts';
-import { applyStyle } from '../agent/style.ts';
 import {
   dimensions,
   drawFrame,
@@ -26,23 +22,6 @@ import { categories, findTools } from './tool-directory.ts';
 import { useTabDraft } from '../common/tab-draft.ts';
 import './tools.css';
 
-const examples = [
-  [
-    'Product launch',
-    'hero-commercial',
-    'Meet the new camera.\n\nA wider lens brings more of the scene into focus.\n\nBring it on your next trip.',
-  ],
-  [
-    'Team update',
-    'hero-studio',
-    'Welcome to our weekly update.\n\nThis week we shipped our new design.\n\nThank you for testing it with us.',
-  ],
-  [
-    'Science lesson',
-    'hero-ocean',
-    'Where does sunlight disappear in the ocean?\n\nBelow a thousand meters, almost no sunlight remains.\n\nSome animals produce their own light.',
-  ],
-] as const;
 export function Tools() {
   const { draft: { query, category }, patch } = useTabDraft<{query: string; category: typeof categories[number]}>(
     'tools', { query: '', category: 'All' }, d => categories.includes(d.category),
@@ -96,7 +75,7 @@ export function Heading({ title, children }: { title: string; children: ReactNod
     </div>
   );
 }
-function AspectSelect({ value, onChange }: { value: Aspect; onChange: (a: Aspect) => void }) {
+export function AspectSelect({ value, onChange }: { value: Aspect; onChange: (a: Aspect) => void }) {
   return (
     <label>
       Format
@@ -108,86 +87,6 @@ function AspectSelect({ value, onChange }: { value: Aspect; onChange: (a: Aspect
     </label>
   );
 }
-export function TextTool() {
-  const { store } = useApp(),
-    task = useTask();
-  const [text, setText] = useState<string>(examples[0][2]),
-    [selected, setSelected] = useState(0),
-    [aspect, shape] = useState<Aspect>('16:9'),
-    [style, setStyle] = useState('Marker');
-  const lines = parseScript(text);
-  const create = () =>
-    task.run(async () => {
-      if (!lines.length || lines.length > 1000) throw Error('Use 1 to 1,000 scenes.');
-      const project = draftProject({ title: titleFrom(lines[0]!), aspect, scripts: lines });
-      applyStyle(project, { captions: style }, false);
-      await openNew(store, project);
-    });
-  return (
-    <section className="hp-split ht-split">
-      <div>
-        <Heading title="Scripted scenes">
-          Write a script with blank lines between scenes. Edit the layout in Studio, or ask the scene planner to plan a
-          storyboard first.
-        </Heading>
-        <div className="ht-examples">
-          {examples.map(([name, photo, script], i) => (
-            <button
-              key={name}
-              aria-pressed={selected === i}
-              onClick={() => {
-                setSelected(i);
-                setText(script);
-              }}
-            >
-              <img src={'./showcase/' + photo + '.jpg'} alt="" />
-              {name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="hp-box ht-card">
-        <h2>
-          <FileText />
-          Your script
-        </h2>
-        <textarea
-          aria-label="Video script"
-          value={text}
-          maxLength={20000}
-          rows={7}
-          onChange={(e) => {
-            setText(e.target.value);
-            setSelected(-1);
-          }}
-        />
-        <div className="ht-pair">
-          <AspectSelect value={aspect} onChange={shape} />
-          <label>
-            Captions
-            <select value={style} onChange={(e) => setStyle(e.target.value)}>
-              {['Marker', 'Paper', 'Bottom line', 'Two colors', 'Highlighted words', 'Large and centered', 'None'].map(
-                (s) => (
-                  <option key={s}>{s}</option>
-                ),
-              )}
-            </select>
-          </label>
-        </div>
-        <div className="ht-actions">
-          <button className="hg-btn-cyan" disabled={!lines.length || task.busy} onClick={() => void create()}>
-            Edit {lines.length} {lines.length === 1 ? 'scene' : 'scenes'} in Studio <ArrowRight size={16} />
-          </button>
-          <Button disabled={!text.trim() || task.busy} onClick={() => handBrief({ text, aspect })}>
-            Plan with Agent
-          </Button>
-        </div>
-        {task.error && <Notice tone="danger">{task.error}</Notice>}
-      </div>
-    </section>
-  );
-}
-
 function Preview({ options }: { options: VideoOptions }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const audio = useRef<HTMLAudioElement>(null);

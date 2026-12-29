@@ -14,7 +14,8 @@ import { GeneratedVideo } from './generated-video.tsx';
 import { VoiceCloning, VoiceGenerator } from './speech-tools.tsx';
 import {IdentityVault} from './identity-vault.tsx';
 import './extensions.css';
-import { Tools, TextTool, MediaTool } from './tools.tsx';
+import { TextTool } from './script-tool.tsx';
+import { Tools, MediaTool } from './tools.tsx';
 import Cleanup from '../cleanup/workspace.tsx';
 import { CaptionTool } from './caption-tool.tsx';
 
