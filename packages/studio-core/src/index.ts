@@ -15,6 +15,7 @@ export { AI_LABEL, assetKey, avatarBox, avatarKey, drawFrame, layerFrame, wrapTe
 export { motionAt, restingMotion } from './motion.ts';
 export { buildTimeline, withCurrentTakes, type Clip, type Timeline } from './timeline.ts';
 export { canExport, exportFormats, createPreview, EXPORT_TAB_HINT, loadFrameImages, renderProblems, renderProject } from './render.ts';
+export { prepareCover } from './cover.ts';
 
 export { addWebmDuration, readWebmElement } from './webm.ts';
 export { FrameVideo, probeMedia } from './media.ts';
