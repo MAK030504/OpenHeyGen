@@ -13,6 +13,7 @@ import { DataNote, SetupNotice } from './common/sources.tsx';
 import { useTask } from './common/use-task.ts';
 import { useTabDraft } from './common/tab-draft.ts';
 import { openDeck } from './slides/project.ts';
+import { downloadPowerPoint, type SlideOutput } from './slides/adapter.tsx';
 import { documentNotes, readDeck } from './slides/read.ts';
 import { extractNotes, uploaded, manualSlides, readNotes, studioSlide, writtenSlides, withArtwork, type Deck } from './slides/outline.ts';
 import { Review } from './slides/review.tsx';
@@ -64,16 +65,24 @@ export default function Slides() {
     const scenes = await writeSceneList(app,instructions,signal,{format:'slides'},p=>setStatus(p.note||'Drafting slides…'));
     if (scenes.length) start(writtenSlides(scenes));
   });
-  const open = (downloadFile=false) => task.run(async ({signal})=>{
+  const open = (target:SlideOutput) => task.run(async ({signal})=>{
     if (!pending) return;
+    const title = pending.title.trim();
+    const slides = pending.slides.filter(s=>!s.excluded).map(studioSlide);
+    if (target==='powerpoint') {
+      setStatus('Preparing PowerPoint…');
+      const kit = pending.brandKitId ? await app.store.brandKits.get(pending.brandKitId) : undefined;
+      if (pending.brandKitId && !kit) throw Error('This brand was deleted. Remove it and try again.');
+      return downloadPowerPoint(title,slides,kit,signal,setStatus);
+    }
     setStatus('Building scenes…');
-    await openDeck(app.store,pending.title.trim(),pending.slides.filter(s=>!s.excluded).map(studioSlide),signal,pending.brandKitId,pending.avatarId,downloadFile);
-    if (writing && !downloadFile) form.clear();
+    await openDeck(app.store,title,slides,signal,pending.brandKitId,pending.avatarId,target==='project');
+    if (writing && target==='studio') form.clear();
   });
   const writer = method==='Script writer';
   const manual = method==='Write myself';
   return <AppPage name="Narrated slides" title={reviewing?'Review slides':writing?'Generate a Presentation':'Narrated slides'}>
-    <p>Turn your slides or notes into editable video scenes with separate narration for each page.</p>
+    <p>Turn slides or notes into a presentation you can show, download or narrate as a video.</p>
     <div className="sl-actions">
       <SavedReviews deck={pending} index={editing} onLoad={review} disabled={task.busy}/>
       {pending && reviewing && <div className="sl-controls">
@@ -84,7 +93,7 @@ export default function Slides() {
     {pending && reviewing ?
       <Review deck={pending} busy={task.busy} change={history.set} artwork={file=>upload(file,pending)}
         picture={file=>void picture(file)} index={editing} select={select}
-        open={download=>void open(download)} back={()=>{task.cancel();show(false);}}/> :
+        open={target=>void open(target)} back={()=>{task.cancel();show(false);}}/> :
       <>
         {pending && <div className="sl-resume">
           <Button onClick={()=>show(true)} disabled={task.busy}>Resume review</Button>
