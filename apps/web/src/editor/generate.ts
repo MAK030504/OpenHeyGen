@@ -48,7 +48,7 @@ export async function planScenes({ project, avatars, resolution, face: chosen, v
     const photo = avatars.find(a=>a.id===scene.avatarId)?.photoAssetId;
     if(inventory && photo && inventory.get(photo)?.kind!=='image')
       problems.push({code:'no-avatar', message:'The avatar picture is missing. Choose a different avatar.'});
-    if(inventory && scene.audioAssetId && inventory.get(scene.audioAssetId)?.kind!=='audio')
+    if(inventory && scene.audioAssetId && inventory.get(scene.audioAssetId)?.kind!=='audio' && !problems.some(p => p.code === 'missing-recording'))
       problems.push({code:'missing-recording',message:'The recording is missing. Upload a replacement or choose a voice.'});
     if (isSilentScene(scene)) return { scene, index, state: problems.length ? 'blocked' : 'ready', problems, voice, estimate: null };
     const repair = !!(inventory && scene.take && (!scene.take.segments.length || scene.take.segments.some(s=>

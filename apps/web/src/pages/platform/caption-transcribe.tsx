@@ -4,15 +4,19 @@ import { captionSpeech } from '@openheygen/providers';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { useApp } from '../../services.tsx';
 import type { Media } from '../../modules/common/files.tsx';
-import { extractSpeech, transcribeWords } from '../common/transcribe.ts';
+import { extractSpeech, transcribeWords, type SpeechPart } from '../common/transcribe.ts';
+import { LANGUAGES } from '../common/languages.ts';
 import type { useTask } from '../common/use-task.ts';
 import { spokenLines, type CaptionLine } from './caption-track.ts';
 
-export function CaptionTranscription({ media, task, locked, onCues }: {
+export function CaptionTranscription({ media, task, locked, onCues, language, onLanguage, onWords }: {
   media: Media;
   task: ReturnType<typeof useTask>;
   locked: boolean;
   onCues: (rows: CaptionLine[]) => void;
+  language?: string;
+  onLanguage?: (language: string) => void;
+  onWords?: (words: SpeechPart[], language: string) => void;
 }) {
   const app = useApp();
   const [status, report] = useState('');
@@ -27,9 +31,11 @@ export function CaptionTranscription({ media, task, locked, onCues }: {
     void task.run(async ({ signal }) => {
       report('Reading the audio track…');
       if (!remote) {
-        const words = await transcribeWords(media, signal, report);
+        let spoken = '';
+        const words = await transcribeWords(media, signal, report, language, label => { spoken = label; });
         signal.throwIfAborted();
         onCues(spokenLines(words, media.seconds));
+        onWords?.(words, spoken);
         return;
       }
       const samples = await extractSpeech(media, signal);
@@ -40,7 +46,9 @@ export function CaptionTranscription({ media, task, locked, onCues }: {
         onProgress: (p) => report(p.note || 'Waiting for the transcript…'),
       });
       signal.throwIfAborted();
-      onCues(spokenLines(words.map(({start, end, ...word}) => ({...word, timestamp:[start, end]})), media.seconds));
+      const parts = words.map(({start, end, ...word}) => ({...word, timestamp:[start, end] as [number, number]}));
+      onCues(spokenLines(parts, media.seconds));
+      onWords?.(parts, '');
     });
   };
   return (
@@ -48,7 +56,13 @@ export function CaptionTranscription({ media, task, locked, onCues }: {
       {media.seconds > 3600 ?
         <p>Automatic captions work on videos up to one hour. Import subtitles instead.</p> :
         <>
-          <small>Transcribe privately with Whisper Tiny. The first use downloads the speech model.</small>
+          <small>Transcribe privately with Whisper Tiny. The first use downloads a 44 MB speech model.</small>
+          {onLanguage && <label>Spoken language for Whisper
+            <select disabled={locked} value={language || ''} onChange={e => onLanguage(e.target.value)}>
+              <option value="">Detect automatically</option>
+              {LANGUAGES.map(label => <option key={label}>{label}</option>)}
+            </select>
+          </label>}
           {task.busy ?
             <div className="ht-actions"><Button onClick={task.cancel}>Cancel transcription</Button>
               <small role="status">{status}</small></div> :

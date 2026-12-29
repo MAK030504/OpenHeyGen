@@ -81,7 +81,7 @@ function CaptionEditor({ media, url, draft }: { media: Media; url: string; draft
     ...draft.value, now: video.current?.currentTime ?? now, scroll: list.current?.scrollTop ?? 0,
   });
   useLayoutEffect(() => { if (list.current) list.current.scrollTop = draft.value.scroll; }, []);
-  const player = (patch: Partial<Pick<CaptionSession, 'native' | 'muted' | 'volume' | 'customize'>>) =>
+  const player = (patch: Partial<Pick<CaptionSession, 'native' | 'muted' | 'volume' | 'customize' | 'language'>>) =>
     draft.replace(current => ({ ...current, ...patch }));
   const rememberTime = (time: number) => {
     seek(time);
@@ -176,7 +176,8 @@ function CaptionEditor({ media, url, draft }: { media: Media; url: string; draft
             if (await draft.save(snapshot())) location.hash = '#/tool';
           }}>Save and close</Button>
         </div>
-        <CaptionTranscription media={media} task={transcription} locked={locked} onCues={set}/>
+        <CaptionTranscription media={media} task={transcription} locked={locked} onCues={set}
+          language={draft.value.language} onLanguage={language => player({language})}/>
       </div>
       <div className="hp-box ht-card">
         <fieldset disabled={locked}>

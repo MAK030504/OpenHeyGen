@@ -89,6 +89,10 @@ for(const width of [1440,390])test('timed motion, reusable effects and original 
   expect(red.keyframes[1]).toEqual({at:.5,dx:.5,dy:0,scale:1.5,opacity:.6,curve:'hold'});
   expect(green.keyframes).toEqual(saved.motionPresets[0].effects.keyframes);
   await page.reload();
+  await expect(page.getByLabel('Animate layer')).toHaveValue('green');
+  await expect(button(page,'50%')).toHaveAttribute('aria-pressed','true');
+  await button(page,'Close AI Tools').click();
+  if(phone)await button(page,'Script').click();
   await expect(button(page,'Play the recording')).toBeVisible();
   await show();
   await button(page,/^Keyframes/).click();

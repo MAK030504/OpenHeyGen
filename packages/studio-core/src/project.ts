@@ -64,7 +64,9 @@ export function sceneProblems(scene: Scene, avatars: Avatar[], assets?: Asset[])
   else if (avatar && !hasConsent(avatar)) problems.push({ code: 'no-consent', message: `Confirm you have permission to use the photo of ${avatar.name}.` });
   if (isSilentScene(scene)) return problems;
   const recording = scene.audioAssetId ? assets?.find((a) => a.id === scene.audioAssetId) : undefined;
-  if (assets && scene.audioAssetId && (!recording || !hasConsent(recording))) problems.push({ code: 'no-recording-consent', message: 'Confirm whose voice is in the recording, and that you may use it.' });
+  if (assets && scene.audioAssetId && (!recording || recording.kind !== 'audio')) {
+    problems.push({ code: 'missing-recording', message: 'The recording is missing. Upload a replacement or choose a voice.' });
+  } else if (recording && !hasConsent(recording)) problems.push({ code: 'no-recording-consent', message: 'Confirm whose voice is in the recording, and that you may use it.' });
   if (!scene.audioAssetId) {
     if (!scene.script.trim()) problems.push({ code: 'no-script', message: 'Write a script or upload a recording.' });
     if (!scene.voice) problems.push({ code: 'no-voice', message: 'Choose a voice, or upload a recording.' });

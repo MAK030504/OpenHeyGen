@@ -1,7 +1,8 @@
 import type { Aspect } from '@openheygen/contracts';
 import { ArrowRight, WandSparkles } from 'lucide-react';
-import { useState } from 'react';
-import { useCollection, useProjects } from '../../services.tsx';
+import { useTabDraft } from '../common/tab-draft.ts';
+import { useAttachments } from '../common/attachments.tsx';
+import { useApp, useCollection, useProjects } from '../../services.tsx';
 import { handBrief } from '../agent/brief.ts';
 import { screenPath, screens, type Screen } from './routes.ts';
 import { Studio } from './creation.tsx';
@@ -20,47 +21,65 @@ import Cleanup from '../cleanup/workspace.tsx';
 import { CaptionTool } from './caption-tool.tsx';
 
 function Agent() {
-  const [prompt, set] = useState('');
-  const example='Show a new teammate how to plan a project, set a deadline and invite colleagues.';
-  const [aspect, shape] = useState<Aspect>('16:9');
-  const [seconds, length] = useState(60);
+  const example = 'Welcome to the team.\n\nStart by naming your project and choosing a deadline.\n\nInvite the people who will work with you.';
+  const { draft, patch, clear } = useTabDraft<{ prompt: string; aspect: Aspect; seconds: number; local: boolean }>(
+    'plan-intake', { prompt: '', aspect: '16:9', seconds: 60, local: false },
+    value => ['16:9', '9:16', '1:1'].includes(value.aspect) && [15, 30, 60].includes(value.seconds),
+  );
+  const { prompt, aspect, seconds, local } = draft;
+  const files = useAttachments(false, () => {}, 'Documents become part of your brief. Pictures stay on this device.');
+  const writer = useApp().bound('script')?.adapter;
+  const write = !local && !!writer?.script;
+  const valid = !files.busy && (prompt.trim() || files.files.some(f => 'scripts' in f));
   return (
     <form
       className="hp-box"
       onSubmit={(e) => {
         e.preventDefault();
-        handBrief({ text: prompt.trim()||example, aspect, seconds });
+        if (!valid) return;
+        handBrief({ text: prompt.trim(), aspect, seconds, localOnly: !write, files: files.files });
+        clear();
       }}
     >
       <h2>
         <WandSparkles size={25} />
-        Describe your video and prepare a plan for Studio
+        Your idea or script
       </h2>
       <label className="hp-prompt">
         <textarea
           aria-label="Video prompt"
-          required
-          maxLength={500}
+          maxLength={20000}
           placeholder={example}
           value={prompt}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => patch({ prompt: e.target.value })}
         />
-        <small>{prompt.length}/500 characters</small>
+        <small>{prompt.length}/20,000 characters</small>
       </label>
+      <div className="ht-actions">
+        <button type="button" className="hg-btn-soft" onClick={() => patch({ prompt: example, local: true })}>Use example script</button>
+        <button type="button" className="hg-btn-soft" disabled={files.busy} onClick={() => files.choose()}>Add pictures or text</button>
+      </div>
+      {files.picker}
+      {writer?.script && <label className="pg-choice">
+        <input type="checkbox" checked={!local} onChange={e => patch({local: !e.target.checked})}/>
+        Ask {writer.manifest.name} to write scenes
+      </label>}
+      <small>{write ? 'Review the brief in the planner before sending it. Your writer may charge for this step.' :
+        <>Each paragraph becomes a scene on this device. <a href="#/settings?stage=script">Set up a writer for ideas</a></>}</small>
       <div className="hp-row">
-        <select aria-label="Duration" value={seconds} onChange={(e) => length(Number(e.target.value))}>
+        {write && <select aria-label="Duration" value={seconds} onChange={(e) => patch({ seconds: Number(e.target.value) })}>
           {[15, 30, 60].map((n) => (
             <option key={n} value={n}>
               {n}s
             </option>
           ))}
-        </select>
-        <select aria-label="Orientation" value={aspect} onChange={(e) => shape(e.target.value as Aspect)}>
+        </select>}
+        <select aria-label="Orientation" value={aspect} onChange={(e) => patch({ aspect: e.target.value as Aspect })}>
           <option value="16:9">Landscape</option>
           <option value="9:16">Portrait</option>
           <option value="1:1">Square</option>
         </select>
-        <button type="submit" className="hg-btn-cyan">
+        <button type="submit" className="hg-btn-cyan" disabled={!valid}>
           Plan my video <ArrowRight size={17} />
         </button>
       </div>
@@ -91,12 +110,12 @@ function Split({ agent }: { agent: boolean }) {
         </h1>
         <p>
           {agent
-            ? 'Choose a length and format. Review your brief with the scene planner, then edit each scene in Studio.'
+            ? 'Turn your script, notes or pictures into a storyboard you can revise before opening Studio.'
             : 'Start with a video on your device or a project in this browser. Import subtitles or transcribe locally, then choose a source for translation.'}
         </p>
         {agent&&<a className="hg-btn-soft hx-agent-link" href="#/platform/mcp">Connect an agent</a>}
-        <a className="hg-btn-cyan" href={agent ? '#/agent' : '#/translate'}>
-          {agent ? 'Start a storyboard' : 'Open translator'}
+        <a className="hg-btn-soft" href={agent ? '#/agent' : '#/translate'}>
+          {agent ? 'Open the planner' : 'Open translator'}
           <ArrowRight size={18} />
         </a>
       </div>

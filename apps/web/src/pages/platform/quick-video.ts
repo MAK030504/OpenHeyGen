@@ -1,6 +1,6 @@
 import type { Aspect, Consent, AvatarLayout } from '@openheygen/contracts';
 import { saveIllustration } from '../avatars/illustration.ts';
-import { poseAt, type SpeakerFrames, type StudioStore } from '@openheygen/studio-core';
+import { bindConsent, poseAt, type SpeakerFrames, type StudioStore } from '@openheygen/studio-core';
 import { movie } from '../../modules/common/convert.ts';
 import type { Media } from '../../modules/common/files.tsx';
 import { cleanPicture } from '../common/photo.ts';
@@ -128,6 +128,7 @@ export async function editSources(store: StudioStore, v: VideoOptions, signal: A
   const title = v.title.trim() || v.picture?.name || v.recording!.file.name;
   const project = draftProject({ title, aspect: v.aspect });
   const scene = project.scenes[0]!;
+  if (!v.recording) scene.silentDurationSec = v.seconds;
   const created: string[] = [];
   try {
     if (v.picture) {
@@ -148,7 +149,7 @@ export async function editSources(store: StudioStore, v: VideoOptions, signal: A
       signal.throwIfAborted();
       const asset = await store.addAsset({ kind: 'audio', blob: v.recording.file, name: v.recording.file.name });
       created.push(asset.id);
-      await store.assets.put({ ...asset, consent: v.consent });
+      await store.assets.put({ ...asset, consent: await bindConsent(v.consent, asset.blob) });
       scene.audioAssetId = asset.id;
     }
     signal.throwIfAborted();

@@ -26,6 +26,9 @@ test('synthesize, cue, undo, restore and save an effect from the music browser',
   await button(page,/Save now/).click();
   await expect(button(page,'Saved in this browser. Save now')).toBeVisible();
   await page.reload();
+  await expect(button(page,'Music')).toHaveAttribute('aria-pressed','true');
+  await expect(repeat).toBeChecked();
+  await button(page,'Close Music').click();
   await button(page,'Music').click();
   await expect(repeat).toBeChecked();
   await expect(start).toHaveValue('0.01');
