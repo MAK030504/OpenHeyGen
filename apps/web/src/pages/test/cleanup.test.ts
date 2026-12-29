@@ -8,8 +8,9 @@ const binary = new Uint8Array(readFileSync('node_modules/@sapphi-red/speex-prepr
 const signal = new AbortController().signal;
 
 test('Speech Cleanup is reachable without taking over the workspace Apps route', () => {
-  expect(screenPath('ai-speech-cleanup')).toBe('#/apps/ai-speech-cleanup');
-  expect(publicScreen('apps','ai-speech-cleanup')).toBe('ai-speech-cleanup');
+  expect(screenPath('recording-cleanup')).toBe('#/tool/recording-cleanup');
+  expect(publicScreen('tool','recording-cleanup')).toBe('recording-cleanup');
+  expect(publicScreen('apps','ai-speech-cleanup')).toBe('recording-cleanup');
   expect(publicScreen('apps',null)).toBeUndefined();
 });
 test('pause timing keeps 100 ms of room on both sides', () => {

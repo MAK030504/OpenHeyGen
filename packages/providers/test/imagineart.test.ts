@@ -2,25 +2,19 @@ import { expect, it } from 'vitest';
 import { imagineart } from '../src/adapters/imagineart.ts';
 import { advance, blob, bytes, context, failure, json, server, settle, useFastClock } from './helpers.ts';
 
+/** Paid work runs in the paired launcher, which holds the API key. The page only ever knows the pairing token. */
 useFastClock();
-const API = 'https://api.imagine.art/v1'; const KEY = 'SECRET-ia'; const UP = 'https://bucket.example-storage.com/put'; const OUT = 'https://out.example-cdn.com/v.mp4?sig=abc';
+const APP = 'http://127.0.0.1:8789/imagine'; const TOKEN = 'SECRET-pair';
 const request = { photo: blob('image/png'), audio: blob('audio/mpeg', 20), durationSec: 4.2, resolution: '720p' as const };
-const job = (status: string, extra = {}) => json({ status: 'success', data: { id: 'gen-1', status, ...extra } });
+const job = (status: string, extra = {}) => json({ status, ...extra });
 const routes = () => ({
-  [`POST ${API}/assets/files/uploads`]: (c: { body: unknown }) => {
-    const image = (c.body as { content_type: string }).content_type.startsWith('image/');
-    return json({ status: 'success', data: { id: image ? 'img-1' : 'aud-1', upload_url: `${UP}/${image ? 'img' : 'aud'}` } });
-  },
-  [`PUT ${UP}`]: new Response(''),
-  // Documented quirk: 500 while the file is still being prepared.
-  [`GET ${API}/assets/files/img-1/status`]: (_: unknown, n: number) => (n < 8 ? json({ status: 'error', code: 1, error: 'x', message: 'x' }, 500) : json({ status: 'success', data: { status: 'finished' } })),
-  [`GET ${API}/assets/files/aud-1/status`]: (_: unknown, n: number) => json({ status: 'success', data: { status: n < 2 ? 'processing' : 'finished' } }),
-  [`POST ${API}/video/generate`]: () => { const r = job('pending'); return new Response(r.body, { status: 202, headers: r.headers }); },
-  [`GET ${API}/generations/gen-1/status`]: (_: unknown, n: number) => [job('pending'), job('processing')][n - 1] ?? job('completed', { videos: [{ url: OUT }] }),
-  'GET https://out.example-cdn.com/': bytes('video/mp4', 99),
+  [`POST ${APP}/upload`]: (c: { headers: Headers }) => json({ url: 'https://asset.example-cdn.com/' + (c.headers.get('content-type')!.startsWith('image/') ? 'img-1' : 'aud-1') }),
+  [`POST ${APP}/submit`]: json({ id: 'gen-1' }, 202),
+  [`POST ${APP}/status`]: (_: unknown, n: number) => [job('pending'), job('processing')][n - 1] ?? job('completed', { count: 1 }),
+  [`POST ${APP}/download`]: bytes('video/mp4', 99),
 });
 const animate = (over: Record<string, unknown> = {}, req = {}) => {
-  const s = server({ ...routes(), ...over } as Parameters<typeof server>[0]); const c = context(s.fetch, { apiKey: ` ${KEY} ` });
+  const s = server({ ...routes(), ...over } as Parameters<typeof server>[0]); const c = context(s.fetch, { token: ` ${TOKEN} ` });
   return { ...s, ...c, run: imagineart.talkingPhoto!.animate({ ...request, ...req }, c.ctx) };
 };
 
@@ -28,23 +22,29 @@ it('uploads, generates, polls and downloads', async () => {
   const t = animate({}, { motionPrompt: ' nods ' });
   const { video } = await settle(t.run);
   expect(video.size).toBe(99); expect(video.type).toBe('video/mp4');
-  expect(t.to(`POST ${API}/assets`).map((c) => c.body)).toEqual([{ content_type: 'image/png', content_length: 8 }, { content_type: 'audio/mpeg', content_length: 20 }]);
-  expect(t.to('PUT').map((c) => c.headers.get('content-type'))).toEqual(['image/png', 'audio/mpeg']);
-  expect(t.to(`POST ${API}/video`)[0]!.body).toEqual({ model: 'imagineart-frame-1.0', input: {
-    image_url: 'https://asset.imagine.art/processed/img-1', audio_url: 'https://asset.imagine.art/processed/aud-1', resolution: '720p', prompt: 'nods' } });
-  expect(t.progress.map((p) => p.phase)).toEqual(['uploading', 'queued', 'queued', 'running', 'downloading']);
+  expect(t.to(`POST ${APP}/upload`).map((c) => [c.headers.get('content-type'), (c.body as Blob).size])).toEqual([['image/png', 8], ['audio/mpeg', 20]]);
+  expect(t.to(`POST ${APP}/submit`).map((c) => c.body)).toEqual([{ model: 'imagineart-frame-1.0', type: 'video', confirmed: true, rights: true, input: {
+    image_url: 'https://asset.example-cdn.com/img-1', audio_url: 'https://asset.example-cdn.com/aud-1', resolution: '720p', prompt: 'nods' } }]);
+  expect(t.to(`POST ${APP}/download`).map((c) => c.body)).toEqual([{ id: 'gen-1', index: 0 }]);
+  expect(t.progress.map((p) => p.phase)).toEqual(['uploading', 'uploading', 'queued', 'queued', 'running', 'downloading']);
 });
-it('sends the key to the API only', async () => {
+it('talks to the app on this computer only, and keeps the pairing token out of addresses and bodies', async () => {
   const t = animate(); await settle(t.run);
   for (const c of t.calls) {
-    expect(c.url).not.toContain(KEY);
-    if (c.url.startsWith(API)) expect(c.headers.get('authorization')).toBe(`Bearer ${KEY}`);
-    else expect(JSON.stringify([...c.headers])).not.toContain(KEY);
+    expect(c.url.startsWith(APP + '/')).toBe(true); expect(c.url).not.toContain(TOKEN); expect(JSON.stringify(c.body) ?? '').not.toContain(TOKEN);
+    expect(c.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+  }
+  expect(imagineart.manifest.credentials.map((c) => c.key)).not.toContain('apiKey');
+});
+it('refuses an address that is not the app on this computer', async () => {
+  for (const origin of ['https://evil.test', 'http://127.0.0.1.evil.test:80', 'http://192.168.1.5:8789', 'http://127.0.0.1:99999']) {
+    const s = server({}); await expect(settle(imagineart.talkingPhoto!.animate(request, context(s.fetch, { token: TOKEN, origin }).ctx))).rejects.toThrow(/local address is invalid/);
+    expect(s.calls).toEqual([]);
   }
 });
 it('leaves out an empty motion description', async () => {
   const t = animate({}, { motionPrompt: '  ' }); await settle(t.run);
-  expect(t.to(`POST ${API}/video`)[0]!.body).not.toHaveProperty('input.prompt');
+  expect(t.to(`POST ${APP}/submit`)[0]!.body).not.toHaveProperty('input.prompt');
 });
 it('checks length and description before uploading', async () => {
   for (const req of [{ durationSec: 61 }, { durationSec: 0.4 }, { durationSec: NaN }, { motionPrompt: 'x'.repeat(501) }]) {
@@ -55,54 +55,48 @@ it('checks length and description before uploading', async () => {
 it.each([
   [401, 'auth'], [402, 'balance'], [403, 'auth'], [422, 'rejected'], [429, 'rate-limit'], [400, 'invalid-input'], [500, 'unknown'],
 ] as const)('maps HTTP %i to %s and does not resubmit', async (status, code) => {
-  const t = animate({ [`POST ${API}/video/generate`]: json({ status: 'error', code: 1, error: 'E', message: `Reason ${KEY} https://x.test/a?token=zzz` }, status, { 'Retry-After': '7' }) });
+  const t = animate({ [`POST ${APP}/submit`]: json({ error: `Reason ${TOKEN}` }, status, { 'Retry-After': '7' }) });
   const e = await failure(t.run);
-  expect(e.code).toBe(code); expect(e.message).not.toContain(KEY); expect(e.message).not.toContain('zzz');
+  expect(e.code).toBe(code); expect(e.message).toMatch(status === 500 ? /interrupted/ : /Reason/); expect(e.message).not.toContain(TOKEN);
   expect(e.retryAfterSec).toBe(status === 429 ? 7 : undefined);
-  expect(t.to(`POST ${API}/video`)).toHaveLength(1);
+  expect(t.to(`POST ${APP}/submit`)).toHaveLength(1);
 });
 it('explains a failed job and the refund', async () => {
-  const e = await failure(animate({ [`GET ${API}/generations/`]: undefined, [`GET ${API}/generations/gen-1/status`]: job('failed') }).run);
-  expect(e.message).toMatch(/refunded/);
+  const e = await failure(animate({ [`POST ${APP}/status`]: job('failed') }).run);
+  expect(e.code).toBe('rejected'); expect(e.message).toMatch(/refunded/);
 });
 it('rides out a 429 and a dropped connection while polling', async () => {
-  const t = animate({ [`GET ${API}/generations/gen-1/status`]: (_: unknown, n: number) => [json({}, 429, { 'Retry-After': '30' }), new TypeError('Failed to fetch'), json({}, 502)][n - 1] ?? job('completed', { videos: [{ url: OUT }] }) });
+  const t = animate({ [`POST ${APP}/status`]: (_: unknown, n: number) => [json({}, 429, { 'Retry-After': '30' }), new TypeError('Failed to fetch'), json({}, 502)][n - 1] ?? job('completed', { count: 1 }) });
   const before = Date.now(); await settle(t.run);
-  expect(Date.now() - before).toBeGreaterThan(30_000); expect(t.to(`POST ${API}/video`)).toHaveLength(1);
+  expect(Date.now() - before).toBeGreaterThan(30_000); expect(t.to(`POST ${APP}/submit`)).toHaveLength(1);
 });
-it('gives up on an upload that keeps answering 500 for a minute', async () => {
-  const t = animate({ [`GET ${API}/assets/files/img-1/status`]: json({}, 500) });
-  expect((await failure(t.run)).code).toBe('unknown');
-  expect(t.to(`GET ${API}/assets/files/img-1`).length).toBeGreaterThanOrEqual(29); expect(t.to(`POST ${API}/video`)).toEqual([]);
-});
-it('reports a file it could not open', async () => {
-  expect((await failure(animate({ [`GET ${API}/assets/files/img-1/status`]: json({ data: { status: 'error' } }) }).run)).message).toMatch(/could not open the photo/);
+it('pays for nothing when a file could not be uploaded or has no secure address', async () => {
+  for (const reply of [json({ error: 'Could not open the photo.' }, 422), json({}, 500), json({ url: 'http://plain.example.com/x' }), json({})]) {
+    const t = animate({ [`POST ${APP}/upload`]: reply }); await failure(t.run); expect(t.to(`POST ${APP}/submit`)).toEqual([]);
+  }
 });
 it('stops polling on cancel and warns about the charge', async () => {
-  const t = animate({ [`GET ${API}/generations/gen-1/status`]: job('processing') });
+  const t = animate({ [`POST ${APP}/status`]: job('processing') });
   t.run.catch(() => {});
-  await advance(40_000); expect(t.to(`GET ${API}/generations`).length).toBeGreaterThan(0);
+  await advance(40_000); expect(t.to(`POST ${APP}/status`).length).toBeGreaterThan(0);
   t.stop.abort(); const e = await failure(t.run); const n = t.calls.length;
   await advance(20_000);
-  expect(e.code).toBe('cancelled'); expect(e.message).toMatch(/may still charge/); expect(t.calls).toHaveLength(n);
+  expect(e.code).toBe('cancelled'); expect(e.message).toMatch(/may finish and incur a charge/); expect(t.calls).toHaveLength(n);
 });
 it('times out after ten minutes', async () => {
-  expect((await failure(animate({ [`GET ${API}/generations/gen-1/status`]: job('processing') }).run)).code).toBe('timeout');
+  expect((await failure(animate({ [`POST ${APP}/status`]: job('processing') }).run)).code).toBe('timeout');
 });
-it('retries a download, then says where the video is', async () => {
-  const t = animate({ 'GET https://out.example-cdn.com/': new TypeError('Failed to fetch') });
-  const e = await failure(t.run);
-  expect(e.message).toMatch(/ImagineArt account/); expect(e.message).not.toContain('sig='); expect(t.to('GET https://out')).toHaveLength(3);
+it('does not accept a finished job without a file, or a file of another kind', async () => {
+  for (const over of [{ [`POST ${APP}/status`]: job('completed') }, { [`POST ${APP}/status`]: job('completed', { count: 1 }), [`POST ${APP}/download`]: bytes('text/html') }]) {
+    const t = animate(over); await failure(t.run); expect(t.to(`POST ${APP}/submit`)).toHaveLength(1);
+  }
 });
-it('refuses an upload address that is not https', async () => {
-  const t = animate({ [`POST ${API}/assets/files/uploads`]: json({ data: { id: 'x', upload_url: 'http://plain.example.com/' } }) });
-  await failure(t.run); expect(t.to('PUT')).toEqual([]);
-});
-it('creates an image', async () => {
-  const s = server({ [`POST ${API}/image/generate`]: job('pending'), [`GET ${API}/generations/gen-1/status`]: job('completed', { images: [{ url: 'https://out.example-cdn.com/i.png' }] }), 'GET https://out.example-cdn.com/': bytes('image/png') });
-  const { image } = await settle(imagineart.image!.create({ prompt: 'a red door', aspect: '9:16' }, context(s.fetch, { apiKey: KEY }).ctx));
+it('creates an image only after the charge was confirmed', async () => {
+  const s = server({ ...routes(), [`POST ${APP}/download`]: bytes('image/png') }); const { ctx } = context(s.fetch, { token: TOKEN });
+  await expect(imagineart.image!.create({ prompt: 'a red door', aspect: '9:16' }, ctx)).rejects.toThrow(/confirm the charge/); expect(s.calls).toEqual([]);
+  const { image } = await settle(imagineart.image!.create({ prompt: ' a red door ', aspect: '9:16', approved: true }, ctx));
   expect(image.type).toBe('image/png');
-  expect(s.calls[0]!.body).toEqual({ model: 'imagineart-2.0', input: { prompt: 'a red door', aspect_ratio: '9:16' } });
+  expect(s.calls[0]!.body).toEqual({ model: 'imagineart-2.0', type: 'image', confirmed: true, rights: true, input: { prompt: 'a red door', aspect_ratio: '9:16' } });
 });
 it('rounds the estimate up to whole seconds', () => {
   expect(imagineart.talkingPhoto!.estimate({ durationSec: 9.1, resolution: '720p' }).usd).toBe(0.36);

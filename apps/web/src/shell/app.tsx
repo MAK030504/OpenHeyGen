@@ -1,3 +1,4 @@
+import { Language, useT } from './language.ts';
 import { BRAND, EmptyState } from '@openheygen/ui-theme';
 import { MapPinOff } from 'lucide-react';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -23,17 +24,24 @@ const COLLAPSED = 'ov.sidebar';
 const typing = (e: EventTarget | null) => e instanceof HTMLElement && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName));
 
 export function App() {
-  const { theme } = useApp().settings;
+  const { theme, language } = useApp().settings;
   const route = useRoute();
+  const locale = language === 'es' ? 'es' : 'en';
+  useLayoutEffect(() => {
+    const previous = document.documentElement.lang;
+    document.documentElement.lang = locale;
+    return () => { document.documentElement.lang = previous; };
+  }, [locale]);
   const darkDevice = useMedia('(prefers-color-scheme: dark)'); const look = theme === 'system' ? (darkDevice ? 'dark' : 'light') : theme;
   useLayoutEffect(() => { document.documentElement.dataset.theme = look; }, [look]);
   useEffect(() => showMarks(marksOn()), []);
-  return <StubProvider><Tips />{route.page === 'studio' && route.id
+  return <Language value={locale}><StubProvider><Tips />{route.page === 'studio' && route.id
     ? <ErrorBoundary key={route.id}><Suspense fallback={<Loading label="Opening the studio" />}><Studio /></Suspense></ErrorBoundary>
-    : <Layout page={route.page} id={route.id} />}</StubProvider>;
+    : <ErrorBoundary><Layout page={route.page} id={route.id} /></ErrorBoundary>}</StubProvider></Language>;
 }
 
 function Layout({ page, id }: { page: string; id: string | null }) {
+  const t = useT();
   const narrow = useMedia(PHONE);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED) === '1');
   const [drawer, setDrawer] = useState(false);
@@ -65,12 +73,12 @@ function Layout({ page, id }: { page: string; id: string | null }) {
   const wide = open && !narrow && Boolean(section?.title);
   return <FrameContext value={frame}><div className={`sh-app ${wide ? 'sh-wide' : ''}`} data-page={page} data-settled={settled || undefined}>
     {page === 'apps' ? <Glow area="middle" /> : page === 'home' ? <Glow key={String(settled)} area={settled || narrow ? 'full' : 'low'} /> : null}
-    <button type="button" className="btn sh-skip" onClick={() => main.current?.focus()}>Skip to content</button>
+    <button type="button" className="btn sh-skip" onClick={() => main.current?.focus()}>{t('Jump to workspace')}</button>
     {narrow ? <><TopBar onMenu={() => setDrawer(true)}><SourcesPill current={page === 'settings'} /></TopBar><Drawer open={drawer} onClose={() => setDrawer(false)} page={page} id={id} section={section} settled={settled} /></>
       : <><Sidebar page={page} id={id} section={section} settled={settled} open={open} still={still} onToggle={toggle} /><TopActions current={page === 'settings'} /></>}
     <div className="sh-body">
       <main ref={main} tabIndex={-1} className="sh-main" key={page}>
-        <ErrorBoundary><Suspense fallback={<Loading />}>
+        <ErrorBoundary><Suspense fallback={<Loading label={t('Loading')} />}>
           {feature ? <feature.Page /> : <NotFound />}
         </Suspense></ErrorBoundary>
       </main>
@@ -81,6 +89,7 @@ function Layout({ page, id }: { page: string; id: string | null }) {
 }
 
 function NotFound() {
-  useEffect(() => { document.title = `Page not found - ${BRAND.name}`; }, []);
-  return <EmptyState icon={<MapPinOff />} title="This page does not exist" action={<a className="btn" href="#/home">Go to home</a>}>The link may be old or mistyped.</EmptyState>;
+  const t = useT();
+  useEffect(() => { document.title = `${t('Page not found')} - ${BRAND.name}`; }, [t]);
+  return <EmptyState icon={<MapPinOff />} title={t('This page does not exist')} action={<a className="btn" href="#/home">{t('Go to home')}</a>}>{t('The link may be old or mistyped.')}</EmptyState>;
 }

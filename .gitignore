@@ -9,3 +9,6 @@ plugins.local
 
 # Local preview settings
 .claude/
+
+# Generated from vendor/freecut by the web prebuild and predev hooks
+/apps/web/public/timeline/

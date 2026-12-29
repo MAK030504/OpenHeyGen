@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** The frame, home, the avatar page and the app list, with real storage. */
+import { screenPath, screens } from '../pages/platform/routes.ts';
 import 'fake-indexeddb/auto';
 import { createProject, openStore, type StudioStore } from '@openheygen/studio-core';
 import { act } from 'react';
@@ -35,9 +36,9 @@ const addAvatar = async () => {
 const step = () => until('the next step', () => document.querySelector('[aria-current=step] h2')?.textContent);
 
 test('home leads through the steps, using what is really there', async () => {
-  await open('home'); expect(await step()).toBe('Create your free Avatar');
+  await open('home'); expect(await step()).toBe('Choose your presenter');
   expect(document.body.textContent).toContain('Add an avatar first');
-  await act(addAvatar); await until('step 2', async () => (await step()) === 'Choose a Voice');
+  await act(addAvatar); await until('step 2', async () => (await step()) === 'Listen and pick a voice');
   expect(document.body.textContent).not.toContain('Add an avatar first');
   await press('Create new video'); await press('Open the studio'); await until('the studio', () => location.hash.startsWith('#/studio/'));
   expect(await store.projects.list()).toHaveLength(1);
@@ -78,7 +79,7 @@ test('the script box starts a project with the script, the avatar and the shape'
 
 test('without a script source the avatar page says so and leaves the length alone', async () => {
   await open('avatar'); await named('.av-info span', 'Enhancing needs a script source'); await press('Length: auto'); expect((await named('button', 'Custom') as HTMLButtonElement).disabled).toBe(true);
-  await press('Add an avatar or a file'); await press('Avatar'); await named('dialog h2', 'Choose Avatar'); await named('h3', 'Make your first avatar'); await press('Create avatar'); await until('the form', () => document.querySelector('dialog[open] form')); expect(document.querySelector('form form')).toBeNull();
+  await press('Add an avatar or a file'); await press('Avatar'); await named('dialog h2', 'Choose Avatar'); await named('h3', 'Make your first avatar'); await press('Add a portrait'); await until('the form', () => document.querySelector('dialog[open] form')); expect(document.querySelector('form form')).toBeNull();
 });
 
 test('the second panel can be folded, stays folded, and comes back', async () => {
@@ -99,12 +100,12 @@ test('the assistant suggests tools and creates a separate portrait project', asy
 });
 
 test('every app opens something that exists', async () => {
-  const pages = features.map((f) => f.page); const items = Object.values(apps);
-  for (const { href } of items) if (href) expect(pages).toContain(/^#\/(\w+)/.exec(href)?.[1]);
+  const pages = features.map((f) => f.page); const items = Object.values(apps); const tools = Object.keys(screens).map(screenPath);
+  for (const { href } of items) if (href) expect([...pages, ...tools]).toContain(/^#\/(tool|platform)\b/.test(href) ? href.split('?')[0] : /^#\/(\w+)/.exec(href)?.[1]);
   expect(sections.every((s) => pages.includes(s.page))).toBe(true); expect(featured.every((id) => apps[id])).toBe(true); expect(Object.keys(apps).every((id) => groups.some((g) => g.all.includes(id as never)))).toBe(true);
   await open('apps'); await named('button', 'All Apps'); expect(document.querySelectorAll('.ap-create li')).toHaveLength(7); expect(document.querySelectorAll('.ap-edit li')).toHaveLength(3);
   await press('Interactive'); expect(document.querySelectorAll('.ap-group li')).toHaveLength(2); expect(document.querySelector('.ap-featured')).toBeNull();
-  await press('Create'); await press('Try AI Studio'); await until('the studio', () => location.hash.startsWith('#/studio/'));
+  await press('Create'); await press('Try Scene editor'); await until('the studio', () => location.hash.startsWith('#/studio/'));
 });
 
 test('light is the look until someone chooses another one', () => {
@@ -112,4 +113,26 @@ test('light is the look until someone chooses another one', () => {
   // The first versions saved 'system' without asking.
   localStorage.setItem('ov.settings', JSON.stringify({ theme: 'system' })); expect(loadSettings().theme).toBe('light');
   for (const theme of ['system', 'dark'] as const) { saveSettings({ ...loadSettings(), theme }); expect(loadSettings().theme).toBe(theme); }
+});
+
+
+test('Spanish workspace navigation, app search, recovery and retained selection', async () => {
+  saveSettings({...loadSettings(),language:'es'});
+  await open('apps');
+  await named('h1','Biblioteca de apps');
+  await named('.sh-rail a','Inicio');
+  expect(document.documentElement.lang).toBe('es');
+  await press('Interactivo');
+  await named('.ap-group a','Probar Opciones del público');
+  const field = document.querySelector<HTMLInputElement>('input[aria-label="Buscar apps"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,'tarjeta');
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  expect(document.querySelectorAll('.ap-group li')).toHaveLength(1);
+  expect(history.state.catalog).toMatchObject({group:'interactive',query:'tarjeta'});
+  expect(document.querySelector('.ap-group a')?.getAttribute('href')).toBe('#/card');
+  await act(async () => { location.hash = '#/missing-destination'; });
+  await named('main a','Ir al inicio');
+  expect(loadSettings().language).toBe('es');
 });

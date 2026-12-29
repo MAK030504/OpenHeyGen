@@ -103,7 +103,7 @@ export default function Composition(){
         srcDoc={loaded.html} style={{aspectRatio:frame.width/frame.height}}/>
       <p className="small muted">Looping layout preview · {seconds.toFixed(1)}s. Studio fits text to its box when rendering.</p>
       {loaded.parts.map((p,i)=>p.type==='text'&&<label className="field" key={i}>Layer {i+1} text
-        <input className="input" data-doc maxLength={600} defaultValue={p.text} key={p.text}
+        <input className="input" maxLength={600} defaultValue={p.text} key={p.text}
           onBlur={e=>{const text=e.target.value.trim();if(text&&text!==p.text)setSource(editText(source,i,text));else e.target.value=p.text;}}/>
       </label>)}
       <Button variant="primary" disabled={!name.trim()||tooMany} onClick={insert}>{current?'Update composition':'Add to scene'}</Button>
@@ -114,7 +114,7 @@ export default function Composition(){
       </div>
     </>:<Notice tone="warn">{loaded.problem}</Notice>}
     <Fold title="Edit HTML">
-      <label className="field">Composition markup<textarea className="input" data-doc rows={12} maxLength={16000}
+      <label className="field">Composition markup<textarea className="input" rows={12} maxLength={16000}
         value={source} onChange={e=>setSource(e.target.value)}/></label>
       <input type="file" hidden accept=".html,.htm,text/html" ref={file} onChange={e=>{
         const next=e.target.files?.[0];if(next)void importFile(next);e.target.value='';

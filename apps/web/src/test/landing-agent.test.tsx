@@ -53,7 +53,7 @@ const useWriter = () => { vi.spyOn(window,'confirm').mockReturnValue(true); loca
 
 test('the bare address is the public page, always light, and the app takes over with the chosen theme', async () => {
   localStorage.setItem('ov.settings', JSON.stringify({ theme: 'dark' })); await open('');
-  expect((await one('.hg-page h1')).textContent).toBe('If you can script it, you can make it'); expect(document.title).toMatch(/^OpenHeyGen: /);
+  expect((await one('.hg-page h1')).textContent).toBe('Write a line. Watch a scene take shape.'); expect(document.title).toMatch(/^OpenHeyGen: /);
   expect(document.documentElement.dataset.theme).toBe('light'); expect(document.querySelector('.hg-logo img')?.getAttribute('src')).toBe('./icon.svg');
   await act(async () => { location.hash = '#/home'; }); await one('.sh-app[data-page=home]'); await until('the dark theme', () => document.documentElement.dataset.theme === 'dark');
   await act(async () => { location.hash = '#/'; }); await one('.hg-page'); expect(document.documentElement.dataset.theme).toBe('light'); expect(errors.mock.calls).toEqual([]);
@@ -97,7 +97,7 @@ test('a touch on the menu does not open it by hover, and the click still opens i
 test('every link of the public page leads to a page or a file that exists, and it says who it is not', async () => {
   await open('#/'); await one('.hg-page'); const links = new Set<string>(); const pages = features.map((f) => f.page);
   const collect = () => document.querySelectorAll('a[href]').forEach((a) => links.add(a.getAttribute('href')!));
-  collect(); for (const menu of ['Platform', 'Use cases', 'Developers', 'Resources', 'Open menu']) { await press(menu); collect(); }
+  collect(); for (const menu of ['Platform', 'Project ideas', 'Developer links', 'Resources', 'Open menu']) { await press(menu); collect(); }
   for (const href of links) {
     const page = /^#\/([\w-]*)/.exec(href)?.[1]; const file = /\/blob\/main\/([^#]+)/.exec(href)?.[1];
     if(page === 'tool') expect(Object.keys(screens).map(screenPath)).toContain(href);
@@ -112,7 +112,7 @@ test('the prompt of the public page arrives at the agent, which divides it witho
   await open('#/'); await type(await one('#hg-hero-prompt'), 'Welcome to the team.\n\nHere is your first day.');
   await press('Aspect ratio: Auto'); await press('9:16 · Portrait'); await press('Plan my video');
   const brief = await one<HTMLTextAreaElement>('.ag-card textarea'); expect(brief.value).toBe('Welcome to the team.\n\nHere is your first day.'); expect(location.hash).toBe('#/agent');
-  await press('Generate video'); await one('.ag-plan'); expect(scripts()).toEqual(['Welcome to the team.', 'Here is your first day.']); expect(fake.asked).toEqual([]); expect(document.activeElement?.id).toBe('ag-plan');
+  await press('Draft scenes'); await one('.ag-plan'); expect(scripts()).toEqual(['Welcome to the team.', 'Here is your first day.']); expect(fake.asked).toEqual([]); expect(document.activeElement?.id).toBe('ag-plan');
   await press('Move scene 2 up'); await press('Add a scene'); await type(document.querySelectorAll('.ag-plan textarea')[2]!, 'See you soon.'); await press('Remove scene 2');
   expect(scripts()).toEqual(['Here is your first day.', 'See you soon.']); await press('Open in the studio');
   const project = await saved(); expect(project).toMatchObject({ title: 'Welcome to the team', aspect: '9:16' }); expect(project.scenes.map((s) => s.script)).toEqual(['Here is your first day.', 'See you soon.']);
@@ -126,7 +126,7 @@ test('with a script source the agent writes scenes from the brief, style and len
   await store.brandKits.put({ id: 'k', name: 'Pine', colors: ['#17734a'], logoAssetId: null, createdAt: 1 });
   await open('#/agent'); await press('Avatar: Choose later'); await one('.ag-list'); expect(document.body.textContent).not.toContain('Unconfirmed'); await press('Ada');
   await press('Brand system: None'); await press('Pine'); await press('Format, explore'); await press('Training'); await press('30 seconds'); await press('Back'); await press('Shape: Auto'); await press('Square');
-  await type(await one('.ag-card textarea'), 'Teach people to make tea.'); expect(document.querySelector('.ag-note')!.textContent).toContain('Uses Writer. Your brief.'); await press('Generate video'); await one('.ag-plan');
+  await type(await one('.ag-card textarea'), 'Teach people to make tea.'); expect(document.querySelector('.ag-note')!.textContent).toContain('Uses Writer. Your brief.'); await press('Draft scenes'); await one('.ag-plan');
   expect(fake.asked).toEqual([{ instruction: expect.stringMatching(/^Style: Training \(.+\)\nBrief:\nTeach people to make tea\.$/), targetSeconds: 30 }]); expect(scripts()).toEqual(['First scene.', 'Second scene.']);
   await press('Open in the studio'); expect(await saved()).toMatchObject({ aspect: '1:1', brandKitId: 'k', scenes: [{ avatarId: 'a', script: 'First scene.' }, { avatarId: 'a', script: 'Second scene.' }] });
 });
@@ -141,12 +141,12 @@ test('agent mode of the home page hands the idea and the choices to the agent', 
 });
 
 test('an empty answer is an error, and the brief stays', async () => {
-  useWriter(); await open('#/agent'); await type(await one('.ag-card textarea'), 'Something.'); await press('Generate video');
+  useWriter(); await open('#/agent'); await type(await one('.ag-card textarea'), 'Something.'); await press('Draft scenes');
   expect((await one('.ag [role=alert]')).textContent).toContain('No scenes came back'); expect(document.querySelector('.ag-plan')).toBeNull(); expect(document.querySelector<HTMLTextAreaElement>('.ag-card textarea')!.value).toBe('Something.');
 });
 
 test('the studio adds all scenes of a template after the open one, and asks for the chosen length', async () => {
-  useWriter(); fake.scenes = ['Written.']; await open('#/agent'); await type(await one('.ag-card textarea'), 'Mine.'); await press('Generate video'); await one('.ag-plan'); await press('Open in the studio');
+  useWriter(); fake.scenes = ['Written.']; await open('#/agent'); await type(await one('.ag-card textarea'), 'Mine.'); await press('Draft scenes'); await one('.ag-plan'); await press('Open in the studio');
   await one('textarea.ed-text'); await press('Templates'); await press('Quick update (3 scenes)');
   const project = await until('four scenes', async () => { const p = (await store.projects.list())[0]!; return p.scenes.length === 4 && p; }); expect(project.scenes[0]!.script).toBe('Written.'); expect(project.scenes[1]!.elements.length).toBeGreaterThan(0);
   fake.asked = []; await press('AI Tools'); const tool = await until('the script tool', () => [...document.querySelectorAll<HTMLButtonElement>('.ed-toolcard')].find((e) => e.textContent!.startsWith('Script Writer'))); await act(async () => tool.click());
@@ -172,7 +172,7 @@ test('chat asks for the audience, supports offline revisions and applies title a
 });
 test('declining a script charge keeps the brief and makes no request', async () => {
   useWriter(); vi.spyOn(window,'confirm').mockReturnValue(false);
-  await open('#/agent'); await type(await one('.ag-card textarea'),'Review first.'); await press('Generate video');
+  await open('#/agent'); await type(await one('.ag-card textarea'),'Review first.'); await press('Draft scenes');
   expect(fake.asked).toEqual([]); expect(document.querySelector('.ag-plan')).toBeNull();
 });
 
@@ -181,7 +181,8 @@ test('public product pages render with workspace links and navigation back home'
   for (const key of Object.keys(screens)) {
     await act(async () => { location.hash = screenPath(key); });
     const main = await one('main[data-screen="' + key + '"]');
-    expect(main.querySelector('h1')?.textContent).toBeTruthy();
+    await until('a heading on ' + key, () => main.querySelector('h1'));
+    expect(main.querySelector('h1')?.textContent, key).toBeTruthy();
     expect(main.querySelectorAll('.hp-related a')).toHaveLength(Object.keys(screens).length - 1);
     expect(main.querySelector('.hp-stats a[href="#/projects"]')).toBeTruthy();
     expect(document.querySelector('.hg-logo')?.getAttribute('href')).toBe('#/');
@@ -221,7 +222,7 @@ test('My words keeps a pasted script local even with a configured paid writer',a
   await type(await one('#hg-hero-prompt'),'My own first scene.\n\nMy second scene.');
   await press('Script mode: Auto'); await press('My words');
   await press('Plan my video');
-  await press('Generate video');
+  await press('Draft scenes');
   await one('.ag-plan');
   expect(scripts()).toEqual(['My own first scene.','My second scene.']);
   expect(fake.asked).toEqual([]);
@@ -237,7 +238,7 @@ test('home attachments are reviewed by the agent before creating a project',asyn
   await press('Plan my video');
   await one('.ag .pg-attachments');
   expect(await store.projects.list()).toEqual([]);
-  await press('Generate video');await one('.ag-plan');
+  await press('Draft scenes');await one('.ag-plan');
   expect(scripts()).toEqual(['A test.','Second scene.']);
   await press('Open in the studio');
   expect((await saved()).scenes[0]?.background.kind).toBe('image');
@@ -299,7 +300,7 @@ test('the vertical showcase starts the agent with its own frame size',async()=>{
  const load=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(new Blob(['example'],{type:'image/jpeg'})));
  await open('#/');await press('One quick tip');await press('Plan my video');
  expect((await one<HTMLTextAreaElement>('.ag-card textarea')).value).toContain('plastic waste');
- await press('Generate video');await press('Open in the studio');
+ await press('Draft scenes');await press('Open in the studio');
  const project=await saved();
  expect(project.aspect).toBe('9:16');
  expect(project.scenes).toHaveLength(3);

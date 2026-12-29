@@ -1,15 +1,52 @@
 import type { VoiceChoice, VoiceRequest } from '@openheygen/contracts';
 import type { Cue } from '../../modules/clipping/segments.ts';
 
+export interface DubOptions {
+  voice?: VoiceChoice;
+  /** Keep the exact source excerpt across splits, merges and reordering. Never store consent. */
+  samples?: Record<string, VoiceSample>;
+  captions?: boolean;
+  ambience?: File;
+  music?: File;
+  ambienceGain?: number;
+  musicGain?: number;
+}
+
 export interface DubCue extends Cue {
+  speaker?: string;
+  face?: { x:number; y:number };
+  overlap?: string[];
+  locked?: boolean;
   voice?: VoiceChoice;
   recording?: File;
+  generated?: boolean;
+}
+
+export type VoiceSample = Pick<DubCue, 'start' | 'end' | 'text' | 'speaker'>;
+
+export function voiceSample({ start, end, text, speaker }: DubCue): VoiceSample {
+  return { start, end, text, speaker: speaker?.trim() || '' };
+}
+
+export function matchesSample(cue: DubCue, sample: VoiceSample) {
+  return cue.start === sample.start && cue.end === sample.end && cue.text === sample.text &&
+    (cue.speaker?.trim() || '') === sample.speaker;
+}
+
+/** A synthesized take belongs to the exact line and speaker it was recorded for. */
+export function changeCue(cue: DubCue, part: Partial<DubCue>): DubCue {
+  const next = { ...cue, ...part };
+  if (cue.generated && (!next.recording || !matchesSample(next, voiceSample(cue)))) {
+    delete next.recording;
+    delete next.generated;
+  }
+  return next;
 }
 
 /** Structure changes leave other rows and their recordings alone. */
 export function divide(rows: DubCue[], index: number): DubCue[] {
   const cue = rows[index];
-  if (!cue || cue.recording || cue.end - cue.start < 0.2 || rows.length >= 1000) return rows;
+  if (!cue || cue.locked || cue.recording || cue.end - cue.start < 0.2 || rows.length >= 1000) return rows;
   const words = cue.text.trim().split(/\s+/u);
   if (words.length < 2) return rows;
   const offset = Math.ceil(words.length / 2);
@@ -24,7 +61,7 @@ export function divide(rows: DubCue[], index: number): DubCue[] {
 
 export function combine(rows: DubCue[], index: number): DubCue[] {
   const cue = rows[index], next = rows[index + 1];
-  if (!cue || !next || cue.recording || next.recording || cue.end > next.start) return rows;
+  if (!cue || !next || cue.locked || next.locked || cue.speaker !== next.speaker || cue.recording || next.recording || cue.end > next.start) return rows;
   return [
     ...rows.slice(0, index),
     { ...cue, end: next.end, text: (cue.text + ' ' + next.text).trim() },
@@ -32,12 +69,23 @@ export function combine(rows: DubCue[], index: number): DubCue[] {
   ];
 }
 
+export function assignVoice(rows: DubCue[], name: string, voice: VoiceChoice) {
+  return rows.map(row => row.speaker?.trim() === name && !row.recording ? { ...row, voice } : row);
+}
+
+export function addDialogue(rows: DubCue[], index: number) {
+  const cue = rows[index];
+  if (!cue || rows.length >= 1000) return rows;
+  const speaker = cue.overlap?.find(name => name !== cue.speaker);
+  return [...rows.slice(0, index + 1), { start:cue.start, end:cue.end, text:'', speaker }, ...rows.slice(index + 1)];
+}
+
 export function dubPlan(rows: DubCue[], fallback: VoiceChoice | null, sourceId: string | undefined, say: (s: string) => string) {
   return rows.map((cue, index): { clip: File } | { request: VoiceRequest } => {
     if (cue.recording) return { clip: cue.recording };
     const voice = cue.voice ?? fallback;
     if (!voice || sourceId !== voice.providerId) throw Error('Select a voice from your active source for cue ' + (index + 1) + '.');
-    return { request: { voiceId: voice.voiceId, speed: voice.speed, text: say(cue.text) } };
+    return { request: { voiceId: voice.voiceId, speed: voice.speed, text: cue.locked ? cue.text : say(cue.text) } };
   });
 }
 

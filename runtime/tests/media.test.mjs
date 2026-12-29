@@ -21,6 +21,7 @@ test('all hosted tasks submit fixed endpoints and only expected fields to the SD
       ratio: '16:9',
       voice: 'af_heart',
       confirmed: true,
+      duration: 6,
       trigger: 'MY_STYLE',
       rights: true,
       steps: 500,
@@ -36,7 +37,7 @@ test('all hosted tasks submit fixed endpoints and only expected fields to the SD
     assert.equal(calls.at(-1).input.arbitrary, undefined)
     if (kind === 'train') assert.equal(calls.at(-1).input.images_data_url.type, 'application/zip')
   }
-  assert.equal(calls.length, 9)
+  assert.equal(calls.length, 12)
 })
 test('media rejects unknown tasks, missing consent, invalid files and missing provider keys', async () => {
   const client = { queue: { submit: () => assert.fail('Unexpected submission') } }
@@ -137,6 +138,7 @@ test('face edits require consent for both original and references, then submit o
   }
   await assert.rejects(runMedia(task, client), /permission/)
   await assert.rejects(runMedia({ ...task, kind: 'lipsync' }, client), /permission/)
+  await assert.rejects(runMedia({ ...task, kind: 'lipsyncPro' }, client), /permission/)
   await assert.rejects(
     runMedia({ ...task, rights: true, people: [{ ...portrait, rights: false }] }, client),
     /permission/,
@@ -149,4 +151,27 @@ test('face edits require consent for both original and references, then submit o
   assert.match(sent[0].prompt, /speaker.*@Image1/)
   await runMedia({ ...task, kind: 'lipsync', rights: true, audio: 'data:audio/wav;base64,YQ==' }, client)
   assert.equal(sent[1].audio_url.type, 'audio/wav')
+})
+
+test('portrait edits and silent reference shots use the documented SDK input and output types', async () => {
+  const data = { action: 'submit', confirmed:true, prompt:'A winter coat', source:'data:image/png;base64,YQ==', ratio:'9:16', duration:8 }
+  const calls = []
+  const client = { queue: {
+    submit: async (id,{input}) => { calls.push({id,input}); return {request_id:'edited'} },
+    status: async () => ({status:'COMPLETED'}),
+    result: async () => ({data:{images:[{url:'https://fal.media/edited.png'}],video:{url:'https://fal.media/edited.mp4'}}}),
+  }}
+  for (const kind of ['portrait','cinematic']) {
+    await assert.rejects(runMedia({...data,kind},client), /permission/)
+    const ticket = await runMedia({...data,kind,rights:true},client)
+    const out = await runMedia({...ticket,kind,action:'status'},client)
+    assert.equal(out.url, 'https://fal.media/edited.' + (kind === 'portrait' ? 'png' : 'mp4'))
+  }
+  assert.equal(calls[0].id,'fal-ai/qwen-image-edit-plus')
+  assert.deepEqual(calls[0].input.image_urls.map(b=>b.type),['image/png'])
+  assert.equal(calls[1].id,'fal-ai/ltx-2.3/image-to-video')
+  assert.deepEqual(calls[1].input,{prompt:data.prompt,image_url:calls[1].input.image_url,duration:8,aspect_ratio:'9:16',resolution:'1080p',generate_audio:false})
+  assert.equal(calls[1].input.image_url.type,'image/png')
+  await assert.rejects(runMedia({...data,kind:'cinematic',rights:true,duration:12},client),/duration/)
+  assert.deepEqual(await modules.media.run({action:'availability'},{}),{configured:false})
 })

@@ -7,7 +7,7 @@
 import type { ProviderAdapter, RunContext, ScriptStage, TranslateStage, VoiceStage } from '@openheygen/contracts';
 import { at, baseUrl, checked, createClient, secretFrom, setting, submit, textAt, type Client } from '../http.ts';
 
-const ID = 'openai-compatible'; const NAME = 'The AI server';
+const ID = 'openai-compatible'; export const textServiceId = ID; const NAME = 'The AI server';
 const BASE = 'https://api.openai.com/v1'; const TEXT_MODEL = 'gpt-6-luna'; const SPEECH_MODEL = 'gpt-4o-mini-tts';
 const VOICES = 'marin, cedar, alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse';
 const MAX_CHARS = 4096;
@@ -67,7 +67,9 @@ const voice: VoiceStage = {
 const script: ScriptStage = {
   async write({ instruction, language, targetSeconds, format }, ctx) {
     const system = [
+      format === 'podcast' ? 'Write a conversation between a host and a guest.' :
       'You write narration for a video with one presenter on screen. Split it into short scenes in speaking order.',
+      format === 'podcast' ? 'Return one speaker turn per string. Alternate Host: and Guest: labels at the start of each string. Include only spoken words after the label.' :
       format === 'slides'
         ? 'Use one scene per slide. In each string, write a short slide heading on the first line, one concise on-screen sentence on the second, and spoken narration on the remaining lines. No labels, scene numbers or markdown.'
         : 'Each scene is only the words the presenter says: no headings, scene numbers, stage directions, emoji or markdown.',

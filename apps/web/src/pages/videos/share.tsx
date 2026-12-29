@@ -1,3 +1,5 @@
+import { checkShare } from '../watch/host.ts';
+import { Published } from '../watch/published.tsx';
 import type { ExportedVideo, Project } from '@openheygen/contracts';
 import { Button, Modal, Notice } from '@openheygen/ui-theme';
 import { useEffect, useMemo, useState } from 'react';
@@ -88,14 +90,16 @@ export function Share({ project, video, close }: { project?: Project; video?: Ex
   const chosen = project ?? list?.find(p => p.id === id) ?? list?.[0];
   const clip = video ?? exports?.filter(v => v.projectId === chosen?.id).sort((a,b) => b.createdAt-a.createdAt)[0];
   const [editable, edit] = useState(!video);
+  const [hosted, host] = useState(false);
   const [file, prepare] = useState<File>();
   const [link, show] = useState('');
-  const clear = () => { show(''); prepare(undefined); task.cancel(); };
+  const clear = () => { show(''); prepare(undefined); task.cancel(); host(false); };
   async function make() {
     clear();
     await task.run(async ({ signal }) => {
       const title = (editable ? chosen?.title : clip?.title) ?? 'Shared video';
-      const blob = editable && chosen ? await exportProject(store, chosen) : clip && (await store.assets.get(clip.assetId))?.blob;
+      if (!editable && clip) await checkShare(store,clip);
+      const blob = editable && chosen ? await exportProject(store, chosen, 'share') : clip && (await store.assets.get(clip.assetId))?.blob;
       if (!blob) throw Error('This file is no longer available.');
       signal.throwIfAborted();
       const type = editable ? 'application/json' : clip!.mimeType.split(';')[0]!;
@@ -115,6 +119,11 @@ export function Share({ project, video, close }: { project?: Project; video?: Ex
       {!video && <select aria-label="Access" value={editable ? 'copy' : 'clip'} onChange={e => { edit(e.target.value === 'copy'); clear(); }}>
         <option value="copy">Edit a separate copy</option><option value="clip">Watch the latest export</option>
       </select>}
+      {!editable && clip && <div className="pg-row" role="group" aria-label="How to share">
+        <Button aria-pressed={!hosted} onClick={()=>host(false)}>Send a copy</Button>
+        <Button aria-pressed={hosted} onClick={()=>{ clear(); host(true); }}>Review link</Button>
+      </div>}
+      {hosted && !editable && clip ? <Published key={clip.id} video={clip} /> : <>
       <p>{editable ? 'The copy includes the script, notes, portraits and referenced media. Edits stay separate.' : 'Only the finished video is included.'} Share only with permission. Anyone with the link or file can keep a copy. It cannot be revoked.</p>
       {!chosen && !video ? <a href="#/projects" onClick={close}>Create a project first</a> : !editable && !clip ? <p>Export this project in Studio to share a watch link.</p> :
         <Button disabled={task.busy} onClick={() => void make()}>Prepare for sharing</Button>}
@@ -131,6 +140,7 @@ export function Share({ project, video, close }: { project?: Project; video?: Ex
         </div>
       </>}
       {task.error && <Notice tone="danger">{task.error}</Notice>}
+      </>}
     </div>
   </Modal>;
 }

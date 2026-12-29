@@ -1,0 +1,48 @@
+import {test,expect} from '@playwright/test';
+import {button} from './fixtures.mjs';
+import {sampleClip,verifyMovie} from './vision-source.mjs';
+
+test.skip(process.env.REAL_VISION !== '1','Opt in to the 240 KB super resolution model.');
+test('real local upscaling of an image and a clip with audio, blending and reusable settings',async({page})=>{
+  test.setTimeout(180000);
+  await page.goto('./#/upscale');
+  await button(page,'Try a sample photo').click();
+  const original=page.getByAltText('Original',{exact:true});
+  await expect(original).toBeVisible();
+  const dims=await original.evaluate(i=>[i.naturalWidth,i.naturalHeight]);
+  await button(page,/Model: High detail/).click();
+  await page.getByRole('radio',{name:/Neural detail/}).click();
+  await page.keyboard.press('Escape');
+  await button(page,'Save draft').click();
+  await expect(page.getByText('Draft saved in this browser.')).toBeVisible();
+  await page.reload();
+  await button(page,'Open saved draft').click();
+  await expect(button(page,'Resolution: 2×')).toBeVisible();
+  await button(page,'Enhance').click();
+  const result=page.getByAltText('Enhanced result');
+  await expect(result).toBeVisible({timeout:100000});
+  expect(await result.evaluate(i=>[i.naturalWidth,i.naturalHeight])).toEqual(dims.map(x=>x*2));
+  const loaded = await page.evaluate(async()=>{
+    const cache=await caches.open('openheygen-models-v1');
+    const key=(await cache.keys()).find(r=>r.url.includes('/super-resolution-10.onnx'));
+    return key && (await (await cache.match(key)).blob()).size;
+  });
+  expect(loaded).toBe(240078);
+  await button(page,'Replace').click();
+  await expect(result).toHaveCount(0);
+  await page.route('https://**',route=>route.abort());
+  const clip=await sampleClip(page);
+  await page.locator('input[type=file][accept*="video/"]').first().setInputFiles(clip);
+  await button(page,'Frame rate').click();
+  await page.getByLabel('Blend adjacent frames').check();
+  await page.keyboard.press('Escape');
+  await button(page,'Enhance').click();
+  const movie=page.locator('.mg-result video');
+  await expect(movie).toHaveJSProperty('videoWidth',320,{timeout:60000});
+  const info=await movie.evaluate(verifyMovie);
+  expect(info.height).toBe(192);
+  expect(info.frames).toBe(30);
+  expect(info.seconds).toBeCloseTo(.5,1);
+  expect(info.audio).toBeCloseTo(info.seconds,1);
+  expect(info.speech).toBe(true);
+});

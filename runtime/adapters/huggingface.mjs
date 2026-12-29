@@ -1,6 +1,10 @@
-export async function download(model, offset = 0) {
+export async function download(model, offset = 0, signal) {
   const hub = await import('@huggingface/hub').catch(() => { throw Error('Run npm ci --prefix runtime, then retry.'); });
-  const file = await hub.downloadFile({ repo: model.repo, revision: model.revision, path: model.path || model.name, xet: false });
+  const file = await hub.downloadFile({
+    repo: model.repo, revision: model.revision, path: model.path || model.name, xet: false,
+    // The hub uses this for both the metadata probe and the streamed range request.
+    fetch: signal ? (url, options) => fetch(url, { ...options, signal }) : undefined,
+  });
   if (!file || file.size !== model.size) throw Error('Unexpected model size from Hugging Face.');
   return (offset ? file.slice(offset) : file).stream();
 }

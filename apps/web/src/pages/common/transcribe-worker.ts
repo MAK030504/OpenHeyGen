@@ -1,28 +1,34 @@
-import { env, pipeline } from '@huggingface/transformers';
-import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
-import mjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
+import { pipeline, Tensor } from '@huggingface/transformers';
 import type { SpeechPart, SpeechReply } from './transcribe.ts';
+import { configureWorker } from './transcribe-model.ts';
+
+import { speechModel as model } from './language-models.ts';
 
 const send = (data: SpeechReply) => self.postMessage(data);
-env.allowLocalModels = false;
-env.useWasmCache = false;
-const backend = env.backends.onnx.wasm!;
-backend.numThreads = 1;
-backend.wasmPaths = { wasm: new URL(wasm, self.location.href).href, mjs: new URL(mjs, self.location.href).href };
-self.onmessage = async ({ data }: MessageEvent<Float32Array>) => {
+configureWorker(model, progress=>send({progress}));
+
+self.onmessage = async ({ data: {audio, language} }: MessageEvent<{audio:Float32Array; language:string}>) => {
   try {
-    const infer = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-tiny', {
-      revision: 'ff4177021cc41f7db950912b73ea4fdf7d01d8e7',
-      device: 'wasm',
-      dtype: 'q8',
-      progress_callback: (event) => {
-        if (event.status === 'progress') send({ progress: `Loading ${event.file} · ${Math.round(event.progress)}%` });
-      },
+    const infer = await pipeline('automatic-speech-recognition', model.id, {
+      revision: model.revision, device: 'wasm', dtype: 'q8',
     });
-    send({ progress: 'Transcribing locally…' });
-    const output = await infer(data, { return_timestamps: 'word', chunk_length_s: 25, stride_length_s: 4, task: 'transcribe' });
+    let spoken = language.split(' (')[0]!.toLowerCase();
+    if (!spoken) {
+      // Transformers.js otherwise assumes English. Ask Whisper for the language
+      // after the start token, using only the opening 30 seconds.
+      send({progress:'Detecting language…'});
+      const config = infer.model.generation_config as unknown as {decoder_start_token_id:number;lang_to_id:Record<string,number>};
+      const { input_features } = await infer.processor(audio.subarray(0, 30*16000));
+      const decoder_input_ids = new Tensor('int64',[BigInt(config.decoder_start_token_id)],[1,1]);
+      const { logits } = await infer.model({input_features,decoder_input_ids});
+      const best = Object.entries(config.lang_to_id).sort((a,b)=>logits.data[b[1]]-logits.data[a[1]])[0]!;
+      spoken = best[0].slice(2,-2);
+    }
+    const label = language || new Intl.DisplayNames(['en'],{type:'language'}).of(spoken) || spoken;
+    send({ progress: 'Transcribing locally · '+label });
+    const output = await infer(audio, { return_timestamps: 'word', chunk_length_s: 25, stride_length_s: 4, task: 'transcribe', language: spoken });
     const transcript = Array.isArray(output) ? output[0] : output;
-    send({ parts: (transcript?.chunks ?? []) as SpeechPart[] });
+    send({ parts: (transcript?.chunks ?? []) as SpeechPart[], language:label });
   } catch (error) {
     send({ error: error instanceof Error ? error.message : 'Unable to transcribe audio.' });
   }

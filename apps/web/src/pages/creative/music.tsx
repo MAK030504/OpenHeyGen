@@ -1,10 +1,17 @@
 /** The Music tab. Auto asks one thing at a time, Pro shows a control desk. */
 import { ArrowRight, SlidersHorizontal, WandSparkles } from 'lucide-react'
-import { runScore } from '../../lib/media.ts'
-import { useAssetUrl, useCollection } from '../../services.tsx'
+import { useScore } from './score-job.tsx'
+import { draftProject, openNew } from '../common/projects.ts'
+import { useTabDraft } from '../common/tab-draft.ts'
+import { useApp, useAssetState, useCollection } from '../../services.tsx'
+import { progressText, useTask } from '../common/use-task.ts'
+import { writeDraft } from '../common/draft-text.ts'
+import { Switch } from './drop.tsx'
+
 export function SavedScores() {
   const assets = useCollection('assets')
-  const scores = assets?.filter((a) => a.kind === 'audio' && a.name.startsWith('Score · ')) ?? []
+  const scores = assets?.filter((a) => a.kind === 'audio' && (a.creative?.kind==='music' ||
+    (!a.creative && !a.consent && !a.sound && a.blob.type==='audio/mpeg' && a.name.startsWith('Score · ')))) ?? []
   return (
     <section className="cr-made">
       <h2>Generated music</h2>
@@ -17,22 +24,25 @@ export function SavedScores() {
   )
 }
 function Score({ id, name }: { id: string; name: string }) {
-  const url = useAssetUrl(id)
+  const {url, error} = useAssetState(id)
+  const {store} = useApp()
+  const task = useTask()
+  if (error) return <p role="alert">Could not open {name}. Reload to check your saved files.</p>
   return url ? (
     <div className="pg-row">
-      <audio controls src={url} />
-      <a href={url} download="score.mp3">
-        {name}
+      <audio controls preload="metadata" src={url} aria-label={name} style={{maxWidth:'100%'}} />
+      <a href={url} download="score.mp3" style={{overflowWrap:'anywhere'}}>
+        Download MP3 · {name}
       </a>
+      <button className="cr-tool" disabled={task.busy} title="Start a new project with this music" onClick={()=>void task.run(async ()=>{
+        const project = draftProject({title:name})
+        project.music = {assetId:id,name,volume:.3}
+        await openNew(store,project)
+      })}>Use in Studio</button>
+      {task.error && <p role="alert">{task.error}</p>}
     </div>
   ) : null
 }
-
-import { useApp } from '../../services.tsx'
-import { useTask } from '../common/use-task.ts'
-import { writeDraft } from '../common/draft-text.ts'
-import { Switch } from './drop.tsx'
-import { useKept } from './kept.ts'
 
 const ENERGY = ['Auto', 'Ambient', 'Calm', 'Building', 'Driving', 'Peak']
 const LENGTH = ['1m', '2m', '3m', '4m', '5m']
@@ -42,45 +52,39 @@ const KEYS = {
   Instruments: ['Piano', 'Guitar', 'Strings', 'Synths', 'Drums', 'Bass', 'Brass', 'Choir'],
 }
 const VOICES = ['Female lead', 'Male lead', 'Duet', 'Rap', 'Soft and breathy', 'Powerful belt']
+const PROMPT_LIMIT = 511
+const LYRICS_LIMIT = 4095
+
+const defaults = { mode:'Auto' as 'Auto'|'Pro', tempo:0, energy:0, length:0, sung:false, on:[] as string[], step:1, lyrics:'' }
+const tags = [...Object.values(KEYS).flat(), ...VOICES]
+function valid(d:typeof defaults) {
+  return ['Auto','Pro'].includes(d.mode) && Number.isInteger(d.tempo) && (!d.tempo || d.tempo>=60 && d.tempo<=180)
+    && Number.isInteger(d.energy) && !!ENERGY[d.energy] && Number.isInteger(d.length) && !!LENGTH[d.length]
+    && [1,2,3].includes(d.step) && d.lyrics.length<=6000 && d.on.length<=tags.length && d.on.every(v=>tags.includes(v))
+}
 
 export function MusicCard({ id, text, onText }: { id: string; text: string; onText: (t: string) => void }) {
   const task = useTask(),
     app = useApp()
-  const [mode, setMode] = useKept<'Auto' | 'Pro'>('music.mode', 'Auto')
+  const score = useScore()
+  const {draft,patch} = useTabDraft('music-controls',defaults,valid)
+  const {mode,energy,length,sung,on,step,lyrics} = draft
   const pro = mode === 'Pro'
+  const writer = app.bound('script')
   const hint = 'Soft rain on a tin roof and a slow piano'
-  const [tempo, setTempo] = useKept<number | null>('music.tempo', null)
-  const [energy, setEnergy] = useKept('music.energy', 0)
-  const [length, setLength] = useKept('music.length', 0)
-  const [sung, setSung] = useKept('music.sung', false)
-  const [on, setOn] = useKept<string[]>('music.on', [])
-  const [step, advance] = useKept('score.step', 1),
-    [lyrics, edit] = useKept('score.lyrics', '')
-  const generate = () =>
-    task.run(async ({ signal }) => {
-      if (sung && !lyrics.trim()) throw Error('Add your own lyrics or turn vocals off.')
-      if (
-        !confirm(
-          'Create an original track using local ACE-Step? Confirm you have rights to the description and lyrics.',
-        )
-      )
-        return
-      const prompt = [
-        text.trim(),
-        ...on.filter((v) => sung || !VOICES.includes(v)),
-        energy ? ENERGY[energy] + ' energy' : '',
-      ]
-        .filter(Boolean)
-        .join(', ')
-      const blob = await runScore(
-        { prompt, lyrics: sung ? lyrics : '', tempo, seconds: 60 * (1 + length), original: true },
-        signal,
-      )
-      signal.throwIfAborted()
-      await app.store.addAsset({ kind: 'audio', blob, name: 'Score · ' + text.trim().slice(0, 48) })
-      app.toast('Saved to Media')
-    })
-  const flip = (k: string) => setOn((all) => (all.includes(k) ? all.filter((x) => x !== k) : [...all, k]))
+  const tempo = draft.tempo || null
+  const advance = (step:number)=>patch({step})
+  const setTempo = (tempo:number)=>patch({tempo})
+  const setEnergy = (energy:number)=>patch({energy})
+  const setLength = (length:number)=>patch({length})
+  const setSung = (sung:boolean)=>patch({sung})
+  const edit = (lyrics:string)=>patch({lyrics})
+  const prompt = [
+    text.trim(), ...on.filter(v=>sung || !VOICES.includes(v)), energy ? ENERGY[energy] + ' energy' : '',
+  ].filter(Boolean).join(', ')
+  const tooLong = prompt.length>PROMPT_LIMIT || sung && lyrics.length>LYRICS_LIMIT
+  const generate = () => score.start({prompt,lyrics:sung ? lyrics : '',tempo,seconds:60*(1+length)})
+  const flip = (k:string)=>patch({on:on.includes(k)?on.filter(x=>x!==k):[...on,k]})
   const key = (k: string, disabled = false) => (
     <button
       key={k}
@@ -100,22 +104,22 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
           <label htmlFor={id}>Prompt</label>
         ) : (
           <span className="cr-steps">
-            <i />
-            <i />
-            <i />
+            {[1,2,3].map(n=><i key={n} style={step===n ? {width:20,background:'var(--blue)'} : {width:8,background:'var(--line-strong)'}} />)}
             Step {step} of 3
           </span>
         )}
         <Switch
           label="Way of working"
           value={mode}
-          onChange={setMode}
+          onChange={(mode:'Auto'|'Pro')=>patch({mode})}
           options={[
             { value: 'Auto', label: 'Auto', icon: WandSparkles },
             { value: 'Pro', label: 'Pro', icon: SlidersHorizontal },
           ]}
         />
       </div>
+      <p className="small muted">Describe an original soundtrack, then save it for your video.</p>
+      {score.panel}
       {pro ? null : (
         <h2>
           {
@@ -129,9 +133,12 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
         id={id}
         aria-label="Prompt"
         placeholder={hint}
+        maxLength={PROMPT_LIMIT}
         value={text}
         onChange={(e) => onText(e.target.value)}
       />
+      {prompt.length>PROMPT_LIMIT && <p role="alert">Shorten the description or remove style choices by {prompt.length-PROMPT_LIMIT} characters.</p>}
+      {!text && <button className="cr-tool" onClick={()=>onText(hint)}>Try a rainy day</button>}
       {pro ? (
         <>
           <div className="cr-desk">
@@ -145,7 +152,7 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
                     type="button"
                     aria-label="Auto tempo"
                     aria-pressed={tempo === null}
-                    onClick={() => setTempo((t) => (t === null ? 110 : null))}
+                    onClick={() => setTempo(tempo === null ? 110 : 0)}
                   >
                     <i aria-hidden="true" />
                     Auto
@@ -216,37 +223,40 @@ export function MusicCard({ id, text, onText }: { id: string; text: string; onTe
           aria-label="Lyrics"
           placeholder="Your original lyrics"
           value={lyrics}
-          maxLength={6000}
+          maxLength={LYRICS_LIMIT}
+          readOnly={task.busy}
           onChange={(e) => edit(e.target.value)}
         />
       ) : null}
       {pro || step === 3 ? (
         <>
-          <p className="small muted">
-            ACE-Step · local API on port 8001. Stopping the wait leaves the local job running.
-          </p>
+          {sung && !lyrics.trim() && <p className="small muted">Add original lyrics or switch vocals off.</p>}
+          {sung && lyrics.length>LYRICS_LIMIT && <p role="alert">Shorten the lyrics to 4,095 characters.</p>}
+          {task.busy && <p role="status">{progressText(task.progress, 'Writing your lyrics…')}</p>}
+          {task.warning && <p role="alert">{task.warning}</p>}
           <div className="cr-tools">
-            <button
+            {sung && (!writer?.adapter.script ? (
+              <a href="#/settings?stage=script">Connect a writer for lyrics</a>
+            ) : <button
               className="cr-tool"
-              disabled={!sung || !text.trim() || task.busy}
+              disabled={!text.trim() || task.busy || score.busy || score.pending}
               onClick={() =>
-                void task.run(async ({ signal }) => {
-                  const draft = await writeDraft(app, 'Write original lyrics only, no music. ' + text, signal)
+                void task.run(async ({ signal, onProgress }) => {
+                  if (lyrics.trim() && !confirm('Replace your current lyrics with a new draft?')) return
+                  const draft = await writeDraft(app, 'Write original lyrics only, no music, under 4,096 characters. ' + text, signal, undefined, onProgress)
+                  if (draft.length>LYRICS_LIMIT) throw Error('The writer returned too many lyrics. Ask for a shorter song and try again.')
                   if (draft) edit(draft)
                 })
               }
             >
               <WandSparkles size={14} />
               Write lyrics
-            </button>
+            </button>)}
             {task.error ? <p role="alert">{task.error}</p> : null}
-            <button
-              className="cr-go"
-              disabled={!text.trim() && !task.busy}
-              onClick={task.busy ? task.cancel : () => void generate()}
-            >
-              {task.busy ? 'Stop waiting' : 'Generate'}
-            </button>
+            {task.busy ? <button className="cr-go" onClick={task.cancel}>Stop writing</button>
+              : !score.pending && <button className="cr-go"
+                disabled={!text.trim() || tooLong || !score.ready || score.busy || sung && !lyrics.trim()}
+                onClick={() => void generate()}>Generate</button>}
           </div>
         </>
       ) : (

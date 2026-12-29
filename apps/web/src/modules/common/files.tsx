@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type DragEvent } from 'react';
+import { useState, useRef, useEffect, useCallback, type DragEvent } from 'react';
 import { Modal, Button, Notice } from '@openheygen/ui-theme';
 import { useApp, useCollection } from '../../services.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
@@ -7,6 +7,8 @@ import './files.css';
 export const videos = 'video/mp4,video/webm,video/quicktime';
 export const images = 'image/jpeg,image/webp,image/png';
 export interface Media {
+  /** Only present for the original, unmodified item chosen from Media. */
+  assetId?: string;
   blob: Blob;
   name: string;
   video: boolean;
@@ -72,11 +74,11 @@ export function useFile(accept = videos, initial?: Media) {
     task = useTask();
   const [media, set] = useState<Media | undefined>(initial),
     [library, show] = useState(false);
-  const load = (blob: Blob, name: string) =>
+  const load = (blob: Blob, name: string, assetId?: string) =>
     task.run(async ({ signal }) => {
       const data = await inspect(blob, name, accept);
       signal.throwIfAborted();
-      set(data);
+      set(assetId ? { ...data, assetId } : data);
       show(false);
     });
   const read = (f?: File) => {
@@ -116,7 +118,7 @@ function Library({
 }: {
   accept: string;
   close: () => void;
-  pick: (blob: Blob, name: string) => void;
+  pick: (blob: Blob, name: string, assetId: string) => void;
   error: string | null;
 }) {
   const assets = useCollection('assets') ?? [];
@@ -126,7 +128,7 @@ function Library({
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <div className="mg-list">
         {list.map((a) => (
-          <button type="button" className="btn" key={a.id} onClick={() => pick(a.blob, a.name)}>
+          <button type="button" className="btn" key={a.id} onClick={() => pick(a.blob, a.name, a.id)}>
             {a.name} · {a.kind}
           </button>
         ))}
@@ -141,15 +143,15 @@ export function Output({ blob, title = 'Result' }: { blob: Blob; title?: string 
     task = useTask();
   const kind = blob.type.startsWith('video') ? 'video' : 'image';
   const [saved, save] = useState<Blob>();
-  const name = title + (kind === 'image' ? '.png' : blob.type.includes('mp4') ? '.mp4' : '.webm');
+  const name = title + (kind === 'image' ? '.png' : blob.type.includes('mp4') ? '.mp4' : blob.type.includes('quicktime') ? '.mov' : '.webm');
   return (
     <article className="mg-result">
       <h3>{title}</h3>
-      {kind === 'video' ? <video src={url} controls playsInline /> : <img src={url} alt="Enhanced result" />}
+      {url && (kind === 'video' ? <video src={url} controls playsInline /> : <img src={url} alt={title} />)}
       <div className="pg-row">
-        <a className="btn btn-primary" href={url} download={name}>
+        {url && <a className="btn btn-primary" href={url} download={name}>
           Download
-        </a>
+        </a>}
         <Button
           disabled={task.busy || saved === blob}
           onClick={() =>
@@ -166,28 +168,40 @@ export function Output({ blob, title = 'Result' }: { blob: Blob; title?: string 
     </article>
   );
 }
-export function useRender(resultTitle?:string) {
+export function useRender(resultTitle?:string, revision?:unknown) {
   const task = useTask(),
-    [progress, set] = useState(0),
-    [result, show] = useState<Blob>();
-  const render = (fn: (signal: AbortSignal, progress: (fraction: number) => void) => Promise<Blob>) =>
-    task.run(async ({ signal }) => {
-      set(0);
-      const blob = await fn(signal, set);
+    [progress, set] = useState<number>(),
+    [result, show] = useState<{blob:Blob;revision:unknown}>();
+  // An edited document must not offer a download from an earlier render.
+  useEffect(() => { show(old => old?.revision === revision ? old : undefined); }, [revision]);
+  const render = (fn: (signal: AbortSignal, progress: (fraction: number) => void, report: (note: string) => void) => Promise<Blob>) =>
+    task.run(async ({ signal, onProgress }) => {
+      set(undefined);
+      const blob = await fn(signal, fraction => {
+        if (!signal.aborted) set(fraction);
+      }, note => onProgress({ phase: 'running', note }));
       signal.throwIfAborted();
-      show(blob);
+      show({blob, revision});
     });
   const status = (
     <>
       {task.busy ? (
         <div className="pg-row mg-status">
-          <progress max={1} value={progress} />
+          {task.progress?.note
+            ? <span role="status">{task.progress.note}</span>
+            : <progress aria-label="Export progress" max={1} value={progress} />}
           <Button onClick={task.cancel}>Cancel</Button>
         </div>
       ) : null}
       {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-      {result ? <Output blob={result} title={resultTitle} /> : null}
+      {task.warning && <Notice tone="warn">{task.warning}</Notice>}
+      {result && result.revision === revision ? <Output blob={result.blob} title={resultTitle} /> : null}
     </>
   );
-  return { render, status, busy: task.busy };
+  const reset = useCallback(()=>{
+    task.cancel();
+    set(0);
+    show(undefined);
+  },[task.cancel]);
+  return { render, status, busy: task.busy, reset, result: result?.revision === revision ? result?.blob : undefined };
 }

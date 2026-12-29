@@ -1,5 +1,5 @@
 import type { ImageModel, ImageRunnerStatus, ProviderAdapter, RunContext } from '@openheygen/contracts';
-import { checked, createClient, secretFrom, setting, textAt } from '../http.ts';
+import { at, checked, createClient, secretFrom, setting, textAt } from '../http.ts';
 
 const BASE = 'http://127.0.0.1:8789';
 const SIZES = { '16:9': [1024, 576], '9:16': [576, 1024], '1:1': [768, 768] };
@@ -88,20 +88,30 @@ function adapter(provider: string, title: string, keyVariable?: string, keyUrl?:
         const bytes = Uint8Array.from(atob(data.split(',')[1]!), s => s.charCodeAt(0));
         return { image: new Blob([bytes], { type: data.slice(5,data.indexOf(';')) }) };
       } }),
-      async create({ prompt, aspect, quality }, ctx) {
+      async create({ prompt, aspect, quality, approved, confirmNewCharge }, ctx) {
         const c = connect(ctx, 20 * 60_000); const model = setting(ctx, 'model');
         if (!prompt.trim() || prompt.length > 2000) throw c.fail('invalid-input', 'Describe the image in 1 to 2,000 characters.');
         if (quality && (keyVariable || model !== 'Z-Image Turbo' || quality !== 'full')) {
           throw c.fail('invalid-input', 'Choose the recommended local model to use full resolution.');
         }
         if (!keyVariable && !model) throw c.fail('invalid-input', 'Select a local checkpoint in AI Sources.');
+        if (keyVariable && approved!==true) throw c.fail('invalid-input','Confirm permission to send the description and pay the provider before continuing.');
         const [width, height] = SIZES[aspect];
         ctx.onProgress?.({ phase: 'running', note: 'Creating the image with ' + title + '…' });
         let result: unknown;
         try {
-          result = await c.post('/generate', { provider, prompt: prompt.trim(), width, height, ...(quality && { quality }), ...(!keyVariable && { model }) });
+          const request = { provider, prompt: prompt.trim(), width, height, ...(quality && { quality }),
+            ...(keyVariable ? { confirmed: true, rights: true } : { model }) };
+          result = await c.post('/generate', request);
+          if (keyVariable && at(result, 'unconfirmed') === true) {
+            ctx.signal.throwIfAborted();
+            if (!confirmNewCharge?.()) throw c.fail('unconfirmed', 'Check your provider history before requesting a new image. You may have already been charged.');
+            result = await c.post('/generate', { ...request, startOver: true });
+          }
         } catch (error) {
           if (ctx.signal.aborted && keyVariable) throw c.fail('cancelled', 'You stopped waiting. The provider may still finish and charge your account.');
+          if (keyVariable && error instanceof Error && 'code' in error && ['timeout','network'].includes(String(error.code)))
+            throw c.fail('unconfirmed', 'The connection broke. Check your '+title+' account before retrying. You may already have been charged.');
           throw error;
         }
         const failure = textAt(result, 'error');
@@ -121,7 +131,7 @@ function adapter(provider: string, title: string, keyVariable?: string, keyUrl?:
 
 export const imageRunners = [
   adapter('comfyui', 'ComfyUI'),
+  adapter('imagineart', 'ImagineArt', 'IMAGINEART_API_KEY', 'https://platform.imagine.art/'),
   adapter('fal', 'fal', 'FAL_KEY', 'https://fal.ai/dashboard/keys'),
   adapter('replicate', 'Replicate', 'REPLICATE_API_TOKEN', 'https://replicate.com/account/api-tokens'),
-  adapter('imagineart', 'ImagineArt', 'IMAGINEART_API_KEY', 'https://platform.imagine.art'),
 ];

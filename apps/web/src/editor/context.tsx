@@ -5,12 +5,13 @@ import { createContext, useContext, useLayoutEffect, useSyncExternalStore, type 
 import type { AppServices } from '../services.tsx';
 import { problemsFor, type Resolution } from './generate.ts';
 import type { Player, PlayerSnapshot } from './player.ts';
+import type { Position } from './position.ts';
 import type { EditorState, Snapshot } from './state.ts';
 import type { ToolId } from './tools.ts';
 
 export type View = 'script' | 'canvas' | 'tools';
 export interface Editor {
-  state: EditorState; snap: Snapshot; player: Player;
+  state: EditorState; position: Position; snap: Snapshot; player: Player;
   project: Project; /** The project without out-of-date takes. Use it for drawing and timing. */ live: Project; timeline: Timeline;
   scene: Scene; sceneIndex: number; element: SceneElement | null;
   avatars: Avatar[]; assets: Asset[] | undefined; images: FrameImages; brandColors: string[];

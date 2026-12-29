@@ -2,7 +2,8 @@
 import {
   MOTION_CURVES, PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
-import { sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
+import { checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
+import { decodeEdition, projectBrand, remapEdition, validateFiles } from '../brand/portable.ts';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
 
 const FORMAT = 'talking-video-project'; const VERSION = 1;
@@ -29,7 +30,8 @@ function withoutMissing({ folderId: _folder, trashedAt: _trashed, ...p }: Projec
     take: s.take?.segments.every((t) => has(t.audioAssetId) && (!t.videoAssetId || has(t.videoAssetId))) ? s.take : null,
   })) };
 }
-export async function exportProject(store: StudioStore, project: Project): Promise<Blob> {
+export async function exportProject(store: StudioStore, project: Project, mode: 'backup' | 'share' = 'backup'): Promise<Blob> {
+  if (mode === 'share') await checkReferences(store, references(project), 'share');
   const ids = new Set(project.scenes.map((s) => s.avatarId));
   const candidates = (await store.avatars.list()).filter((a) => ids.has(a.id));
   const found = new Map<string, Asset>();
@@ -37,7 +39,8 @@ export async function exportProject(store: StudioStore, project: Project): Promi
   const avatars = candidates.filter((a) => found.has(a.photoAssetId));
   const clean = withoutMissing(project, (id) => found.has(id), new Set(avatars.map((a) => a.id)));
   const wanted = new Set([...projectAssetIds(clean), ...avatars.map((a) => a.photoAssetId)]);
-  const parts: string[] = [`{"format":"${FORMAT}","version":${VERSION},"project":${JSON.stringify(clean)},"avatars":${JSON.stringify(avatars.map(({ id, name, photoAssetId, illustration }) => ({ id, name, photoAssetId, illustration: illustration ?? (id.startsWith('illustrated-') ? id.slice(12) : undefined) })))},"assets":[`];
+  const pinned = await projectBrand(store,project,wanted,new Set(avatars.map(a=>a.id)),toBase64);
+  const parts: string[] = [`{"format":"${FORMAT}","version":${VERSION},"project":${JSON.stringify({...clean,...pinned})},"avatars":${JSON.stringify(avatars.map(({ id, name, photoAssetId, illustration }) => ({ id, name, photoAssetId, illustration: illustration ?? (id.startsWith('illustrated-') ? id.slice(12) : undefined) })))},"assets":[`];
   let first = true;
   for (const { id, kind, name, blob } of found.values()) {
     if (!wanted.has(id)) continue;
@@ -137,7 +140,14 @@ function readElement(v: unknown, at: string): SceneElement {
 }
 function readVoice(v: unknown, at: string): VoiceChoice {
   const c = obj(v, at);
-  return { providerId: id(c.providerId, at), voiceId: str(c.voiceId, at, 2000), name: str(c.name, at), speed: num(c.speed, at, 0.1, 5), volume: num(c.volume, at, 0, 5) };
+  const t = c.tuning === undefined ? undefined : obj(c.tuning, at);
+  return { providerId: id(c.providerId, at), voiceId: str(c.voiceId, at, 2000), name: str(c.name, at), speed: num(c.speed, at, 0.1, 5), volume: num(c.volume, at, 0, 5),
+    ...(t && { tuning: {
+      stability: num(t.stability, at, 0, 1), similarityBoost: num(t.similarityBoost, at, 0, 1),
+      style: num(t.style, at, 0, 1), useSpeakerBoost: bool(t.useSpeakerBoost, at),
+    } }),
+    ...(c.pitch === undefined ? {} : { pitch: num(c.pitch, at, -6, 6) }),
+    ...(c.pauseSec === undefined || c.pauseSec === 0 ? {} : { pauseSec: num(c.pauseSec, at, 0.1, 3) }) };
 }
 const DAY = 86_400;
 function readTake(v: unknown, at: string): SceneTake {
@@ -152,13 +162,21 @@ function readTake(v: unknown, at: string): SceneTake {
 }
 function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
+  const style = s.interactionStyle === undefined ? null : obj(s.interactionStyle, at);
+  if (style && !/^#[0-9a-f]{6}$/i.test(str(style.accent, at, 7))) throw damaged(at);
   const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
   const scene: Scene = {
+    ...(s.silentDurationSec !== undefined && { silentDurationSec: num(s.silentDurationSec, at, 0.1, 3600) }),
     ...(s.compositions!==undefined&&{compositions:list(s.compositions,at,16,(value,part)=>{
       const item=obj(value,part);
       return {id:id(item.id,part),name:str(item.name,part,80),html:str(item.html,part,16000)};
     })}),
     ...(s.language !== undefined && { language: str(s.language, at, 120) }),
+    ...(style && { interactionStyle: {
+      accent: str(style.accent, at, 7),
+      font: oneOf(style.font, at, ['system-ui', 'serif', 'monospace'] as const),
+      position: oneOf(style.position, at, ['bottom', 'right', 'below'] as const),
+    } }),
     ...(s.waitForClick !== undefined && { waitForClick: bool(s.waitForClick, at) }),
     ...(quiz && { quiz: {
       question: str(quiz.question, at, 240), explanation: str(quiz.explanation, at, 600),
@@ -185,11 +203,18 @@ function readScene(v: unknown, at: string): Scene {
 }
 function readProject(v: unknown): Project {
   const p = obj(v, 'project'); const c = obj(p.captions, 'captions');
+  const course = p.course === undefined ? null : obj(p.course, 'course');
   if (typeof p.schemaVersion === 'number' && p.schemaVersion > PROJECT_SCHEMA_VERSION) throw new Error('This file was made by a newer version of the app. Reload the page to update, then try again.');
   const scenes = list(p.scenes, 'scene', 1000, readScene);
+  const snapshot = p.brandSnapshot ? decodeEdition(p.brandSnapshot) : undefined;
   if (!scenes.length || new Set(scenes.map((s) => s.id)).size !== scenes.length) throw damaged('scenes');
   return {
     schemaVersion: oneOf(p.schemaVersion, 'project version', [PROJECT_SCHEMA_VERSION] as const), id: id(p.id, 'project'), title: str(p.title, 'title', 1000), aspect: oneOf(p.aspect, 'video shape', ['16:9', '9:16', '1:1'] as const),
+    ...(course && {course:{
+      version:oneOf(course.version, 'course', ['1.2', '2004'] as const),
+      threshold:num(course.threshold, 'course', 1, 100), hosted:bool(course.hosted, 'course'),
+      address:str(course.address,'course',2048),
+    }}),
     ...(p.motionPresets === undefined ? {} : { motionPresets: list(p.motionPresets,'motion preset',24,(v,at)=>{
       const preset=obj(v,at);
       const name=str(preset.name,at,48).trim();
@@ -201,9 +226,19 @@ function readProject(v: unknown): Project {
       ...(c.margin === undefined ? {} : {margin:num(c.margin,'captions',.05,.2)}),
       ...(c.burnIn === undefined ? {} : {burnIn:bool(c.burnIn,'captions')}),
       enabled: bool(c.enabled, 'captions'), styleId: str(c.styleId, 'captions'), y: num(c.y, 'captions', 0, 1) },
-    music: maybe(p.music, (x) => { const m = obj(x, 'music'); return { assetId: id(m.assetId, 'music'), name: str(m.name, 'music'), volume: num(m.volume, 'music', 0, 5) }; }),
+    music: maybe(p.music, (x) => {
+      const m = obj(x, 'music');
+      return {
+        assetId: id(m.assetId, 'music'), name: str(m.name, 'music'), volume: num(m.volume, 'music', 0, 5),
+        ...(m.startSec === undefined ? {} : { startSec: num(m.startSec, 'music', 0, 86400) }),
+        ...(m.loop === undefined ? {} : { loop: bool(m.loop, 'music') }),
+      };
+    }),
     ...(p.aiLabel === undefined ? {} : { aiLabel: bool(p.aiLabel, 'project') }), ...(p.notes === undefined ? {} : { notes: readNotes(p.notes, new Set(scenes.map((s) => s.id))) }),
-    brandKitId: null, createdAt: num(p.createdAt, 'project', 0, 1e14), updatedAt: num(p.updatedAt, 'project', 0, 1e14),
+    brandKitId: snapshot ? id(p.brandKitId,'brand system') : null,
+    ...snapshot && { brandVersion:snapshot.revision, brandSnapshot:snapshot },
+    ...(p.brandWatermark !== undefined && {brandWatermark:str(p.brandWatermark,'watermark',80)}),
+    createdAt: num(p.createdAt, 'project', 0, 1e14), updatedAt: num(p.updatedAt, 'project', 0, 1e14),
   };
 }
 /** No SVG: it can carry scripts and links. An empty type is allowed because some audio sources do not state one. */
@@ -229,6 +264,7 @@ export function parseProjectData(raw: unknown): ProjectFile {
   const kinds = new Map(assets.map((a) => [a.id, a.kind])); const people = new Set(avatars.map((a) => a.id));
   if (kinds.size !== assets.length || people.size !== avatars.length) throw damaged('repeated item');
   const need = (assetId: string | null | undefined, kind: AssetKind, at: string) => { if (assetId && kinds.get(assetId) !== kind) throw damaged(`${at} is missing`); };
+  if (project.brandSnapshot) validateFiles(project.brandSnapshot,kinds);
   need(project.music?.assetId, 'audio', 'music');
   avatars.forEach((a) => need(a.photoAssetId, 'image', 'avatar photo'));
   project.scenes.forEach((s, i) => {
@@ -262,10 +298,15 @@ export async function importProject(store: StudioStore, text: string): Promise<{
   const added: string[] = []; const people: Avatar[] = [];
   try {
     // Always new ids, so a file can never replace a picture that is already here, such as the photo of a confirmed avatar.
+    const blocked: Avatar[] = [];
     const assetIds = new Map<string, string>(); const avatarIds = new Map<string, string>();
     for (const a of file.avatars) {
       const local = await store.avatars.get(a.id); const photo = local && await store.assets.get(local.photoAssetId); const blob = blobs.get(a.photoAssetId);
-      if (photo && blob && await sameBytes(photo.blob, blob)) { avatarIds.set(a.id, a.id); continue; }
+      if (local && photo && blob && await sameBytes(photo.blob, blob)) {
+        if (!hasConsent(local)) blocked.push(local);
+        avatarIds.set(a.id, a.id);
+        continue;
+      }
       avatarIds.set(a.id, crypto.randomUUID());
     }
     const needed = new Set([...projectAssetIds(file.project), ...file.avatars.filter((a) => avatarIds.get(a.id) !== a.id).map((a) => a.photoAssetId)]);
@@ -287,10 +328,12 @@ export async function importProject(store: StudioStore, text: string): Promise<{
       elements: s.elements.map((e) => (e.type === 'image' ? { ...e, assetId: asset(e.assetId), ...(e.clipAssetId && { clipAssetId: asset(e.clipAssetId) }) } : e)),
       take: s.take && { ...s.take, segments: s.take.segments.map((t) => ({ ...t, audioAssetId: asset(t.audioAssetId), videoAssetId: t.videoAssetId && asset(t.videoAssetId) })) },
     })));
-    const project: Project = { ...file.project, id: crypto.randomUUID(), scenes, music: file.project.music && { ...file.project.music, assetId: asset(file.project.music.assetId) }, updatedAt: Date.now() };
+    const project: Project = { ...file.project,
+      ...file.project.brandSnapshot && {brandSnapshot:remapEdition(file.project.brandSnapshot,assetIds,avatarIds)},
+      id: crypto.randomUUID(), scenes, music: file.project.music && { ...file.project.music, assetId: asset(file.project.music.assetId) }, updatedAt: Date.now() };
     for (const a of people) await store.avatars.put(a);
     await store.projects.put(project);
-    return { project, unconfirmed: people };
+    return { project, unconfirmed: [...people, ...blocked] };
   } catch (e) {
     for (const a of people) await store.avatars.remove(a.id).catch(() => undefined);
     for (const assetId of added) await store.assets.remove(assetId).catch(() => undefined);

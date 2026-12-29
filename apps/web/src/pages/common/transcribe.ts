@@ -6,7 +6,7 @@ export interface SpeechPart {
   text: string;
   timestamp: [number | null, number | null];
 }
-export type SpeechReply = { error: string } | { progress: string } | { parts: SpeechPart[] };
+export type SpeechReply = { error: string } | { progress: string } | { parts: SpeechPart[]; language:string };
 
 export function toCues(parts: SpeechPart[], duration: number) {
   const rows: Cue[] = [];
@@ -59,7 +59,8 @@ export async function extractSpeech(media: Media, signal: AbortSignal, sampleRat
   return speechSamples(audio,media.seconds,audioStart);
 }
 
-export async function transcribeWords(media: Media, signal: AbortSignal, onProgress: (label: string) => void) {
+export async function transcribeWords(media: Media, signal: AbortSignal, onProgress: (label: string) => void,
+  language = '', onLanguage?: (label:string)=>void) {
   onProgress('Reading the audio track…');
   const audio = await extractSpeech(media, signal);
   signal.throwIfAborted();
@@ -88,11 +89,11 @@ export async function transcribeWords(media: Media, signal: AbortSignal, onProgr
         reject(Error(data.error));
         return;
       }
-      if (data.parts.length) resolve(data.parts);
+      if (data.parts.length) { onLanguage?.(data.language); resolve(data.parts); }
       else reject(Error('No speech detected. Try importing timed subtitles.'));
     };
     onProgress('Loading the local speech model…');
-    worker.postMessage(audio, [audio.buffer]);
+    worker.postMessage({audio,language}, [audio.buffer]);
   });
 }
 

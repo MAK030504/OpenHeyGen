@@ -37,9 +37,38 @@ function check(input) {
     throw Error(message)
   if (input.images !== undefined && (!Array.isArray(input.images) || input.images.length > 1))
     throw Error('Add at most one starting picture.')
+  if (input.referenceMode !== undefined &&
+    (!input.images?.length || !['guide', 'first-frame'].includes(input.referenceMode)))
+    throw Error('Select a picture and choose how to use it.')
 }
+// This GGUF has a 16-channel Wan 2.1 input and no VACE patch weight.
+// Keep text-only jobs off the reference encoder entirely. For a still, use
+// the Wan-compatible first-frame mask exposed by the separate ComfyUI server.
+const blankVideo = 'EmptyHunyuanLatentVideo'
+const firstFrame = 'CosmosPredict2ImageToVideoLatent'
+const noPicture = 'Update ComfyUI to use a starting picture, or remove the picture and try again.'
+// The external server's Predict2 node uses Wan 2.1 latents (16 channels,
+// four frames per time step) and masks the opening frame during sampling.
+function startLatent({ width, height, length, batch_size, vae }) {
+  return { class_type: firstFrame, inputs: { width, height, length, batch_size, vae, start_image: ['73', 0] } }
+}
+function compactGraph(prompt, uploaded) {
+  const { width, height, length, batch_size, vae, positive, negative } = prompt['109'].inputs
+  const shape = { width, height, length, batch_size }
+  prompt['109'] = uploaded
+    ? startLatent(prompt['109'].inputs)
+    : { class_type: blankVideo, inputs: shape }
+  Object.assign(prompt['108'].inputs, { positive, negative, latent_image: ['109', 0] })
+  delete prompt['118']
+  prompt['119'] = {
+    class_type: 'VAEDecodeTiled',
+    inputs: { samples: ['108', 0], vae, tile_size: 512, overlap: 64, temporal_size: 16, temporal_overlap: 4 },
+  }
+}
+
 export function composeWan(input, uploaded, platform = process.platform, variant = 'standard') {
   check(input)
+  if (input.images?.length && !uploaded) throw Error('Choose the reference picture again.')
   const prompt = structuredClone(graph)
   const [width, height] = sizes[input.ratio]
   Object.assign(prompt['109'].inputs, { width, height, length: input.seconds * 16 + 1 })
@@ -51,19 +80,30 @@ export function composeWan(input, uploaded, platform = process.platform, variant
     delete prompt['109'].inputs.reference_image
   }
   if (variant === 'compact') {
+    if (input.referenceMode === 'guide') throw Error('Use this picture as a starting frame instead.')
+    compactGraph(prompt, uploaded)
     prompt['113'] = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: compactWan.files[0].name } }
     prompt['127'] = {
       class_type: 'CLIPLoaderGGUF',
       inputs: { clip_name: compactWan.files[1].name, type: 'wan' },
     }
     prompt['114'].inputs.vae_name = compactWan.files[2].name
-  } else if (platform === 'darwin') prompt['127'].inputs.device = 'cpu'
+  } else {
+    if (platform === 'darwin') prompt['127'].inputs.device = 'cpu'
+    if (input.referenceMode === 'first-frame') {
+      // A VACE guide appends a separate latent frame and trims it at the end.
+      // Keep its conditioning, without that extra frame, when pinning the start.
+      delete prompt['109'].inputs.reference_image
+      prompt['120'] = startLatent(prompt['109'].inputs)
+      prompt['108'].inputs.latent_image = ['120', 0]
+    }
+  }
   return prompt
 }
 const options = (spec) => (Array.isArray(spec?.[0]) ? spec[0] : spec?.[1]?.options || [])
 async function compactLoaders(call, vaeNames) {
-  const [model, text] = await Promise.all(
-    ['UnetLoaderGGUF', 'CLIPLoaderGGUF'].map(
+  const [model, text, empty, decoder, start] = await Promise.all(
+    ['UnetLoaderGGUF', 'CLIPLoaderGGUF', blankVideo, 'VAEDecodeTiled', firstFrame].map(
       async (name) => (await call(base + '/object_info/' + name, {}, 3500).catch(() => null))?.[name],
     ),
   )
@@ -72,12 +112,17 @@ async function compactLoaders(call, vaeNames) {
   if (
     !model?.output?.includes('MODEL') ||
     !text?.output?.includes('CLIP') ||
+    !empty?.input?.required ||
+    !decoder?.input?.required ||
     !unets ||
     !clips ||
     !options(text.input.required.type).includes('wan')
   )
     return
+  const supportsReference = Boolean(start?.input?.optional?.start_image)
   return {
+    supportsReference,
+    referenceMode: supportsReference ? 'first-frame' : 'none',
     installed: [unets, clips, vaeNames].every((spec, i) => options(spec).includes(compactWan.files[i].name)),
     variant: 'compact',
     name: compactWan.name,
@@ -104,13 +149,25 @@ export async function inspectWan(hw, call = request) {
       }),
     ),
   )
-  if (classes.some((name) => !nodes[name]) || !options(nodes.CLIPLoader.type).includes('wan'))
-    return { ...result, reason: 'Update ComfyUI to add support for this video model, then restart it.' }
-  result.installed = [nodes.UNETLoader.unet_name, nodes.CLIPLoader.clip_name, nodes.VAELoader.vae_name].every(
-    (spec, i) => options(spec).includes(wan.files[i].name),
-  )
-  // Keep already installed standard weights, including the shared VAE.
-  if (!result.installed) Object.assign(result, await compactLoaders(call, nodes.VAELoader.vae_name))
+  const unsupported = { ...result, reason: 'Update ComfyUI to add support for this video model, then restart it.' }
+  const standardOnly = ['WanVaceToVideo', 'TrimVideoLatent', 'VAEDecode', 'UNETLoader', 'CLIPLoader']
+  if (classes.some((name) => !standardOnly.includes(name) && !nodes[name])) return unsupported
+  const standard = standardOnly.every((name) => nodes[name]) && options(nodes.CLIPLoader.type).includes('wan')
+  if (standard) {
+    result.installed = [nodes.UNETLoader.unet_name, nodes.CLIPLoader.clip_name, nodes.VAELoader.vae_name].every(
+      (spec, i) => options(spec).includes(wan.files[i].name),
+    )
+    result.supportsReference = true
+    result.referenceMode = 'guide'
+    const start = await call(base + '/object_info/' + firstFrame, {}, 3500).catch(() => null)
+    result.supportsFirstFrame = Boolean(start?.[firstFrame]?.input?.optional?.start_image)
+  }
+  // Prefer installed standard weights. A compact setup needs no VACE-specific nodes.
+  if (!result.installed) {
+    const compact = await compactLoaders(call, nodes.VAELoader.vae_name)
+    if (!compact && !standard) return unsupported
+    if (compact) Object.assign(result, compact)
+  }
   const fits = hw.unified ? hw.memoryGB >= 24 : hw.memoryGB >= 16 && hw.vramGB >= 12
   const needed = Math.ceil(result.gb) + 1
   const room = Number.isFinite(hw.diskGB) && hw.diskGB >= needed
@@ -145,8 +202,19 @@ export function createWan({
   inspect = inspectWan,
 } = {}) {
   const owned = new Map()
+  let installation
+  let installVersion = 0
   return async (input, context) => {
     if (input.model !== wan.id) throw Error('Choose the local video model.')
+    if (input.action === 'cancel-install') {
+      // A stop can arrive while the launcher is still checking the disk and loaders.
+      installVersion++
+      if (installation) {
+        installation.controller.abort()
+        await installation.done
+      }
+      return { installing: false, model: wan.id }
+    }
     if (input.action === 'status' || input.action === 'cancel') {
       const key = owned.get(input.id)
       if (!key) throw Error('Reopen the clip from the same studio session.')
@@ -164,7 +232,15 @@ export function createWan({
         return { state: 'cancelled' }
       }
       const job = (await call(base + '/history/' + encodeURIComponent(key)))[key]
-      if (!job || job.status?.status_str === 'running') return { state: 'pending' }
+      if (!job) {
+        const queue = await call(base + '/queue')
+        const contains = (entries) => entries?.some((entry) => entry[1] === key)
+        if (contains(queue.queue_pending)) return { state: 'pending', phase: 'queued' }
+        if (contains(queue.queue_running)) return { state: 'pending', phase: 'running' }
+        // A completed prompt can move to history between the two reads.
+        return { state: 'pending' }
+      }
+      if (job.status?.status_str === 'running') return { state: 'pending', phase: 'running' }
       if (job.status?.status_str === 'error')
         return { state: 'failed', reason: 'Close other apps and retry with a shorter clip.' }
       const out = job.outputs?.['69']
@@ -180,33 +256,41 @@ export function createWan({
       check(input)
       if (input.images?.length) picture = frameBlob(input.images[0])
     }
+    const version = installVersion
     const { directory, result } = await context.status()
     const report = await inspect(result, call)
-    if (input.action === 'inspect') return report
+    if (input.action === 'inspect') return { ...report, installing: context.state?.installingModel === wan.id }
     if (input.action === 'install') {
+      if (version !== installVersion) return { installing: false, model: wan.id }
       if (!report.canInstall || !directory) throw Error(report.reason)
-      if (context.locked()) throw Error('Wait for the current job to finish.')
+      if (installation || context.locked()) throw Error('Wait for the current job to finish.')
       const state = context.state
+      const controller = new AbortController()
+      const pack = report.variant === 'compact' ? compactWan : wan
       Object.assign(state, { installing: true, progress: 0, error: undefined, installingModel: wan.id })
-      void Promise.resolve()
-        .then(() =>
-          context.install(report.variant === 'compact' ? compactWan : wan, directory, (n) => {
-            state.progress = n
-          }),
-        )
+      const done = Promise.resolve()
+        .then(() => context.install(pack, directory, (n) => { state.progress = n }, controller.signal))
         .catch((err) => {
+          if (controller.signal.aborted) return
           state.error =
             err?.code === 'ENOSPC'
               ? 'Free space on the computer and try again.'
               : 'The download stopped. Choose Download again to retry.'
         })
         .finally(() => {
+          if (controller.signal.aborted) state.progress = 0
           state.installing = false
           delete state.installingModel
+          installation = undefined
         })
+      installation = { controller, done }
       return { installing: true, progress: 0, model: wan.id }
     }
     if (!report.ready) throw Error(report.reason)
+    if (picture && report.supportsReference === false) throw Error(noPicture)
+    if (input.referenceMode && input.referenceMode !== report.referenceMode &&
+      !(input.referenceMode === 'first-frame' && report.supportsFirstFrame))
+      throw Error('The video model changed. Check again before using this picture.')
     const queue = await call(base + '/queue')
     if (
       !Array.isArray(queue.queue_running) ||

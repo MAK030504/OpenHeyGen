@@ -1,3 +1,4 @@
+import { permitted } from './permissions.ts';
 import { PROJECT_SCHEMA_VERSION, readNotes, type Asset, type Avatar, type Consent, type Project, type Scene } from '@openheygen/contracts';
 import type { SceneProblem } from './api.ts';
 
@@ -46,17 +47,26 @@ export function migrateProject(raw: unknown, steps = PROJECT_MIGRATIONS, target:
 
 /** True when someone here confirmed that this face or recorded voice may be used. */
 export function hasConsent({ consent: c }: { consent?: Consent }): boolean {
-  return !!c && ['self', 'permission', 'synthetic'].includes(c.basis) && c.attestedAt > 0;
+  return permitted({consent:c}, 'use');
+}
+
+/** An explicit duration distinguishes a finished visual scene from an unfinished narration. */
+export function isSilentScene(scene: Scene): scene is Scene & { silentDurationSec: number } {
+  return !scene.voice && !scene.audioAssetId && !scene.take && typeof scene.silentDurationSec === 'number'
+    && scene.silentDurationSec >= 0.1 && scene.silentDurationSec <= 3600;
 }
 
 /** Everything the user must fix in the scene itself. Missing providers are checked when generating. */
 export function sceneProblems(scene: Scene, avatars: Avatar[], assets?: Asset[]): SceneProblem[] {
   const problems: SceneProblem[] = [];
   const avatar = avatars.find((a) => a.id === scene.avatarId);
-  if (!avatar) problems.push({ code: 'no-avatar', message: scene.avatarId ? 'This avatar was deleted. Choose another one.' : 'Choose an avatar for this scene.' });
-  else if (!hasConsent(avatar)) problems.push({ code: 'no-consent', message: `Confirm you have permission to use the photo of ${avatar.name}.` });
+  if (scene.avatarId && !avatar) problems.push({ code: 'no-avatar', message: 'This avatar was deleted. Choose another one or remove it.' });
+  else if (avatar && !hasConsent(avatar)) problems.push({ code: 'no-consent', message: `Confirm you have permission to use the photo of ${avatar.name}.` });
+  if (isSilentScene(scene)) return problems;
   const recording = scene.audioAssetId ? assets?.find((a) => a.id === scene.audioAssetId) : undefined;
-  if (recording && !hasConsent(recording)) problems.push({ code: 'no-recording-consent', message: 'Confirm whose voice is in the recording, and that you may use it.' });
+  if (assets && scene.audioAssetId && (!recording || recording.kind !== 'audio')) {
+    problems.push({ code: 'missing-recording', message: 'The recording is missing. Upload a replacement or choose a voice.' });
+  } else if (recording && !hasConsent(recording)) problems.push({ code: 'no-recording-consent', message: 'Confirm whose voice is in the recording, and that you may use it.' });
   if (!scene.audioAssetId) {
     if (!scene.script.trim()) problems.push({ code: 'no-script', message: 'Write a script or upload a recording.' });
     if (!scene.voice) problems.push({ code: 'no-voice', message: 'Choose a voice, or upload a recording.' });

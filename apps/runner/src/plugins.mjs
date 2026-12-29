@@ -1,8 +1,9 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { lstat, readdir, readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { RunnerError } from './errors.mjs';
 import { runCommand } from './run.mjs';
 
-export const PLACEHOLDERS = ['photo', 'audio', 'text', 'textFile', 'voice', 'speed', 'output', 'resolution', 'prompt', 'pluginDir'];
+export const PLACEHOLDERS = ['photo', 'audio', 'text', 'textFile', 'voice', 'speed', 'output', 'resolution', 'prompt', 'animationFile', 'pluginDir'];
 const NEEDS = new Map([['voice', [['output'], ['text', 'textFile']]], ['talking-photo', [['photo'], ['audio'], ['output']]]]);
 const SHELLS = /(^|[\\/])(sh|bash|zsh|dash|ksh|fish|cmd|powershell|pwsh)(\.exe)?$|\.(bat|cmd)$/i;
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
@@ -17,6 +18,13 @@ function commandProblems(run, where) {
   else if (SHELLS.test(run.command)) out.push(`${where}.command is a shell. Name the program itself, so text can never be read as a command`);
   if (!Array.isArray(run.args) || !run.args.every((a) => typeof a === 'string')) return [...out, `${where}.args must be a list of strings`];
   if (run.passEnv !== undefined && !(Array.isArray(run.passEnv) && run.passEnv.every(isText))) out.push(`${where}.passEnv must be a list of variable names`);
+  if (run.progress !== undefined && (run.command !== 'node' || typeof run.progress !== 'boolean'))
+    out.push(`${where}.progress must be a boolean on a Node command`);
+  if (run.failureMessages !== undefined && (!isObject(run.failureMessages) ||
+    Object.entries(run.failureMessages).some(([code, message]) => !/^[1-9]\d{0,2}$/.test(code) || Number(code) > 255 ||
+      !isText(message) || message.length > 300 || /[\x00-\x1f]/.test(message)))) {
+    out.push(`${where}.failureMessages must map exit codes from 1 to 255 to short, single-line messages`);
+  }
   for (const p of new Set(usedIn(run.args))) if (!PLACEHOLDERS.includes(p)) out.push(`${where}.args uses {${p}}, which does not exist`);
   run.args.forEach((a, i) => {
     if (/^(-c|-e|--eval|\/c)$/i.test(run.args[i - 1] ?? '') && usedIn([a]).length) out.push(`${where}.args puts a placeholder inside inline code. Pass it as a separate argument`);
@@ -45,6 +53,7 @@ export function validateManifest(m) {
   if (run?.type === 'command') {
     out.push(...commandProblems(run, 'run'));
     const used = Array.isArray(run.args) ? usedIn(run.args.filter((a) => typeof a === 'string')) : [];
+    if (used.includes('animationFile') && m.stage !== 'talking-photo') out.push('{animationFile} is only available for talking-photo commands');
     for (const group of NEEDS.get(m.stage) ?? []) if (!group.some((p) => used.includes(p))) out.push(`run.args must use ${group.map((p) => `{${p}}`).join(' or ')}`);
   } else if (run?.type === 'http') {
     let url; try { url = new URL(run.url); } catch { /* reported below */ }
@@ -53,6 +62,18 @@ export function validateManifest(m) {
     if (m.stage === 'voice' && !isObject(run.body)) out.push('run.body is missing. Give the JSON to send');
     for (const p of new Set(usedIn(strings(run.body)))) if (!['text', 'voice', 'speed'].includes(p)) out.push(`run.body uses {${p}}, which is not available there`);
   } else out.push('run.type must be "http" or "command"');
+
+  // Startup checks can only invoke the plugin's own entry point in check mode, without user input.
+  if (m.probe !== undefined) {
+    const probe = m.probe;
+    if (!isObject(probe) || probe.command !== 'node' || run?.type !== 'command' || run.command !== 'node' ||
+        !Array.isArray(probe.args) || probe.args.length !== 2 || probe.args[1] !== 'check' ||
+        !/^\{pluginDir\}\/[a-zA-Z0-9_-]+\.mjs$/.test(probe.args[0]) || probe.args[0] !== run.args?.[0] ||
+        (probe.passEnv !== undefined && (!Array.isArray(probe.passEnv) ||
+          probe.passEnv.some(key => !Array.isArray(run.passEnv) || !run.passEnv.includes(key))))) {
+      out.push('probe must run the same local Node entry point with check and only its declared environment');
+    } else out.push(...commandProblems(probe, 'probe'));
+  }
 
   const limits = m.limits;
   if (!isObject(limits)) out.push('limits is missing');
@@ -96,10 +117,23 @@ export async function loadPlugins(roots, { platform = process.platform } = {}) {
       if (problems.length) { skip(problems); continue; }
       if (m.platforms && !m.platforms.includes(platform)) { skip([`it only runs on ${m.platforms.join(', ')}`]); continue; }
       if (plugins.some((p) => p.id === m.id)) { skip([`another plugin already uses the id ${m.id}`]); continue; }
+      if (m.probe) {
+        try {
+          if (!(await lstat(join(dir, basename(m.probe.args[0])))).isFile()) throw Error();
+          const status = await runCommand({ ...m.probe, failureMessages: m.run.failureMessages },
+            { pluginDir: dir }, { cwd: dir, signal: AbortSignal.timeout(60_000), capture: true });
+          if (status.trim() !== 'ready') throw Error();
+        } catch (error) {
+          skip([error instanceof RunnerError ? error.message : 'its setup check failed or timed out']);
+          continue;
+        }
+      }
       let voices = [];
       if (m.stage === 'voice') try { voices = await readVoices(m, dir); } catch { skip(['its voice list could not be read']); continue; }
       if (m.license.commercialUse !== true) warnings.push(`${m.name}: ${m.license.commercialUse === false ? 'not licensed for commercial use' : 'commercial use is not confirmed'}. ${m.license.notice ?? ''} Source: ${m.license.verifiedFrom}`);
-      plugins.push({ ...m, dir, voices, gpu: m.gpu ?? true });
+      // A private animation request includes consent, timing and directions.
+      const requiresPermission = m.run.type === 'command' && usedIn(m.run.args).includes('animationFile');
+      plugins.push({ ...m, dir, voices, requiresPermission, gpu: m.gpu ?? true });
     }
   }
   return { plugins, skipped, warnings };

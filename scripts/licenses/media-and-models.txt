@@ -1,0 +1,43 @@
+Example images, speech and video
+
+OpenHeyGen generated seven pictures for the five showcase images and three starter
+portraits using Z-Image Turbo. Mina reuses the office presenter. The people are
+fictional. Kokoro-82M supplied the sample narration and postcard voice. The
+postcard uses the DiceBear and Avataaars illustration credits below. The project
+supplies the scripts, compositions and artwork under Apache-2.0. Component terms
+and notices remain with their respective authors.
+
+Optional model downloads
+
+The website contains no model weights. The following links identify the browser
+downloads. See the model, software and pronunciation dictionary notices below.
+
+Mini Pixel Art (MIT)
+https://huggingface.co/AnticPan/mini-pixel-art/tree/bd954d7888f863e37a6af8846bb523bf6aec214f
+U²-Net small (Apache-2.0)
+https://huggingface.co/nfa04/u2netp-onnx/tree/8e72726f035efc3d1918c96b020d536f2b69ba0c
+SmolLM2 (Apache-2.0)
+https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/tree/a10cc1512eabd3dde888204e902eca88bddb4951
+Kokoro-82M (Apache-2.0)
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231
+Whisper Tiny (Apache-2.0 on the original model card, MIT on OpenAI's code)
+The ONNX conversion links to the original model without a separate licence field.
+https://huggingface.co/onnx-community/whisper-tiny/tree/ff4177021cc41f7db950912b73ea4fdf7d01d8e7
+pyannote speaker segmentation (MIT)
+https://huggingface.co/onnx-community/pyannote-segmentation-3.0/tree/733a93b6473d019a773298e08cefa686894b1854
+
+The local runner can request Z-Image Turbo or Wan 2.1 packs (Apache-2.0).
+https://huggingface.co/Comfy-Org/Z-Image-Turbo/tree/6fc90a3b1b653e935a0d175e260736de25b84df5
+https://huggingface.co/Comfy-Org/Wan-2.1/tree/ddc3310a3aea914622253a6ef0f14b114ef62f3d
+https://huggingface.co/samuelchristlie/Wan2.1-VACE-1.3B-GGUF/tree/839f67aa27bb81ce7f0dc6005132d32df64e14df
+https://huggingface.co/city96/umt5-xxl-encoder-gguf/tree/b535255bee98c2b0a59ea7c0ae2dcd0c6657b3b7
+
+SDXL and Stable Diffusion 1.5 are manual options with use restrictions.
+Review the applicable CreativeML Open RAIL terms before downloading.
+https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/tree/462165984030d82259a11f4367a4eed129e94a7b
+https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/tree/451f4fe16113bff5a5d2269ed5ad43b0592e9a14
+
+The optional notebook lists its own downloads. It retains the OpenHiggsfield
+notice and Apache-2.0 licence in notebooks/NOTICE-colab.txt and
+notebooks/LICENSE-colab.txt. The notebook and local workflows adapt Fuobe
+by workingprototype and the Fuobe contributors (https://github.com/workingprototype/Fuobe).

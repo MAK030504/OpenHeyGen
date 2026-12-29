@@ -1,0 +1,17 @@
+.hp .ht-speech {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+}
+.ht-speech h2 { font-size: 23px; }
+.ht-speech p { line-height: 1.55; }
+.ht-narration .cr-card > textarea { min-height: 135px; resize: vertical; }
+.ht-narration .cr-voice .cr-tools { flex-wrap: wrap; }
+.ht-narration .cr-voice :is(audio, button),
+.ht-narration .pg-row,
+.ht-narration .cr-recent { max-width: 100%; min-width: 0; }
+.ht-narration .cr-voice p,
+.ht-narration .cr-panel p { font-size: 14px; }
+.ht-narration .ht-actions [aria-pressed=true] { background: #def6ff; color: #164657; }
+@media (max-width: 920px) {
+  .hp .ht-speech { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+}

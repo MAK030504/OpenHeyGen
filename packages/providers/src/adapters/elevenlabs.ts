@@ -2,6 +2,8 @@
  * Docs, read 2026-12-25: https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps,
  * /docs/api-reference/voices/search, /docs/eleven-api/resources/errors. Prices: https://elevenlabs.io/pricing/api
  */
+import { settings } from './voice-sdk/VoiceSettings.ts';
+import { checkVoice, isRevoked, voiceTools } from './voice-sdk/professional.ts';
 import type { ProviderAdapter, RunContext, Voice, VoiceStage, WordTiming } from '@openheygen/contracts';
 import { at, checked, createClient, roundUsd, secretFrom, setting, submit, textAt, type Client } from '../http.ts';
 
@@ -18,7 +20,7 @@ function connect(ctx: RunContext): Client {
     explain: (_status, b) => {
       const code = textAt(b, 'detail.code') ?? textAt(b, 'detail.status') ?? '';
       if (/^(insufficient_credits|quota_exceeded)$/.test(code)) return { code: 'balance', message: `You have run out of ${NAME} credits. Add more, or shorten the script.` };
-      if (/permissions$/.test(code)) return { code: 'auth', message: `This key is missing a permission. In ${NAME}, allow it to read voices and use text to speech.` };
+      if (/permissions$/.test(code)) return { code: 'auth', message: `This key is missing a permission. In ${NAME}, check voice read, write and speech access for this action.` };
       if (code === 'voice_not_found') return { code: 'invalid-input', message: `${NAME} no longer has this voice. Choose another one.` };
       return undefined;
     },
@@ -52,6 +54,7 @@ function requireOwnRecording(c: Client, file: File, confirmed: boolean) {
 const voice: VoiceStage = {
   lab: {
     version: 1,
+    ...voiceTools(connect, MODEL, requireOwnRecording),
     async design(description, ctx) {
       const c = connect(ctx);
       if (description.trim().length < 20 || description.length > 1000) throw c.fail('invalid-input', 'Use 20 to 1,000 characters.');
@@ -82,11 +85,15 @@ const voice: VoiceStage = {
       const c = connect(ctx);
       requireOwnRecording(c, file, confirmedOwnVoice);
       const form = new FormData();
+      checkVoice(c, voiceId);
       form.append('audio', file); form.append('model_id','eleven_multilingual_sts_v2');
       return submit(ctx, ID, NAME, () => c.postFormForBlob('/v1/voice-changer/' + encodeURIComponent(voiceId) + '?output_format=mp3_44100_128',form,'audio/mpeg'));
     },
   },
   maxChars: MAX_CHARS, speed: { min: 0.7, max: 1.2 },
+  fixedSpeed: credentials => /^eleven_v[34]/.test(credentials.model?.trim() ?? ''),
+  tuning: credentials => (credentials.model?.trim() || MODEL) === MODEL
+    ? { stability: .5, similarityBoost: .75, style: 0, useSpeakerBoost: true } : undefined,
   async listVoices(ctx) {
     const c = connect(ctx); const voices: Voice[] = []; let token = '';
     for (let page = 0; page < 20; page++) {
@@ -95,8 +102,11 @@ const voice: VoiceStage = {
       if (!Array.isArray(list)) throw c.fail('unknown', `${NAME} sent a voice list this app could not read. Try again.`);
       for (const v of list as unknown[]) {
         const id = textAt(v, 'voice_id');
-        if (id) voices.push({
+        if (id && !isRevoked(id)) voices.push({
           id, name: textAt(v, 'name') ?? 'Unnamed voice', language: textAt(v, 'labels.language') ?? textAt(v, 'verified_languages.0.language'),
+          owned: at(v, 'is_owner') === true, professional: at(v, 'category') === 'professional',
+          saved: at(v, 'is_bookmarked') === true || Boolean(at(v, 'favorited_at_unix')),
+          accent: textAt(v, 'labels.accent') ?? textAt(v, 'verified_languages.0.accent'),
           age: textAt(v, 'labels.age'), style: textAt(v,'labels.description'), use: textAt(v,'labels.use_case'), gender: textAt(v, 'labels.gender'), description: textAt(v, 'description') ?? textAt(v, 'labels.accent'), previewUrl: textAt(v, 'preview_url'),
         });
       }
@@ -105,17 +115,23 @@ const voice: VoiceStage = {
     }
     return voices;
   },
-  async speak({ text, voiceId, speed, language }, ctx) {
+  async speak({ text, voiceId, speed, language, tuning }, ctx) {
     const c = connect(ctx); const model = setting(ctx, 'model', MODEL);
+    checkVoice(c, voiceId);
     if (!text.trim()) throw c.fail('invalid-input', 'Write a script first.');
     if (text.length > MAX_CHARS) throw c.fail('invalid-input', `Shorten the script to ${MAX_CHARS} characters. It has ${text.length}.`);
     // The API would clamp or ignore these, so the user would pay for a speed they did not choose.
-    if (speed !== 1 && /^eleven_v[34]/.test(model)) throw c.fail('invalid-input', `The ${model} model cannot change speed. Set the speed to 1, or use ${MODEL}.`);
-    if (speed < 0.7 || speed > 1.2) throw c.fail('invalid-input', `${NAME} speaks at 0.7 to 1.2 times normal speed. Change the speed.`);
+    if (tuning) {
+      if (!voice.tuning?.(ctx.credentials)) throw c.fail('invalid-input', 'Turn off speaker controls or choose ' + MODEL + ' in AI sources.');
+      if (typeof tuning.useSpeakerBoost !== 'boolean' || ![tuning.stability, tuning.similarityBoost, tuning.style].every(x => Number.isFinite(x) && x >= 0 && x <= 1))
+        throw c.fail('invalid-input', 'Set speaker controls between 0% and 100%.');
+    }
+    if (speed !== 1 && voice.fixedSpeed?.(ctx.credentials)) throw c.fail('invalid-input', `The ${model} model cannot change speed. Set the speed to 1, or use ${MODEL}.`);
+    if (!Number.isFinite(speed) || speed < 0.7 || speed > 1.2) throw c.fail('invalid-input', `${NAME} speaks at 0.7 to 1.2 times normal speed. Change the speed.`);
     const lang = /^([a-z]{2,3})(-|$)/i.exec(language ?? '')?.[1]?.toLowerCase();
     ctx.onProgress?.({ phase: 'running' });
     const reply = await submit(ctx, ID, NAME, () => c.post(`/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`, {
-      text, model_id: model, ...(speed !== 1 && { voice_settings: { speed } }),
+      text, model_id: model, ...((speed !== 1 || tuning) && { voice_settings: settings(speed, tuning) }),
       // These two models do not take a language code.
       ...(lang && !/^eleven_(multilingual|flash)_v2$/.test(model) && { language_code: lang }),
     }));
@@ -131,7 +147,7 @@ export const elevenlabs: ProviderAdapter = {
     id: ID, name: NAME, location: 'remote', stages: ['voice'], worksInBrowser: true,
     tagline: 'Natural voices with word timing for captions, including voices you cloned there.',
     credentials: [
-      { key: 'apiKey', label: 'API key', secret: true, required: true, help: 'Allow text to speech and reading voices. Enable voice creation or conversion only for the tools you use. Set a credit limit.' },
+      { key: 'apiKey', label: 'API key', secret: true, required: true, help: 'Allow reading voices and text to speech. Professional cloning needs voice write access and an eligible plan. Enable voice creation or conversion only for the tools you use. Set a credit limit.' },
       { key: 'model', label: 'Model', secret: false, required: false, defaultValue: MODEL, placeholder: MODEL, help: 'Version 3 and 4 models cannot change speed.' },
     ],
     dataSent: 'Your script and the chosen voice go to ElevenLabs. Voice tools also send the selected audio or voice description when you confirm. Photos are not sent.',

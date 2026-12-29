@@ -1,0 +1,23 @@
+{
+  "name": "openheygen-mcp",
+  "private": true,
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node main.mjs",
+    "hosted": "node main.mjs --http",
+    "test": "node --test checks.mjs transport.check.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "jose": "6.3.1",
+    "zod": "4.6.7"
+  },
+  "upstream": {
+    "@modelcontextprotocol/sdk": "https://github.com/modelcontextprotocol/typescript-sdk/tree/430ae35504035ccc309a7d199c74a12c20dd2962",
+    "jose": "https://github.com/panva/jose/tree/c7c6a996b2eb16f4c9a0ee51ebc50509a25f00eb",
+    "zod": "https://github.com/colinhacks/zod/tree/b500a2ee95134f81d74da7911d7378dd2853d042"
+  }
+}

@@ -7,6 +7,7 @@ import { tokenMatches } from './config.mjs';
 import { RunnerError } from './errors.mjs';
 import { Jobs } from './jobs.mjs';
 import { identify } from './media.mjs';
+import { podcastRoutes } from './podcast/index.mjs';
 import { runPlugin } from './run.mjs';
 import { serveStatic } from './static.mjs';
 
@@ -16,7 +17,7 @@ export const LIMITS = { json: 256 * 1024, photo: 20 * MB, upload: 120 * MB, prom
 export const CSP = [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self' blob: data:",
   "img-src 'self' blob: data:", "media-src 'self' blob: data: https:",
-  "connect-src 'self' blob: data: https: http://127.0.0.1:* http://localhost:*",
+  "connect-src 'self' blob: data: https: wss://api.simli.ai http://127.0.0.1:* http://localhost:*",
   "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 const SECURITY_HEADERS = {
@@ -41,7 +42,7 @@ function voiceTable(plugins) {
   return table;
 }
 
-export function createRunner({ token, version, webRoot, allowOrigins = [], plugins = [], talkingPhoto = null, keepMs }) {
+export function createRunner({ token, version, webRoot, home, allowOrigins = [], plugins = [], talkingPhoto = null, keepMs }) {
   const jobs = new Jobs({ keepMs });
   const voicePlugins = plugins.filter((p) => p.stage === 'voice');
   const photoPlugin = plugins.find((p) => p.stage === 'talking-photo' && (!talkingPhoto || p.id === talkingPhoto)) ?? null;
@@ -55,12 +56,14 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
   }
 
   const routes = {
+    ...podcastRoutes({ home, jobs, json, readBody }),
     'GET /v1/health': (req, res) => json(res, 200, { ok: true, version }),
     'GET /v1/capabilities': (req, res) => {
       const notice = (list) => list.filter((p) => p.license.commercialUse !== true).map((p) => `${p.name}: ${p.license.notice ?? 'commercial use is not confirmed.'}`).join(' ') || undefined;
       json(res, 200, {
         voice: { available: voices.size > 0, maxChars: voices.size ? Math.min(...voicePlugins.map((p) => p.limits.maxChars)) : 0, notice: notice(voicePlugins) },
-        talkingPhoto: { available: photoPlugin !== null, minSeconds: photoPlugin?.limits.minSeconds ?? 0, maxSeconds: photoPlugin?.limits.maxSeconds ?? 0, notice: notice(photoPlugin ? [photoPlugin] : []) },
+        talkingPhoto: { available: photoPlugin !== null, minSeconds: photoPlugin?.limits.minSeconds ?? 0, maxSeconds: photoPlugin?.limits.maxSeconds ?? 0,
+          ...(photoPlugin?.requiresPermission ? { requiresPermission: true } : {}), notice: notice(photoPlugin ? [photoPlugin] : []) },
       });
     },
     'GET /v1/voices': (req, res) => json(res, 200, { voices: [...voices].map(([id, { voice: v }]) => ({ id, name: v.name, language: v.language, gender: v.gender })) }),
@@ -88,6 +91,14 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
       if (!/^multipart\/form-data\b/i.test(type)) throw bad('Send a form with a photo and an audio file.', 415);
       let form; const raw = await readBody(req, LIMITS.upload);
       try { form = await new Response(raw, { headers: { 'content-type': type } }).formData(); } catch { throw bad('The upload could not be read. Try again.'); }
+      const permitted = form.get('permitted') === 'true';
+      const durationSec = Number(form.get('durationSec'));
+      if (photoPlugin.requiresPermission) {
+        if (!permitted) throw bad('Confirm permission for the portrait and recording first.');
+        const { minSeconds, maxSeconds } = photoPlugin.limits;
+        if (!Number.isFinite(durationSec) || durationSec < minSeconds || durationSec > maxSeconds)
+          throw bad(`Send a recording between ${minSeconds} and ${maxSeconds} seconds long.`);
+      }
       const read = async (name, kind) => {
         const f = form.get(name);
         if (!(f instanceof Blob) || !f.size) throw bad(`The ${name} is missing.`);
@@ -103,7 +114,8 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
       const id = jobs.start(photoPlugin, async ({ dir, signal }) => {
         const paths = { photo: join(dir, photo.name), audio: join(dir, audio.name) };
         await writeFile(paths.photo, photo.bytes, { mode: 0o600 }); await writeFile(paths.audio, audio.bytes, { mode: 0o600 });
-        return runPlugin(photoPlugin, { ...paths, resolution, prompt: clean(prompt) }, { dir, signal });
+        const progress = note => { if (!signal.aborted) jobs.get(id).note = note; };
+        return runPlugin(photoPlugin, { ...paths, resolution, prompt: clean(prompt), permitted, durationSec }, { dir, signal, progress });
       });
       json(res, 202, { id });
     },
@@ -113,8 +125,8 @@ export function createRunner({ token, version, webRoot, allowOrigins = [], plugi
     const job = jobs.get(id);
     if (req.method === 'DELETE' && !wantsResult) { await jobs.remove(id); res.writeHead(204); return void res.end(); }
     if (req.method !== 'GET') throw bad('This address does not accept that kind of request.', 405, 'method');
-    if (!wantsResult) return json(res, 200, { status: job.status, error: job.error });
-    if (job.status !== 'done') throw bad(job.error ?? 'The video is not ready yet.', 409, 'not-ready');
+    if (!wantsResult) return json(res, 200, { status: job.status, error: job.error, progress: job.progress, note: job.status === 'running' ? job.note : undefined });
+    if (job.status !== 'done') throw bad(job.error ?? 'The result is not ready yet.', 409, 'not-ready');
     await sendFile(res, job.result);
   }
 

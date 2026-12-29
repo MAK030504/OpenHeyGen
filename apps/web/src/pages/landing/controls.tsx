@@ -25,7 +25,7 @@ function StarterPortrait({person,onPick,close}:{person:Starter;onPick:(id:string
    }catch(error){await store.assets.remove(asset.id);throw error}
    onPick(id);close();
  });
- return createPortal(<Modal title={'Use '+person.name+' as your presenter'} open onClose={()=>{if(!task.busy)close()}}>
+ return createPortal(<Modal title={'Save the portrait of '+person.name} open onClose={()=>{if(!task.busy)close()}}>
  <div className="hg-starter"><img src={person.photo} alt={person.name}/>
  <p>This sample portrait shows a fictional presenter. Confirm permission before saving it in your avatar library.</p>
  <ConsentFields value={draft} onChange={edit} only="synthetic"/>
@@ -46,7 +46,7 @@ export function ComposerControls({avatars,avatarId,aspect,localOnly,busy,onFiles
  return <>
  <Popover menu label="Add to video" className="hg-pill-btn hg-pill-circle" disabled={busy} trigger={<Plus size={16}/>}>
  {close=><>
- <MenuItem icon={<ImagePlus size={16}/>} onClick={()=>{close();onFiles()}}>Attach file or link</MenuItem>
+ <MenuItem icon={<ImagePlus size={16}/>} onClick={()=>{close();onFiles()}}>Bring in a file or URL</MenuItem>
  <MenuItem onClick={()=>{close();go('templates')}}>Use a template</MenuItem>
  <MenuItem onClick={()=>{close();go('tool/audio-to-video-converter')}}>Add narration</MenuItem>
  </>}
@@ -58,7 +58,7 @@ export function ComposerControls({avatars,avatarId,aspect,localOnly,busy,onFiles
  {starters.length>0&&<><hr/>{starters.map(s=><MenuItem key={s.id} icon={<img src={s.photo} alt=""/>} onClick={()=>{close();choose(s)}}>{s.name}</MenuItem>)}</>}
  <hr/>
  {avatars.map(a=><MenuItem key={a.id} checked={current?.id===a.id} onClick={()=>{onAvatar(a.id);close()}}>{a.name}</MenuItem>)}
- <MenuItem onClick={()=>{close();go('avatars?new=1')}}>Create an avatar</MenuItem>
+ <MenuItem onClick={()=>{close();go('avatars?new=1')}}>Add a portrait</MenuItem>
  </>}
  </Popover>
  {person&&<StarterPortrait person={person} onPick={onAvatar} close={()=>choose(undefined)}/>}

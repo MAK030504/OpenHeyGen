@@ -40,11 +40,13 @@ export function ModePart({chat,choose}:{chat:boolean;choose:(value:boolean)=>voi
   return <Drop label={'Way of working: ' + mode} className="ag-pill" above box width={201.7} panel="dr-dark ag-modes" trigger={<><WandSparkles size={16} aria-hidden="true" />{mode}<ChevronDown size={16} aria-hidden="true" /></>}>{(close) => <><Item on={chat} icon={TextAlignStart} name="Chat" note="Talk it through first." onClick={()=>{choose(true);close();}} /><Item on={!chat} icon={WandSparkles} name="Auto-pilot" note="Plan all scenes at once." onClick={()=>{choose(false);close();}} /></>}</Drop>;
 }
 /** Writes a first text into the field. That needs a script source, so without one it leads to the choice. */
-export function WriterPart({ writes, busy, onWrite }: { writes: boolean; busy: boolean; onWrite: (idea: string) => void }) {
+export function WriterPart({ writes, busy, onWrite, enable }: { writes: boolean; busy: boolean; onWrite: (idea: string) => void; enable?: () => void }) {
   const [idea, setIdea] = useState('');
   return <Drop label="Script Writer" className="ag-pill" align="start" above gap={10} box width={400} panel="ag-writer" trigger={<><Sparkles size={16} fill="currentColor" aria-hidden="true" />Script Writer</>}>{(close) => <><label htmlFor="ag-idea">Describe your script</label>
     <textarea id="ag-idea" placeholder="A tour of our new workshop in five short scenes, for people who visit us the first time" value={idea} onChange={(e) => setIdea(e.target.value)} />
-    {writes ? <button type="button" disabled={!idea.trim() || busy} onClick={() => { close(); onWrite(idea); }}>Generate</button> : <a href="#/settings?stage=script">Choose a script source first</a>}</>}</Drop>;
+    {writes ? <button type="button" disabled={!idea.trim() || busy} onClick={() => { close(); onWrite(idea); }}>Generate</button>
+      : enable ? <button type="button" disabled={busy} onClick={enable}>Turn off exact wording to use the writer</button>
+      : <a href="#/settings?stage=script">Choose a script source first</a>}</>}</Drop>;
 }
 
 

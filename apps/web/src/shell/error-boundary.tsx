@@ -1,3 +1,4 @@
+import { useT } from './language.ts';
 import { Button, EmptyState } from '@openheygen/ui-theme';
 import { TriangleAlert } from 'lucide-react';
 import { Component, type ReactNode } from 'react';
@@ -14,8 +15,14 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   override render() {
     const { error } = this.state;
     if (!error) return this.props.children;
-    return <div role="alert"><EmptyState icon={<TriangleAlert />} title="This page stopped working" action={<div className="sh-row"><Button variant="primary" onClick={this.retry}>Try again</Button><a className="btn" href="#/home">Go to home</a></div>}>
-      Your saved projects are not affected. Details: {error.message || 'unknown error'}
-    </EmptyState></div>;
+    return <Failure error={error} retry={this.retry}/>;
   }
+}
+
+function Failure({ error, retry }: {error:Error; retry:()=>void}) {
+  const t = useT();
+  return <div role="alert"><EmptyState icon={<TriangleAlert />} title={t('This page stopped working')} action={<div className="sh-row"><Button variant="primary" onClick={retry}>{t('Try again')}</Button><a className="btn" href="#/home">{t('Go to home')}</a></div>}>
+      {t('Your saved projects are not affected.')}
+      <details><summary>{t('Details')}</summary>{error.message}</details>
+    </EmptyState></div>;
 }

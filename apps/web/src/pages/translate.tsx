@@ -1,7 +1,7 @@
 import type { Project } from '@openheygen/contracts';
 import { Button, IconButton, Modal, Notice } from '@openheygen/ui-theme';
 import { ArrowRight, FilePenLine, Link2, SlidersHorizontal, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppPage } from '../modules/frame.tsx';
 import { go, useRoute } from '../router.ts';
 import { useApp, useProjects } from '../services.tsx';
@@ -15,8 +15,8 @@ import { Loading, SearchBox } from './common/ui.tsx';
 import { progressText, useTask } from './common/use-task.ts';
 import { LANGUAGES } from './common/languages.ts';
 import { readDocument } from './common/draft-text.ts';
-import { termStore } from './glossary/terms.ts';
-import { protectTranslation } from './glossary/apply.ts';
+import { canTranslateHere, translateText, localMessage } from './translate/text.ts';
+import { EditBar, OpenEdit, useEdits } from '../modules/common/edits.tsx';
 import { LanguagePicker } from './translate/language-picker.tsx';
 import { useTabDraft } from './common/tab-draft.ts';
 import { translationLines } from './translate/copy.ts';
@@ -48,16 +48,18 @@ function Translator({
     original: '',
     revision: 0,
     includeLayers: false,
+    excluded: [] as string[],
     results: [] as Result[],
     transcript: '',
     music: true,
     captions: '',
     speed: 0,
   }));
-  const { draft, patch, clear } = useTabDraft(
+  const { draft:saved, patch:persist, clear } = useTabDraft(
     'translate.' + projectId,
     initial,
     (d) =>
+      d.excluded.every(id=>typeof id==='string') &&
       d.languages.every((l) => typeof l === 'string' && l.trim()) &&
       d.results.every(
         (r) =>
@@ -65,16 +67,29 @@ function Translator({
       ),
     projectId ? undefined : {},
   );
-  const { languages, original, revision, includeLayers, results, transcript, music, speed, captions } = draft;
+  const history = useEdits(saved);
+  const {value:draft,patch} = history;
+  useLayoutEffect(()=>{
+    if (projectId) {
+      if (draft === initial) clear();
+      else persist(draft);
+    }
+  }, [draft,projectId,initial]);
+  const { revision, includeLayers, results, transcript, music, speed, captions } = draft;
   const [choosing, setChoosing] = useState(false),
     [over, setOver] = useState(false),
     [advanced, showAdvanced] = useState(false);
   const review = useRef<HTMLElement>(null);
   const task = useTask(),
     source = app.bound('translate');
-  const video = useVideoTranslation(original, languages, incoming?.media, incoming?.subtitles);
+  const dubbing = useRoute().id === 'ai-dubbing';
+  const video = useVideoTranslation(targets, incoming);
+  const { languages, original } = projectId ? draft : video.draft.value;
+  const selectLanguages = (change: Partial<Pick<typeof draft, 'languages' | 'original'>>) => {
+    if (projectId) patch(change);
+    else video.draft.set(previous => ({ ...previous, ...change }));
+  };
   const choose = (id: string) => {
-    video.remove();
     onChoose(languages);
     setChoosing(false);
     go(id ? 'translate?project=' + encodeURIComponent(id) : 'translate');
@@ -89,7 +104,7 @@ function Translator({
         scenes: project.scenes.map((s, i) => ({ ...s, script: paragraphs[i] ?? s.script })),
       }
     : undefined;
-  const lines = copy ? translationLines(copy, includeLayers) : [];
+  const lines = copy ? translationLines(copy, includeLayers, draft.excluded) : [];
   const count = new Set(lines.map((l) => l.scene)).size;
   const hasLayers = project?.scenes.some((s) => s.elements.some((el) => el.type === 'text' && el.text.trim()));
   const selected = results.filter((r) => languages.includes(r.language));
@@ -97,9 +112,10 @@ function Translator({
   const stale =
     results.length > 0 && (revision !== project?.updatedAt || results.some((r) => r.texts.length !== lines.length));
   const canStart = !stale && !task.busy && !!lines.length && !!pending.length;
-  const translate = (manual = false) =>
+  const local = canTranslateHere(original,pending);
+  const translate = (manual = false, here = false) =>
     task.run(async (ctx) => {
-      const stage = source?.adapter.translate;
+      const stage = here ? undefined : source?.adapter.translate;
       if (!copy || !canStart) return;
       if (paragraphs.length && paragraphs.length !== copy.scenes.length)
         throw Error('Use one paragraph per scene, separated by blank lines.');
@@ -115,28 +131,14 @@ function Translator({
         )
       )
         return;
+      if (here && !confirm(localMessage)) return;
       const next = [...results];
       for (const language of pending) {
         if (ctx.signal.aborted) return;
         let values = lines.map(() => '');
-        if (!manual && source && stage) {
-          const rules = protectTranslation(
-            termStore.get(),
-            language,
-            lines.map((l) => l.text),
-          );
-          const { texts } = await stage.translate(
-            { texts: rules.inputs, sourceLanguage: original || undefined, targetLanguage: language },
-            { credentials: source.credentials, ...ctx },
-          );
+        if (!manual && (stage || here)) {
+          values = await translateText(lines.map(l=>l.text),original,language,here ? null : source,ctx);
           if (ctx.signal.aborted) return;
-          if (
-            !Array.isArray(texts) ||
-            texts.length !== lines.length ||
-            texts.some((t) => typeof t !== 'string' || !t.trim())
-          )
-            throw new Error(`The translation to ${language} came back incomplete. Try again.`);
-          values = texts.map((t, i) => rules.restore(t, i));
         }
         next.push({ language, texts: values });
         patch({ revision: copy.updatedAt, results: [...next] });
@@ -149,19 +151,23 @@ function Translator({
   };
 
   return (
-    <AppPage title="Translate your videos into any language" name="Translate Videos" className="tr">
+    <AppPage title={dubbing ? 'Dub a video' : 'Give a project a second language'} name={dubbing ? 'Dub a video' : 'Language versions'} className="tr">
+      <p className="small muted">{dubbing
+        ? 'Replace the soundtrack with your own recordings or generated voices, one line at a time.'
+        : 'Translate a script or video, review the words and export captions or a dubbed copy.'}</p>
       <nav className="tr-pills" aria-label="Translation">
-        <a href="#/translate" aria-current="page">
+        <a href="#/translate" aria-current={!dubbing ? 'page' : undefined}>
           Translate
         </a>
+        <a href="#/translate/ai-dubbing" aria-current={dubbing ? 'page' : undefined}>Dub video</a>
         <a href="#/glossary">Glossary & Rules</a>
       </nav>
       <form
-        inert={task.busy}
+        inert={task.busy || (!projectId && video.locked)}
         className="tr-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!project && video.media) void video.translate();
+          if (!projectId && video.media) void video.translate();
           else void translate();
         }}
       >
@@ -172,7 +178,7 @@ function Translator({
             className="tr-field"
             value={original}
             disabled={!!results.length}
-            onChange={(e) => patch({ original: e.target.value })}
+            onChange={(e) => selectLanguages({ original: e.target.value })}
           >
             <option value="">Auto-detect</option>
             {LANGUAGES.map((l) => (
@@ -185,24 +191,35 @@ function Translator({
           <span>
             Translate it into<em aria-hidden="true"> *</em>
           </span>
-          <LanguagePicker value={languages} onChange={(languages) => patch({ languages })} />
+          <LanguagePicker value={languages} onChange={(languages) => selectLanguages({ languages })} />
         </div>
         <div>
           Video tools
-          <LipSync media={video.media} />
+          <LipSync media={projectId ? undefined : video.media} />
         </div>
         <Button
           type="submit"
           variant="primary"
           aria-label={count && source?.adapter.translate ? `Translate ${plural(count, 'scene')}` : undefined}
-          disabled={!project && video.media ? !video.ready : !canStart}
+          disabled={!projectId && video.media ? !video.ready : !canStart}
         >
           {project && !source?.adapter.translate ? 'Start' : 'Translate'}
         </Button>
       </form>
+      {project && <div className="pg-row">
+        <EditBar edits={history} id={'translation.'+project.id} data={draft} disabled={task.busy || stale} />
+        <OpenEdit<typeof draft> id={'translation.'+project.id} disabled={task.busy} load={value=>{
+          if (!value || !Array.isArray(value.results) || !Array.isArray(value.languages)) throw Error('Cannot reopen this draft.');
+          if (!results.length || confirm('Replace this review with the saved translation draft? You can undo this.')) history.patch(value);
+        }} />
+      </div>}
+      {project && local && <div className="pg-row">
+        <Button disabled={!canStart} onClick={()=>void translate(false,true)}>Translate on this device</Button>
+        <small>English to Spanish · 120 MB on first use</small>
+      </div>}
       {project && !source?.adapter.translate ? (
         <p className="small muted">
-          Choose languages and press Start to enter translations yourself.{' '}
+          Press Start for manual copies. Select English to Spanish to translate on this device.{' '}
           <a href="#/settings?stage=translate">Set up automatic translation</a>
         </p>
       ) : null}
@@ -215,10 +232,12 @@ function Translator({
         </div>
       ) : null}
       {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-      {video.work}
-      {!projects ? (
+      {!projectId && video.work}
+      {!projects || (!projectId && !video.draft.ready) ? (
         <Loading />
-      ) : !project && video.media ? (
+      ) : projectId && !project ? (
+        <Notice tone="warn">This project is missing or in the trash. <a href="#/translate">Choose another source</a>.</Notice>
+      ) : !projectId && video.media ? (
         video.view
       ) : project ? (
         <>
@@ -253,6 +272,16 @@ function Translator({
                 Include on-screen text
               </label>
             ) : null}
+            {hasLayers && includeLayers && <fieldset className="tr-layer-choices" disabled={task.busy||!!results.length}>
+              <legend>Choose text to translate</legend>
+              {project.scenes.flatMap((scene,i)=>scene.elements.map(el=>el.type==='text' && el.text.trim() ?
+                <label className="pg-check" key={el.id}>
+                  <input type="checkbox" checked={!draft.excluded?.includes(el.id)} onChange={e=>patch({
+                    excluded:e.target.checked ? draft.excluded.filter(id=>id!==el.id) : [...draft.excluded,el.id]
+                  })}/>
+                  <span>Scene {i+1} · {el.name||'Text'} · {el.text}</span>
+                </label> : null))}
+            </fieldset>}
             <div className="tr-end">
               <button type="button" disabled={task.busy} onClick={() => showAdvanced(true)} className="btn btn-quiet">
                 <SlidersHorizontal size={16} aria-hidden="true" />
@@ -290,7 +319,7 @@ function Translator({
             </Notice>
           ) : results.length ? (
             <p className="small muted">
-              Drafts stay in this tab. Select a language again to see your edits.{' '}
+              Edits stay in this tab. Save a draft to reopen after closing it. Select a language again to see your edits.{' '}
               {pending.length
                 ? `Still to translate — ${pending.join(', ')}. Press ${source?.adapter.translate ? 'Translate' : 'Start'} to work on these languages.`
                 : ''}
@@ -299,9 +328,11 @@ function Translator({
         </>
       ) : (
         <>
+          {video.open}
           <section
             className={`tr-drop ${over ? 'tr-over' : ''}`}
-            aria-label="Video to translate"
+            inert={video.locked}
+            aria-label="Source clip"
             onDragOver={(e) => {
               e.preventDefault();
               setOver(true);
@@ -313,23 +344,27 @@ function Translator({
               video.drop.onDrop(e);
             }}
           >
-            <h2>Drop your video here to translate it</h2>
-            <p>A project from this browser is copied into every language you choose.</p>
-            <p>Your original stays as it is, with its voice and its pictures.</p>
+            <h2>{dubbing ? 'Drop a video here to replace its audio' : 'Drop your video here to translate it'}</h2>
+            <p>Choose a video you have permission to use. MP4, MOV or WebM, up to 512 MB.</p>
+            <p>The original stays untouched. Direct links need to allow browser access.</p>
             <div>
               <button type="button" onClick={video.choose} className="btn btn-primary">
                 Browse local files
               </button>
               <Button onClick={video.library}>Select a library video</Button>
-              <Button onClick={() => setChoosing(true)}>Select an existing project</Button>
+              {!dubbing && <Button onClick={() => setChoosing(true)}>Select an existing project</Button>}
             </div>
           </section>
+          <div className="pg-row" inert={video.locked}>{video.example}
+            <small className="muted">Example · English to Spanish · 5 seconds</small></div>
           <div className="tr-or">OR</div>
-          <button type="button" onClick={video.link} className="tr-field tr-link">
+          <button type="button" disabled={video.locked} onClick={video.link} className="tr-field tr-link">
             <Link2 size={16} aria-hidden="true" />
             <span>Paste the address of a video</span>
           </button>
-          <SetupNotice stage="translate" purpose="Translating" />
+          {dubbing
+            ? <SetupNotice stage="voice" purpose="Generated dubbing">You can still use recordings from this device.</SetupNotice>
+            : <SetupNotice stage="translate" purpose="Automatic translation">You can also enter translated lines yourself.</SetupNotice>}
         </>
       )}
       {project ? (
@@ -395,14 +430,13 @@ function Translator({
           onSaved={(saved) => {
             const remaining = results.filter((r) => !saved.includes(r.language));
             const targets = languages.filter((l) => !saved.includes(l));
-            if (remaining.length || targets.length) patch({ results: remaining, languages: targets });
-            else clear();
+            history.reset(remaining.length || targets.length ?
+              {...draft,results:remaining,languages:targets} : initial);
           }}
         />
       ) : null}
       <p className="small muted">
-        For finished videos, import a script or transcribe speech on this device. Dubbing replaces the original
-        soundtrack.
+        Dubbing replaces the original soundtrack. Add separate music and ambience files to keep them in the mix.
       </p>
       <Modal title="Select a project" open={choosing} onClose={() => setChoosing(false)} width={560}>
         {choosing ? <Chooser projects={projects ?? []} onPick={choose} /> : null}
@@ -421,7 +455,7 @@ function Chooser({ projects, onPick }: { projects: Project[]; onPick: (id: strin
         <p>There are no projects to translate yet. Create one first.</p>
         <div className="pg-row">
           <a className="btn" href="#/home">
-            Create a video
+            Start a project
           </a>
         </div>
       </>

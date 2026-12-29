@@ -1,9 +1,10 @@
 import type { ExportedVideo, Project } from '@openheygen/contracts';
-import { buildSrt, decodeAudio, encodeWav, type RenderResult, type StudioStore } from '@openheygen/studio-core';
+import { checkReferences, references, buildSrt, decodeAudio, encodeWav, type RenderResult, type StudioStore } from '@openheygen/studio-core';
 import { download, fileName } from '../common/format.ts';
 
 export const extension = (mime: string) => (mime.includes('mp4') ? 'mp4' : mime.includes('webm') ? 'webm' : 'video');
 export async function videoBlob(store: StudioStore, v: ExportedVideo): Promise<Blob> {
+  if (v.permissions) await checkReferences(store, v.permissions);
   const asset = await store.assets.get(v.assetId);
   if (!asset) throw new Error('This video file is no longer in the browser. Open its project and export it again.');
   return asset.blob;
@@ -39,16 +40,17 @@ export async function saveFrame(video: HTMLVideoElement | null, title: string, s
 }
 
 /** Freeze timed text with this version, even when burn-in is off. */
-export async function storeVideo(store: StudioStore, project: Project, result: RenderResult, id: string = crypto.randomUUID()): Promise<ExportedVideo> {
+export async function storeVideo(store: StudioStore, project: Project, result: RenderResult, id: string = crypto.randomUUID(), cutPermissions?: ExportedVideo['permissions']): Promise<ExportedVideo> {
   const { blob, mimeType, durationSec } = result;
   const burned = project.captions.enabled && project.captions.burnIn !== false;
-  const subtitles = {
+  // A timeline cut may have moved, stretched or removed any of the original words.
+  const subtitles = cutPermissions ? { srt: '', vtt: '' } : {
     srt: buildSrt(project), vtt: buildSrt(project,true),
     ...(burned && project.captions.y >= .5 ? { linePercent: 16 } : {}),
   };
   const asset = await store.addAsset({kind:'video',name:fileName(project.title,extension(mimeType)),blob});
   const data = {
-    id, projectId: project.id, assetId: asset.id, title: project.title,
+    id, projectId: project.id, permissions: cutPermissions ?? references(project), assetId: asset.id, title: project.title,
     mimeType, durationSec, createdAt: Date.now(), subtitles,
   };
   try {

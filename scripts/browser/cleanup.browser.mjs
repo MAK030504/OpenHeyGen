@@ -90,3 +90,52 @@ test('a real browser-created video keeps its audio and cuts the pause on export'
   expect(Math.abs(seconds-audio)).toBeLessThan(.06);
   expect([w,h]).toEqual([1280,720]);
 });
+
+test('two real Kokoro takes can be auditioned, trimmed at the subtitle boundary and restored', async ({page})=>{
+  const {readFileSync} = await import('node:fs');
+  const take = readFileSync('docs/local-runs/speech.wav');
+  const joined = Buffer.concat([take, take.subarray(44)]);
+  joined.writeUInt32LE(joined.length-8,4);
+  joined.writeUInt32LE(joined.length-44,40);
+  await page.goto('./#/apps/ai-speech-cleanup');
+  await page.getByLabel('Audio or video').setInputFiles({name:'Takes.wav',mimeType:'audio/wav',buffer:joined});
+  await page.getByLabel('Shorten long pauses').uncheck();
+  await page.locator('summary').filter({hasText:'Find filler words'}).click();
+  const phrase = JSON.parse(readFileSync('docs/local-runs/speech.json','utf8')).text;
+  await page.getByLabel('Timed subtitles').setInputFiles({name:'takes.srt',mimeType:'application/x-subrip',
+    buffer:Buffer.from(`1\n00:00:00,000 --> 00:00:05,485\n${phrase}\n\n2\n00:00:05,485 --> 00:00:10,970\n${phrase}\n`)});
+  const earlier = page.getByRole('checkbox',{name:/Earlier take/});
+  await expect(earlier).not.toBeChecked();
+  await earlier.check();
+  await button(page,'Clean speech').click();
+  const result = page.getByLabel('Cleaned audio');
+  await expect(result).toBeVisible();
+  const duration = await result.evaluate(async el=>{
+    const bytes=await (await fetch(el.src)).arrayBuffer();
+    const audio=await new OfflineAudioContext(1,1,48000).decodeAudioData(bytes);
+    return audio.getChannelData(0).some(s=>Math.abs(s)>.05) ? audio.duration : 0;
+  });
+  expect(duration).toBeCloseTo(5.485,3);
+  await earlier.uncheck();
+  await expect(result).toHaveCount(0);
+  await expect(page.getByText(/After cleanup/)).toContainText('10.97s');
+});
+
+test('save and reopen a cleanup draft with its source and selected cuts', async ({page})=>{
+  await page.goto('./#/apps/ai-speech-cleanup');
+  await page.getByLabel('Audio or video').setInputFiles(source());
+  const pause=page.getByRole('checkbox',{name:'Pause',exact:true});
+  await pause.uncheck();
+  await button(page,'Undo').click();
+  await expect(pause).toBeChecked();
+  await button(page,'Redo').click();
+  await expect(pause).not.toBeChecked();
+  await button(page,'Save draft').click();
+  await expect(page.getByText('Draft saved in this browser.')).toBeVisible();
+  await page.reload();
+  await button(page,'Open saved draft').click();
+  await expect(pause).not.toBeChecked();
+  await expect(page.getByText(/After cleanup/)).toContainText('3.00s');
+  await pause.check();
+  await run(page);
+});

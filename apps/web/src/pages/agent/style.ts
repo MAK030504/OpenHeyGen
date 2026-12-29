@@ -63,7 +63,19 @@ export function applyStyle(project: Project, style: Style, film: boolean) {
       s.background = {kind:'color',color:clip.color};
       Object.assign(s.layout,{mode:'circle',scale:0.88,x:0.5,y:0.44});
     }
-    if (film || clip?.moving) Object.assign(s.layout,{zoom:true, enter:'fade', transitionMs:600});
+    if (film || clip?.moving) {
+      const effects = { zoom: true, enter: 'fade', transitionMs: 600 } as const;
+      Object.assign(s.layout, effects);
+      // A background alone has no animation controls. Give picture-only scenes
+      // an editable image layer so the camera move survives the Studio handoff.
+      if (!s.avatarId && s.background.kind === 'image') {
+        s.elements.unshift({ type: 'image', assetId: s.background.assetId, name: 'Moving picture',
+          id: crypto.randomUUID(), x: 0, y: 0, w: 1, h: 1, from: 0, to: 1, ...effects });
+        s.background = { kind: 'color', color: clip?.color ?? '#121820' };
+      } else if (!s.avatarId) {
+        for (const item of s.elements) if (item.type === 'text') Object.assign(item, effects);
+      }
+    }
   }
   const first = project.scenes[0];
   if (!first || !intro) return;

@@ -9,8 +9,8 @@ import { icons, stageIcons } from '../../icons.ts';
 import { GitHubMark, repo, SiteBrand } from './navigation.tsx';
 
 const workflows: Array<[string, LucideIcon, string, string, string, string]> = [
-  ['Write a storyboard', icons.agent, 'Start with a brief or a finished script. Rearrange scenes and review the words before your presenter says them.', 'hero-studio', 'Open Video Agent', '#/agent'],
-  ['Add a photo avatar', icons.photo, 'Use a clear portrait you have permission to animate. Adjust its framing and choose a still photo or a talking presenter.', 'avatar-presenter', 'Create an avatar', '#/avatars?new=video'],
+  ['Write a storyboard', icons.agent, 'Start with a brief or a finished script. Rearrange scenes and review the words before your presenter says them.', 'hero-studio', 'Draft a scene plan', '#/agent'],
+  ['Frame a portrait', icons.photo, 'Use a clear portrait you have permission to animate. Adjust its framing and choose a still photo or a talking presenter.', 'avatar-presenter', 'Add a portrait', '#/avatars?new=video'],
   ['Record a voiceover', icons.audio, 'Read the script into your microphone or upload a recording. The words in your script become captions.', 'model-cinema', 'Add narration', 'audio'],
   ['Time your captions', Captions, 'Choose a style, position the text and follow the spoken words. Download a separate subtitle file from the editor.', 'hero-ocean', 'Open captions', 'captions'],
   ['Translate a project', icons.translate, 'Compare each translated line with your original script, then save a separate version with its own voice.', 'hero-commercial', 'Translate a copy', '#/translate'],
@@ -25,7 +25,7 @@ const answers = [
 ];
 
 const groups = [
-  ['Workspace', ['Home', '#/home'], ['Projects', '#/projects'], ['Video Agent', '#/agent'], ['Tools', '#/apps'], ['Exports', '#/videos']],
+  ['Workspace', ['Home', '#/home'], ['Projects', '#/projects'], ['Scene planner', '#/agent'], ['Tools', '#/apps'], ['Exports', '#/videos']],
   ['Create', ['Avatars', '#/avatars'], ['Voices', '#/voices'], ['Templates', '#/templates'], ['Brand kits', '#/brand'], ['Translate', '#/translate']],
   ['Developers', ['GitHub', repo()], ['Architecture', repo('ARCHITECTURE.md')], ['Model licences', repo('docs/architecture/safety-and-licences.md')], ['Local runner', repo('apps/runner/README.md')], ['Data and deletion', repo('docs/architecture/data-and-deletion.md')], ['Unfinished features', repo('docs/todo.md')]],
 ] as const;

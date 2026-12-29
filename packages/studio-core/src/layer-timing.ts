@@ -1,40 +1,9 @@
 /** Script cues resolve against the same scene clock used by captions, preview and export. */
-import type { LayerCue, Scene, SceneElement, SceneTake, Word, WordAnchor } from '@openheygen/contracts';
-import { estimateWords, sceneDuration, sceneWords } from './captions.ts';
+import type { LayerCue, Scene, SceneElement, WordAnchor } from '@openheygen/contracts';
+import { sceneDuration, scriptTrack, wordKey } from './captions.ts';
 import { tokenize, type Token } from './text.ts';
 
-export interface ScriptTrack {
-  words: readonly Word[];
-  source: NonNullable<SceneTake['wordTiming']> | 'saved';
-  duration: number;
-}
-
-const wordKey = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\p{P}/gu, '') || text;
-const tracks = new WeakMap<Scene, ScriptTrack>();
-
-/** Scenes are immutable editor snapshots. Resolve once, even when painting many layers per frame. */
-export function scriptTrack(scene: Scene): ScriptTrack {
-  const cached = tracks.get(scene);
-  if (cached) return cached;
-  const duration = sceneDuration(scene);
-  let words = sceneWords(scene);
-  let source: ScriptTrack['source'] = 'estimated';
-  if (words === scene.take?.words) {
-    // A service may omit punctuation, split words, expand numbers, or return part of the script.
-    // Only use its indexes when every word lines up. The picker always shows the user's own text.
-    const tokens = tokenize(scene.script);
-    const matches = tokens.length === words.length && words.every((w, i) =>
-      wordKey(w.text) === wordKey(tokens[i]!.text) && w.start >= (words[i - 1]?.start ?? 0)
-      && w.start < w.end && w.end <= duration + 0.001);
-    if (matches) {
-      source = scene.take.wordTiming ?? 'saved';
-      words = words.map((w, i) => ({ ...w, text: tokens[i]!.text, end: Math.min(duration, w.end) }));
-    } else words = estimateWords(scene.script, duration);
-  }
-  const track = { duration, words, source };
-  tracks.set(scene, track);
-  return track;
-}
+export { scriptTrack, type ScriptTrack } from './captions.ts';
 
 type Timing = Pick<SceneElement, 'from' | 'to'>;
 export function layerTiming(scene: Scene, layer: Pick<SceneElement, 'cue' | 'from' | 'to'>): Timing & { needsReview: boolean } {

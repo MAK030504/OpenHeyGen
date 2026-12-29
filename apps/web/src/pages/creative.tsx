@@ -79,8 +79,8 @@ export default function CreativeStudio() {
   const { id: kind, ideas } = KINDS[at]!
   const field = useId()
   const tabs = useRef<HTMLDivElement>(null)
-  const {draft:texts,patch:write} = useTabDraft('creative',emptyTexts,validTexts)
-  const [models, setModels] = useState<Record<Kind, number>>({ video: 0, image: 0, voice: 0, music: 0 })
+  const {draft:texts,patch:write,stored} = useTabDraft('creative',emptyTexts,validTexts)
+  const [videoModel, setVideoModel] = useState(0)
   const [kept] = useState(() => new Map<string, unknown>())
   const text = texts[kind]
   const setText = (t: string) => write({[kind]:t})
@@ -133,8 +133,8 @@ export default function CreativeStudio() {
             <ModelPicker
               key={kind}
               kind={kind}
-              value={models[kind]}
-              onChange={(n) => setModels((m) => ({ ...m, [kind]: n }))}
+              value={videoModel}
+              onChange={setVideoModel}
             />
           )}
         </div>
@@ -150,13 +150,13 @@ export default function CreativeStudio() {
               />
           </div>
           <div hidden={kind !== 'video'}>
-            {models.video===0?<LocalVideo active={kind==='video'} id={field+'-shot'} text={texts.video}
+            {videoModel===0?<LocalVideo active={kind==='video'} id={field+'-shot'} text={texts.video}
               onText={video=>write({video})}/>:<VideoCard
               id={field + '-shot'}
               text={texts.video}
               onText={(video) => write({video})}
-              model={models.video-1}
-              onModel={(video) => setModels((m) => ({ ...m, video:video+1 }))}
+              model={videoModel-1}
+              onModel={(video) => setVideoModel(video+1)}
             />}
           </div>
           {kind === 'voice' ? <VoiceCard {...props} /> : kind === 'music' ? <MusicCard {...props} /> : null}
@@ -182,7 +182,7 @@ export default function CreativeStudio() {
               ) : null}
             </div>
           ) : null}
-          {text && <div className="cr-draft"><span>Draft text stays in this tab</span><button type="button" onClick={()=>setText('')}>Clear text</button></div>}
+          {text && <div className="cr-draft"><span>{stored && validTexts(texts) ? 'Draft text stays in this tab' : 'Draft not saved. Copy your text before leaving.'}</span><button type="button" onClick={()=>setText('')}>Clear text</button></div>}
           {kind === 'music' ? <SavedScores /> : <RecentResults key={kind} kind={kind} />}
         </div>
       </Kept>

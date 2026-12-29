@@ -8,3 +8,11 @@
 .ov-collections { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .wa-react > button { position: relative; }
 .wa-react small { position: absolute; top: -5px; right: -3px; padding: 2px 4px; background: var(--ink); color: var(--surface); border-radius: 9px; font-size: 10px; }
+.ov-published details { border:1px solid var(--line);padding:12px;border-radius:12px }
+.ov-published summary { cursor:pointer;font-weight:600 }
+.ov-published details p { margin-top:8px }
+.ov-published code { display:block;padding:8px;background:var(--surface-3);border-radius:8px }
+.ov-published .ov-comment { display:grid;gap:8px;padding-block:12px;justify-items:start }
+.ov-totals { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:8px }
+.ov-totals>div { padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:12px }
+.ov-totals strong { font-size:20px;font-variant-numeric:tabular-nums }

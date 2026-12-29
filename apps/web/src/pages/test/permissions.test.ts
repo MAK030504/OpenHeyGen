@@ -1,0 +1,51 @@
+import 'fake-indexeddb/auto';
+import type { Avatar } from '@openheygen/contracts';
+import { checkPermission, checkReferences, createProject, openStore, permitted, references } from '@openheygen/studio-core';
+import { expect, test } from 'vitest';
+import { reviewPermission } from '../avatars/review.ts';
+import { saveLook } from '../avatars/appearance.ts';
+import { exportProject, importProject } from '../projects/project-file.ts';
+import { storeVideo, videoBlob } from '../videos/file.ts';
+
+test('distinct permissions, local proof, expired grants and withdrawal on cached media', async () => {
+  const store = await openStore('review');
+  const pic = await store.addAsset({ name: 'First', kind: 'image', blob: new Blob(['portrait']) });
+  const voice = await store.addAsset({ name: 'My take', kind: 'audio', blob: new Blob(['audio'],{type:'audio/wav'}) });
+  const person: Avatar = { id:'a', photoAssetId:pic.id, name:'Presenter', createdAt:1, consent:{basis:'permission',attestedAt:1} };
+  await store.avatars.put(person);
+  await expect(saveLook(store,person,'Coat',new Blob(['coat'],{type:'image/png'}))).rejects.toThrow(/permission/);
+  const grant = { basis:'permission' as const, attestedAt:2, derivatives:true, sharing:true, note:'Release 14' };
+  await expect(reviewPermission(store, person, grant)).rejects.toThrow(/release/);
+  await reviewPermission(store, person, grant,new File(['signed'],'release.pdf'));
+  const reviewed = (await store.avatars.get(person.id))!;
+  expect(reviewed.consent.proofDigest).toHaveLength(64);
+  const look = await saveLook(store,reviewed,'Coat',new Blob(['coat'],{type:'image/png'}));
+  const p = createProject();
+  Object.assign(p.scenes[0]!, {avatarId:look.id,audioAssetId:voice.id});
+  await reviewPermission(store,voice,{basis:'self',attestedAt:4,sharing:false});
+  await expect(exportProject(store,p,'share')).rejects.toThrow(/My take/);
+  await reviewPermission(store,(await store.assets.get(voice.id))!,{basis:'self',attestedAt:5,sharing:true});
+  const file = await (await exportProject(store,p,'share')).text();
+  expect(file).not.toContain('Release 14');
+  expect(file).not.toContain('proofDigest');
+  const other = await openStore('foreign');
+  const imported = await importProject(other,file);
+  await expect(checkReferences(other,references(imported.project))).rejects.toThrow(/permission/);
+  const video = await storeVideo(store,p,{blob:new Blob(['output']),mimeType:'video/mp4',durationSec:1});
+  await expect(videoBlob(store,video)).resolves.toBeDefined();
+  await reviewPermission(store,reviewed,null);
+  await expect(videoBlob(store,video)).rejects.toThrow(/permission/);
+  await expect(checkPermission(store,look)).rejects.toThrow(/permission/);
+  await expect(reviewPermission(store,reviewed,grant,new File(['old'],'old.pdf'))).rejects.toThrow(/changed/);
+  expect(permitted({consent:{...grant,expiresAt:3}},'share',2)).toBe(true);
+  expect(permitted({consent:{...grant,expiresAt:3}},'use',3)).toBe(false);
+});
+
+test('replaced media bytes invalidate review even when the asset id is unchanged', async () => {
+  const store = await openStore('review-change');
+  const asset = await store.addAsset({name:'Take',kind:'audio',blob:new Blob(['approved'])});
+  await reviewPermission(store,asset,{basis:'self',attestedAt:5});
+  const original = (await store.assets.get(asset.id))!;
+  await store.assets.put({...original,blob:new Blob(['different'])});
+  await expect(checkPermission(store,original)).rejects.toThrow(/Review permission/);
+});

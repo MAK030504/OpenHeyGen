@@ -22,9 +22,10 @@
     "render:batch": "node scripts/render-batch.mjs",
     "test:runner": "npm test -w @openheygen/runner",
     "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:licenses": "node --test scripts/licenses.test.mjs",
     "notices": "node scripts/notices.mjs",
     "stubs": "node scripts/stubs.mjs",
-    "check": "npm run typecheck && npm run check:boundaries && npm run notices -- --check && npm run stubs -- --check && npm run test && npm run test:runner && npm run build",
+    "check": "npm run typecheck && npm run check:boundaries && npm run check:licenses && npm run notices -- --check && npm run stubs -- --check && npm run test && npm run test:runner && npm run build",
     "local": "npm run build && npm start -w @openheygen/runner"
   },
   "devDependencies": {
@@ -45,5 +46,14 @@
     "proper-lockfile": {
       "graceful-fs": "4.2.11"
     }
+  },
+  "dependencies": {
+    "@hono/node-server": "2.2.0",
+    "commander": "15.1.0",
+    "croner": "11.2.1",
+    "dropbox": "10.66.0",
+    "hono": "5.0.6",
+    "standardwebhooks": "1.4.2",
+    "zod": "4.6.7"
   }
 }

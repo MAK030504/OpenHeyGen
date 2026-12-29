@@ -1,4 +1,8 @@
+import control from './control.js?raw';
 import { page, dataUrl } from '../common/html.ts';
+
+export const goals = ['Next part', 'Another video', 'A web page', 'End of the video'];
+export const timings = ['At the start', 'In the middle', 'At the end', 'Custom time'];
 export interface Choice {
   id: number;
   text: string;
@@ -7,7 +11,29 @@ export interface Choice {
   assetId?: string;
   time?: number;
 }
-export async function exportPlayer(
+
+function link(raw = '') {
+  try {
+    const url = new URL(raw.trim());
+    if (/^https:\/\//i.test(raw.trim()) && url.protocol === 'https:' && !url.username && !url.password)
+      return url.href;
+  } catch { /* Report invalid and incomplete addresses alike. */ }
+  throw Error('Use an HTTPS web address without a username or password.');
+}
+
+export function questionTime(duration: number, when: number, second = 0) {
+  if (!Number.isFinite(duration) || duration <= 0) throw Error('Choose a playable video.');
+  if (when === 0) return 0;
+  if (when === 1) return duration / 2;
+  if (when === 2) return duration;
+  if (when === 3 && Number.isFinite(second) && second >= 0 && second <= duration) return second;
+  throw Error('Set the question time inside the video.');
+}
+
+interface Destination { text: string; time?: number; address?: string; end?: boolean; clip?: number }
+export interface PlayerData { url: string; choices: Destination[]; clips: string[]; ask: string; side: string; at: number; duration: number }
+
+export async function preparePlayer(
   blob: Blob,
   duration: number,
   ask: string,
@@ -15,39 +41,59 @@ export async function exportPlayer(
   when: number,
   list: Choice[],
   get: (id: string) => Promise<Blob | undefined>,
+  second = 0,
+  signal?: AbortSignal,
 ) {
-  if (!ask.trim() || list.some((c) => !c.text.trim())) throw Error('Write a question and a label for each choice.');
-  let size = blob.size;
-  const choices = [];
-  for (const c of list) {
-    if (c.goal === 'A web page' && !/^https:\/\//i.test(c.address ?? '')) throw Error('Use an HTTPS address for each web link.');
-    if (c.goal === 'Next part' && (!Number.isFinite(c.time ?? 0) || (c.time ?? 0) < 0 || (c.time ?? 0) >= duration))
-      throw Error('Choose a time within the video.');
-    const file = c.goal === 'Another video' ? await get(c.assetId ?? '') : undefined;
-    if (c.goal === 'Another video' && !file) throw Error('Choose the next video from the library.');
-    size += file?.size ?? 0;
+  signal?.throwIfAborted();
+  const at = questionTime(duration, when, second);
+  if (!ask.trim() || !list.length || list.some(c => !c.text.trim() || !goals.includes(c.goal)))
+    throw Error('Write a question and a label for each choice.');
+  const check = (source: Blob) => {
+    size += source.size;
+    if (!source.size || !source.type.startsWith('video/')) throw Error('Choose a playable video.');
     if (size > 100 * 1024 ** 2) throw Error('Use up to 100 MB of video per interactive player.');
-    choices.push({ ...c, url: file ? await dataUrl(file) : undefined });
+  };
+  let size = 0;
+  check(blob);
+  const choices: Destination[] = [];
+  const clips: string[] = [];
+  const indices = new Map<string, number>();
+  for (const {goal, text, address, time = 0, assetId} of list) {
+    // Only include the active destination. Never publish abandoned links or library identifiers.
+    if (goal === 'A web page') choices.push({text, address: link(address)});
+    if (goal === 'End of the video') choices.push({text, end:true});
+    if (goal === 'Next part') {
+      if (!Number.isFinite(time) || time < 0 || time >= duration)
+        throw Error('Choose a jump time before the end of the video.');
+      choices.push({text, time});
+    }
+    if (goal === 'Another video') {
+      if (!assetId) throw Error('Choose the next video from the library.');
+      if (!indices.has(assetId)) {
+        const file = await get(assetId);
+        if (!file) throw Error('This video is missing. Choose another library video.');
+        check(file);
+        indices.set(assetId, clips.length);
+        clips.push(await dataUrl(file, signal));
+      }
+      choices.push({text, clip: indices.get(assetId)});
+    }
   }
+  return { url: await dataUrl(blob, signal), choices, clips, ask, side, at, duration };
+}
+
+export type Player = PlayerData;
+
+/** The preview and offline player share a single script. The HTML includes only fixed markup and inert data. */
+export function playerFile(data: Player) {
   return page(
-    'Interactive video',
-    '<video id="player" controls playsinline></video><section hidden id="box"><h2 id="question"></h2></section><button id="restart">Restart</button>',
-    { url: await dataUrl(blob), choices, ask, side, when },
-    `
- const v=get('player'),box=get('box');let asked=false;
- get('question').textContent=data.ask;box.className=data.side.toLowerCase();
- function show(){if(asked)return;asked=true;v.pause();v.controls=false;box.hidden=false}
- function begin(){asked=false;box.hidden=true;v.src=data.url;v.controls=true;if(!data.when)show();}
- get('restart').onclick=begin;
- v.ontimeupdate=()=>{if(data.when===1&&v.currentTime>=v.duration/2)show()};
- v.onended=()=>{if(data.when===2)show()};
- for(const item of data.choices){const b=document.createElement('button');b.textContent=item.text;b.onclick=()=>{
- if(item.goal==='A web page'){window.open(item.address,'_blank','noopener,noreferrer');return}
- box.hidden=true;v.controls=true;
- if(item.goal==='End of the video'){v.currentTime=v.duration;return}
- if(item.url)v.src=item.url;else v.currentTime=item.time||0;
- v.play().catch(()=>{});
- };box.append(b)}
- begin();`,
+    'Viewer choices',
+    '<div style="position:relative"><video controls playsinline tabindex="0"></video><section hidden></section></div><button data-restart>Restart</button><p role="alert"></p>',
+    data,
+    control.replace('export function bindChoices', 'function bindChoices') + '\nbindChoices(document.querySelector("main"),data);',
   );
+}
+
+export async function exportPlayer(...args:Parameters<typeof preparePlayer>) {
+  return playerFile(await preparePlayer(...args));
 }

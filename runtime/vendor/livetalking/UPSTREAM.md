@@ -1,0 +1,9 @@
+# LiveTalking
+
+Setup fetches the [real-time MuseTalk and WebRTC files](source-files.txt) from [lipku/LiveTalking](https://github.com/lipku/LiveTalking/tree/6bdf4ddb889e2667508541f2515a756537fc901b), commit `6bdf4ddb889e2667508541f2515a756537fc901b`. Apache-2.0, see LICENSE. This includes the registry, option parser, avatar, audio features, streaming output, session manager, signaling, tracks and their utilities. It omits the web server and dashboard, admin tools, cloud speech and chat providers, other renderers and outputs, training, demos, examples and checkpoints.
+
+The installer applies local.patch to a private copy. It lets the room provide its own speech, removes the upstream frame label and passes the selected device to the MuseTalk loader on Apple silicon. The runner starts one peer with no external discovery servers and passes the offer and answer over the paired connection. LiveTalking handles playback, frame generation and interruption. The browser supplies generated speech over the peer's data channel. No HTTP listener, credentials or uploaded serialized model objects are needed.
+
+Avatar preparation uses the studio's existing [MuseTalk adapter and notices](../musetalk/UPSTREAM.md) for face detection, blending and pinned, verified model files. It works from a single photo. The upstream training and portrait-preparation pipelines and their S3FD and parsing checkpoints are excluded. Check the [MuseTalk commercial FAQ](https://github.com/TMElyralab/MuseTalk#commercial-use-faq) and confirm any HDTF conditions with the [dataset maintainers](https://github.com/MRzzm/HDTF) before commercial use.
+
+The browser-only presenter uses [TalkingHead 1.8.2](https://github.com/met4citizen/TalkingHead/tree/46b32ee539c41eb7c6b41fcfc74ae030d1b800a7) (MIT) via npm. The optional MPFB example from the same commit is CC0. TalkingHead and Three.js notices ship in the web application's third-party notices.

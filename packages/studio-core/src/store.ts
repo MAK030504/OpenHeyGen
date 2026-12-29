@@ -145,8 +145,8 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
     storyboards: collection<StoredBoard>('storyboards'),
     projects: collection<Project>('projects', migrateProject), avatars: collection<Avatar>('avatars'), assets,
     brandKits: collection<BrandKit>('brandKits'), exports: collection<ExportedVideo>('exports'), jobs: collection<PendingJob>('jobs'),
-    async addAsset({ kind, name: assetName, blob, creative }) {
-      const asset: Asset = { id: crypto.randomUUID(), kind, name: assetName, blob, ...(creative && {creative}), ...await probeMedia(kind, blob), createdAt: Date.now() };
+    async addAsset({ kind, name: assetName, blob, creative, sound }) {
+      const asset: Asset = { id: crypto.randomUUID(), kind, name: assetName, blob, ...(creative && {creative}), ...(kind === 'audio' && sound && {sound}), ...await probeMedia(kind, blob), createdAt: Date.now() };
       await assets.put(asset);
       return asset;
     },

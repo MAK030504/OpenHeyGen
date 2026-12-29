@@ -1,25 +1,56 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTask } from '../common/use-task.ts';
 
 type Sound = string | Blob;
-/** Plays one sample at a time. Samples that had to be created are kept until the page is left, so they are paid for once. */
+/** One active sample per picker, and no generated preview survives a source change or refresh. */
 export function usePreview() {
-  const [playing, setPlaying] = useState<string | null>(null); const [loading, setLoading] = useState<string | null>(null);
-  const audio = useRef<HTMLAudioElement>(null); const made = useRef(new Map<string, string>());
-  const { run, cancel, error, fail } = useTask();
-  useEffect(() => { const urls = made.current; return () => { audio.current?.pause(); urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); }; }, []);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [loading, setLoading] = useState<string | null>(null);
+  const audio = useRef<HTMLAudioElement>(null);
+  const made = useRef(new Map<string, string>());
+  const generation = useRef(0);
+  const { run, cancel, error, fail, progress } = useTask();
+  const stop = useCallback(() => {
+    generation.current++;
+    audio.current?.pause();
+    setPlaying(null);
+    setLoading(null);
+    cancel();
+  }, [cancel]);
+  const clear = useCallback(() => {
+    stop();
+    made.current.forEach(url => URL.revokeObjectURL(url));
+    made.current.clear();
+  }, [stop]);
+  useEffect(() => clear, [clear]);
   const toggle = async (id: string, load: (ctx: Parameters<Parameters<typeof run>[0]>[0]) => Promise<Sound>) => {
-    audio.current?.pause(); setPlaying(null);
-    if (playing === id || loading === id) { cancel(); setLoading(null); return; }
+    stop();
+    if (playing === id || loading === id) return;
+    const current = generation.current;
     setLoading(id);
     const sound = made.current.get(id) ?? await run(load);
-    setLoading((l) => (l === id ? null : l));
-    if (!sound) return;
+    if (generation.current !== current) return;
+    if (!sound) { setLoading(null); return; }
     const url = typeof sound === 'string' ? sound : URL.createObjectURL(sound);
     if (typeof sound !== 'string') made.current.set(id, url);
-    const el = audio.current ??= new Audio(); el.src = url;
-    el.onended = () => setPlaying(null);
-    try { await el.play(); setPlaying(id); } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) fail('This sample could not be played. Check your sound settings, then try again.'); }
+    const el = audio.current = new Audio();
+    const failed = () => {
+      if (generation.current !== current) return;
+      setPlaying(null);
+      setLoading(null);
+      fail('This sample could not be played. Check your sound settings, then try again.');
+    };
+    el.onerror = failed;
+    el.src = url;
+    el.onended = () => { if (generation.current === current) setPlaying(null); };
+    try {
+      await el.play();
+      if (generation.current === current) setPlaying(id);
+    } catch {
+      failed();
+    } finally {
+      if (generation.current === current) setLoading(null);
+    }
   };
-  return { playing, loading, error, toggle };
+  return { playing, loading, error, toggle, progress, clear, stop };
 }

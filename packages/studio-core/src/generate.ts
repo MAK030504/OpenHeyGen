@@ -1,12 +1,15 @@
+import { checkPermission } from './permissions.ts';
 /** Turns one scene into voice and talking video. Knows limits and order, never which vendor does the work. */
 import { ProviderError, type Asset, type AssetKind, type Avatar, type Estimate, type JobLog, type Progress, type RunContext, type Scene, type SceneTake, type TakeSegment, type TalkingPhotoStage, type VoiceStage, type Word } from '@openheygen/contracts';
 import type { BoundProvider, GenerateOptions, SceneProblem } from './api.ts';
 import { decodeAudio as browserDecode, encodeWav, padAudio, splitAudio, type DecodeAudio, type DecodedAudio } from './audio.ts';
 import { estimateWords, placeWords } from './captions.ts';
 import { cancellable, SceneProblemError, throwIfCancelled } from './errors.ts';
-import { hashBlob, sceneInputHash, seenBySource, sha256, spokenText } from './hash.ts';
-import { hasConsent, sceneProblems } from './project.ts';
-import { chunkScript, estimateSpeechSeconds } from './speech.ts';
+import { hashBlob, sceneInputHash, seenBySource, sha256, spokenText, tuningKey } from './hash.ts';
+import { hasConsent, isSilentScene, sceneProblems } from './project.ts';
+import { shapePhrase, voicePhrases, voiceRequest } from './voice-delivery.ts';
+import { estimateSpeechSeconds } from './speech.ts';
+import { voiceLocale } from './voice-locale.ts';
 
 export interface GenerateExtras {
   /** Make a new version even if the finished parts are stored. This pays again. A failed redo can be retried without paying twice. */
@@ -34,24 +37,29 @@ export const usesMotion = (p: BoundProvider): boolean => { const stage = animati
 
 /** Speech length is a guess until the voice exists, so aim below the limit. */
 const scriptParts = (scene: Scene, voice: VoiceStage, stage: TalkingPhotoStage | null) =>
-  chunkScript(spokenText(scene), { maxChars: voice.maxChars, maxSeconds: (stage?.maxSeconds ?? Infinity) * 0.9, speed: scene.voice?.speed ?? 1 });
+  voicePhrases(spokenText(scene), scene.voice?.pauseSec, { maxChars: voice.maxChars, maxSeconds: (stage?.maxSeconds ?? Infinity) * 0.9, speed: scene.voice?.speed ?? 1 });
 
 export function generationProblems(scene: Scene, avatars: Avatar[], voice: BoundProvider | null, talkingPhoto: BoundProvider): SceneProblem[] {
   const problems = sceneProblems(scene, avatars);
+  if (isSilentScene(scene)) return problems;
   if (!scene.audioAssetId) {
+    if (scene.voice && voice?.adapter.voice?.lab?.isRevoked?.(scene.voice.voiceId)) problems.push({ code:'no-voice', message:'This voice was withdrawn. Choose another voice.' });
     if (!voice?.adapter.voice) problems.push({ code: 'no-voice-provider', message: 'Choose a voice source in AI sources.' });
     else if (scene.voice && scene.voice.providerId !== voice.adapter.manifest.id) {
       problems.push({ code: 'no-voice-provider', message: `The voice ${scene.voice.name} is not from ${voice.adapter.manifest.name}. Choose another voice, or change the voice source.` });
+    } else if (scene.voice?.tuning && voice.adapter.voice.tuning && !voice.adapter.voice.tuning(voice.credentials)) {
+      problems.push({ code: 'no-voice', message: 'Turn off speaker controls or select a compatible model in AI sources.' });
     }
   }
-  if (talkingPhoto.adapter.manifest.location !== 'browser' && !talkingPhoto.adapter.talkingPhoto) {
+  if (scene.avatarId && talkingPhoto.adapter.manifest.location !== 'browser' && !talkingPhoto.adapter.talkingPhoto) {
     problems.push({ code: 'no-animation-provider', message: `${talkingPhoto.adapter.manifest.name} cannot animate photos. Choose another source in AI sources.` });
   }
   return problems;
 }
 
 export function estimateScene(scene: Scene, voice: BoundProvider | null, talkingPhoto: BoundProvider, resolution: '480p' | '720p', recordingSec?: number): Estimate {
-  const stage = animationStage(talkingPhoto);
+  if (isSilentScene(scene)) return { usd: 0, note: 'No narration to generate.' };
+  const stage = scene.avatarId ? animationStage(talkingPhoto) : null;
   if (scene.audioAssetId) {
     if (!stage) return { usd: 0, note: 'No AI service is used.' };
     if (recordingSec && Number.isFinite(recordingSec)) return stage.estimate({ durationSec: Math.max(stage.minSeconds, recordingSec), resolution });
@@ -60,12 +68,13 @@ export function estimateScene(scene: Scene, voice: BoundProvider | null, talking
   }
   const voiceStage = voice?.adapter.voice;
   if (!voiceStage || !scene.voice) return { usd: null, note: 'Choose a voice to see the cost.' };
-  const { voiceId, speed } = scene.voice;
+  const choice = scene.voice;
   const parts = scriptParts(scene, voiceStage, stage);
+  const language = voiceLocale(scene.language);
   if (!parts.length) return { usd: null, note: 'Write a script to see the cost.' };
-  const costs = parts.flatMap((text) => [
-    voiceStage.estimate({ text, voiceId, speed }),
-    ...(stage ? [stage.estimate({ durationSec: Math.max(stage.minSeconds, estimateSpeechSeconds(text, speed)), resolution })] : []),
+  const costs = parts.flatMap(({text, after}) => [
+    voiceStage.estimate({ ...voiceRequest(choice, text), ...(language && { language }) }),
+    ...(stage ? [stage.estimate({ durationSec: Math.max(stage.minSeconds, estimateSpeechSeconds(text, choice.speed) + after), resolution })] : []),
   ]);
   return {
     usd: costs.some((c) => c.usd === null) ? null : costs.reduce((sum, c) => sum + (c.usd ?? 0), 0),
@@ -76,17 +85,25 @@ export function estimateScene(scene: Scene, voice: BoundProvider | null, talking
 export async function generateScene(options: GenerateOptions & GenerateExtras): Promise<SceneTake> {
   const { store, scene, voice, talkingPhoto, resolution, signal, decodeAudio = browserDecode } = options;
   throwIfCancelled(signal);
+  if (isSilentScene(scene)) throw new Error('This scene has no narration. Export it directly, or add a voice first.');
   const problems = generationProblems(scene, await store.avatars.list(), voice, talkingPhoto);
   if (problems.length) throw new SceneProblemError(problems);
-  const stage = animationStage(talkingPhoto);
+  const stage = scene.avatarId ? animationStage(talkingPhoto) : null;
   const faceId = talkingPhoto.adapter.manifest.id;
   if (stage && !stage.resolutions.includes(resolution)) {
     throw new ProviderError(faceId, 'unsupported', `${talkingPhoto.adapter.manifest.name} cannot make ${resolution} video. Choose ${stage.resolutions.join(' or ')}.`);
   }
-  const avatar = (await store.avatars.get(scene.avatarId!))!;
-  const photo = await store.assets.get(avatar.photoAssetId);
-  if (!photo) throw new Error(`The photo of ${avatar.name} is missing. Add the avatar again.`);
-  const motion = usesMotion(talkingPhoto); const seen = seenBySource(scene, motion);
+  const avatar = scene.avatarId ? await store.avatars.get(scene.avatarId) : undefined;
+  if (scene.avatarId && !avatar) throw Error('This presenter was removed. Choose another presenter.');
+  let originalAudio: Asset | undefined;
+  const verify = async () => {
+    if (avatar) await checkPermission(store, avatar);
+    if (originalAudio) await checkPermission(store, originalAudio);
+  };
+  await verify();
+  const photo = avatar ? await store.assets.get(avatar.photoAssetId) : undefined;
+  if (avatar && !photo) throw new Error(`The photo of ${avatar.name} is missing. Add the avatar again.`);
+  const motion = !!avatar && usesMotion(talkingPhoto); const seen = seenBySource(scene, motion);
   const inputHash = await sceneInputHash(seen, resolution, faceId);
   // A redo needs new cache keys. The old take identifies the redo, so retrying it finds the parts already made.
   // It stays with the scene, or the next change would quietly bring the old version back.
@@ -119,7 +136,7 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
   };
 
   // Splitting depends on the limits, and some sources only know theirs once asked.
-  const used = [...(scene.audioAssetId ? [] : [voice!]), talkingPhoto].filter((p, i, all) => all.findIndex((q) => q.adapter === p.adapter) === i);
+  const used = [...(scene.audioAssetId ? [] : [voice!]), ...(avatar ? [talkingPhoto] : [])].filter((p, i, all) => all.findIndex((q) => q.adapter === p.adapter) === i);
   for (const p of used) if (p.adapter.prepare) await cancellable(signal, p.adapter.prepare({ credentials: p.credentials, signal }));
 
   const voiceShare = stage ? 0.2 : 1;
@@ -131,7 +148,9 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     report('Reading the recording', 0);
     const recording = await store.assets.get(scene.audioAssetId);
     if (!recording) throw new Error('The recording is missing. Upload it again.');
-    if (!hasConsent(recording)) throw new SceneProblemError(sceneProblems(scene, [avatar], [recording]));
+    if (!hasConsent(recording)) throw new SceneProblemError(sceneProblems(scene, avatar ? [avatar] : [], [recording]));
+    originalAudio = recording;
+    await checkPermission(store, recording);
     const audio = await cancellable(signal, decode(recording.blob, 'The recording'));
     clips.push(...await toClips(recording.id, recording.blob, audio));
     length = audio.durationSec;
@@ -139,17 +158,27 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
   } else {
     // All voices come first: they are cheap, and a failure here costs nothing for video.
     const parts = scriptParts(scene, voice!.adapter.voice!, stage);
-    for (const [i, text] of parts.entries()) {
+    if (!parts.length) throw Error('Write some words before adding a pause.');
+    for (const [i, {text, after}] of parts.entries()) {
       const step = parts.length > 1 ? `Making the voice, part ${i + 1} of ${parts.length}` : 'Making the voice';
       const from = (i / parts.length) * voiceShare;
       report(step, from);
       const spoken = await cancellable(signal, speak(text, step, from, voiceShare / parts.length));
-      clips.push(...await toClips(spoken.asset.id, spoken.asset.blob, spoken.audio));
+      let duration = spoken.audio.durationSec;
+      // The source recording stays cached. Changing pitch or pause length never buys another copy.
+      if (after || scene.voice?.pitch) {
+        const directed = await shapePhrase(spoken.audio, scene.voice?.pitch, after, signal);
+        const blob = encodeWav(directed);
+        const id = `part-${await hashBlob(blob)}`;
+        if (!await store.assets.get(id)) await save({ id, name: 'Directed voice', kind: 'audio', blob, durationSec: directed.durationSec });
+        clips.push(...await toClips(id, blob, directed));
+        duration = directed.durationSec;
+      } else clips.push(...await toClips(spoken.asset.id, spoken.asset.blob, spoken.audio));
       const stamps = placeWords(spoken.asset.words ?? [], spoken.audio.durationSec, length);
       const source = stamps.length ? 'provider' : 'estimated';
       wordTiming = i && wordTiming !== source ? 'mixed' : source;
       words.push(...(stamps.length ? stamps : estimateWords(text, spoken.audio.durationSec, length)));
-      length += spoken.audio.durationSec;
+      length += duration;
     }
   }
 
@@ -166,8 +195,9 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     done += durationSec;
   }
   throwIfCancelled(signal);
+  await verify();
   report('Done', 1);
-  return { inputHash, segments, words, wordTiming, durationSec: segments.reduce((sum, s) => sum + s.durationSec, 0), createdAt: Date.now(), talkingPhotoProviderId: faceId, ...(salt ? { redo: salt } : {}), ...(motion ? {} : { ignoresMotion: true }) };
+  return { inputHash, segments, words, wordTiming, durationSec: segments.reduce((sum, s) => sum + s.durationSec, 0), createdAt: Date.now(), talkingPhotoProviderId: avatar ? faceId : null, ...(salt ? { redo: salt } : {}), ...(motion ? {} : { ignoresMotion: true }) };
 
   /** Settings such as a model or server address change the result, so they are part of the key. Secrets never are. */
   function cacheKey(p: BoundProvider, parts: unknown[]): Promise<string> {
@@ -198,13 +228,17 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
 
   // Both functions save a paid result before anything else can stop them, even if the user has just cancelled.
   async function speak(text: string, step: string, from: number, size: number): Promise<{ asset: VoiceAsset; audio: DecodedAudio }> {
-    const { voiceId, speed } = scene.voice!;
-    const id = `voice-${await cacheKey(voice!, [voiceId, speed, text])}`;
+    const language = voiceLocale(scene.language);
+    const request = { ...voiceRequest(scene.voice!, text), ...(language && { language }) };
+    const key = [request.voiceId, request.speed, text];
+    if (language) key.push(language);
+    if (request.tuning) key.push(tuningKey(request.tuning));
+    const id = `voice-${await cacheKey(voice!, key)}`;
     const saved = await store.assets.get(id) as VoiceAsset | undefined;
     if (saved) return { asset: saved, audio: await decode(saved.blob, 'The saved voice') };
     throwIfCancelled(signal);
     let spoken!: { asset: VoiceAsset; audio: DecodedAudio };
-    await paid(voice!, id, run(voice!, step, from, size), (ctx) => voice!.adapter.voice!.speak({ text, voiceId, speed }, ctx), async (result) => {
+    await paid(voice!, id, run(voice!, step, from, size), (ctx) => voice!.adapter.voice!.speak(request, ctx), async (result) => {
       const audio = await decode(result.audio, 'The voice').catch(async (e: unknown) => { await store.jobs.remove(id); throw e; });
       const asset = { id, kind: 'audio' as AssetKind, name: 'Scene voice', blob: result.audio, durationSec: audio.durationSec, ...(result.words ? { words: result.words } : {}) };
       await save(asset);
@@ -219,11 +253,13 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
     const audio = sent === clip.audio ? clip.blob : encodeWav(sent);
     const motionPrompt = seen.motionPrompt.trim();
     const id = `face-${await cacheKey(talkingPhoto, [await hashBlob(photo!.blob), await hashBlob(audio), resolution, motionPrompt])}`;
+    await verify();
     if (await store.assets.get(id)) return id;
     throwIfCancelled(signal);
-    const request = { photo: photo!.blob, audio, durationSec: sent.durationSec, resolution, ...(motionPrompt ? { motionPrompt } : {}) };
+    const request = { photo: photo!.blob, audio, durationSec: sent.durationSec, resolution, permitted: true, ...(motionPrompt ? { motionPrompt } : {}) };
     await paid(talkingPhoto, id, run(talkingPhoto, step, from, size), (ctx) => face.animate(request, ctx), async ({ video }) => {
       if (!video.size) throw new ProviderError(faceId, 'unknown', `${talkingPhoto.adapter.manifest.name} returned an empty video. Try again.`);
+      await verify();
       await save({ id, kind: 'video', name: 'Scene video', blob: video });
     });
     return id;

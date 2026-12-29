@@ -1,3 +1,4 @@
+import {bindConsent, checkPermission} from '@openheygen/studio-core';
 /** Use a recording instead of a generated voice: upload a file or record here. */
 import type { Asset, Consent, Scene } from '@openheygen/contracts';
 import { decodeAudio, encodeWav, hasConsent } from '@openheygen/studio-core';
@@ -32,7 +33,7 @@ export function useSceneAudio(scene: Scene): { upload(): void; record(): void; d
   const { store, toast } = useApp(); const { state } = useEditor(); const [recording, setRecording] = useState(false); const [ready, setReady] = useState<{ name: string; blob: Blob } | null>(null); const input = useRef<HTMLInputElement>(null);
   const attach = async (consent: Consent) => {
     if (!ready) return;
-    const asset = await store.addAsset({ kind: 'audio', ...ready }); await store.assets.put({ ...asset, consent });
+    const asset = await store.addAsset({ kind: 'audio', ...ready }); await store.assets.put({ ...asset, consent: await bindConsent(consent,asset.blob) });
     state.updateScene(scene.id, { audioAssetId: asset.id }); setReady(null);
   };
   return { upload: () => input.current?.click(), record: () => setRecording(true), dialogs: <>
@@ -40,7 +41,7 @@ export function useSceneAudio(scene: Scene): { upload(): void; record(): void; d
       const file = e.target.files?.[0]; e.target.value = '';
       if (file) checkAudio(file).then(() => setReady({ name: file.name, blob: file })).catch((x: unknown) => toast(messageOf(x)));
     }} />
-    <Modal title="Record your voice" open={recording} onClose={() => setRecording(false)}><Recorder script={scene.script} onUse={async (blob) => { setRecording(false); setReady({ name: 'Recording', blob }); }} /></Modal>
+    <Modal title="Record narration" open={recording} onClose={() => setRecording(false)}><Recorder script={scene.script} onUse={async (blob) => { setRecording(false); setReady({ name: 'Recording', blob }); }} /></Modal>
     <Modal title="Before you use this recording" open={ready !== null} onClose={() => setReady(null)}><VoiceConsent name={ready?.name ?? ''} action="Use this recording" onAgree={attach} /></Modal>
   </> };
 }
@@ -51,13 +52,14 @@ export function RecordingPill({ scene }: { scene: Scene }) {
   const [cleaning,clean] = useState<Asset|null>(null);
   const applyClean = async (blob:Blob,name:string) => {
     const valid = () => state.getSnapshot().project.scenes.find(s=>s.id===scene.id)?.audioAssetId===cleaning?.id;
-    if (!cleaning || !valid()) throw Error('The source recording changed. Reopen Speech Cleanup.');
+    if (!cleaning || !valid()) throw Error('The source recording changed. Reopen Recording cleanup.');
     const original = await store.assets.get(cleaning.id);
     if (!original || !hasConsent(original)) throw Error('Confirm permission for the original recording first.');
+    await checkPermission(store,original,'derive');
     const asset = await store.addAsset({kind:'audio',blob,name});
     try {
-      await store.assets.put({...asset,consent:original.consent});
-      if (!valid()) throw Error('The source recording changed. Reopen Speech Cleanup.');
+      await store.assets.put({...asset,consent:await bindConsent({...original.consent!,derivedFrom:original.id},blob)});
+      if (!valid()) throw Error('The source recording changed. Reopen Recording cleanup.');
       state.updateScene(scene.id,{audioAssetId:asset.id});
       clean(null);
     } catch (error) { await store.assets.remove(asset.id); throw error; }
@@ -68,11 +70,11 @@ export function RecordingPill({ scene }: { scene: Scene }) {
     <button type="button" className="ed-mini" disabled={!asset} aria-label={playing ? 'Stop the recording' : 'Play the recording'} onClick={() => (playing ? stopSound() : asset && void playSound(key, asset.blob).catch((e: unknown) => toast(messageOf(e))))}>{playing ? <Pause size={13} /> : <Play size={13} />}</button>
     {asset && !hasConsent(asset) ? <button type="button" className="ed-mini ed-bad" aria-label="Confirm whose voice this is" title="Confirm whose voice this is before you use it" onClick={() => setAsking(true)}><TriangleAlert size={13} /></button> : null}
     {asset && hasConsent(asset) && <button type="button" className="ed-mini" aria-label="Clean up recording" title="Clean up recording" onClick={()=>{stopSound();clean(asset);}}><Scissors size={13}/></button>}
-    {cleaning && <Modal open title="Speech Cleanup" width={920} onClose={()=>clean(null)}>
-      <Suspense fallback={<p>Opening Speech Cleanup…</p>}><RecordingCleaner file={cleaning} apply={applyClean}/></Suspense>
+    {cleaning && <Modal open title="Recording cleanup" width={920} onClose={()=>clean(null)}>
+      <Suspense fallback={<p>Opening Recording cleanup…</p>}><RecordingCleaner file={cleaning} apply={applyClean}/></Suspense>
     </Modal>}
     <button type="button" className="ed-mini" aria-label="Remove the recording" title="Remove the recording and use a generated voice" onClick={() => { stopSound(); state.updateScene(scene.id, { audioAssetId: null }); }}><Trash2 size={12} /></button>
-    <Modal title="Whose voice is this?" open={asking} onClose={() => setAsking(false)}><VoiceConsent name={name} action="Confirm" onAgree={async (consent) => { await store.assets.put({ ...(asset as Asset), consent }); setAsking(false); }} /></Modal>
+    <Modal title="Whose voice is this?" open={asking} onClose={() => setAsking(false)}><VoiceConsent name={name} action="Confirm" onAgree={async (consent) => { if (asset) await store.assets.put({ ...asset, consent:await bindConsent(consent,asset.blob) }); setAsking(false); }} /></Modal>
   </span>;
 }
 

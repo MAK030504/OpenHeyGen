@@ -18,12 +18,12 @@ export const SHOWCASE: Example[] = [
     prompt: 'Founder keynote: welcome viewers to our open-source presenter video studio in 30 seconds.',
     scenes: [
       ['Welcome to the studio', 'Welcome to OpenHeyGen. We built this studio so you can make a presenter video on your own computer.'],
-      ['Start with a script', 'Paste your script, leave a blank line between scenes and pick a presenter. Record your voice when you are ready.'],
+      ['Start with a script', 'Paste your script, leave a blank line between scenes and pick a presenter. Record narration when you are ready.'],
       ['Make it yours', 'Change the titles, check the captions and play it through. Your project stays in this browser until you decide to share it.'],
     ],
   },
   {
-    id: 'commercial-ad', image: './showcase/hero-commercial.jpg', aspect: '16:9', category: 'Marketing', label: 'Cinematic product ad',
+    id: 'commercial-ad', image: './showcase/hero-commercial.jpg', aspect: '16:9', category: 'Promotions', label: 'Cinematic product ad',
     prompt: 'Cinematic ad: introduce a new espresso machine in a sunlit kitchen.',
     scenes: [
       ['A quieter morning', 'The kitchen is still. A ribbon of sunlight crosses the counter. Time for the first espresso of the day.'],
@@ -97,6 +97,7 @@ export function exampleRows(item: Example): StoryRow[] {
 export async function openStoryboard(
   store: StudioStore, draft: Draft & {brandKitId?: string | null}, rows: StoryRow[],
   files: Attachment[], signal: AbortSignal, style: (project: Project) => void,
+  onReady?: (store: StudioStore, project: Project) => Promise<void>,
 ) {
   const pictures = files.filter(file => 'picture' in file);
   const backgrounds: Attachment[] = [];
@@ -133,5 +134,5 @@ export async function openStoryboard(
       if (showcase(entry.example)?.id === 'ocean-doc') project.captions.styleId = 'coral';
     });
     style(project);
-  });
+  }, onReady);
 }
