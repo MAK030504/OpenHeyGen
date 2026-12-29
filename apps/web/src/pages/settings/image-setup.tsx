@@ -28,8 +28,12 @@ export function DownloadModel({pick,busy,install}:{
 }
 
 export function ProviderStart() {
-  return <p>On your computer, open <strong>Start with provider</strong> in the unzipped OpenHeyGen folder.
-    Use the arrow keys to pick fal, Replicate or ImagineArt and press Enter. Paste your key in the hidden prompt.
+  const names=useApp().providers.filter(p=>p.imageRunner?.keyVariable)
+    .map(p=>p.manifest.name.replace(' via image runner',''));
+  const choices=new Intl.ListFormat('en',{type:'disjunction'}).format(names);
+  return <p>On your computer, check the unzipped OpenHeyGen folder for <strong>Start with provider</strong>.
+    Older downloads may lack this shortcut. If you see it, open it.
+    Use the arrow keys to pick {choices || 'your provider'} and press Enter. Paste your key in the hidden prompt.
     Keep that window open for this session. Your provider may charge for each image.</p>;
 }
 
@@ -163,6 +167,9 @@ export function ImageSetup({first=false,advanced}:{first?:boolean; advanced:()=>
           choose(undefined); say('');
         }}>Choose {p.manifest.name.replace(' via image runner','')}</Button>)}
     </section>}
+    {manual && <a className="qs-next" href="https://github.com/imagine-art/OpenHeyGen#use-your-own-provider-account" target="_blank" rel="noreferrer">
+      Missing the shortcut? See the provider setup guide <ArrowRight size={16}/>
+    </a>}
     {opening ? <p role="status">Opening ComfyUI… Finish any setup in its window. We’ll check again automatically.</p>
       : busy && !device?.installing && <p role="status">Checking your computer…</p>}
     {message && !task.error && <p role="status">{message}</p>}

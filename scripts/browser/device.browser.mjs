@@ -296,6 +296,8 @@ for(const width of [1440,390]) {
     await button(page,'Choose a model').click();
     const card=page.getByRole('region',{name:'Use your own provider'});
     await expect(card).toContainText('Start with provider');
+    await expect(card).toContainText('Older downloads may lack this shortcut');
+    await expect(page.getByRole('link',{name:/provider setup guide/})).toHaveAttribute('href','https://github.com/imagine-art/OpenHeyGen#use-your-own-provider-account');
     await expect(card).toContainText('arrow keys');
     await expect(card).toContainText('may charge');
     await expect(card.locator('input')).toHaveCount(0);

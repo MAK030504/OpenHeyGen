@@ -1,19 +1,41 @@
 # Stages and providers
 
-Read from public documents on 25 and 26 December 2026. Prices and limits change, so check the source before you rely on them. Nobody has run a paid job from this project yet.
+Open **AI Sources** to choose each stage. For a first local image, [start the desktop app](../../README.md#pick-an-image-model). For small illustrations and English narration, the [browser tools](../creative-studio.md) run in Chrome after their model files are available.
+
+## Results recorded on 29 December 2026
+
+These runs used the production browser app on an Apple Silicon Mac. Times include the app's wait for the result with files already installed. They vary by computer. Each record identifies the model used.
+
+| Tool | Where it runs | Recorded result |
+| --- | --- | --- |
+| Z-Image Turbo | Local launcher with a separate ComfyUI installation | [768 × 768 PNG](../local-runs/image.png) in [58.868 seconds](../local-runs/image.json). The downloaded bytes matched the Studio background after reopening. |
+| Mini Pixel Art | Browser | [16 × 16 sprite](../local-runs/pixel.png) in [4.391 seconds](../local-runs/pixel.json). A [separate edit](../local-runs/edit.json) changed 60 pixels inside the mask and none outside it. |
+| U²-Net small | Browser | [Cutout](../local-runs/cutout.png) and [mask](../local-runs/cutout-mask.png) in [1.85 seconds](../local-runs/cutout.json). |
+| Kokoro-82M | Browser | [English speech](../local-runs/speech.wav) with the Heart voice, about 5.5 seconds long. [Generation took 9.39 seconds](../local-runs/speech.json). |
+
+The [narrated postcard](../workflows.md) combines speech and an illustrated character using browser video composition. The [local video screen](../creative-studio.md) also has a Wan 2.1 VACE 1.3B option for short, silent clips. The video handoff tests used an existing clip. A successful Wan generation remains unverified.
 
 ## What each adapter does today
 
+The [adapter registry](../../packages/providers/src/index.ts) connects these sources. Some Creative Studio and editing tools, including pixel art and subject cutout, run separately from the stage adapters. Tests use simulated replies for paid services. They do not establish that a provider account is connected, has credits or allows a particular model.
+
 | Source | Voice | Talking photo | Script | Translation | Image | After an interruption |
 |---|---|---|---|---|---|---|
-| Still photo (no AI) | | The photo stays still | | | | Nothing to collect |
-| Local runner | Through a plugin, or macOS voices | Through a plugin | | | | Collects the same job |
-| ImagineArt | None in its public API | 1 to 60 seconds, 480p or 720p | | | Yes | Collects the same video job |
+| Still photo | | The photo stays still | | | | Nothing to collect |
+| Kokoro English | English | | | | | Generate a new take |
+| SmolLM2 English | | | English draft | | | Start a new draft |
+| Local avatar runner | Through a plugin, or macOS voices | Through a plugin | | | | Collects the same job |
+| Image runner | | | | | ComfyUI or a session with fal, Replicate or ImagineArt | Check provider history before retrying a paid request |
+| ImagineArt | | 1 to 60 seconds, 480p or 720p | | | Yes | Collects the same video job |
 | ElevenLabs | Yes, with word timing | | | | | Asks before sending again |
-| OpenAI, or a server like it | Yes | | Yes | Yes | | Asks before sending again |
-| fal | 42 voices from two models | Up to 60 seconds with the default model | | | | Collects the same job |
+| OpenAI-compatible server | Yes | | Yes | Yes | | Asks before sending again |
+| fal | Two speech models | Up to 60 seconds with the default model | | | | Collects the same video job |
+
+SmolLM2 English may need a 367 MB download. The selection, cancellation and Studio handoff tests used a test reply. The browser worker rejected a deliberately invalid local model. A draft from the real model remains unverified. The [browser distribution check](../production-dependencies.md) verifies the writing and transcription workers are packaged.
 
 ## Prices we found
+
+These examples came from public documents on 25 and 26 December 2026. Check your provider’s current price and model availability before submitting work.
 
 | Work | Price | Source |
 |---|---|---|
@@ -28,21 +50,19 @@ One minute of talking photo at 720p is therefore about $2.16 with ImagineArt and
 
 - **ImagineArt** finished files can be fetched for 166 hours, so the app copies them at once. Jobs cannot be stopped once they start.
 - **fal's default model** ignores movement directions. The app says so and leaves them out.
-- **OpenAI** speech models `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` are reported to shut down on 6 January 2027. Several sources agree, but we could not confirm it on OpenAI's own page. Use another voice source.
-- **Replicate** refuses calls from web pages, so it would need the runner. No adapter exists.
-- **Browser access.** ImagineArt, ElevenLabs, OpenAI and fal accepted a test request from a `github.io` address. ImagineArt's separate upload address could not be tested without a key.
+- **OpenAI-compatible servers** vary in their speech models and available voices. Choose a model your server offers.
+- **Replicate** uses the [image runner adapter](../../packages/providers/src/adapters/image-runner.ts). Use [Start with provider](../../README.md#use-your-own-provider-account) in packages that include the shortcut or [launch from source](../../README.md#run-the-latest-launcher-from-source). Choose Replicate for that session.
+- **Browser access** depends on the provider and the website origin. Uploads, live credentials and paid jobs remain unverified.
 
 ## What an adapter must provide
 
-The real contract is in `packages/contracts/src/provider.ts`. In short:
+The [provider contract](../../packages/contracts/src/provider.ts) defines what each adapter supplies.
 
-- A **manifest**: name, where it runs, its stages, the settings it needs, and in plain words what it is sent.
-- A **check** that proves the key works without starting paid work.
-- For each stage: its **limits**, an **estimate**, and the function that does the work.
-- Reports to the **job log**: about to send, accepted with a job number, or nothing left to collect.
-- Errors from one shared list, each with a message that says how to fix it. Keys never appear in them.
-
-Tests use made-up replies. They never call a real service.
+- A manifest identifies where the source runs, which stages it offers, its settings and what data it receives.
+- A readiness check reports whether the source can be used. A local capability check alone cannot validate a provider account.
+- Each stage exposes its limits, estimates where available and its implementation.
+- Job records distinguish a pending submission, a job number that can be collected, and a completed request.
+- Provider errors use shared categories and describe recovery without including secrets.
 
 ## Stages as data (plan, v2a)
 

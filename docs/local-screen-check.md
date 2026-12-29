@@ -12,7 +12,7 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-556 checks passed across 477 web, MCP and core tests, 30 avatar runner tests, 20 image runtime tests and 29 Playwright tests in Chrome. Chrome verified manual and recommended model choices against a simulated launcher, checked that download approval was required, and opened editable Studio scenes from manual slides, extracted notes, PPTX and a simulated script writer response. Chrome trimmed pauses, reviewed a timed filler cue at 390 px, decoded the resulting WAV and a separate WebM with synchronized audio, and tested Studio recording cleanup through undo, redo and reload. Chrome opened the featured examples through both Video Agent and Studio at desktop and phone widths, and tested Agent edits across a reload. Chrome decoded frames from a direct Talking Avatar export and a Studio export after reload to verify mouth movement during sound and closure in silence. Chrome also exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
+Chrome verified manual and recommended model choices against a simulated launcher, checked that download approval was required, and opened editable Studio scenes from manual slides, extracted notes, PPTX and a simulated script writer response. Chrome trimmed pauses, reviewed a timed filler cue at 390 px, decoded the resulting WAV and a separate WebM with synchronized audio, and tested Studio recording cleanup through undo, redo and reload. Chrome opened the featured examples through both Video Agent and Studio at desktop and phone widths, and tested Agent edits across a reload. Chrome decoded frames from a direct Talking Avatar export and a Studio export after reload to verify mouth movement during sound and closure in silence. Chrome also exercised the local storyboard exchange, permission withdrawal and confirmation, MP4 and WebM codec checks, clip references, the interactive player, voice clips, webcam capture, homepage attachments, script handoff, project translation and recovery, repeated-word layer timing and MP4, WebM, SRT and VTT exports with test media. Saved avatar detail views require a local record. [See evidence and remaining differences](creator-workflows.md).
 
 ### Hardware recommendation
 
@@ -103,6 +103,8 @@ The [desktop](screens/full-resolution-1440.jpg) and [phone](screens/full-resolut
 
 The Chrome checks use a labeled test picture. They verify one explicit full-resolution request, unchanged downloaded PNG bytes and the background after reopening a new square video. An older launcher returning the wrong size triggers an update message and offers Draft. These tests do not establish model performance.
 
+On 29 December 2026, Chrome on Apple Silicon completed a separate [full-resolution run](local-runs/image.json) with [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) under Apache-2.0. [Creative Studio](local-runs/image-screen.jpg) received a [native 768 × 768 PNG](local-runs/image.png) in 58.868 seconds. The output, download and saved background read back from Studio after reload were byte-identical. The elapsed time includes generating and decoding the image and excludes model installation. Verify the saved evidence offline using `node scripts/prove-image.mjs`.
+
 The separate local recorder starts on the launcher screen, chooses the recommended model, selects **1:1** and **Full resolution**, then clicks **Generate**. It allows one local job, no installs or network providers. It verifies the native response dimensions and compares SHA-256 across the response, downloaded picture and saved Studio asset after a reload. Run it only with the verified model available and no other job running.
 
 ```sh
@@ -119,4 +121,14 @@ Chrome used simulated local status replies for fal, Replicate and ImagineArt. It
 
 ```sh
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/device.browser.mjs --workers=1
+```
+
+## Pairing the hosted editor
+
+We reviewed the [public Studio guide](https://help.heygen.com/en/articles/11049655-overview-our-new-ai-studio) alongside both layouts. Runner pairing is an OpenHeyGen addition outside the editor. On [desktop](screens/hosted-denied-1440.jpg) the image section and setup guidance share a row. The [phone layout](screens/hosted-denied-390.jpg) stacks them. Manual commands collapse under Advanced and the error now appears above the retry field, where it remains visible on a phone. The connected [desktop](screens/hosted-paired-1440.jpg) and [phone](screens/hosted-paired-390.jpg) views show controls for refreshing status and disconnecting.
+
+Chrome served the production build offline under a simulated HTTPS Pages origin. The tests sent pairing requests to a real local runner on an isolated port with test hardware and model inventory. They covered the browser tools, ignored launcher data on hosted pages, allowed and disallowed origin checks, simulated browser denial, reconnection, invalid and expired tokens, disconnect, reload and storage inspection. An OS permission prompt, the deployed site and live provider accounts were outside this check.
+
+```sh
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/hosted.browser.mjs --workers=1
 ```

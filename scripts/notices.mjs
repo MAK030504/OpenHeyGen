@@ -23,6 +23,16 @@ for (const [name,notice] of [
   ['CMUdict pronunciation dictionary, Carnegie Mellon University, revision 74790861','cmudict'],
   ['massless by Chuck Crawley (MIT), adapted model download and verification code','massless'],
 ]) parts.push(name+'\n\n'+readFileSync('scripts/licenses/'+notice+'.txt','utf8').replace(/[ \t]+$/gm,'').trim()+'\n');
+// The browser Workers use both the Web package and the shared Tensor APIs.
+// Include the original consolidated notice even though it lists optional builds.
+const commonPackages = Object.entries(JSON.parse(readFileSync('package-lock.json', 'utf8')).packages)
+  .filter(([path]) => path.endsWith('/onnxruntime-common'))
+  .map(([, entry]) => 'onnxruntime-common ' + entry.version + ' (' + entry.license + ')');
+const revision = readFileSync('node_modules/onnxruntime-web/__commit.txt', 'utf8').trim();
+const source = 'https://github.com/microsoft/onnxruntime/blob/' + revision + '/ThirdPartyNotices.txt';
+parts.push([...commonPackages, '', readFileSync('scripts/licenses/onnxruntime.txt', 'utf8').trim(), ''].join('\n'));
+parts.push('Microsoft ONNX Runtime consolidated notices for all builds\n' + source + '\n\n' +
+  readFileSync('scripts/licenses/onnxruntime-third-party.txt', 'utf8'));
 const text = `This page includes the following work by other people.\n\n${parts.join(`\n${'-'.repeat(72)}\n\n`)}`;
 if (process.argv.includes('--check')) {
   let now = ''; try { now = readFileSync(OUT, 'utf8'); } catch { /* reported below */ }

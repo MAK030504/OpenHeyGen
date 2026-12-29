@@ -1,12 +1,15 @@
 # Local runner
 
-Serves the app on your own computer and runs AI models you have installed. Plain Node.js 22.18 or later, no packages to install.
+The local avatar runner serves the web editor and connects speech and talking-photo plugins on your computer. For image generation or a private provider session see the separate [desktop launcher](../../README.md#run-the-latest-launcher-from-source).
 
-```
+Use Node.js 22.18 or later. The avatar runner has no npm dependencies of its own. A new checkout needs the web build tools. Run these commands in the repository root.
+
+```bash
+npm ci
 npm run local
 ```
 
-This builds the web app and starts the runner. Open the address it prints, go to AI sources, choose Local runner and paste the access token into Token. To start it again without building, use `npm start -w @openheygen/runner`. Add `-- --help` to see the options.
+This builds the web app and starts the runner. Open the address it prints, open **AI Sources → Advanced → Voice → Local runner** and paste the displayed access token into **Token**. To start it again without building, use `npm start -w @openheygen/runner`. Add `-- --help` to see the options.
 
 ## What you get
 
