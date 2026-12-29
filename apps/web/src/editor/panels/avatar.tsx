@@ -2,7 +2,7 @@ import type { Avatar, AvatarLayout, Scene } from '@openheygen/contracts';
 import { hasConsent, usesMotion } from '@openheygen/studio-core';
 import { Button, Notice, Slider, Tabs } from '@openheygen/ui-theme';
 import { ChevronDown, ChevronRight, CircleArrowUp, CirclePause, Play, Settings2, UserRound, Wand } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { illustration } from '../../pages/avatars/illustration.ts';
 import { EditAppearance } from '../../pages/avatars/edit-appearance.tsx';
 import { ChooseAvatar } from '../../pages/batch/choose.tsx';
@@ -46,6 +46,9 @@ function AvatarList() {
 
 export default function AvatarPanel() {
   const { scene, sceneIndex, avatars, page } = useEditor(); const avatar = avatars.find((a) => a.id === scene.avatarId); const listing = page === 'replace';
+  useEffect(() => {
+    if (page === 'background') document.getElementById('ed-background')?.scrollIntoView({ block: 'start' });
+  }, [page]);
   usePanelHead(listing ? 'Change Avatar' : 'Avatar & Voice', listing ? undefined : `(Scene ${sceneIndex + 1})`);
   return listing ? <AvatarList /> : <Presenter avatar={avatar} />;
 }
@@ -97,7 +100,7 @@ function Presenter({ avatar }: { avatar: Avatar | undefined }) {
           : <label className="field"><span>Movement</span><textarea className="input" data-doc maxLength={500} placeholder="For example: calm, small nods, friendly smile" value={scene.motionPrompt} onChange={(e) => set({ motionPrompt: e.target.value }, 'motion')} /><span className="small muted">Optional. Changing it means this scene must be generated again.</span></label>}</div> : null}
     </Part>
 
-    <Part title="Avatar Background">
+    <Part title="Avatar Background" id="ed-background">
       <div className="ed-backs"><button type="button" className="own" aria-expanded={open === 'picture'} aria-pressed={bg.kind === 'image'} onClick={() => toggle('picture')}><i><Wand size={16} aria-hidden="true" /></i>Customize</button>
         <button type="button" onClick={() => {state.select(scene.id);openTool('ai','remove')}}><i><Bust /></i>Remove</button>
         <button type="button" className="colour" aria-expanded={open === 'colour'} aria-pressed={bg.kind === 'color'} onClick={() => toggle('colour')}><i><Bust /></i>Color</button></div>
@@ -118,4 +121,4 @@ function Presenter({ avatar }: { avatar: Avatar | undefined }) {
     <div className="ed-free"><button type="button" onClick={() => player.toggle()}>{playing ? <CirclePause size={16} aria-hidden="true" /> : <CircleArrowUp size={16} aria-hidden="true" />}{playing ? 'Stop Preview' : 'Free Preview'}</button></div>
   </>;
 }
-const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="ed-part" aria-label={title}><h3>{title}</h3>{children}</section>;
+const Part = ({ id, title, children }: { id?: string; title: string; children: ReactNode }) => <section id={id} className="ed-part" aria-label={title}><h3>{title}</h3>{children}</section>;

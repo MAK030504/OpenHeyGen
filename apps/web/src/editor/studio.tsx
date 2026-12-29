@@ -14,6 +14,7 @@ import { useFrameImages, useLiveProject } from './frames.tsx';
 import { useGenerator } from './generator.tsx';
 import { GenerateModal } from './generate-modal.tsx';
 import { Player } from './player.ts';
+import { positionFor, type Position } from './position.ts';
 import { ScriptPanel } from './script-panel.tsx';
 import { stopSound } from './sound.ts';
 import { Stage } from './stage.tsx';
@@ -24,7 +25,7 @@ import { TopBar } from './topbar.tsx';
 import './editor.css';
 
 const BUSY = 'Work is still running. Wait for it to finish, or cancel it first.';
-type Opened = { kind: 'loading' } | { kind: 'missing' } | { kind: 'trashed'; title: string } | { kind: 'failed'; message: string } | { kind: 'open'; state: EditorState };
+type Opened = { kind: 'loading' } | { kind: 'missing' } | { kind: 'trashed'; title: string } | { kind: 'failed'; message: string } | { kind: 'open'; state: EditorState; position: Position };
 
 export default function Studio() {
   const { id } = useRoute(); const { store } = useApp(); const [opened, setOpened] = useState<Opened>({ kind: 'loading' }); const [again, setAgain] = useState(0);
@@ -35,31 +36,53 @@ export default function Studio() {
       if (!live) return;
       const project = state?.getSnapshot().project;
       if (project?.trashedAt) { document.title = `${project.title} - ${BRAND.name}`; setOpened({ kind: 'trashed', title: project.title }); return; }
-      if (state) detach = state.attach();
-      setOpened(state ? { kind: 'open', state } : { kind: 'missing' });
+      if (!state || !project) { setOpened({ kind: 'missing' }); return; }
+      const position = positionFor(project);
+      state.select(position.initial.sceneId, position.initial.elementId);
+      detach = state.attach();
+      setOpened({ kind: 'open', state, position });
     }, (e: unknown) => { if (live) setOpened({ kind: 'failed', message: messageOf(e) }); });
     return () => { live = false; detach?.(); stopSound(); };
   }, [store, id, again]);
   const restore = () => patchProjects(store, [id ?? ''], { trashedAt: null }).then(() => setAgain((n) => n + 1), (e: unknown) => setOpened({ kind: 'failed', message: messageOf(e) }));
 
   if (opened.kind === 'loading') return <Loading label="Opening the project" />;
-  if (opened.kind === 'open') return <Workspace key={opened.state.getSnapshot().project.id} state={opened.state} />;
+  if (opened.kind === 'open') return <Workspace key={opened.state.getSnapshot().project.id} state={opened.state} position={opened.position} />;
   if (opened.kind === 'trashed') return <main className="ed-missing"><EmptyState icon={<Trash2 />} title="This project is in the trash" action={<div className="ed-row"><Button variant="primary" onClick={() => void restore()}>Restore and open</Button><Button onClick={() => go('trash')}>Go to the trash</Button></div>}>Restore "{opened.title}" to work on it again.</EmptyState></main>;
   return <main className="ed-missing"><EmptyState icon={<FileQuestion />} title={opened.kind === 'missing' ? 'This project is not in this browser' : 'This project could not be opened'} action={<Button variant="primary" onClick={() => go('projects')}>See your projects</Button>}>
     {opened.kind === 'missing' ? 'It may have been deleted, or it was made in another browser or on another device. Projects are saved only where you make them.' : opened.message}</EmptyState></main>;
 }
 
-function Workspace({ state }: { state: EditorState }) {
+function Workspace({ state, position }: { state: EditorState; position: Position }) {
+  const { initial } = position;
   const app = useApp(); const { store, toast } = app;
   const snap = useSyncExternalStore(state.subscribe, state.getSnapshot); const { project } = snap;
   const avatarList = useCollection('avatars'); const avatars = useMemo(() => avatarList ?? [], [avatarList]); const assets = useCollection('assets'); const kits = useCollection('brandKits');
-  const [{ tool, page }, setPanel] = useState<{ tool: ToolId | null; page: string | null }>({ tool: null, page: null }); const [head, setHead] = useState<ReactNode>(null); const [view, setView] = useState<View>('script'); const [generating, setGenerating] = useState(false);
+  const [{ tool, page }, setPanel] = useState<{ tool: ToolId | null; page: string | null }>({ tool: initial.tool, page: initial.page }); const [head, setHead] = useState<ReactNode>(null); const [view, setView] = useState<View>(initial.view); const [generating, setGenerating] = useState(false);
   const live = useLiveProject(project); const images = useFrameImages(store, live, avatars);
   const timeline = useMemo(() => buildTimeline(live), [live]);
   const player = useRef<Player>(null);
-  player.current ??= new Player(store, live, snap.sceneId, (id) => state.select(id), (e) => toast(messageOf(e)));
+  player.current ??= new Player(store, live, snap.sceneId, (id) => state.select(id), (e) => toast(messageOf(e)), initial);
   const p = player.current;
   useEffect(() => { p.sync(live, snap.sceneId); }, [p, live, snap.sceneId]);
+  useEffect(() => {
+    position.update({ sceneId: snap.sceneId, elementId: snap.elementId, tool, page, view });
+  }, [position, snap.sceneId, snap.elementId, tool, page, view]);
+  const savePosition = useCallback(() => {
+    const { time, rate, volume } = p.getSnapshot();
+    position.update({ time, rate, volume });
+    try { position.save(); } catch { toast('Studio could not remember your place. Check your browser storage.'); }
+  }, [position, p, toast]);
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === 'hidden') savePosition(); };
+    addEventListener('pagehide', savePosition);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      removeEventListener('pagehide', savePosition);
+      document.removeEventListener('visibilitychange', hide);
+      savePosition();
+    };
+  }, [savePosition]);
   useEffect(() => () => p.destroy(), [p]);
   useEffect(() => { document.title = `${project.title || 'Untitled Video'} - ${BRAND.name}`; }, [project.title]);
 
@@ -67,7 +90,7 @@ function Workspace({ state }: { state: EditorState }) {
   const face = app.bound('talking-photo'); const voiceFor = (s: Scene) => voiceSourceFor(app, s);
   const openTool = useCallback((id: ToolId | null, to: string | null = null) => { setPanel({ tool: id, page: to }); if (id) setView('tools'); }, []);
   const editor: Editor = {
-    state, snap, player: p, project, live, timeline, scene, sceneIndex, avatars, assets, images, face, voiceFor, tool, page, openTool, setHead, view, setView,
+    state, snap, position, player: p, project, live, timeline, scene, sceneIndex, avatars, assets, images, face, voiceFor, tool, page, openTool, setHead, view, setView,
     element: scene.elements.find((e) => e.id === snap.elementId) ?? null, resolution: resolutionFor(app, face),
     brandColors: kits?.find((k) => k.id === project.brandKitId)?.colors ?? [],
     problems: useMemo(() => findProblems(project, avatarList, voiceFor, face, assets), [project.scenes, avatarList, assets, app.settings, app.credentialsFor]),
@@ -98,27 +121,45 @@ function Workspace({ state }: { state: EditorState }) {
     if (exporting.kind === 'done') toast('Your video is ready. Press Generate to download it.');
     if (exporting.kind === 'failed') toast(`The export stopped. ${exporting.message}`);
   }, [exporting.kind, toast]);
-  const working = useRef(false); const { rows } = generator;
+  const working = useRef(false); const { rows, active } = generator;
   useEffect(() => {
     if (working.current && !generator.generating && !watched.current) {
-      const bad = [...rows.values()].filter((r) => r.kind === 'failed').length;
-      toast(bad ? `${bad === 1 ? '1 scene' : `${bad} scenes`} could not be made. Press Generate to see why.` : 'Your scenes are finished.');
+      const statuses = [...active].map(id => rows.get(id)?.kind);
+      const bad = statuses.filter(r => r === 'failed').length;
+      const stopped = statuses.some(r => r === 'cancelled' || r === 'stopped');
+      toast(bad ? `${bad === 1 ? '1 scene' : `${bad} scenes`} could not be made. Press Generate to see why.` : stopped ? 'Generation stopped. Press Generate to review your scenes.' : 'Your scenes are finished.');
     }
     working.current = generator.generating;
-  }, [generator.generating, rows, toast]);
+  }, [generator.generating, rows, active, toast]);
   const unsaved = snap.save === 'failed' || snap.conflict !== null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement; if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
       const typing = target.isContentEditable || /^(TEXTAREA|SELECT)$/.test(target.tagName) || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'color', 'file'].includes(target.type));
+      const command = (e.ctrlKey || e.metaKey) && !e.altKey;
+      const key = e.key.toLowerCase();
+      if (command && !e.shiftKey && key === 's') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (typing && !target.closest('[data-doc]')) target.blur();
+        savePosition();
+        void state.saveNow().then(() => {
+          const saved = state.getSnapshot();
+          if (saved.save === 'saved' && !saved.conflict) toast('Project saved in this browser.');
+        }, (error: unknown) => toast(messageOf(error)));
+        return;
+      }
       // Project text uses the project's history. Other fields, such as a search box, keep the browser's own undo.
-      if ((!typing || target.closest('[data-doc]')) && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) state.redo(); else state.undo(); return; }
+      if ((!typing || target.closest('[data-doc]')) && command && (key === 'z' || (!e.shiftKey && key === 'y'))) {
+        e.preventDefault();
+        if (e.shiftKey || key === 'y') state.redo(); else state.undo();
+        return;
+      }
       // Keep browser shortcuts for text, fields, menus and selected page content.
       if (!typing && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.repeat
         && target.closest('.ed-tile,.ed-box,.ed-more') && !target.closest('[popover]') && !window.getSelection()?.toString()) {
         const {sceneId,elementId,clipKind}=state.getSnapshot();
-        const key=e.key.toLowerCase();
         const layer=target.closest('.ed-box') ? elementId??undefined : undefined;
         if (key==='c' && state.copy(sceneId,layer)) {
           e.preventDefault();toast(layer?'Layer copied in Studio.':'Scene copied in Studio.');return;
@@ -134,7 +175,7 @@ function Workspace({ state }: { state: EditorState }) {
       if (e.key === ' ' && !typing && !pressing) { e.preventDefault(); p.toggle(); }
     };
     addEventListener('keydown', onKey); return () => removeEventListener('keydown', onKey);
-  }, [state, p, toast]);
+  }, [state, p, toast, savePosition]);
 
   return <EditorContext value={editor}><div className="ed" data-view={view} onClickCapture={(e) => { if ((generator.busy || unsaved) && (e.target as HTMLElement).closest('a[href^="#/"]')) { e.preventDefault(); toast(generator.busy ? BUSY : 'Your latest changes are not saved yet. Save them first, or leave with the arrow at the top.'); } }}>
     <TopBar generator={generator} onGenerate={() => setGenerating(true)} />

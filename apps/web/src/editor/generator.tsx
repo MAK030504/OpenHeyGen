@@ -14,7 +14,7 @@ import { oldJobs, settleOldJob } from './old-jobs.ts';
 export interface Exported { blob: Blob; name: string; durationSec: number; saved: boolean }
 export type ExportState = { kind: 'idle' } | { kind: 'running'; fraction: number } | { kind: 'done'; video: Exported; project: Editor['project'] } | { kind: 'failed'; message: string };
 export interface Generator {
-  rows: ReadonlyMap<string, RowStatus>; generating: boolean; exporting: ExportState; busy: boolean;
+  active: ReadonlySet<string>; rows: ReadonlyMap<string, RowStatus>; generating: boolean; exporting: ExportState; busy: boolean;
   /** Short progress for the button in the top bar, or null when nothing is running. */
   label: string | null;
   /** fresh makes finished scenes again, and pays again. */
@@ -79,5 +79,5 @@ export function useGenerator(ed: Editor): Generator {
   const progress = [...rows].filter(([id])=>active.has(id)).map(([,status])=>status);
   const settled = progress.filter((r) => r.kind !== 'waiting' && r.kind !== 'running').length;
   const label = generating ? `Scene ${Math.min(settled + 1, active.size)} of ${active.size}` : exporting.kind === 'running' ? `Exporting ${Math.round(exporting.fraction * 100)}%` : null;
-  return { rows, generating, exporting, busy, label, run, exportVideo, cancel };
+  return { active, rows, generating, exporting, busy, label, run, exportVideo, cancel };
 }

@@ -8,10 +8,11 @@ import { useEditor, usePlayer } from './context.tsx';
 import { clamp, fit, HANDLES, motionBounds, move, resize, type Box, type Handle } from './geometry.ts';
 import { percent } from './controls.tsx';
 import { MenuItem, Popover } from './menu.tsx';
+import { MIN_ZOOM, MAX_ZOOM } from './position.ts';
 import { AVATAR } from './state.ts';
 import { AvatarToolbar, ElementToolbar } from './toolbar.tsx';
 
-const MIN_ZOOM = 0.25; const MAX_ZOOM = 2; const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2];
+const ZOOMS = [0.25, 0.5, 0.75, 1, 1.5, 2];
 const FIT_STEP = 0.05; const SNAP_PX = 7; const DRAG_PX = 3;
 interface Item { id: string; name: string; box: Box; shift:ReturnType<typeof layerFrame>; element: SceneElement | null }
 
@@ -22,11 +23,11 @@ function handlesFor({ element, box }: Item, height: number): Handle[] {
 }
 
 export function Stage() {
-  const ed = useEditor(); const { state, player, live, scene, sceneIndex, images, project, timeline } = ed;
+  const ed = useEditor(); const { state, position, player, live, scene, sceneIndex, images, project, timeline } = ed;
   // Sizes and zoom are told for a full HD video, whatever the canvas behind them measures.
   const frame = FRAME_SIZE[project.aspect]; const unit = 1080 / Math.min(frame.width, frame.height); const full = { width: frame.width * unit, height: frame.height * unit };
   const area = useRef<HTMLDivElement>(null); const canvas = useRef<HTMLCanvasElement>(null);
-  const [fitted, setFitted] = useState({ width: 0, height: 0 }); const [zoom, setZoom] = useState<number | null>(null); const centre = useRef({ x: 0.5, y: 0.5 });
+  const [fitted, setFitted] = useState({ width: 0, height: 0 }); const [zoom, setZoom] = useState(position.initial.zoom); const centre = useRef({ x: position.initial.x, y: position.initial.y });
   const size = zoom === null ? fitted : { width: Math.round(full.width * zoom), height: Math.round(full.height * zoom) }; const shown = size.width / full.width;
   const [editing, setEditing] = useState<string | null>(null);
   const [tall, setTall] = useState(0); const [guides, setGuides] = useState({ x: false, y: false });
@@ -47,8 +48,10 @@ export function Stage() {
   // Zooming keeps the same point in the middle.
   useLayoutEffect(() => {
     const el = area.current; if (!el) return; if (zoom === null) centre.current = { x: 0.5, y: 0.5 };
-    const { x, y } = centre.current; el.scrollLeft = x * el.scrollWidth - el.clientWidth / 2; el.scrollTop = y * el.scrollHeight - el.clientHeight / 2;
-  }, [zoom, size.width]);
+    const { x, y } = centre.current;
+    position.update({ zoom, x, y });
+    el.scrollLeft = x * el.scrollWidth - el.clientWidth / 2; el.scrollTop = y * el.scrollHeight - el.clientHeight / 2;
+  }, [zoom, size.width, ed.view, ed.tool, position]);
   const step = (by: 1 | -1) => { const now = Math.round(shown * 100); setZoom(clamp(by > 0 ? Math.floor(now / 10) * 10 + 10 : Math.ceil(now / 10) * 10 - 10, MIN_ZOOM * 100, MAX_ZOOM * 100) / 100); };
   useEffect(() => { player.canvas = canvas.current; return () => { player.canvas = null; }; }, [player]);
   useEffect(() => { setEditing((id) => (id === ed.snap.elementId ? id : null)); }, [ed.snap.elementId]);
@@ -69,8 +72,12 @@ export function Stage() {
   const at = length > 0 ? Math.max(0, time) / length : 0;
   const preview = live.scenes[sceneIndex]!;
   const selectionTiming = ed.element && layerTiming(preview, ed.element);
+  const restoredSelection = useRef(position.initial.elementId);
   // Selecting a layer that is not on screen yet moves the playhead to where it appears.
   useEffect(() => {
+    // A restored layer can intentionally be off screen at the bookmarked time.
+    if (restoredSelection.current && restoredSelection.current === ed.snap.elementId) return;
+    restoredSelection.current = null;
     if (!selectionTiming || ed.element?.hidden || playing) return;
     const { from, to } = selectionTiming;
     if (at < from || (at >= to && to < 1)) player.seek(from * length + 0.001);
@@ -121,8 +128,12 @@ export function Stage() {
   const keys = (e: KeyboardEvent<HTMLElement>, item: Item) => {
     if (e.target !== e.currentTarget) return;
     const step = e.shiftKey ? 0.05 : 0.01; const by = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key];
-    if (by) { e.preventDefault(); place(item, e.altKey ? resize(item.box, 'se', by[0], by[1], !item.element) : move(item.box, by[0], by[1]).box); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && item.element) { e.preventDefault(); state.removeElement(scene.id, item.id); }
+    if (by) { e.preventDefault(); place(item, e.altKey ? resize(item.box, by[0] ? 'e' : 's', by[0], by[1], !item.element || item.element.type === 'image') : move(item.box, by[0], by[1]).box); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      if (item.element) state.removeElement(scene.id, item.id);
+      else state.updateScene(scene.id, { avatarId: null, take: null });
+    }
     else if (e.key === 'Enter') { e.preventDefault(); if (item.element?.type === 'text') setEditing(item.id); else if (!item.element) ed.openTool('avatar'); }
     else if (e.key === 'Escape') state.select(scene.id);
   };
@@ -130,7 +141,7 @@ export function Stage() {
 
   return <div className="ed-stage" onPointerDown={() => state.select(scene.id)}>
     <div className="ed-toolbar-row" style={{ top: Math.max(4, (tall - size.height) / 2 - 48) }} onPointerDown={(e) => e.stopPropagation()}>{playing ? null : ed.element ? <ElementToolbar key={ed.element.id} element={ed.element} /> : selected && !selected.element ? <AvatarToolbar /> : null}</div>
-    <div ref={area} className="ed-area" onScroll={(e) => { const el = e.currentTarget; centre.current = { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight }; }}>
+    <div ref={area} className="ed-area" onScroll={(e) => { const el = e.currentTarget; if (!el.clientWidth || !el.clientHeight) return; centre.current = { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight }; position.update(centre.current); }}>
       <div className="ed-frame" style={{ width: size.width, height: size.height }}>
         <canvas ref={canvas} width={frame.width} height={frame.height} role="img" aria-label={`Scene ${sceneIndex + 1}`} />
         {playing ? null : <div className="ed-overlay">
@@ -165,7 +176,7 @@ function InlineText({ element, scale, onDone }: { element: TextElement; scale: n
     style={{ color: element.color, background: element.background, fontSize: element.size * scale, fontWeight: element.weight, textAlign: element.align, fontFamily: layerFont(project.brandKitId,element), padding: pad }}
     onChange={(e) => state.updateElement(scene.id, element.id, { text: e.target.value }, { key: `text:${element.id}` })} onBlur={onDone}
     onKeyDown={(e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') return;
+      if ((e.ctrlKey || e.metaKey) && ['z', 'y', 's'].includes(e.key.toLowerCase())) return;
       e.stopPropagation();
       if (e.key === 'Escape') { state.updateElement(scene.id, element.id, { text: before.current }, { key: `text:${element.id}` }); onDone(); }
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) onDone();

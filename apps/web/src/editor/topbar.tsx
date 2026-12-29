@@ -25,7 +25,7 @@ const SAVED: Record<SaveStatus, { text: string; icon: typeof CloudCheck }> = {
 
 /** Upright first, the way the shapes stand from narrow to wide. */
 const SHAPES = (['9:16', '16:9', '1:1'] as const satisfies Aspect[]).map((v) => ({ ...ASPECTS.find((a) => a.value === v)!, ...(v === '9:16' ? { icon: Smartphone } : v === '16:9' ? { icon: Lying } : {}) }));
-const KEYS: Array<[keys: string, what: string]> = [['Ctrl or Cmd + K', 'Search workspace'], ['Ctrl or Cmd + C / V', 'Copy or paste a focused scene or layer in this project'], ['Space', 'Play or pause'], ['Ctrl or Cmd + Z', 'Undo'], ['Shift + Ctrl or Cmd + Z', 'Redo'], ['Arrow keys', 'Move the selected layer'], ['Alt + arrow keys', 'Resize it'], ['Shift + arrow keys', 'Bigger steps'], ['Enter', 'Edit the selected text'], ['Delete', 'Remove the layer'], ['Escape', 'Select nothing']];
+const KEYS: Array<[keys: string, what: string]> = [['Ctrl or Cmd + S', 'Save project'], ['Ctrl or Cmd + K', 'Search workspace'], ['Ctrl or Cmd + C / V', 'Copy or paste a focused scene or layer in this project'], ['Space', 'Play or pause'], ['Ctrl or Cmd + Z', 'Undo'], ['Shift + Ctrl or Cmd + Z, Ctrl + Y', 'Redo'], ['Arrow keys', 'Move the selected layer'], ['Alt + arrow keys', 'Resize it'], ['Shift + arrow keys', 'Bigger steps'], ['Enter', 'Edit the selected text'], ['Delete', 'Remove the layer'], ['Escape', 'Select nothing']];
 
 function Title() {
   const { state, project } = useEditor();
