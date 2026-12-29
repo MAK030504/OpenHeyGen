@@ -12,6 +12,7 @@ import { termStore } from '../glossary/terms.ts';
 import { useTask } from '../common/use-task.ts';
 import { publicFile } from '../common/public-file.ts';
 import { readTimed } from './timed.ts';
+import type { SpeechPart } from '../common/transcribe.ts';
 import { TranscribeButton } from '../common/transcribe-button.tsx';
 
 export function useVideoTranslation(original: string, languages: string[], initial?: Media, subtitles?: string) {
@@ -26,6 +27,9 @@ export function useVideoTranslation(original: string, languages: string[], initi
   }),
     [results, put] = useState<Record<string, DubCue[]>>({}),
     [active, show] = useState('');
+  const [transcribing,processing] = useState(false);
+  const [transcript,remember] = useState<{words:SpeechPart[];language:string}>();
+  const busy = transcribing || task.busy;
   const video = useRef<HTMLVideoElement>(null);
   const rows = results[active] ?? cues;
   const translate = () =>
@@ -73,6 +77,7 @@ export function useVideoTranslation(original: string, languages: string[], initi
       });
   };
   const reset = (list: Cue[]) => {
+    remember(undefined);
     set(list);
     put({});
     show('');
@@ -93,7 +98,7 @@ export function useVideoTranslation(original: string, languages: string[], initi
     if (active) put({ ...results, [active]: list });
     else set(list);
   };
-  const ready = !!source && !!languages.length && !!cues.length && !task.busy;
+  const ready = !!source && !!languages.length && !!cues.length && !busy;
   const work = (
     <>
       {f.input}
@@ -105,7 +110,7 @@ export function useVideoTranslation(original: string, languages: string[], initi
     <section className="tr-card" aria-label="Source video">
       <div className="tr-top">
         <h2>{media.name}</h2>
-        <Button disabled={task.busy} onClick={remove}>
+        <Button disabled={busy} onClick={remove}>
           Choose something else
         </Button>
       </div>
@@ -124,7 +129,7 @@ export function useVideoTranslation(original: string, languages: string[], initi
             type="file"
             aria-label="Import subtitles or script"
             className="sr-only"
-            disabled={task.busy}
+            disabled={busy}
             accept=".srt,.vtt,.txt,.md"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -133,8 +138,19 @@ export function useVideoTranslation(original: string, languages: string[], initi
             }}
           />
         </label>
-        <TranscribeButton media={media} onCues={reset} disabled={task.busy} />
+        <TranscribeButton media={media} onCues={reset} disabled={task.busy} language={original}
+          onBusy={processing} onWords={(words,language)=>remember({words,language})} />
       </div>
+      <p className="small muted">Automatic transcription runs on this device. Whisper Tiny downloads 44 MB on first use.
+        Choose the original language above or let Whisper detect it.</p>
+      {transcript && <details className="tr-words">
+        <summary>{transcript.language} · {transcript.words.length} word timings</summary>
+        <p className="small muted">Original transcript. Select a word to check its timing in the video.</p>
+        {transcript.words.map(({text,timestamp:[start,end]},i)=>
+          <Button key={i} disabled={start===null} onClick={()=>{if(video.current && start!==null) video.current.currentTime=start;}}>
+            {text.trim()} <small>{start?.toFixed(2) ?? '…'}–{end?.toFixed(2) ?? '…'} s</small>
+          </Button>)}
+      </details>}
       {!cues.length && initial === media && subtitles ? <Notice tone="warn">The saved captions could not be loaded. Import a caption file or transcribe this video.</Notice> : null}
       <p className="small muted">
         SRT and WebVTT keep their times. TXT and Markdown divide the video by paragraph length. Create a manual translation below or use a translation source with the language selector above.
@@ -149,7 +165,7 @@ export function useVideoTranslation(original: string, languages: string[], initi
             ))}
           </div>
           <label className="field">Create a manual translation
-            <select className="input" disabled={task.busy} value="" onChange={e => {
+            <select className="input" disabled={busy} value="" onChange={e => {
               const target = e.target.value;
               if (!target) return;
               put({ ...results, [target]: cues.map(({ text, start, end }) => ({ text, start, end })) });
@@ -160,7 +176,7 @@ export function useVideoTranslation(original: string, languages: string[], initi
             </select>
           </label>
           {Object.keys(results).length > 0 && <p className="small muted">Each language has independent cues. Importing a new source script clears all languages.</p>}
-          <Proofread key={active} rows={rows} media={media} language={active || original} disabled={task.busy}
+          <Proofread key={active} rows={rows} media={media} language={active || original} disabled={busy}
             edit={edit} seek={seconds => { if (video.current) video.current.currentTime = seconds; }} />
         </>
       ) : null}
