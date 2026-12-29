@@ -97,7 +97,11 @@ export interface CaptionSettings {
   /** Clear margin on each edge as a portion of frame width or height. */
   margin?: number;
 }
-export interface MusicTrack { assetId: string; name: string; volume: number }
+export interface MusicTrack {
+  assetId: string; name: string; volume: number;
+  /** Timeline seconds. Older tracks start immediately and repeat through the end. */
+  startSec?: number; loop?: boolean;
+}
 /** A reminder for the people making the video. It is never drawn, spoken or sent to an AI source. */
 export interface SceneNote { author?: string; replyTo?: string; id: string; sceneId: string; text: string; createdAt: number; done: boolean }
 export const NOTE_LIMIT = { count: 500, chars: 2000 } as const;
@@ -136,6 +140,8 @@ export type AssetKind = 'image' | 'audio' | 'video';
 export interface Asset { id: string; kind: AssetKind; name: string; blob: Blob; durationSec?: number; width?: number; height?: number; createdAt: number;
   /** Result category for the Creative Studio history. Excludes source references and private prompts. */
   creative?: { kind: 'image' | 'voice' | 'music' | 'video'; aspect?: Aspect };
+  /** Attribution for original scores, effects and rights-confirmed imports. */
+  sound?: { kind: 'music' | 'effect'; rights: string };
   /** Whose voice a recording is. A recording cannot be used without it. */
   consent?: Consent;
   /** The project a generated file was made for, so it can be deleted with it. */
