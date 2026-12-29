@@ -7,6 +7,7 @@ import { useTeam } from './team/client.ts';
 import { BrandDefaults } from './brand/rules.tsx';
 import { brandRights, settings } from './brand/policy.ts';
 import { StyleArt } from './brand/art.tsx';
+import { LogoImage } from './brand/logo-image.tsx';
 import { brandFiles, copyKit } from './brand/kits.ts';
 import { NewSystem } from './brand/new-system.tsx';
 import { System } from './brand/system.tsx';
@@ -66,5 +67,5 @@ function List() {
 }
 function Card({ kit }: { kit: BrandKit }) {
   const url = useAssetUrl(kit.logoAssetId);
-  return <button type="button" className="bs-card" aria-label={`Open ${kit.name}`} onClick={() => go(`brand/${encodeURIComponent(kit.id)}`)}><StyleArt look="panel" name={kit.name} colors={kit.colors} />{url ? <img src={url} alt="" /> : null}</button>;
+  return <button type="button" className="bs-card" aria-label={`Open ${kit.name}`} onClick={() => go(`brand/${encodeURIComponent(kit.id)}`)}><StyleArt look="panel" name={kit.name} colors={kit.colors} />{url ? <LogoImage src={url} alt="" /> : null}</button>;
 }

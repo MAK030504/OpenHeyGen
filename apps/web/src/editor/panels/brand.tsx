@@ -6,6 +6,7 @@ import { useTeam } from '../../pages/team/client.ts';
 import { SceneGlossary } from '../../pages/glossary/scene.tsx';
 import { applyRule, brandRule, policyIssue, presenterAllowed } from '../../pages/brand/policy.ts';
 import { pinBrand } from '../../pages/brand/kits.ts';
+import { LogoImage } from '../../pages/brand/logo-image.tsx';
 import { useTask } from '../../pages/common/use-task.ts';
 import { videoLayer } from '../video-layer.ts';
 import {layers} from '../../pages/brand/presets.ts';
@@ -81,7 +82,7 @@ function Clip({id,name}:{id:string;name:string}) {
 }
 function Logo({ id, name, onPick }: { id: string; name: string; onPick: () => void }) {
   const url = useAssetUrl(id);
-  return <button type="button" aria-label={`Add ${name}`} title={name} onClick={onPick}>{url ? <img src={url} alt="" /> : null}</button>;
+  return <button type="button" aria-label={`Add ${name}`} title={name} onClick={onPick}>{url ? <LogoImage src={url} alt="" /> : null}</button>;
 }
 /** Told in the pixels of a full HD frame, like the numbers on the canvas. */
 function Place({ element: e }: { element: SceneElement }) {
