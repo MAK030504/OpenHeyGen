@@ -1,5 +1,5 @@
 import { ArrowUp, Check, ChevronDown, Circle, Image, Sparkles, WandSparkles } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { CloudUp, Dial } from '../../shell/icons.tsx';
 import { videos, images, useFile, useRender } from '../common/files.tsx';
 import { convert, enlarge, dimensions } from '../common/convert.ts';
@@ -25,7 +25,7 @@ export default function UpscaleScreen() {
   const [rate, setRate] = useState('Original');
   const [slow, setSlow] = useState('Off');
   const [requested, setSize] = useState('4K');
-  const f = useFile(images + ',' + videos), job = useRender('Last export');
+  const f = useFile(images + ',' + videos);
   const { media } = f;
   const options = SIZES.map(size => {
     const output = media && dimensions(media, size);
@@ -36,6 +36,9 @@ export default function UpscaleScreen() {
   });
   const selected = options.find(o => o.size === requested && !o.reason) ??
     options.findLast(o => o.size !== '8K' && !o.reason)!;
+  const revision = useMemo(() => ({media, model, sharp, contrast, rate, slow, size: selected.size}),
+    [media, model, sharp, contrast, rate, slow, selected.size]);
+  const job = useRender('Last export', revision);
   const enhance = () => job.render(async (signal, tick) => {
     if (!media || !selected.output) throw Error('Choose a picture or clip first.');
     if (!media.video) return enlarge(media, selected.size, MODELS.indexOf(model), Number(sharp), signal);

@@ -1,6 +1,6 @@
 /** One avatar, one described shot and a few choices for the camera. The original is closed to guests, so this follows the pattern of the other apps. */
 import { Clapperboard, Ratio, Sun, Timer, UserRound, Video } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Aspect } from '@openheygen/contracts';
 import { ChooseAvatar } from '../../pages/batch/choose.tsx';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
@@ -31,9 +31,13 @@ export default function CinematicScreen() {
   const [paidLength, setPaidLength] = useState('5 sec');
   const [link, setLink] = useState('');
   const avatars=useCollection('avatars')?.filter(hasConsent)??[],[id,setId]=useState(''),[choose,show]=useState(false);
-  const person=avatars.find(a=>a.id===id),app=useApp(),job=useRender('Last camera shot'),[online,enable]=useState(false);
+  const person=avatars.find(a=>a.id===id),app=useApp(),[online,enable]=useState(false);
   const thumbnail = useAssetUrl(person?.photoAssetId);
   const length = online ? paidLength : localLength;
+  const revision = useMemo(() => ({id, photo:person?.photoAssetId, permission:person?.consent.attestedAt, online, text, move, light, shape, length}),
+    [id, person?.photoAssetId, person?.consent.attestedAt, online, text, move, light, shape, length]);
+  const job = useRender('Last camera shot', revision);
+  useEffect(() => { setLink(''); }, [revision]);
   const ready = animationReady(app);
   const canShare = !!person && permitted(person, 'share');
   const make=()=>job.render(async(signal,progress,report)=>{

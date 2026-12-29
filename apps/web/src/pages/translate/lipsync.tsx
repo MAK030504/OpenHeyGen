@@ -1,6 +1,6 @@
 import { Button, Modal } from '@openheygen/ui-theme';
 import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFile, type Media } from '../../modules/common/files.tsx';
 import { useFaceEdit } from '../../modules/common/face-edit.tsx';
 
@@ -10,10 +10,11 @@ export function LipSync({ media }: { media?: Media }) {
   const own = useFile();
   const edit = useFaceEdit();
   const clip = own.media ?? media;
+  useEffect(() => { edit.reset(); }, [clip, audio]);
   return (
     <>
       <button type="button" className="tr-field" aria-label="Open lip sync engine" onClick={() => setOpen(true)}>
-        Lip sync
+        Lip sync · paid
         <ChevronDown size={16} />
       </button>
       <Modal
@@ -34,7 +35,8 @@ export function LipSync({ media }: { media?: Media }) {
             <Button disabled={edit.busy} onClick={own.choose}>
               {clip ? 'Replace original video' : 'Choose original video'}
             </Button>
-            <Button onClick={own.library}>Library</Button>
+            <Button disabled={edit.busy} onClick={own.library}>Library</Button>
+            {media && own.media && <Button disabled={edit.busy} onClick={own.reset}>Use translation source</Button>}
             {clip && <small>{clip.name}</small>}
           </div>
           <label className="field">
@@ -51,7 +53,7 @@ export function LipSync({ media }: { media?: Media }) {
             Use a short clip with one visible speaker. The combined video and audio limit is 11 MB. A paid service
             processes both files only after permission and cost confirmation. Check current rates before submitting.
           </p>
-          {!edit.ready && <a href="#/tool/create-ai-lip-sync-videos">Connect your paid lip sync service</a>}
+          {!edit.ready && <a href="#/settings?stage=image&advanced=1">Connect fal for paid lip sync</a>}
           <Button
             variant="primary"
             disabled={!edit.ready || edit.busy || !clip || !audio}

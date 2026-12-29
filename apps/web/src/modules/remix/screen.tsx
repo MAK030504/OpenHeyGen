@@ -1,6 +1,6 @@
 /** A clip gets a new look, or other people. The looks below can be tried in the card above. */
 import { ArrowRight, Check, ImagePlus, Plus, Shuffle, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { go, useRoute } from '../../router.ts';
 import { Bust, CloudUp, Pair } from '../../shell/icons.tsx';
 import { useMedia } from '../../shell/use-media.ts';
@@ -35,7 +35,11 @@ export default function RemixScreen() {
   const tab: Tab = useRoute().id === 'recast' ? 'recast' : 'restyle'; const setTab = (t: Tab) => go(t === 'recast' ? 'remix/recast' : 'remix'); const [style, setStyle] = useState('Anime'); const [query, setQuery] = useState(''); const [people, setPeople] = useState<Reference[]>([{id:'first',target:''}]); const [extra, setExtra] = useState('');
   const edit=useFaceEdit();
   const change=(id:string,patch:Partial<Reference>)=>setPeople(old=>old.map(p=>p.id===id?{...p,...patch}:p));
-  const f=useFile(),job=useRender('Last filtered video'); const now = TABS.find((t) => t.id === tab)!;
+  const f=useFile();
+  const revision = useMemo(() => ({media:f.media, style}), [f.media, style]);
+  const job=useRender('Last filtered video', revision); const now = TABS.find((t) => t.id === tab)!;
+  useEffect(() => { edit.reset(); }, [f.media, people, extra]);
+  useEffect(() => { setPeople(list => list.map(person => ({...person, agreed:false}))); }, [f.media]);
   const selected = lookOf(style);
   const matches = query.trim() ? styles.search(query.trim()).map(hit => hit.item) : LOOKS;
   const render=()=>job.render(async(signal,progress)=>{

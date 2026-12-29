@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Modal, Button, Notice } from '@openheygen/ui-theme';
 import { useApp, useCollection } from '../../services.tsx';
-import { hasConsent } from '@openheygen/studio-core';
+import { checkPermission, hasConsent, permitted } from '@openheygen/studio-core';
 import { useTask } from '../../pages/common/use-task.ts';
 import { dataUrl } from '../common/html.ts';
 import type { VoiceChoice } from '@openheygen/contracts';
 import { VoiceDialog } from '../../pages/voices/dialog.tsx';
+import { ReviewSharing } from '../../pages/avatars/permissions.tsx';
 import { draftProject } from '../../pages/common/projects.ts';
 import { runBatch } from '../../pages/batch/queue.ts';
 import { cardPage, questions } from './player.ts';
@@ -15,14 +16,16 @@ export function CreateCard({ close }: { close: () => void }) {
   const task = useTask(),
     app = useApp(),
     avatars = useCollection('avatars')?.filter(hasConsent) ?? [];
-  const [blob, set] = useState<Blob>(),
-    url = useUrl(blob);
+  const [card, set] = useState<{ blob: Blob; portrait: string; attestedAt: number }>();
   const [video, animate] = useState(false);
   const [voice, assign] = useState<VoiceChoice|null>(null);
   const [choosing, choose] = useState(false);
   const [status, progress] = useState('');
   const [avatarId, select] = useState('');
   const avatar = avatars.find(a => a.id === avatarId);
+  const canShare = !!avatar && permitted(avatar, 'share');
+  const url = useUrl(avatar && canShare && card?.portrait === avatar.photoAssetId &&
+    card.attestedAt === avatar.consent.attestedAt ? card.blob : undefined);
   const chosen = voice ?? avatar?.voice;
   const speech = app.bound('voice')?.adapter;
   const face = app.bound('talking-photo')?.adapter;
@@ -30,11 +33,15 @@ export function CreateCard({ close }: { close: () => void }) {
   const matching = !!chosen && chosen.providerId === speech?.manifest.id;
   const create = (form: HTMLFormElement) =>
     task.run(async ({signal}) => {
-      set(undefined); progress('');
+      set(undefined); progress('Checking the portrait and answers…');
       const data = new FormData(form);
       const read = (key:string) => String(data.get(key) || '').trim();
+      if (['name', 'role', 'email', 'intro'].some(key => !read(key)))
+        throw Error('Complete the name, role, email and welcome message.');
       const photo = avatar ? await app.store.assets.get(avatar.photoAssetId) : null;
       if (!avatar || !photo) throw Error('Choose an avatar with permission to share its portrait.');
+      await checkPermission(app.store, avatar, 'share');
+      signal.throwIfAborted();
       const faq = questions(read('notes'));
       const videos:string[] = [];
       const intro = read('intro');
@@ -60,9 +67,12 @@ export function CreateCard({ close }: { close: () => void }) {
           videos.push(await dataUrl(file.blob));
         }
       }
+      progress('Preparing the downloadable card…');
       const img = await dataUrl(photo.blob);
+      await checkPermission(app.store, avatar, 'share');
       signal.throwIfAborted();
-      set(cardPage({name:read('name'),role:read('role'),email:read('email'),intro,img,faq,videos}));
+      const blob = cardPage({name:read('name'),role:read('role'),email:read('email'),intro,img,faq,videos});
+      set({ blob, portrait: avatar.photoAssetId, attestedAt: avatar.consent.attestedAt });
     });
   return (
     <><Modal title="Build my profile card" open onClose={close}>
@@ -86,6 +96,7 @@ export function CreateCard({ close }: { close: () => void }) {
           </select>
         </label>
         <a href="#/avatars?new=1">Add a portrait</a>
+        {avatar && !canShare && <ReviewSharing avatar={avatar}/>}
         {['name', 'role', 'email', 'intro'].map((k) => (
           <label key={k}>
             {k === 'intro' ? 'Welcome message' : k[0]!.toUpperCase() + k.slice(1)}
@@ -107,11 +118,12 @@ export function CreateCard({ close }: { close: () => void }) {
         <label>
           <input type="checkbox" required disabled={task.busy} /> I have permission to share this information.
         </label>
-        <Button variant="primary" type="submit" disabled={task.busy || !avatar || (video && (!ready || !matching))}>
+        <Button variant="primary" type="submit" disabled={task.busy || !canShare || (video && (!ready || !matching))}>
           {video?'Review generation':'Build card'}
         </Button>
         {task.busy && <><span role="status">{status}</span><Button type="button" onClick={task.cancel}>Stop</Button></>}
         {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
+        {task.warning && <Notice tone="warn">{task.warning}</Notice>}
         {url ? (
           <>
             <iframe title="Card preview" style={{ width: '100%', height: 400 }} sandbox="allow-scripts allow-forms" src={url} />
