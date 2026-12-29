@@ -6,7 +6,8 @@ import { estimateWords, placeWords } from './captions.ts';
 import { cancellable, SceneProblemError, throwIfCancelled } from './errors.ts';
 import { hashBlob, sceneInputHash, seenBySource, sha256, spokenText } from './hash.ts';
 import { hasConsent, sceneProblems } from './project.ts';
-import { chunkScript, estimateSpeechSeconds } from './speech.ts';
+import { shapePhrase, voicePhrases } from './voice-delivery.ts';
+import { estimateSpeechSeconds } from './speech.ts';
 
 export interface GenerateExtras {
   /** Make a new version even if the finished parts are stored. This pays again. A failed redo can be retried without paying twice. */
@@ -34,7 +35,7 @@ export const usesMotion = (p: BoundProvider): boolean => { const stage = animati
 
 /** Speech length is a guess until the voice exists, so aim below the limit. */
 const scriptParts = (scene: Scene, voice: VoiceStage, stage: TalkingPhotoStage | null) =>
-  chunkScript(spokenText(scene), { maxChars: voice.maxChars, maxSeconds: (stage?.maxSeconds ?? Infinity) * 0.9, speed: scene.voice?.speed ?? 1 });
+  voicePhrases(spokenText(scene), scene.voice?.pauseSec, { maxChars: voice.maxChars, maxSeconds: (stage?.maxSeconds ?? Infinity) * 0.9, speed: scene.voice?.speed ?? 1 });
 
 export function generationProblems(scene: Scene, avatars: Avatar[], voice: BoundProvider | null, talkingPhoto: BoundProvider): SceneProblem[] {
   const problems = sceneProblems(scene, avatars);
@@ -63,9 +64,9 @@ export function estimateScene(scene: Scene, voice: BoundProvider | null, talking
   const { voiceId, speed } = scene.voice;
   const parts = scriptParts(scene, voiceStage, stage);
   if (!parts.length) return { usd: null, note: 'Write a script to see the cost.' };
-  const costs = parts.flatMap((text) => [
+  const costs = parts.flatMap(({text, after}) => [
     voiceStage.estimate({ text, voiceId, speed }),
-    ...(stage ? [stage.estimate({ durationSec: Math.max(stage.minSeconds, estimateSpeechSeconds(text, speed)), resolution })] : []),
+    ...(stage ? [stage.estimate({ durationSec: Math.max(stage.minSeconds, estimateSpeechSeconds(text, speed) + after), resolution })] : []),
   ]);
   return {
     usd: costs.some((c) => c.usd === null) ? null : costs.reduce((sum, c) => sum + (c.usd ?? 0), 0),
@@ -139,17 +140,27 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
   } else {
     // All voices come first: they are cheap, and a failure here costs nothing for video.
     const parts = scriptParts(scene, voice!.adapter.voice!, stage);
-    for (const [i, text] of parts.entries()) {
+    if (!parts.length) throw Error('Write some words before adding a pause.');
+    for (const [i, {text, after}] of parts.entries()) {
       const step = parts.length > 1 ? `Making the voice, part ${i + 1} of ${parts.length}` : 'Making the voice';
       const from = (i / parts.length) * voiceShare;
       report(step, from);
       const spoken = await cancellable(signal, speak(text, step, from, voiceShare / parts.length));
-      clips.push(...await toClips(spoken.asset.id, spoken.asset.blob, spoken.audio));
+      let duration = spoken.audio.durationSec;
+      // The source recording stays cached. Changing pitch or pause length never buys another copy.
+      if (after || scene.voice?.pitch) {
+        const directed = await shapePhrase(spoken.audio, scene.voice?.pitch, after, signal);
+        const blob = encodeWav(directed);
+        const id = `part-${await hashBlob(blob)}`;
+        if (!await store.assets.get(id)) await save({ id, name: 'Directed voice', kind: 'audio', blob, durationSec: directed.durationSec });
+        clips.push(...await toClips(id, blob, directed));
+        duration = directed.durationSec;
+      } else clips.push(...await toClips(spoken.asset.id, spoken.asset.blob, spoken.audio));
       const stamps = placeWords(spoken.asset.words ?? [], spoken.audio.durationSec, length);
       const source = stamps.length ? 'provider' : 'estimated';
       wordTiming = i && wordTiming !== source ? 'mixed' : source;
       words.push(...(stamps.length ? stamps : estimateWords(text, spoken.audio.durationSec, length)));
-      length += spoken.audio.durationSec;
+      length += duration;
     }
   }
 

@@ -18,3 +18,4 @@ export { canExport, exportFormats, createPreview, EXPORT_TAB_HINT, loadFrameImag
 export { addWebmDuration, readWebmElement } from './webm.ts';
 export { FrameVideo } from './media.ts';
 export { videoDefaults, videoAt } from './video-timing.ts';
+export { voicePhrases, shapePhrase, setPitchProcessor } from './voice-delivery.ts';

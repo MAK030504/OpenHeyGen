@@ -1,0 +1,40 @@
+import 'fake-indexeddb/auto';
+import { expect, test } from 'vitest';
+import { generateScene, isTakeCurrent, openStore, setPitchProcessor, voicePhrases } from '../src/index.ts';
+import { fakeDecode, fakeFace, fakeVoice, seed } from './helpers.ts';
+
+test('the last chunk before an inline pause alone receives silence', () => {
+  const parts = voicePhrases('One two… Three…', .4, {maxChars:5, maxSeconds:Infinity});
+  expect(parts).toEqual([{text:'One',after:0}, {text:'two',after:.4}, {text:'Three',after:.4}]);
+  expect(voicePhrases('One… two', undefined, {maxChars:20,maxSeconds:Infinity})).toEqual([{text:'One… two',after:0}]);
+  expect(() => voicePhrases('A… B', 9, {maxChars:20,maxSeconds:Infinity})).toThrow(/0.1/);
+});
+
+test('studio embeds actual silence and updates caption offsets while reusing the original voice', async () => {
+  const store = await openStore('direction-pause');
+  const scene = await seed(store, {script:'Hello… Again.'});
+  scene.voice!.pauseSec = .45;
+  const voice = fakeVoice({seconds:()=>1});
+  const run = () => generateScene({store, scene, signal:new AbortController().signal, voice:voice.bound,
+    talkingPhoto:fakeFace({location:'browser'}).bound, resolution:'480p', decodeAudio:fakeDecode});
+  const take = await run();
+  expect(voice.calls.map(c=>[c.voiceId,c.text])).toEqual([['v1','Hello'],['v1','Again.']]);
+  expect(take.durationSec).toBeCloseTo(2.45);
+  expect(take.words[0]?.end).toBeCloseTo(1);
+  expect(take.words[1]?.start).toBeCloseTo(1.45);
+  const wav = await store.assets.get(take.segments[0]!.audioAssetId);
+  const samples = new Int16Array(await wav!.blob.arrayBuffer(),44);
+  expect(samples.slice(0,1000).every(v=>v!==0)).toBe(true);
+  expect(samples.slice(1000)).toEqual(new Int16Array(450));
+  scene.voice!.pauseSec = 1;
+  expect(await isTakeCurrent({...scene,take})).toBe(false);
+  expect((await run()).durationSec).toBe(3);
+  scene.voice!.pitch = 2;
+  let calls=0;
+  setPitchProcessor(async (audio,pitch)=>{calls++;expect(pitch).toBe(2);return audio;});
+  try {
+    expect((await run()).durationSec).toBe(3);
+    expect(calls).toBe(2);
+    expect(voice.calls.length).toBe(2);
+  } finally {setPitchProcessor();}
+});
