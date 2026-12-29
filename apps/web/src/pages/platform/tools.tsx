@@ -22,6 +22,8 @@ import {
   type Recording,
   type VideoOptions,
 } from './quick-video.ts';
+import { categories, findTools } from './tool-directory.ts';
+import { useTabDraft } from '../common/tab-draft.ts';
 import './tools.css';
 
 const examples = [
@@ -41,53 +43,39 @@ const examples = [
     'Where does sunlight disappear in the ocean?\n\nBelow a thousand meters, almost no sunlight remains.\n\nSome animals produce their own light.',
   ],
 ] as const;
-const directory = [
-  ['Recording cleanup', '../apps/ai-speech-cleanup', 'model-cinema', 'Trim pauses and reduce noise in recordings and videos.'],
-  ['Talking Avatar', 'talking-avatar', 'avatar-presenter', 'Animate an illustrated presenter with a recording.'],
-  [
-    'Narrated picture',
-    'audio-to-video-converter',
-    'model-cinema',
-    'Make a video with an audio waveform, title and cover.',
-  ],
-  ['Photo in motion', 'image-to-video', 'hero-commercial', 'Move across a photograph or product shot.'],
-  ['Subtitle editor', 'ai-captions', 'hero-studio', 'Transcribe, correct and style subtitles.'],
-  ['Scripted scenes', 'text-to-video', 'hero-ocean', 'Split your script into editable scenes.'],
-  ['Photo avatar', '../avatars?new=1', 'avatar-presenter', 'Create a presenter from your own photo.'],
-  ['Presentation to video', '../slides', 'hero-studio', 'Turn slides into editable video scenes.'],
-  ['Video podcast', '../podcast', 'model-cinema', 'Prepare a two-host conversation.'],
-  ['Dub a script', '../translate', 'hero-ocean', 'Translate speech and mix new recordings.'],
-] as const;
 export function Tools() {
-  const [query, setQuery] = useState('');
-  const filtered = directory.filter(([name, , , desc]) =>
-    (name + ' ' + desc).toLowerCase().includes(query.trim().toLowerCase()),
+  const { draft: { query, category }, patch } = useTabDraft<{query: string; category: typeof categories[number]}>(
+    'tools', { query: '', category: 'All' }, d => categories.includes(d.category),
   );
+  const filtered = findTools(query, category);
   return (
     <section className="ht-directory">
       <h1>Video tools</h1>
-      <p>Start with your own files or a sample. Edit and export in this browser.</p>
+      <p>Turn a script, photo or recording into a video, then edit and export it here.</p>
       <input
         aria-label="Search video tools"
         type="search"
         placeholder="Search video tools"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => patch({ query: e.target.value })}
       />
+      <nav aria-label="Filter video tools" className="hp-tabs">
+        {categories.map(c => <button key={c} aria-pressed={category === c} onClick={() => patch({ category: c })}>{c}</button>)}
+      </nav>
       <div>
-        {filtered.map(([name, link, photo, desc]) => (
-          <a key={link} href={link.startsWith('../') ? '#/' + link.slice(3) : '#/tool/' + link}>
-            <img src={'./showcase/' + photo + '.jpg'} alt="" />
+        {filtered.map(({name, href, picture, description}) => (
+          <a key={href} href={href}>
+            <img src={'./showcase/' + picture + '.jpg'} alt="" />
             <h2>
               {name} <ArrowRight size={21} />
             </h2>
-            <p>{desc}</p>
+            <p>{description}</p>
           </a>
         ))}
       </div>
       {!filtered.length && (
         <p>
-          No matching tools. <Button onClick={() => setQuery('')}>Clear search</Button>
+          No matching tools. <Button onClick={() => patch({query: '', category: 'All'})}>Clear search</Button>
         </p>
       )}
     </section>
@@ -437,7 +425,7 @@ export function MediaTool({ audioFirst, talking = false }: { audioFirst: boolean
               </button>)}
             </div>
             <small>Avataaars by Pablo Stanley via DiceBear. The mouth follows sound levels, without recognizing words.</small>
-            {blocked && <Notice tone="danger">Permission for this saved presenter was withdrawn. Choose another presenter or <a href="#/platform/identity-vault">review permission in Portrait permissions</a>.</Notice>}
+            {blocked && <Notice tone="danger">Permission for this saved presenter was withdrawn. Choose another presenter or <a href="#/platform/permissions">review permission in Portrait permissions</a>.</Notice>}
             {failure && <Notice tone="danger">{failure}</Notice>}
           </>}
         </div>

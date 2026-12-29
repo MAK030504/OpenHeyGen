@@ -85,7 +85,7 @@ export function QuickSetup({stage,advanced}:{stage:Stage;advanced:(stage:Stage)=
         <h3>Use your browser</h3>
         <p>No setup or account needed.</p>
         <a className="qs-next" href={freePath}>{free} <ArrowRight size={16}/></a>
-        {stage==='voice' && <a className="qs-next" href="#/apps/ai-speech-cleanup">Clean up a recording <ArrowRight size={16}/></a>}
+        {stage==='voice' && <a className="qs-next" href="#/tool/recording-cleanup">Clean up a recording <ArrowRight size={16}/></a>}
       </section>
       {image && <section className="card">
         {!device ? <>

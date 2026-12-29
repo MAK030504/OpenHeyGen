@@ -895,3 +895,20 @@
 .hg-composer button.hg-pill-select{width:30px;padding:0 4px}
 .hg-composer .hg-composer-bar{gap:3px}
 }
+
+.hg-quick-start { display:flex; justify-content:center; gap:8px; flex-wrap:wrap }
+.hg-quick-start a {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  padding:10px 16px; border-radius:22px; background:#fff; color:#162839;
+  border:1px solid #dce4ed; font-size:14px; font-weight:600; text-decoration:none;
+}
+.hg-quick-start a:first-child, .hg-quick-start a:hover { color:#fff; background:#172436; border-color:#172436 }
+.hg-hero-bg .hg-hero { padding:30px 0 24px; gap:16px }
+.hg-hero-bg .hg-hero h1 { font-size:clamp(36px, 5vw, 64px) }
+.hg-composer > small { line-height:1.5; color:#475161; overflow-wrap:anywhere }
+@media (max-width:640px) {
+  .hg-hero-bg .hg-hero { padding:14px 0 4px; gap:12px }
+  .hg-quick-start { display:grid; grid-template-columns:1fr 1fr; width:100% }
+  .hg-quick-start a { font-size:13px; padding:9px 4px; min-height:40px }
+  .hg-hero-bg .hg-composer { order:0; margin:16px 0 22px }
+}

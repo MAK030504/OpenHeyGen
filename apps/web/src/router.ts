@@ -5,6 +5,15 @@ const read = () => location.hash || '#/';
 export function parseRoute(hash: string): Route {
   const [path = '', q = ''] = hash.replace(/^#\/?/, '').split('?');
   const [page = '', id] = path.split('/');
+  // These tools already have full workspaces. Render those directly so reload,
+  // history, keyboard shortcuts and the normal file pickers all behave alike.
+  if (page === 'platform' && id === 'templates') {
+    const query = new URLSearchParams(q);
+    if (!query.has('tab')) query.set('tab', 'recommended');
+    return { page: 'templates', id: null, query };
+  }
+  if (page === 'tool' && (id === 'powerpoint-to-video' || id === 'ai-podcast-generator'))
+    return { page: id === 'powerpoint-to-video' ? 'slides' : 'podcast', id: null, query: new URLSearchParams(q) };
   return { page: page || 'landing', id: id ? decodeURIComponent(id) : null, query: new URLSearchParams(q) };
 }
 function subscribe(onChange: () => void) {
