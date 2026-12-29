@@ -10,7 +10,7 @@ Use this alongside the product plan. The layouts in the diagrams are proposed ar
 
 ## Public comparison on 29 December 2026
 
-Chrome compared the live public pages and a production build at 1440 × 860 and 390 × 860. Remote video streams were blocked during the layout pass. The [57 local routes and screen states](local-screen-check.md) and [creator checks](creator-workflows.md) record separate visual and interaction coverage. All 556 automated checks passed, including 29 Playwright tests in Chrome.
+Chrome compared the live public pages and a production build at 1440 × 860 and 390 × 860. Remote video streams were blocked during the layout pass. The [57 local routes and screen states](local-screen-check.md) and [creator checks](creator-workflows.md) record separate visual and interaction coverage.
 
 | Public page | Local route | Observed difference and local behavior |
 | --- | --- | --- |
