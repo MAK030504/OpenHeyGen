@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Notice } from '@openheygen/ui-theme';
 import { ArrowRight, FileAudio, Scissors, Upload } from 'lucide-react';
 import { OpenEdit } from '../../modules/common/edits.tsx';
@@ -18,6 +18,9 @@ interface Recording { id?: string; name: string; blob: Blob }
 interface Edits {
   file?: Recording;
   position: number;
+  preview?: { muted: boolean; volume: number; rate: number };
+  reviewOpen?: boolean;
+  reviewScroll?: number;
   quiet: number;
   minimum: number;
   trim: boolean;
@@ -73,23 +76,46 @@ function SourceEditor({file,draft,apply,back}:{
     signal.throwIfAborted(); set(data);
   });}, [file, task.run]);
   return <div className="sc-editor">
-    <header><h2>{file.name}</h2>{back && <Button onClick={back}>Choose another file</Button>}</header>
+    <header><h2>{file.name}</h2>{back && source?.media.blob !== file.blob &&
+      <Button disabled={draft.saving} onClick={back}>Choose another file</Button>}</header>
     {task.error && <Notice tone="danger">{task.error}</Notice>}
     {task.busy && <p role="status">Reading the original audio…</p>}
-    {source?.media.blob === file.blob ? <Edit source={source} draft={draft} apply={apply}/> :
+    {source?.media.blob === file.blob ? <Edit source={source} draft={draft} apply={apply} back={back}/> :
       <DraftBar draft={draft} locked={task.busy} embedded={!!apply} />}
   </div>;
 }
 
-function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?:Save}) {
+function Edit({source,draft,apply,back}:{source:Source;draft:MediaDraft<Edits>;apply?:Save;back?:()=>void}) {
   const {store} = useApp();
   const task = useTask();
   const {media,samples,energy} = source;
   const original = useUrl(media.blob);
   const player = useRef<HTMLMediaElement|null>(null);
+  const cleaned = useRef<HTMLAudioElement>(null);
+  const panel = useRef<HTMLDetailsElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const locked = task.busy || draft.saving;
   const {quiet,minimum,trim,reduction,normalize,ignored,speech,manual,start,end} = draft.value;
   const [position,at] = useState(draft.value.position);
-  const edit = (patch: Partial<Edits>) => draft.set(prev=>({...prev,...patch}));
+  const snapshot = (previous = draft.value): Edits => {
+    const el = player.current;
+    const position = el?.readyState ? el.currentTime : previous.position;
+    const preview = el?.readyState ? {muted:el.muted,volume:el.volume,rate:el.playbackRate} : previous.preview;
+    const reviewOpen = panel.current?.open ?? false;
+    const reviewScroll = list.current?.scrollTop ?? 0;
+    if (position === previous.position && reviewOpen === !!previous.reviewOpen && reviewScroll === (previous.reviewScroll ?? 0)
+      && preview?.muted === previous.preview?.muted && preview?.volume === previous.preview?.volume
+      && preview?.rate === previous.preview?.rate) return previous;
+    return {...previous, position, preview, reviewOpen, reviewScroll};
+  };
+  const remember = () => draft.replace(snapshot);
+  const group = useRef('');
+  const edit = (patch: Partial<Edits>, key = '') => {
+    const merge = key && group.current === key && !draft.canRedo && !draft.saved;
+    group.current = key;
+    if (!merge) remember();
+    (merge ? draft.replace : draft.set)(prev=>({...prev,...patch}));
+  };
   const [status,show] = useState('');
   const [rendered,output] = useState<Result>();
   const [movie,exported] = useState<Blob>();
@@ -101,7 +127,23 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
   useEffect(() => {
     output(undefined); exported(undefined); save(false);
   }, [quiet,minimum,trim,reduction,normalize,ignored,speech,manual]);
-  const jump = (second:number) => { if (player.current) player.current.currentTime = second; at(second); };
+  const jump = (second:number) => {
+    if (player.current) player.current.currentTime = second;
+    at(second);
+  };
+  const restorePlayer = () => {
+    const el = player.current;
+    if (!el?.readyState) return;
+    const {preview,position} = draft.value;
+    if (el.volume !== (preview?.volume ?? 1)) el.volume = preview?.volume ?? 1;
+    if (el.muted !== (preview?.muted ?? false)) el.muted = preview?.muted ?? false;
+    if (el.playbackRate !== (preview?.rate ?? 1)) el.playbackRate = preview?.rate ?? 1;
+    if (el.paused && !el.seeking && Math.abs(el.currentTime-position) > .0005) jump(position);
+  };
+  useLayoutEffect(restorePlayer,[draft.value.position,draft.value.preview]);
+  useLayoutEffect(()=>{
+    if (list.current) list.current.scrollTop = draft.value.reviewScroll ?? 0;
+  },[draft.value.reviewScroll]);
   const review = useMemo(() => [...(trim ? safePauses(pauses(energy,minimum,quiet), speech.rows) : []), ...speech.fill, ...speech.repeats, ...manual]
     .sort((a,b)=>a.start-b.start), [energy, minimum, quiet, trim, speech, manual]);
   const cuts = review.filter(c => !ignored.has(cutId(c)));
@@ -124,7 +166,9 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
   });
   const originalProps = {
     src:original || undefined, controls:true, onTimeUpdate:()=>at(player.current?.currentTime ?? 0),
-    onLoadedMetadata:()=>jump(draft.value.position),
+    onPlay:()=>cleaned.current?.pause(),
+    onLoadedMetadata:restorePlayer, onPause:remember, onSeeked:remember,
+    onVolumeChange:remember, onRateChange:remember,
   };
   const renderVideo = (result:Result,mp4:boolean) => void task.run(async ({signal})=>{
     exported(undefined);
@@ -132,19 +176,20 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
     signal.throwIfAborted(); exported(blob); show('');
   });
   return <>
-    <DraftBar draft={draft} embedded={!!apply} locked={task.busy} savedMessage="Draft saved in this browser."
-      snapshot={()=>({...draft.value,position:player.current?.currentTime ?? position})}/>
-    <div className="sc-columns">
+    <DraftBar draft={draft} embedded={!!apply} locked={locked} savedMessage="Draft saved in this browser."
+      snapshot={snapshot} closeTo={apply ? undefined : '#/apps'}/>
+    {back && <Button disabled={locked} onClick={()=>{remember();back();}}>Choose another file</Button>}
+    <div className="sc-columns" onPointerUp={()=>{group.current='';}} onBlurCapture={()=>{group.current='';}}>
       <div>
         <h3>Original · {time(media.seconds)}</h3>
         {media.video ? <video ref={el=>{player.current=el;}} playsInline {...originalProps}/> : <audio ref={el=>{player.current=el;}} {...originalProps}/>}
         <Timeline source={source} cuts={cuts} position={position} jump={jump}/>
         <small>Red marks the parts to remove. Click the waveform to seek.</small>
-        <fieldset disabled={task.busy}>
+        <fieldset disabled={locked}>
           <label><input type="checkbox" checked={trim} onChange={e=>edit({trim:e.target.checked})}/>Shorten long pauses</label>
           {trim && <>
-            <label>Minimum pause · {minimum.toFixed(2)}s<input type="range" min=".3" max="2" step=".05" value={minimum} onChange={e=>edit({minimum:Number(e.target.value)})}/></label>
-            <label>Quiet level · {quiet} dB<input type="range" min="-60" max="-18" value={quiet} onChange={e=>edit({quiet:Number(e.target.value)})}/></label>
+            <label>Minimum pause · {minimum.toFixed(2)}s<input type="range" min=".3" max="2" step=".05" value={minimum} onChange={e=>edit({minimum:Number(e.target.value)},'minimum')}/></label>
+            <label>Quiet level · {quiet} dB<input type="range" min="-60" max="-18" value={quiet} onChange={e=>edit({quiet:Number(e.target.value)},'quiet')}/></label>
           </>}
           <label>Background noise
             <select className="input" value={reduction} onChange={e=>edit({reduction:Number(e.target.value)})}>
@@ -153,7 +198,7 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
             </select>
           </label>
           <label><input type="checkbox" checked={normalize} onChange={e=>edit({normalize:e.target.checked})}/>Normalize peak volume</label>
-          <details><summary>Find filler words and retakes</summary>
+          <details ref={panel} open={draft.value.reviewOpen ?? false} onToggle={remember}><summary>Find filler words and retakes</summary>
             <p>Use timed English subtitles with separate cues for “um”, “uh” or “you know”. Review repeated phrases of three or more words. Pause cuts avoid timed speech.</p>
             {!!speech.rows.length && <p>{speech.fill.length} filler cuts and {speech.repeats.length} possible retakes. Earlier takes are kept until you select them.</p>}
             <input ref={extra} hidden type="file" accept=".vtt,.srt" aria-label="Timed subtitles" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)findWords(file);}}/>
@@ -165,8 +210,8 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
       </div>
       <div>
         <h3>Review cuts · {cuts.length} selected</h3>
-        <fieldset disabled={task.busy}>
-          <div className="sc-cuts">
+        <fieldset disabled={locked}>
+          <div className="sc-cuts" ref={list}>
             {review.map((cut,i) => <div key={cutId(cut)+i}>
               <label><input type="checkbox" checked={!ignored.has(cutId(cut))} onChange={()=>choose(cut)}/>{cut.label}</label>
               <button type="button" onClick={()=>jump(Math.max(0,cut.start-.25))} title="Seek to this cut">{time(cut.start)} – {time(cut.end)}</button>
@@ -175,12 +220,12 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
           </div>
           {!!review.length && <div className="sc-row"><Button onClick={()=>edit({ignored:new Set()})}>Select all</Button><Button onClick={()=>edit({ignored:new Set(review.map(cutId))})}>Keep all</Button></div>}
           <div className="sc-row">
-            <label>Start (s)<input className="input" type="number" step=".01" min="0" value={start} onChange={e=>edit({start:e.target.value})}/></label>
-            <label>End (s)<input className="input" type="number" step=".01" min="0" value={end} onChange={e=>edit({end:e.target.value})}/></label>
+            <label>Start (s)<input className="input" type="number" step=".001" min="0" value={start} onChange={e=>edit({start:e.target.value},'start')}/></label>
+            <label>End (s)<input className="input" type="number" step=".001" min="0" value={end} onChange={e=>edit({end:e.target.value},'end')}/></label>
           </div>
           <div className="sc-row">
-            <Button onClick={()=>edit({start:position.toFixed(2)})}>Set start here</Button>
-            <Button onClick={()=>edit({end:String(Math.min(media.seconds,Number(position.toFixed(2))))})}>Set end here</Button>
+            <Button onClick={()=>edit({start:(player.current?.currentTime ?? position).toFixed(3)})}>Set start here</Button>
+            <Button onClick={()=>edit({end:String(Math.min(media.seconds,Number((player.current?.currentTime ?? position).toFixed(3))))})}>Set end here</Button>
             <Button disabled={!start||!end||Number(start)<0||Number(end)<=Number(start)||Number(end)>media.seconds}
               onClick={()=>edit({manual:[...manual,{label:'Retake '+(manual.length+1),start:Number(start),end:Number(end)}],start:'0',end:''})}>Add cut</Button>
           </div>
@@ -191,19 +236,19 @@ function Edit({source,draft,apply}:{source:Source;draft:MediaDraft<Edits>;apply?
             signal.throwIfAborted();output(result);exported(undefined);save(false);show('');
           })}><Scissors size={16}/> Clean speech</Button>
         </fieldset>
-        {rendered && <div className="sc-result">
+        {rendered && url && <div className="sc-result">
           <h3>Cleaned · {time(rendered.seconds)}</h3>
-          <audio src={url} aria-label="Cleaned audio" controls onPlay={()=>player.current?.pause()}/>
+          <audio ref={cleaned} src={url} aria-label="Cleaned audio" controls onPlay={()=>player.current?.pause()}/>
           <div className="sc-row">
             <a className="btn" href={url} download={name}>Download WAV</a>
-            <Button disabled={task.busy||saved} onClick={()=>void task.run(async ()=>{
+            <Button disabled={locked||saved} onClick={()=>void task.run(async ()=>{
               if (apply) await apply(rendered.blob,name);
               else await store.addAsset({kind:'audio',blob:rendered.blob,name});
               save(true);
             })}>{apply ? 'Use cleaned recording' : saved ? 'Saved to Media' : 'Save to Media'}</Button>
           </div>
           {media.video && <>
-            <div className="sc-row">{[false,true].map(mp4=><Button disabled={task.busy} key={String(mp4)} onClick={()=>renderVideo(rendered,mp4)}>Export {mp4?'MP4':'WebM'}</Button>)}</div>
+            <div className="sc-row">{[false,true].map(mp4=><Button disabled={locked} key={String(mp4)} onClick={()=>renderVideo(rendered,mp4)}>Export {mp4?'MP4':'WebM'}</Button>)}</div>
             <small>Video uses the same cuts as the audio at 24 fps. Cuts can be visible.</small>
           </>}
           {movie && <Output blob={movie} title="Cleaned video"/>}
@@ -220,7 +265,7 @@ export default function Cleanup() {
   const draft = useToolDraft('cleanup', defaults);
   const [opened,open] = useState(false);
   const file = draft.value.file;
-  const pick = (file?:Recording) => {
+  const pick = (file:Recording) => {
     open(true);
     draft.set({...defaults,file});
   };
@@ -229,7 +274,7 @@ export default function Cleanup() {
   return <>
     <input type="file" hidden accept="audio/*,video/webm,video/mp4,video/quicktime" aria-label="Audio or video" ref={input}
       onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)pick({name:file.name,blob:file});}}/>
-    {file && opened ? <SourceEditor draft={draft} file={file} back={()=>pick()}/> :
+    {file && opened ? <SourceEditor draft={draft} file={file} back={()=>open(false)}/> :
     <section className="sc-hero" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file)pick({name:file.name,blob:file});}}>
       <div>
         <nav><a href="#/">Home</a> → <a href="#/apps">Apps</a> → <span>Recording cleanup</span></nav>
@@ -237,13 +282,14 @@ export default function Cleanup() {
         <p>Cut long pauses and retakes, review filler words and reduce background noise. Keep your original recording and export a cleaned copy on this device.</p>
         <button className="sc-start" onClick={()=>input.current?.click()}>Upload audio or video <ArrowRight size={18}/></button>
         <Example audio load={(blob,name)=>pick({blob,name})}/>
-        {(draft.canUndo || draft.canRedo || draft.error) && <DraftBar draft={draft}/>}
+        {!file && (draft.canUndo || draft.canRedo || draft.error) && <DraftBar draft={draft}/>}
+        {file && draft.error && <Notice tone="danger">{draft.error}</Notice>}
         <small>Drop a file up to 250 MB and five minutes here.</small>
         {file ? <div className="sc-row">
-          <Button onClick={()=>open(true)}>Open saved draft</Button>
+          <Button onClick={()=>open(true)}>{draft.saved ? 'Open saved draft' : 'Keep current recording'}</Button>
           <Button disabled={draft.saving} onClick={()=>{
             if (confirm('Delete the saved cleanup draft? Your original file stays untouched.')) void draft.clear();
-          }}>Delete draft</Button>
+          }}>{draft.saved ? 'Delete draft' : 'Discard edits and delete draft'}</Button>
           <small>{file.name}</small>
         </div> : <OpenEdit<Recording & {settings?:Partial<Edits>;position?:number}> id="cleanup" load={({settings,position,name,blob})=>{
           open(true);
