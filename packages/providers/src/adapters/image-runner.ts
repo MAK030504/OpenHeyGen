@@ -19,6 +19,7 @@ function validStatus(value: unknown): value is ImageRunnerStatus {
   const s = value as Partial<ImageRunnerStatus>; const r = s.recommendation;
   return typeof s.gpu === 'string' && Number.isFinite(s.memoryGB) && Number.isFinite(s.vramGB)
     && (s.diskGB === null || Number.isFinite(s.diskGB)) && typeof s.comfy === 'boolean'
+    && (s.desktop === undefined || ['start','install','opening','manual','restart'].includes(s.desktop))
     && strings(s.models) && strings(s.providers) && typeof s.reason === 'string'
     && typeof s.installing === 'boolean' && Number.isFinite(s.progress) && (s.error === undefined || typeof s.error === 'string')
     && (r === null || validModel(r))
@@ -58,6 +59,11 @@ function adapter(provider: string, title: string, keyVariable?: string, keyUrl?:
         if (!validStatus(result)) throw c.fail('unknown', 'The image runner returned an invalid status. Check its version.');
         return { ...result, error: result.error ? c.clean(result.error) : undefined };
       },
+      ...(!keyVariable && { async startDesktop(ctx: RunContext) {
+        const c = connect(ctx);
+        const result = await c.post('/start-comfy', {});
+        if (textAt(result, 'desktop') !== 'opening') throw c.fail('unknown', 'Open ComfyUI and check again.');
+      } }),
       async install(modelId, acceptLicense, ctx) {
         const c = connect(ctx);
         const open = modelId === 'z-image';

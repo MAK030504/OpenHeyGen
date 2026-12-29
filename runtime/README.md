@@ -71,3 +71,9 @@ Upload [Studio-Colab.ipynb](Studio-Colab.ipynb) to [Colab](https://colab.researc
 Run `npm test --prefix runtime` for offline tests with simulated providers and small download fixtures.
 
 See [runner modules](../docs/runner-modules.md) to replace or roll back one execution adapter and check its contract.
+
+### Opening ComfyUI from the local studio
+
+With a standard installation of [Comfy Desktop](https://www.comfy.org/download), choose **Start ComfyUI** in the downloaded studio. If Desktop asks how to run, select local processing. Finish its setup and return to the studio. After installing Desktop for the first time, reopen the studio to locate the new model folder. For an installation in another folder or on another port, open ComfyUI yourself before launching the studio.
+
+[The Desktop adapter](desktop.mjs) checks known installation paths. Startup uses [open](https://github.com/sindresorhus/open) on macOS and a direct application launch on Windows or Linux. The local studio origin and its temporary session are both required. The request accepts no paths or launch options. The public site and a standalone paired runner cannot open applications. ComfyUI remains a separate program.

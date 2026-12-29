@@ -2,8 +2,8 @@ import {button,expect,test} from './fixtures.mjs';
 
 const recommended='Z-Image Turbo';
 const legacy='sd_xl_base_1.0.safetensors';
-async function launch(page,ready,{restricted=false,first=false,override={},afterInstall=[]}={}) {
-  let installing = false;
+async function launch(page,ready,{restricted=false,first=false,override={},afterInstall=[],afterStart=[],startError=false}={}) {
+  let installing = false, starting = false;
   const calls=[];
   const origin='http://127.0.0.1:51891';
   await page.addInitScript(origin=>{window.__OPEN_STUDIO__={origin,token:'launcher-test',comfy:location.origin+'/__comfy'};},origin);
@@ -14,12 +14,18 @@ async function launch(page,ready,{restricted=false,first=false,override={},after
     expect(req.headers().authorization).toBe('Bearer launcher-test');
     calls.push([path,req.postData()?req.postDataJSON():null]);
     const headers={'access-control-allow-origin':'*'};
+    if (path==='/start-comfy') {
+      expect(req.method()).toBe('POST');
+      if (startError) return route.fulfill({status:503,headers,json:{error:'failed /private/example'}});
+      starting = true;
+      return route.fulfill({status:202,headers,json:{desktop:'opening'}});
+    }
     if (path==='/install') {
       installing = true;
       return route.fulfill({status:202,headers,json:{installing:true,progress:0}});
     }
     if (path==='/generate') return route.fulfill({headers,json:{image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}});
-    const part = installing ? afterInstall.shift() : {};
+    const part = installing ? afterInstall.shift() : starting ? afterStart.shift() ?? {desktop:'opening'} : {};
     const installed = ready || !!part?.ready;
     const limit = {id:'sdxl',name:legacy,gb:6.9,license:'CreativeML Open RAIL++-M',url:'https://example.org',installed:installed&&restricted};
     return route.fulfill({headers,json:{
@@ -148,4 +154,78 @@ test('an offline engine offers a recovery link, status refresh and browser-only 
   expect(calls.map(([path])=>path)).toEqual(['/status','/status','/status']);
   await page.getByRole('link',{name:'Continue without a model'}).click();
   await expect(page).toHaveURL(/#\/home$/);
+});
+
+test('phone launcher opens the desktop app only after one explicit click and checks until ready',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const calls=await launch(page,false,{first:true,override:{comfy:false,desktop:'start'},
+    afterStart:[{desktop:'opening'},{desktop:undefined,comfy:true}]});
+  await expect(button(page,'Start ComfyUI')).toHaveCount(0);
+  await button(page,'Use the best model for my computer').click();
+  await expect(button(page,'Start ComfyUI')).toBeEnabled();
+  await expect(button(page,'Download model')).toHaveCount(0);
+  expect(calls.map(([path])=>path)).toEqual(['/status','/status']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  if (process.env.RECORD_SETUP==='1') {
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:'docs/screens/start-comfy-390.jpg',type:'jpeg',quality:90});
+  }
+  await button(page,'Start ComfyUI').click();
+  await expect(page.getByText(/Opening ComfyUI/)).toBeVisible();
+  await expect(button(page,'Start ComfyUI')).toHaveCount(0);
+  await expect(button(page,'Use the best model for my computer')).toBeDisabled();
+  await expect(page.getByText('Z-Image Turbo · 12.2 GB')).toBeVisible({timeout:9500});
+  await expect(button(page,'Download model')).toBeEnabled();
+  await expect(page.locator('main')).not.toContainText(/127\.0\.0\.1|launcher-test|\/status|\/start-comfy/);
+  expect(calls).toEqual([['/status',null],['/status',null],['/start-comfy',{}],['/status',null],['/status',null]]);
+});
+
+for (const [desktop,instruction] of [['install',/Install ComfyUI/],['manual',/Open ComfyUI separately/],['restart',/reopen OpenHeyGen/]]) {
+  test('launcher recovery for '+desktop+' only offers the appropriate next step',async({page})=>{
+    const calls=await launch(page,false,{first:true,override:{comfy:false,desktop}});
+    await button(page,'Choose a model').click();
+    await expect(page.locator('main')).toContainText(instruction);
+    const link=page.getByRole('link',{name:'ComfyUI'});
+    if (desktop==='install') await expect(link).toHaveAttribute('href','https://www.comfy.org/download');
+    else await expect(link).toHaveCount(0);
+    await expect(button(page,'Start ComfyUI')).toHaveCount(0);
+    await expect(button(page,'Download model')).toHaveCount(0);
+    await expect(button(page,'Check again')).toBeEnabled();
+    await expect(page.getByRole('link',{name:/Make pixel art/})).toBeVisible();
+    expect(calls).toEqual([['/status',null]]);
+  });
+}
+
+test('a failed start never retries opening the program or leaks its technical error',async({page})=>{
+  const calls=await launch(page,false,{first:true,override:{comfy:false,desktop:'start'},startError:true});
+  await button(page,'Use the best model for my computer').click();
+  await button(page,'Start ComfyUI').click();
+  await expect(page.locator('main')).toContainText('Open ComfyUI separately');
+  await expect(page.locator('main')).not.toContainText('/private');
+  await button(page,'Check again').click();
+  await expect(button(page,'Start ComfyUI')).toBeEnabled();
+  expect(calls.map(([path])=>path)).toEqual(['/status','/status','/start-comfy','/status']);
+});
+
+test('an already opening desktop app stops after 30 checks and never sends a new launch request',async({page})=>{
+  // Compress just the two-second startup delay so this exercises all 30 network round trips.
+  await page.addInitScript(()=>{
+    const schedule=window.setTimeout;
+    window.setTimeout=(fn,delay,...args)=>schedule(fn,delay===2000?5:delay,...args);
+  });
+  const calls=await launch(page,false,{first:true,override:{comfy:false,desktop:'opening'}});
+  await button(page,'Use the best model for my computer').click();
+  await expect(page.locator('main')).toContainText('taking longer than expected',{timeout:10000});
+  await expect(button(page,'Check again')).toBeEnabled();
+  expect(calls).toHaveLength(32);
+  expect(calls.every(([path])=>path==='/status')).toBeTruthy();
+});
+
+test('leaving the first screen stops checking and never starts a download',async({page})=>{
+  const calls=await launch(page,false,{first:true,override:{comfy:false,desktop:'opening'}});
+  await button(page,'Use the best model for my computer').click();
+  await expect(page.getByText(/Opening ComfyUI/)).toBeVisible();
+  await page.getByRole('link',{name:'Continue without a model'}).click();
+  await page.waitForTimeout(2200);
+  expect(calls.map(([path])=>path)).toEqual(['/status','/status']);
 });

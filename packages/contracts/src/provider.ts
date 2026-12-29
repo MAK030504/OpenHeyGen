@@ -111,6 +111,7 @@ export interface ImageModel {
 export interface ImageRunnerStatus {
   gpu: string; memoryGB: number; vramGB: number; diskGB: number | null;
   comfy: boolean; models: string[]; providers: string[];
+  desktop?: 'start' | 'install' | 'opening' | 'manual' | 'restart';
   recommendation: ImageModel | null;
   manualOptions?: ImageModel[];
   reason: string; installing: boolean; progress: number; error?: string;
@@ -120,6 +121,7 @@ export interface ImageRunner {
   provider: string;
   keyVariable?: string;
   status(ctx: RunContext): Promise<ImageRunnerStatus>;
+  startDesktop?(ctx: RunContext): Promise<void>;
   install(id: string, acceptLicense: boolean, ctx: RunContext): Promise<void>;
 }
 

@@ -90,3 +90,9 @@ node docs/check-screens.mjs '#/avatars?new=camera'
 | `#/platform/identity-vault` | [1440](screens/preview/platform-identity-vault-1440.jpg) | [390](screens/preview/platform-identity-vault-390.jpg) | Rendered |
 | `#/platform/mcp` | [1440](screens/preview/platform-mcp-1440.jpg) | [390](screens/preview/platform-mcp-390.jpg) | Rendered |
 | `#/platform/research` | [1440](screens/preview/platform-research-1440.jpg) | [390](screens/preview/platform-research-390.jpg) | Rendered |
+
+## Starting the desktop app
+
+The [phone capture](screens/start-comfy-390.jpg) shows the launcher with a simulated device where ComfyUI is installed and closed. The launcher keeps **Start ComfyUI** behind the initial choice. Only clicking it requests a start. If the app is already opening, the picker checks every two seconds for up to 30 attempts. It stops on navigation, failure or success. Once ready it presents the model size or opens the installed recommendation. Downloads still need a separate click.
+
+Chrome tests simulate installation guidance, opening the separate app manually, restarting OpenHeyGen, a successful start, an error, a slow start and leaving while it opens. They verify the authenticated request count and that unused actions send no requests. The tests do not open or install ComfyUI. Users can choose browser pixel art throughout this process.
