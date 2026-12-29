@@ -392,7 +392,7 @@ async function loadPlayer({ canvas, project: source, store, hooks, signal = NEVE
       music = track ? await track.blob.arrayBuffer().then((b) => audio.decodeAudioData(b)).catch(() => null) : null;
       if (!music && hooks.strict) throw new Error(`The music file ${project.music.name} is missing or damaged. Choose another track, then export.`);
     }
-    await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId)]);
+    await Promise.all([loadFrameFonts(projectText(project)),loadBrand(store,project.brandKitId,project.brandSnapshot)]);
     throwIfCancelled(signal);
     const speakers = new Map<number, SpeakerFrames>();
     const cache = new Map<string, SpeakerFrames>();

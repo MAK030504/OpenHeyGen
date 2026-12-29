@@ -5,7 +5,6 @@ import { ChevronDown, Palette, Plus, Shapes, Spline, Upload, X } from 'lucide-re
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { go } from '../../router.ts';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
-import { StubButton } from '../../stubs/ui.tsx';
 import { cleanPicture, PICTURE_TYPES } from '../common/photo.ts';
 import { draftProject, openNew, removeUnusedAssets } from '../common/projects.ts';
 import { Loading, RenameForm } from '../common/ui.tsx';
@@ -13,27 +12,42 @@ import { useUndo } from '../common/undo.tsx';
 import { useTask } from '../common/use-task.ts';
 import { FrameArt, FRAMES } from './art.tsx';
 import { BrandMedia } from './media.tsx';
-import { copyKit } from './kits.ts';
+import { Presenters } from './presenters.tsx';
+import { download, fileName } from '../common/format.ts';
+import { changeKit, copyKit } from './kits.ts';
 import { MAX_COLORS, readable, ROLES } from './styles.ts';
 
-const TABS = [['spec', 'Brand Spec'], ['assets', 'Assets'], ['logos', 'Logos'], ['motion', 'Motion']] as const;
+const TABS = [['spec', 'Brand Spec'], ['assets', 'Assets'], ['logos', 'Logos'], ['motion', 'Motion'], ['avatars', 'Avatars']] as const;
 type Tab = (typeof TABS)[number][0];
 export function System({ id }: { id: string }) {
-  const kit = useCollection('brandKits')?.find((k) => k.id === id); const loaded = useCollection('brandKits');
+  const loaded = useCollection('brandKits'); const kit = loaded?.find(k => k.id === id);
   useEffect(() => { scrollTo(0, 0); }, []);
   if (!loaded) return <div className="pg"><Loading /></div>;
   if (!kit) return <div className="pg"><EmptyState icon={<Palette />} title="This brand system is not here" action={<a className="btn" href="#/brand">Go to brand systems</a>}>It may have been deleted, or made in another browser.</EmptyState></div>;
   return <Loaded kit={kit} />;
 }
 function Loaded({ kit }: { kit: BrandKit }) {
-  const { store } = useApp(); const logo = useAssetUrl(kit.logoAssetId); const [tab, setTab] = useState<Tab>('spec'); const [renaming, setRenaming] = useState(false);
+  const { store } = useApp(); const logo = useAssetUrl(kit.logoAssetId); const [tab, selectTab] = useState<Tab>(()=>TABS.find(([id])=>id===sessionStorage.getItem('brand-tab:' + kit.id))?.[0] ?? 'spec');
+  const setTab = (value:Tab) => { selectTab(value); sessionStorage.setItem('brand-tab:' + kit.id, value); }; const [renaming, setRenaming] = useState(false);
   const task = useTask(); const undo = useUndo(); const tabs = useRef<HTMLDivElement>(null);
   useEffect(() => { document.title = `${kit.name} - ${BRAND.name}`; }, [kit.name]);
   /** Reads the system again first, so an undo that comes late changes its own part only. */
-  const save = async (patch: Partial<BrandKit> | ((now: BrandKit) => Partial<BrandKit>)) => { const now = await store.brandKits.get(kit.id) ?? kit; await store.brandKits.put({ ...now, ...(typeof patch === 'function' ? patch(now) : patch) }); };
+  const save = (patch: Partial<BrandKit> | ((now: BrandKit) => Partial<BrandKit>)) => changeKit(store,kit.id,patch);
+  const step = (edit:'undo'|'redo') => void task.run(()=>changeKit(store,kit.id,edit));
+  useEffect(()=>{
+    const onKey = (e:globalThis.KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'z' || task.busy ||
+        (e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable],dialog')) return;
+      e.preventDefault(); step(e.shiftKey ? 'redo' : 'undo');
+    };
+    addEventListener('keydown',onKey);
+    return ()=>removeEventListener('keydown',onKey);
+  });
   const setLogo = (file: File | undefined) => { if (file) void task.run(async () => {
     const made = await store.addAsset({ kind: 'image', name: `${kit.name} logo`, blob: await cleanPicture(file, { maxSide: 1024 }) }); const old = kit.logoAssetId;
-    await save({ logoAssetId: made.id }); if (old) await removeUnusedAssets(store, [old]);
+    try { await save({ logoAssetId: made.id }); }
+    catch(error) { await removeUnusedAssets(store,[made.id]); throw error; }
+    if (old) await removeUnusedAssets(store, [old]);
   }); };
   const dropLogo = () => task.run(async () => { const old = kit.logoAssetId; await save({ logoAssetId: null }); undo.offer({ label: 'Removed the logo', key: 'logo', undo: async () => { const next = (await store.brandKits.get(kit.id))?.logoAssetId; await save({ logoAssetId: old }); if (next) await removeUnusedAssets(store, [next]); }, finish: () => removeUnusedAssets(store, old ? [old] : []) }); });
   const dropColor = (at: number) => task.run(async () => { const gone = kit.colors[at]!; await save((now) => ({ colors: now.colors.filter((_, i) => i !== at) })); undo.offer({ label: `Removed ${gone}`, key: `color-${at}`, undo: () => save((now) => ({ colors: now.colors.toSpliced(at, 0, gone) })) }); });
@@ -47,7 +61,17 @@ function Loaded({ kit }: { kit: BrandKit }) {
     {renaming ? <RenameForm label="Name of the brand system" value={kit.name} back={() => document.querySelector<HTMLElement>('.by-head h1 button')} onSave={(name) => { setRenaming(false); void task.run(() => save({ name: name.slice(0, 80) })); }} onCancel={() => setRenaming(false)} /> : <h1><button type="button" title="Rename" aria-label={`${kit.name}, rename`} onClick={() => setRenaming(true)}>{kit.name}</button></h1>}
     <div className="by-end"><Button disabled={task.busy} onClick={() => void task.run(async () => { const copy = copyKit(kit); await store.brandKits.put(copy); go(`brand/${encodeURIComponent(copy.id)}`); })}>Make a copy</Button>
       <Button variant="primary" disabled={task.busy} title="Start a video with this system" onClick={() => void task.run(() => openNew(store, { ...draftProject({}), brandKitId: kit.id }))}>Use this System</Button></div></header>
-    <p>Set the colors and the logo here once. The studio offers them in every video that uses this system.</p>
+    <p>Changes save automatically. Videos keep the version you chose until you update them in Studio.</p>
+    <div className="by-history">
+      <span role="status">Saved version {kit.revision ?? 1}</span>
+      <Button disabled={task.busy || !kit.previous?.length} onClick={()=>step('undo')}>Undo edit</Button>
+      <Button disabled={task.busy || !kit.following?.length} onClick={()=>step('redo')}>Redo edit</Button>
+      <Button disabled={task.busy} onClick={()=>void task.run(async ({signal})=>{
+        const { exportKit } = await import('./archive.ts');
+        download(await exportKit(store,kit,signal),fileName(kit.name + '-v' + (kit.revision ?? 1), 'zip'));
+      })}>Export kit ZIP</Button>
+      <span className="small muted">Includes this version’s files and fonts. Portraits and permissions stay on this device.</span>
+    </div>
     <div ref={tabs} className="by-tabs" role="tablist" aria-label="Parts of the system" onKeyDown={arrows}>{TABS.map(([value, label]) => <button key={value} type="button" role="tab" id={`by-${value}`} aria-selected={tab === value} aria-controls="by-panel" tabIndex={tab === value ? 0 : -1} onClick={() => setTab(value)}>{label}</button>)}</div>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <div id="by-panel" role="tabpanel" aria-labelledby={`by-${tab}`}>{tab === 'spec' ? <div className="by-body"><section className="by-spec" aria-label="Colors and fonts"><h2>Colors</h2>
@@ -59,6 +83,7 @@ function Loaded({ kit }: { kit: BrandKit }) {
         : tab === 'logos' ? <div className="by-pane"><h2>Primary Logo</h2><ul className="by-tiles"><li data-key="logo"><div className="by-pic">{logo ? <img src={logo} alt={`${kit.name} logo`} /> : upload('Upload')}</div><p>{logo ? 'Primary Logo' : 'PNG, JPEG or WebP. A see-through PNG works best.'}</p>
             {logo ? <div className="by-under">{upload('Replace logo', true)}<button type="button" className="by-small" disabled={task.busy} onClick={() => void dropLogo()}>Remove logo</button></div> : null}</li></ul>
           <h2>All Logos</h2><BrandMedia key="logos" kit={kit} logos/></div>
+          : tab === 'avatars' ? <Presenters kit={kit} save={save}/>
           : <Motion kit={kit} save={save}/>}</div>
     {undo.bar}
   </div>;

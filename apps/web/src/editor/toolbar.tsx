@@ -83,7 +83,8 @@ export function ElementToolbar({ element: e }: { element: SceneElement }) {
 
 function TextTools({ element: e, set }: { element: TextElement; set: (patch: Partial<TextElement>, key: string) => void }) {
   const { project } = useEditor();
-  const brand = useCollection('brandKits')?.find(kit => kit.id === project.brandKitId);
+  const kits = useCollection('brandKits');
+  const brand = project.brandSnapshot ?? kits?.find(kit => kit.id === project.brandKitId);
   const fonts: [NonNullable<TextElement['font']>, string][] = [
     ['Auto','Automatic'], ['Studio',FRAME_FONT_NAME], ['Serif','Serif'], ['Mono','Monospace'],
   ];
@@ -94,10 +95,10 @@ function TextTools({ element: e, set }: { element: TextElement; set: (patch: Par
   const [draft, setDraft] = useState<string | null>(null); const align = ALIGN[e.align]; const Icon = align.icon;
   const size = (value: string) => { const n = Math.round(Number(value)); if (n >= 10) set({ size: Math.min(300, n) }, 'size'); };
   return <>
-    <Popover label="Preview fonts" width={258} className="ed-act" trigger={<span style={{fontFamily:layerFont(project.brandKitId,e)}}>Aa</span>}>
+    <Popover label="Preview fonts" width={258} className="ed-act" trigger={<span style={{fontFamily:layerFont(project.brandSnapshot?.id ?? project.brandKitId,e)}}>Aa</span>}>
       {close => <div className="ed-fonts">{fonts.map(([font, label]) => <button key={font} type="button" aria-label={label}
         aria-pressed={(e.font ?? 'Auto')===font} onClick={()=>{set({font},'font');close();}}>
-        <span>{label}</span><strong dir="auto" style={{fontFamily:layerFont(project.brandKitId,{...e,font}),fontWeight:e.weight}}>{e.text.trim() || 'Your text'}</strong>
+        <span>{label}</span><strong dir="auto" style={{fontFamily:layerFont(project.brandSnapshot?.id ?? project.brandKitId,{...e,font}),fontWeight:e.weight}}>{e.text.trim() || 'Your text'}</strong>
       </button>)}</div>}
     </Popover>
     <label className="ed-act"><span className="sr-only">Text weight</span><select value={e.weight} onChange={(ev) => set({ weight: Number(ev.target.value) as TextElement['weight'] }, 'weight')}><option value={400}>Regular</option><option value={600}>Bold</option><option value={800}>Heavy</option></select></label>

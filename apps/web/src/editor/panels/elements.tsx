@@ -11,7 +11,7 @@ const base = { from: 0, to: 1 } as const; const id = () => crypto.randomUUID();
 
 export default function ElementsPanel() {
   const [expanded, setExpanded] = useState(false);
-  const { state, scene, project, brandColors, element, player, timeline, sceneIndex } = useEditor(); const kit = useCollection('brandKits')?.find((k) => k.id === project.brandKitId); const logo = useCollection('assets')?.find((a) => a.id === kit?.logoAssetId);
+  const { state, scene, project, brandColors, element, player, timeline, sceneIndex } = useEditor(); const kits = useCollection('brandKits'); const kit = project.brandSnapshot ?? kits?.find((k) => k.id === project.brandKitId); const logo = useCollection('assets')?.find((a) => a.id === kit?.logoAssetId);
   const { width, height } = FRAME_SIZE[project.aspect]; const unit = Math.min(width, height) / 720; const px = (v: number) => Math.round(v * unit);
   const accent = brandColors[0] ?? '#00c4ff';
   const add = (...elements: SceneElement[]) => {
