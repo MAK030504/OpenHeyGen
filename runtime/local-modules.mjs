@@ -7,15 +7,23 @@ import { join, sep } from 'node:path'
 import { createContext, modulePaths, prepareEnvironment } from './module-environment.mjs'
 export { modulePaths }
 
-const adapters = new Set(['dubbing','lipsync','portrait','chatterbox','livetalking','acestep'])
+const adapters = new Map([
+  ['dubbing', () => import('./adapters/dubbing.mjs')],
+  ['lipsync', () => import('./adapters/lipsync.mjs')],
+  ['portrait', () => import('./adapters/portrait.mjs')],
+  ['chatterbox', () => import('./adapters/chatterbox.mjs')],
+  ['livetalking', () => import('./adapters/livetalking.mjs')],
+  ['acestep', () => import('./adapters/acestep.mjs')],
+])
 const chunk = 3 * 1024 * 1024
 const limit = 512 * 1024 * 1024
 const hour = 3600000
 
 async function load(id,env) {
-  if (!adapters.has(id)) throw Error('Choose a supported tool.')
+  const getAdapter = adapters.get(id)
+  if (!getAdapter) throw Error('Choose a supported tool.')
   const url = new URL('./adapters/'+id+'.mjs',import.meta.url)
-  const adapter = await import(url.href)
+  const adapter = await getAdapter()
   const {dir,python} = modulePaths(id,env)
   const marker = join(dir,'installed')
   const revision = createHash('sha256').update(await readFile(url)).digest('hex')
