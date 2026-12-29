@@ -237,3 +237,12 @@ test('deleting a finished job waits until active result reads finish', async (t)
   release();
   await until(() => !existsSync(job.dir));
 });
+
+test('capabilities ignores voice plugins with no voices', async (t) => {
+  const root = await tempDir(t);
+  const empty = await plugin(root, { id: 'empty', name: 'Empty', stage: 'voice', voices: [], limits: { maxChars: 10 }, license: { code: 'Apache-2.0', weights: 'Custom', commercialUse: false, verifiedFrom: 'https://example.test', notice: 'Should not show' } }, '');
+  const full = await plugin(root, { id: 'full', name: 'Full', stage: 'voice', limits: { maxChars: 500 } }, '');
+  const s = await start(t, { plugins: [empty, full] });
+  const { voice } = (await s.call('GET', '/v1/capabilities')).json;
+  assert.deepEqual(voice, { available: true, maxChars: 500 });
+});
