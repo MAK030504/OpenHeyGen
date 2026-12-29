@@ -15,7 +15,7 @@ The [agent guide](https://help.heygen.com/en/articles/12402907-how-to-get-starte
 | Difference found | Resolution and test |
 | --- | --- |
 | Brand selection was only a chip | The plus menu opens the same brand list. The selected brand reaches the saved project. |
-| Adding a file switched away from Agent | Pictures and supported text documents now travel to Agent in memory. In Script mode documents add scenes and pictures become backgrounds. |
+| Adding a file switched away from Agent | A typed brief or explicit Agent selection keeps pictures and documents with the planner. Files alone default to Script, where documents add scenes and pictures become backgrounds. |
 | Reload could lose the chosen voice or switch editing modes | Choices stay with the current tab. Chrome verified a voice override, brand, portrait shape and script after reload. A missing selected avatar no longer picks another person silently. |
 | The phone offered creation shortcuts without the dashboard composer | A collapsible script and brief composer now follows both creation shortcuts and precedes recent work and template ideas. |
 | Saved work could be hard to identify after creation | Tests open the exact saved project from Recent creations, switch between projects and exports and exercise empty desktop searches. |
