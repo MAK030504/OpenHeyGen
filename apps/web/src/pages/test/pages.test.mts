@@ -90,6 +90,11 @@ describe('projects', () => {
     expect(copy.scenes[0]).toMatchObject({ script: 'Bonjour.', take: null, audioAssetId: null, avatarId: 'person', voice: { voiceId: 'v' } });
     expect(s.take).not.toBeNull();
   });
+  it('keeps each scene speed and volume when the copy gets a new voice', async () => {
+    const { project } = await sample(store); const s = project.scenes[0]!; s.voice = { ...s.voice!, speed: 1.4, volume: 0.5 };
+    const voice = { providerId: 'p', voiceId: 'new', name: 'New', speed: 1, volume: 1 };
+    expect(translatedCopy(project, 'French', {}, voice).scenes[0]!.voice).toEqual({ ...voice, speed: 1.4, volume: 0.5 });
+  });
 });
 
 describe('templates', () => {
