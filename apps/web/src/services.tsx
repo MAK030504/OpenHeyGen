@@ -125,15 +125,28 @@ export function AppProvider({ store, children }: { store: StudioStore; children:
 export function useCollection<K extends 'projects' | 'avatars' | 'assets' | 'brandKits' | 'exports'>(name: K): Awaited<ReturnType<StudioStore[K]['list']>> | undefined {
   const { store } = useApp();
   type List = Awaited<ReturnType<StudioStore[K]['list']>>;
-  const [items, setItems] = useState<List>();
+  const [result, setResult] = useState<{ store: StudioStore; name: K; items?: List; error?: Error }>();
   useEffect(() => {
-    let live = true;
-    const load = () => void store[name].list().then((r) => { if (live) setItems(r as List); });
-    load();
-    const off = store.subscribe((c) => { if (c === name) load(); });
-    return () => { live = false; off(); };
+    let revision = 0;
+    const load = async () => {
+      const read = ++revision;
+      try {
+        const items = await store[name].list() as List;
+        if (read === revision) setResult({ store, name, items });
+      } catch {
+        // Let the surrounding page offer Retry instead of loading forever or showing an empty library.
+        const error = new Error('Could not open your saved ' + (name === 'brandKits' ? 'brand systems' : name) +
+          '. Check that this browser allows site storage, then try again.');
+        if (read === revision) setResult({ store, name, error });
+      }
+    };
+    void load();
+    const off = store.subscribe((c) => { if (c === name) void load(); });
+    return () => { revision++; off(); };
   }, [store, name]);
-  return items;
+  if (result?.store !== store || result.name !== name) return;
+  if (result.error) throw result.error;
+  return result.items;
 }
 
 /** Projects that are not in the trash. Use this on every page except the trash itself. */
