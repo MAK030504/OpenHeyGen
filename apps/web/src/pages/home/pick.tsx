@@ -1,12 +1,13 @@
 import { Check } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, type Ref, useId, useRef, useState, type ReactNode } from 'react';
 import { useLinger } from '../../shell/use-linger.ts';
 import './pick.css';
 
 const EDGE = 12; const LOW = 160;
 /** A button with a small list under it, or above it: 'above' ends where the button ends, 'over' has the same middle. The browser's own popover layer handles Escape and outside clicks. */
-export function Pick({ label, className, trigger, width = 260, place: side = 'below', look = '', children }: { label: string; className: string; trigger: ReactNode; width?: number; place?: 'below' | 'above' | 'over'; look?: string; children: (close: () => void) => ReactNode }) {
+export function Pick({ opener, label, className, trigger, width = 260, place: side = 'below', look = '', children }: { opener?:Ref<HTMLButtonElement>; label: string; className: string; trigger: ReactNode; width?: number; place?: 'below' | 'above' | 'over'; look?: string; children: (close: () => void) => ReactNode }) {
   const id = useId(); const button = useRef<HTMLButtonElement>(null); const panel = useRef<HTMLDivElement>(null); const [open, setOpen] = useState(false); const filled = useLinger(open);
+  useImperativeHandle(opener,()=>button.current!,[]);
   const close = () => { panel.current?.hidePopover(); button.current?.focus(); };
   const place = () => {
     const b = button.current?.getBoundingClientRect(); const p = panel.current; if (!b || !p) return;
