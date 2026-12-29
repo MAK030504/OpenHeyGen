@@ -17,16 +17,20 @@ export function move(box: Box, dx: number, dy: number, snapX = 0, snapY = 0): { 
   if (guideY) next.y = 0.5 - next.h / 2;
   return { box: keepIn(next), guideX, guideY };
 }
-/** Corners keep the shape when keepRatio is on. The opposite side never moves. */
+/** With keepRatio every handle keeps the shape: a corner holds the opposite corner, an edge holds the middle of the opposite edge. */
 export function resize(box: Box, handle: Handle, dx: number, dy: number, keepRatio = false): Box {
   const right = box.x + box.w; const bottom = box.y + box.h;
   let w = box.w + (handle.includes('e') ? dx : handle.includes('w') ? -dx : 0);
   let h = box.h + (handle.includes('s') ? dy : handle.includes('n') ? -dy : 0);
-  if (keepRatio && handle.length === 2) {
-    const k = Math.max(w / box.w, h / box.h, MIN_SIZE / box.w, MIN_SIZE / box.h);
+  const edge = keepRatio && handle.length === 1;
+  if (keepRatio) {
+    const wide = !edge || handle === 'e' || handle === 'w' ? w / box.w : 0; const high = !edge || handle === 'n' || handle === 's' ? h / box.h : 0;
+    const k = Math.max(wide, high, MIN_SIZE / box.w, MIN_SIZE / box.h);
     w = box.w * k; h = box.h * k;
   }
   w = clamp(w, MIN_SIZE, 2); h = clamp(h, MIN_SIZE, 2);
+  if (edge && (handle === 'n' || handle === 's')) return keepIn({ x: box.x + (box.w - w) / 2, y: handle === 'n' ? bottom - h : box.y, w, h });
+  if (edge) return keepIn({ x: handle === 'w' ? right - w : box.x, y: box.y + (box.h - h) / 2, w, h });
   return keepIn({ x: handle.includes('w') ? right - w : box.x, y: handle.includes('n') ? bottom - h : box.y, w, h });
 }
 /** Largest size with the given shape that fits. */

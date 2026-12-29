@@ -1,14 +1,19 @@
 import type { Avatar } from '@openheygen/contracts';
-import { Chip, EmptyState, Modal, Notice, Popover } from '@openheygen/ui-theme';
-import { ArrowLeft, Clapperboard, ImagePlus, Pencil, Plus, ScanFace, Shirt, ShieldCheck, Sparkles, Trash2, Video } from 'lucide-react';
+import { Chip, EmptyState, Modal, Notice } from '@openheygen/ui-theme';
+import { Camera, ArrowLeft, Clapperboard, LayoutGrid, List as ListIcon, SlidersHorizontal, ImagePlus, Pencil, Plus, ScanFace, Shirt, ShieldCheck, Sparkles, Trash2, Video } from 'lucide-react';
 import { useState } from 'react';
 import { go, useRoute } from '../router.ts';
 import { useApp, useCollection, useProjects } from '../services.tsx';
-import { StubButton, useStub } from '../stubs/ui.tsx';
+import { PublicAvatars } from './avatars/public.tsx';
+import { identity } from './avatars/appearance.ts';
+import { EditAppearance } from './avatars/edit-appearance.tsx';
+import { Switch } from './creative/drop.tsx';
+import { AvatarLook } from './avatars/looks.tsx';
 import { Confirm, Photo } from './avatars/confirm.tsx';
 import { BASIS } from './avatars/consent.tsx';
 import { CreateAvatar, type FirstVideo } from './avatars/create-avatar.tsx';
 import { Guide } from './avatars/guide.tsx';
+import { Pop } from './avatars/pop.tsx';
 import { PillTabs, Sheet, useTitle } from './avatars/sheet.tsx';
 import { CardMenu } from './common/card-menu.tsx';
 import { plural } from './common/format.ts';
@@ -18,48 +23,84 @@ import { Loading, RenameForm, SearchBox } from './common/ui.tsx';
 import { useUndo } from './common/undo.tsx';
 import { useTask } from './common/use-task.ts';
 
-/** With no avatars yet, or when asked for, this is the page that makes one. Otherwise it lists them. */
 export default function Avatars() {
   const { store } = useApp(); const avatars = useCollection('avatars'); const wanted = useRoute().query.get('new'); const undo = useUndo();
-  const start = (a: Avatar, { script, voice }: FirstVideo) => openNew(store, draftProject({ title: `Video with ${a.name}`, avatarId: a.id, voice, scripts: parseScript(script) }));
-  return <>{!wanted && !avatars ? <Loading /> : wanted || !avatars?.length
-    ? <Create key={wanted} listed={Boolean(avatars?.length)} startsVideo={wanted === 'video'} begin={wanted === 'generate' ? 'generate' : 'first'} onSaved={(a, first) => { if (wanted === 'video' || first.script || first.voice) return start(a, first); go('avatars'); }} />
-    : <List avatars={avatars} onStart={(a) => start(a, { script: '', voice: null })} offerUndo={undo.offer} />}{undo.bar}</>;
+  const start = (a: Avatar, { script, voice }: FirstVideo) => openNew(store, draftProject({ title: `Video with ${a.name}`, avatarId: a.id, voice:voice ?? a.voice, scripts: parseScript(script) }));
+  return <>{!wanted && !avatars ? <Loading /> : wanted
+    ? <Create key={wanted} startsVideo={wanted === 'video'} begin={wanted === 'generate' ? 'generate' : wanted === 'frame' || wanted === 'camera' ? wanted : 'first'} onSaved={(a, first) => { if (wanted === 'video' || first.script || first.voice) return start(a, first); go('avatars'); }} />
+    : <List avatars={avatars!} onStart={(a) => start(a, { script: '', voice: null })} offerUndo={undo.offer} />}{undo.bar}</>;
 }
-function Create({ listed, ...rest }: { listed: boolean; startsVideo: boolean; begin: 'first' | 'generate'; onSaved: (a: Avatar, first: FirstVideo) => void | Promise<void> }) {
+function Create(rest: { startsVideo: boolean; begin: 'first' | 'generate' | 'frame' | 'camera'; onSaved: (a: Avatar, first: FirstVideo) => void | Promise<void> }) {
   useTitle('New avatar');
-  return <div className="mk-page">{listed ? <a className="mk-leave" href="#/avatars"><ArrowLeft size={16} aria-hidden="true" />Back to avatars</a> : null}<h1 className="sr-only">New avatar</h1><CreateAvatar withScript {...rest} /></div>;
+  return <div className="mk-page"><a className="mk-leave" href="#/avatars"><ArrowLeft size={16} aria-hidden="true" />Back to avatars</a><h1 className="sr-only">New avatar</h1><CreateAvatar withScript {...rest} /></div>;
 }
 function List({ avatars, onStart, offerUndo }: { avatars: Avatar[]; onStart: (a: Avatar) => Promise<void>; offerUndo: ReturnType<typeof useUndo>['offer'] }) {
-  const { store } = useApp(); const projects = useProjects(); const stub = useStub();
-  const [tab, setTab] = useState<'mine' | 'how'>('mine'); const [query, setQuery] = useState('');
+  const { store } = useApp(); const projects = useProjects(); const [look,setLook]=useState<Avatar|null>(null);
+  const { id, query: params } = useRoute();
+  const requested = params.get('tab');
+  const tab = id ? 'mine' : requested === 'how' ? 'how' : requested === 'public' || (!avatars.length && !requested) ? 'public' : 'mine';
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState<'Grid' | 'List'>('Grid');
+  const [editing, setEditing] = useState<Avatar | null>(null);
+  const selected = avatars.find(a => a.id === id);
+  const groups = new Map<string, Avatar[]>();
+  for (const avatar of avatars) {
+    const key = identity(avatar);
+    const group = groups.get(key) ?? [];
+    if (avatar.id === key) group.unshift(avatar);
+    else group.push(avatar);
+    groups.set(key, group);
+  }
+  const saved = (a: Avatar) => { setQuery(''); go('avatars/' + encodeURIComponent(a.id)); };
   const [confirming, setConfirming] = useState<Avatar | null>(null); const [renaming, setRenaming] = useState<string | null>(null);
-  const task = useTask(); const text = query.trim().toLowerCase(); const shown = avatars.filter((a) => a.name.toLowerCase().includes(text));
+  const task = useTask(); const text = selected ? '' : query.trim().toLowerCase(); const shown = (selected ? groups.get(identity(selected))! : [...groups.values()].map(g => g[0]!))
+    .filter(a => !text || a.name.toLowerCase().includes(text) || (!selected && groups.get(identity(a))!.some(v => v.name.toLowerCase().includes(text))));
   const pick = (a: Avatar) => { if (a.consent.attestedAt) void task.run(() => onStart(a)); else setConfirming(a); };
   const remove = (a: Avatar) => task.run(async () => {
     const uses = projects?.filter((p) => p.scenes.some((s) => s.avatarId === a.id)).length ?? 0;
     await store.avatars.remove(a.id);
+    if (selected?.id === a.id) {
+      const other = groups.get(identity(a))?.find(v => v.id !== a.id);
+      if (other) saved(other);
+      else go('avatars');
+    }
     offerUndo({ label: `Deleted "${a.name}"${uses ? `. ${plural(uses, 'project')} used it and will need another avatar` : ''}`, key: a.id, undo: () => store.avatars.put(a), finish: () => removeUnusedAssets(store, [a.photoAssetId]) });
   });
-  return <Sheet title="Avatars" intro="Choose an avatar to start a new video with it.">
-    <div className="ppl-bar"><PillTabs label="Show" value={tab} onChange={setTab} options={[{ value: 'mine', label: 'My avatars' }, { value: 'how', label: 'How it works' }]} />
+  return <Sheet title={selected ? selected.name : 'Avatars'} intro={selected ? 'Switch looks, refine the portrait or start a video.' : 'Choose a presenter to start a new video.'}>
+    {selected ? <div className="ppl-details">
+      <a href="#/avatars" className="ppl-pill"><ArrowLeft size={16} /> All avatars</a>
+      <button className="ppl-pill" onClick={() => selected.consent.attestedAt ? setEditing(selected) : setConfirming(selected)}><SlidersHorizontal size={15}/>Edit appearance</button>
+      <button className="ppl-pill" onClick={() => selected.consent.attestedAt ? setLook(selected) : setConfirming(selected)}><Plus size={15}/>Add a look</button>
+      <button className="btn btn-primary" onClick={() => pick(selected)}><Clapperboard size={15}/>Use in a video</button>
+    </div> : <div className="ppl-bar"><PillTabs label="Show" value={tab} onChange={v => { setQuery(''); go('avatars?tab=' + v); }} options={[{ value: 'mine', label: 'My Avatars' }, { value: 'public', label: 'Public Avatars' }, { value: 'how', label: 'How It Works' }]} />
       {tab === 'mine' ? <SearchBox label="Search avatars" value={query} onChange={setQuery} /> : null}
-      <Popover align="end" label="New avatar" className="ppl-pill" trigger={<><Plus size={16} aria-hidden="true" />New avatar</>}>{() => <div className="ppl-menu">
+      {tab !== 'how' && <Switch label="View" className="dr-small" value={view} onChange={setView} options={[{ value:'Grid', label:'', name:'Grid', icon:LayoutGrid },{ value:'List', label:'', name:'List', icon:ListIcon }]} />}
+      <Pop label="New avatar" className="ppl-pill" trigger={<><Plus size={16} aria-hidden="true" />New avatar</>}>{() => <div className="ppl-menu">
         <a href="#/avatars?new=1"><ImagePlus size={18} aria-hidden="true" />Upload a photo</a><a href="#/avatars?new=generate"><Sparkles size={18} aria-hidden="true" />Generate a person</a>
-        <StubButton stub="avatar-from-video"><Video size={18} aria-hidden="true" />Learn from a video</StubButton></div>}</Popover></div>
+        <a href="#/avatars?new=camera"><Camera size={18} aria-hidden="true" />Use webcam</a>
+        <a href="#/avatars?new=frame"><Video size={18} aria-hidden="true" />Use a video frame</a></div>}</Pop></div>}
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-    {tab === 'how' ? <Guide /> : <ul className="ppl-grid">{text ? null : <li className="ppl-new"><a href="#/avatars?new=1"><i><Plus size={24} aria-hidden="true" /></i><span>Add an avatar</span></a></li>}
-      {text && !shown.length ? <li className="ppl-fill"><EmptyState icon={<ScanFace />} title="No avatars match">Try another name.</EmptyState></li> : shown.map((a) => { const confirmed = Boolean(a.consent.attestedAt); return <li key={a.id} data-key={a.id} className="ppl-card">
+    {id && !selected && <Notice tone="warn">This avatar is unavailable in this browser.</Notice>}
+    {tab === 'how' ? <Guide /> : tab === 'public' ?
+      <div className="cw ppl-public"><PublicAvatars list={view === 'List'} onPick={id => go('avatars/' + encodeURIComponent(id))} /></div> :
+      <ul className={'ppl-grid' + (!selected && view === 'List' ? ' ppl-list' : '')}>{text || selected ? null : <li className="ppl-new"><a href="#/avatars?new=1"><i><Plus size={24} aria-hidden="true" /></i><span>Add an avatar</span></a></li>}
+      {text && !shown.length ? <li className="ppl-fill"><EmptyState icon={<ScanFace />} title="No avatars match">Try another name.</EmptyState></li> : shown.map((a) => { const confirmed = Boolean(a.consent.attestedAt); return <li key={a.id} data-key={a.id} className="ppl-card" aria-current={selected?.id === a.id || undefined}>
         <button type="button" className="ppl-photo" aria-label={confirmed ? `New video with ${a.name}` : `Confirm permission for ${a.name}`} onClick={() => pick(a)}><Photo avatar={a} /></button>
         <div className="ppl-name">{renaming === a.id ? <RenameForm label="Avatar name" value={a.name} onCancel={() => setRenaming(null)} onSave={(name) => void task.run(async () => { await store.avatars.put({ ...a, name }); setRenaming(null); })} /> : <b title={a.name}>{a.name}</b>}
           {confirmed ? <small>{BASIS[a.consent.basis].label}</small> : <Chip tone="warn">Needs confirmation</Chip>}</div>
+        <a className="ppl-looks" href={'#/avatars/' + encodeURIComponent(a.id)} onClick={() => setQuery('')}>
+          {selected ? selected.id === a.id ? 'Selected' : 'Select look' : plural(groups.get(identity(a))!.length, 'look')}
+        </a>
         <CardMenu name={a.name} className="ppl-more" actions={[
           confirmed ? { label: 'New video', icon: Clapperboard, onSelect: () => pick(a) } : { label: 'Confirm permission', icon: ShieldCheck, onSelect: () => pick(a) },
+          { label: 'Edit appearance', icon: SlidersHorizontal, onSelect: () => confirmed ? setEditing(a) : setConfirming(a) },
           { label: 'Rename', icon: Pencil, onSelect: () => setRenaming(a.id) },
-          { label: 'Add a look', icon: Shirt, onSelect: () => stub('avatar-look') },
+          { label: 'Add a look', icon: Shirt, onSelect: () => confirmed ? setLook(a) : setConfirming(a) },
           { label: 'Delete', icon: Trash2, danger: true, onSelect: () => void remove(a) },
         ]} />
       </li>; })}</ul>}
+    {editing && <EditAppearance avatar={editing} close={() => setEditing(null)} onSaved={saved}/>}
+    {look&&<AvatarLook avatar={look} onSaved={saved} close={()=>setLook(null)}/>}
     <Modal title="Confirm permission" open={confirming !== null} onClose={() => setConfirming(null)} width={1012} bare>{confirming ? <Confirm key={confirming.id} avatar={confirming} onDone={() => setConfirming(null)} /> : null}</Modal>
   </Sheet>;
 }

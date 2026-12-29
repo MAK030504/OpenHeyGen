@@ -3,7 +3,7 @@ import type { SceneProblem } from './api.ts';
 
 const newId = () => crypto.randomUUID();
 
-export function createProject(aspect: Project['aspect'] = '16:9', title = 'Untitled video'): Project {
+export function createProject(aspect: Project['aspect'] = '16:9', title = 'Untitled Video'): Project {
   const now = Date.now();
   return {
     schemaVersion: PROJECT_SCHEMA_VERSION, id: newId(), title, aspect, scenes: [createScene()],
@@ -15,7 +15,9 @@ export function createProject(aspect: Project['aspect'] = '16:9', title = 'Untit
 export function createScene(from?: Scene): Scene {
   if (from) {
     const copy = structuredClone(from);
-    return { ...copy, id: newId(), elements: copy.elements.map((e) => ({ ...e, id: newId() })) };
+    const id = newId();
+    for (const choice of copy.interactions ?? []) if (choice.target === from.id) choice.target = id;
+    return { ...copy, id, elements: copy.elements.map((e) => ({ ...e, id: newId() })) };
   }
   return {
     id: newId(), script: '', avatarId: null, voice: null, audioAssetId: null, motionPrompt: '',

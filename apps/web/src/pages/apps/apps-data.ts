@@ -1,34 +1,29 @@
 /** Everything in the app library. An unfinished app still opens its page, which says what is missing. */
-import type { ToolId } from '../../editor/tools.ts';
 import type { ArtKind } from './art.tsx';
 
+export interface AppItem { title: string; text: string; isNew?: true; /** Left out on a phone, where it does not fit. */ wide?: true; /** Nothing = an empty project in the studio. */ href?: string }
+export const apps: Record<ArtKind, AppItem> = {
+  cleanup: {title:'Speech Cleanup',text:'Remove pauses, cut retakes and reduce noise in speech.',isNew:true,href:'#/apps/ai-speech-cleanup'},
+  creative: { title: 'Creative Studio', text: 'One place to make clips, pictures, voices and music from words.', isNew: true, href: '#/creative' },
+  agent: { title: 'Video Agent', text: 'Describe your idea and let an agent plan all the scenes.', href: '#/agent' },
+  podcast: { title: 'Video Podcast', text: 'A talk between two avatars, from a topic or script.', isNew: true, href: '#/podcast' },
+  slides: { title: 'PPT/PDF to Video', text: 'Turn a PowerPoint or PDF file into a video, scene by scene.', href: '#/slides' },
+  cinematic: { title: 'Cinematic Shots', text: 'Your avatar in a new place, with a moving camera.', href: '#/cinematic' },
+  studio: { title: 'AI Studio', text: 'Build a video scene by scene, from an empty one.', wide: true },
+  card: { title: 'AI Business Card', text: 'A card that greets people and answers them from notes you wrote.', isNew: true, href: '#/card' },
+  remix: { title: 'Video Remix', text: 'Give a clip a new look or another avatar.', isNew: true, href: '#/remix' },
+  upscale: { title: 'Upscale Images and Videos', text: 'Make pictures and videos larger and sharper.', href: '#/upscale' },
+  interactive: { title: 'Interactive Video', text: 'Let viewers choose what they see next.', href: '#/interactive' },
+  clipping: { title: 'AI Clipping', text: 'Cut a long video into short clips worth sharing.', href: '#/clipping' },
+  translate: { title: 'Translate Videos', text: 'Copy a project into another language.', href: '#/translate' },
+  batch: { title: 'Batch Mode', text: 'Set up several videos at once, each with its own script or avatar.', href: '#/batch' },
+};
 export type Group = 'create' | 'enhance' | 'edit' | 'interactive';
-/** 'studio' opens a new project, with a tool beside it when one is named. 'script-file' opens the window that reads one. */
-export type Target = { href: string } | { studio: ToolId | null } | 'script-file';
-export interface AppItem { id: ArtKind; title: string; text: string; group: Group; /** Also shown under this filter. */ also?: Group; /** Only shown under the filter of its group, because the create menu has it too. */ extra?: true; isNew?: boolean; target: Target }
-/** The marked word sits between the first two parts. The last part is the second line. */
-export const groups: Array<{ id: Group; label: string; heading: [string, string, string, string] }> = [
-  { id: 'create', label: 'Create', heading: ['Apps to ', 'create', ' a video', 'from wherever you begin.'] },
-  { id: 'enhance', label: 'Enhance', heading: ['Apps to ', 'enhance', '', 'what you already have.'] },
-  { id: 'edit', label: 'Edit', heading: ['Apps to ', 'edit', ', cut', 'and reuse your content'] },
-  { id: 'interactive', label: 'Interactive', heading: ['Apps that ', 'answer', '', 'the people who watch.'] },
-];
-export const apps: AppItem[] = [
-  { id: 'creative', title: 'Creative studio', text: 'One place to make clips, pictures, voices and music from a short description.', group: 'create', isNew: true, target: { href: '#/creative' } },
-  { id: 'agent', title: 'Video agent', text: 'Describe an idea and let an agent plan the video.', group: 'create', target: { href: '#/agent' } },
-  { id: 'podcast', title: 'Video podcast', text: 'A talk between two avatars, from a topic or script.', group: 'create', isNew: true, target: { href: '#/podcast' } },
-  { id: 'slides', title: 'PPT/PDF to video', text: 'Turn a PowerPoint or PDF file into scenes.', group: 'create', target: { href: '#/slides' } },
-  { id: 'cinematic', title: 'Cinematic shots', text: 'Your avatar in a new place, with a moving camera.', group: 'create', target: { href: '#/cinematic' } },
-  { id: 'studio', title: 'AI studio', text: 'Build a video scene by scene, from an empty one.', group: 'create', target: { studio: null } },
-  { id: 'card', title: 'AI business card', text: 'A card with your avatar that greets people and answers from notes you wrote.', group: 'create', also: 'interactive', isNew: true, target: { href: '#/card' } },
-  { id: 'photo', title: 'Photo to video', text: 'Add one photo and make it the presenter of a video.', group: 'create', extra: true, target: { href: '#/avatars?new=video' } },
-  { id: 'remix', title: 'Video remix', text: 'Give a clip a new look or another avatar.', group: 'enhance', isNew: true, target: { href: '#/remix' } },
-  { id: 'upscale', title: 'Upscale images and videos', text: 'Make pictures and videos larger and sharper.', group: 'enhance', target: { href: '#/upscale' } },
-  { id: 'interactive', title: 'Interactive video', text: 'Let viewers choose what they see next.', group: 'enhance', also: 'interactive', target: { href: '#/interactive' } },
-  { id: 'template', title: 'Templates', text: 'Put your words into a layout that is ready.', group: 'enhance', target: { href: '#/templates' } },
-  { id: 'clipping', title: 'AI clipping', text: 'Cut a long video into short clips worth sharing.', group: 'edit', target: { href: '#/clipping' } },
-  { id: 'translate', title: 'Translate videos', text: 'Copy a project into another language.', group: 'edit', target: { href: '#/translate' } },
-  { id: 'batch', title: 'Batch mode', text: 'Set up several videos at once, with a different script or avatar in each.', group: 'edit', target: { href: '#/batch' } },
-  { id: 'script', title: 'Import a script', text: 'Turn a text, Markdown or subtitle file into scenes.', group: 'edit', extra: true, target: 'script-file' },
+/** all = its part of the whole list. alone = what its filter shows. The marked word of the heading sits between the first two parts, the last part is the second line. */
+export const groups: Array<{ id: Group; label: string; heading: [string, string, string, string]; all: ArtKind[]; alone: ArtKind[] }> = [
+  { id: 'create', label: 'Create', heading: ['Apps to ', 'create', ' a video', 'from wherever you begin.'], all: ['creative', 'agent', 'podcast', 'slides', 'cinematic', 'studio', 'card'], alone: ['podcast', 'card', 'studio', 'agent', 'cinematic', 'slides', 'creative', 'batch', 'interactive'] },
+  { id: 'enhance', label: 'Enhance', heading: ['Apps to ', 'enhance', '', 'what you already have.'], all: ['cleanup', 'remix', 'upscale', 'interactive', 'agent'], alone: ['cleanup', 'clipping', 'upscale', 'remix'] },
+  { id: 'edit', label: 'Edit', heading: ['Apps to ', 'edit', ', cut', 'and reuse your content'], all: ['clipping', 'translate', 'batch'], alone: ['translate', 'clipping', 'upscale'] },
+  { id: 'interactive', label: 'Interactive', heading: ['Apps that ', 'answer', '', 'the people who watch.'], all: [], alone: ['interactive', 'card'] },
 ];
 export const featured: ArtKind[] = ['translate', 'slides', 'creative'];

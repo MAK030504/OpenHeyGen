@@ -1,6 +1,7 @@
 import type { BrandKit } from '@openheygen/contracts';
+import {Fonts,Motion} from './identity.tsx';
 import { BRAND, Button, EmptyState, IconButton, Notice } from '@openheygen/ui-theme';
-import { ChevronDown, Palette, Plus, Shapes, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { ChevronDown, Palette, Plus, Shapes, Spline, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { go } from '../../router.ts';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
@@ -11,10 +12,11 @@ import { Loading, RenameForm } from '../common/ui.tsx';
 import { useUndo } from '../common/undo.tsx';
 import { useTask } from '../common/use-task.ts';
 import { FrameArt, FRAMES } from './art.tsx';
+import { BrandMedia } from './media.tsx';
 import { copyKit } from './kits.ts';
 import { MAX_COLORS, readable, ROLES } from './styles.ts';
 
-const TABS = [['spec', 'Brand spec'], ['assets', 'Assets'], ['logos', 'Logos'], ['motion', 'Motion']] as const;
+const TABS = [['spec', 'Brand Spec'], ['assets', 'Assets'], ['logos', 'Logos'], ['motion', 'Motion']] as const;
 type Tab = (typeof TABS)[number][0];
 export function System({ id }: { id: string }) {
   const kit = useCollection('brandKits')?.find((k) => k.id === id); const loaded = useCollection('brandKits');
@@ -39,25 +41,25 @@ function Loaded({ kit }: { kit: BrandKit }) {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!step) return;
     const at = (TABS.findIndex(([t]) => t === tab) + step + TABS.length) % TABS.length; setTab(TABS[at]![0]); tabs.current?.querySelectorAll('button')[at]?.focus();
   };
-  const upload = (label: string) => <label className="btn pg-file"><Upload size={15} aria-hidden="true" />{label}<input type="file" className="sr-only" accept={PICTURE_TYPES.join(',')} disabled={task.busy} onChange={(e) => { setLogo(e.target.files?.[0]); e.target.value = ''; }} /></label>;
+  const upload = (label: string, small = false) => <label className={small ? 'by-small pg-file' : 'btn pg-file'}>{small ? null : <Upload size={15} aria-hidden="true" />}{label}<input type="file" className="sr-only" accept={PICTURE_TYPES.join(',')} disabled={task.busy} onChange={(e) => { setLogo(e.target.files?.[0]); e.target.value = ''; }} /></label>;
 
   return <div className="by"><header className="by-head"><span className="by-tile" style={{ background: kit.colors[0], color: readable(kit.colors[0] ?? '') }}>{logo ? <img src={logo} alt={`${kit.name} logo`} /> : <Shapes size={24} aria-hidden="true" />}</span>
     {renaming ? <RenameForm label="Name of the brand system" value={kit.name} back={() => document.querySelector<HTMLElement>('.by-head h1 button')} onSave={(name) => { setRenaming(false); void task.run(() => save({ name: name.slice(0, 80) })); }} onCancel={() => setRenaming(false)} /> : <h1><button type="button" title="Rename" aria-label={`${kit.name}, rename`} onClick={() => setRenaming(true)}>{kit.name}</button></h1>}
     <div className="by-end"><Button disabled={task.busy} onClick={() => void task.run(async () => { const copy = copyKit(kit); await store.brandKits.put(copy); go(`brand/${encodeURIComponent(copy.id)}`); })}>Make a copy</Button>
-      <Button variant="primary" disabled={task.busy} title="Start a video with this system" onClick={() => void task.run(() => openNew(store, { ...draftProject({}), brandKitId: kit.id }))}>Use this system</Button></div></header>
-    <p>Set the colours and the logo here once. The studio offers them in every video that uses this system.</p>
+      <Button variant="primary" disabled={task.busy} title="Start a video with this system" onClick={() => void task.run(() => openNew(store, { ...draftProject({}), brandKitId: kit.id }))}>Use this System</Button></div></header>
+    <p>Set the colors and the logo here once. The studio offers them in every video that uses this system.</p>
     <div ref={tabs} className="by-tabs" role="tablist" aria-label="Parts of the system" onKeyDown={arrows}>{TABS.map(([value, label]) => <button key={value} type="button" role="tab" id={`by-${value}`} aria-selected={tab === value} aria-controls="by-panel" tabIndex={tab === value ? 0 : -1} onClick={() => setTab(value)}>{label}</button>)}</div>
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
-    <div id="by-panel" role="tabpanel" aria-labelledby={`by-${tab}`}>{tab === 'spec' ? <div className="by-body"><section className="by-spec" aria-label="Colours and fonts"><h2>Colours</h2>
-      {kit.colors.map((c, i) => <Color key={`${i}-${kit.colors.length}`} itemKey={`color-${i}`} name={ROLES[i] ?? `Extra colour ${i + 1 - ROLES.length}`} value={c} onSave={(next) => void task.run(() => save((now) => ({ colors: now.colors.map((x, j) => (j === i ? next : x)) })))} onRemove={kit.colors.length > 1 ? () => void dropColor(i) : undefined} />)}
-      {kit.colors.length < MAX_COLORS ? <button type="button" className="by-color" onClick={() => void task.run(() => save((now) => ({ colors: [...now.colors, '#808080'] })))}><i><Plus size={15} aria-hidden="true" /></i><b>Add a new colour</b></button> : null}
-      <h2>Fonts</h2>{['Body', 'Label', 'Title'].map((use) => <div key={use} className="by-font">{use}<StubButton stub="brand-fonts" aria-label={`Font for ${use.toLowerCase()} text`}>Figtree<ChevronDown size={14} aria-hidden="true" /></StubButton></div>)}</section>
-      <section className="by-show" aria-label="Examples"><header><h2>Example frames</h2><span>16:9</span></header><ul>{FRAMES.map((f) => <li key={f.kind}><span className="by-frame"><FrameArt kind={f.kind} colors={kit.colors} logo={logo} /></span><p>{f.name}<span>{f.note}</span></p></li>)}</ul></section></div>
-      : tab === 'assets' ? <ul className="by-tiles"><li><div className="by-pic"><StubButton stub="brand-assets" className="btn"><Plus size={15} aria-hidden="true" />Upload</StubButton></div></li></ul>
-        : tab === 'logos' ? <div className="by-pane"><h2>Main logo</h2><ul className="by-tiles"><li><div className="by-pic">{logo ? <img src={logo} alt={`${kit.name} logo`} /> : upload('Upload')}</div><p>{logo ? 'Main logo' : 'PNG, JPEG or WebP. A see-through PNG works best.'}</p></li></ul>
-          {logo ? <div className="pg-row" data-key="logo">{upload('Replace logo')}<Button variant="quiet" disabled={task.busy} onClick={() => void dropLogo()}><Trash2 size={15} aria-hidden="true" />Remove logo</Button></div> : null}
-          <h2>All logos</h2><ul className="by-tiles"><li><div className="by-pic"><StubButton stub="brand-logos" className="btn"><Plus size={15} aria-hidden="true" />Upload</StubButton></div></li>{logo ? <li><div className="by-pic"><img src={logo} alt="" /></div><p>Main logo</p></li> : null}</ul></div>
-          : <div className="by-empty"><div aria-hidden="true"><i><Sparkles size={26} /></i><i><Sparkles size={34} /></i><i><Sparkles size={26} /></i></div><p>Openings, endings and moving titles will be kept here.</p><StubButton stub="brand-motion" className="btn">What is missing</StubButton></div>}</div>
+    <div id="by-panel" role="tabpanel" aria-labelledby={`by-${tab}`}>{tab === 'spec' ? <div className="by-body"><section className="by-spec" aria-label="Colors and fonts"><h2>Colors</h2>
+      {kit.colors.map((c, i) => <Color key={`${i}-${kit.colors.length}`} itemKey={`color-${i}`} name={ROLES[i] ?? `Extra color ${i + 1 - ROLES.length}`} value={c} onSave={(next) => void task.run(() => save((now) => ({ colors: now.colors.map((x, j) => (j === i ? next : x)) })))} onRemove={kit.colors.length > 1 ? () => void dropColor(i) : undefined} />)}
+      {kit.colors.length < MAX_COLORS ? <button type="button" className="by-color" onClick={() => void task.run(() => save((now) => ({ colors: [...now.colors, '#808080'] })))}><i><Plus size={15} aria-hidden="true" /></i><b>Add a new color</b></button> : null}
+      <Fonts kit={kit} save={save}/></section>
+      <section className="by-show" aria-label="Examples"><header><h2>Example frames</h2><span>01 · 16:9</span></header><ul>{FRAMES.map((f) => <li key={f.kind}><span className="by-frame"><FrameArt kind={f.kind} colors={kit.colors} logo={logo} /></span><p>{f.name}<span>{f.note}</span></p></li>)}</ul></section></div>
+      : tab === 'assets' ? <BrandMedia key="assets" kit={kit}/>
+        : tab === 'logos' ? <div className="by-pane"><h2>Primary Logo</h2><ul className="by-tiles"><li data-key="logo"><div className="by-pic">{logo ? <img src={logo} alt={`${kit.name} logo`} /> : upload('Upload')}</div><p>{logo ? 'Primary Logo' : 'PNG, JPEG or WebP. A see-through PNG works best.'}</p>
+            {logo ? <div className="by-under">{upload('Replace logo', true)}<button type="button" className="by-small" disabled={task.busy} onClick={() => void dropLogo()}>Remove logo</button></div> : null}</li></ul>
+          <h2>All Logos</h2><BrandMedia key="logos" kit={kit} logos/></div>
+          : <Motion kit={kit} save={save}/>}</div>
     {undo.bar}
   </div>;
 }

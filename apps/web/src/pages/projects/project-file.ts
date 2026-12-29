@@ -1,6 +1,6 @@
 /** One JSON file that holds a project, its media and its avatars. Everything read from a file is checked before use. */
 import {
-  PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VoiceChoice,
+  PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
 import { sceneInputHash, scriptTrack, seenBySource, type StudioStore } from '@openheygen/studio-core';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
@@ -9,12 +9,12 @@ const FORMAT = 'talking-video-project'; const VERSION = 1;
 /** Browsers cannot hold much more than this in one string. */
 export const MAX_FILE_BYTES = 350 * 1024 * 1024;
 interface FileAsset { id: string; kind: AssetKind; name: string; type: string; data: string }
-interface FileAvatar { id: string; name: string; photoAssetId: string }
+interface FileAvatar { illustration?: string; id: string; name: string; photoAssetId: string }
 interface ProjectFile { project: Project; assets: FileAsset[]; avatars: FileAvatar[] }
 
 // Export
 
-async function toBase64(blob: Blob): Promise<string[]> {
+export async function toBase64(blob: Blob): Promise<string[]> {
   const bytes = new Uint8Array(await blob.arrayBuffer()); const parts: string[] = [];
   // A multiple of three, so the pieces join without padding in between.
   for (let i = 0; i < bytes.length; i += 24_576) parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24_576))));
@@ -25,7 +25,7 @@ function withoutMissing({ folderId: _folder, trashedAt: _trashed, ...p }: Projec
   return { ...p, brandKitId: null, music: p.music && has(p.music.assetId) ? p.music : null, scenes: p.scenes.map((s) => ({
     ...s, avatarId: s.avatarId && avatarIds.has(s.avatarId) ? s.avatarId : null, audioAssetId: s.audioAssetId && has(s.audioAssetId) ? s.audioAssetId : null,
     background: s.background.kind === 'image' && !has(s.background.assetId) ? { kind: 'color', color: '#ffffff' } : s.background,
-    elements: s.elements.filter((e) => e.type !== 'image' || has(e.assetId)),
+    elements: s.elements.filter((e) => e.type !== 'image' || has(e.assetId)).map(e => e.type === 'image' && e.clipAssetId && !has(e.clipAssetId) ? { ...e, clipAssetId:null, video:undefined } : e),
     take: s.take?.segments.every((t) => has(t.audioAssetId) && (!t.videoAssetId || has(t.videoAssetId))) ? s.take : null,
   })) };
 }
@@ -37,7 +37,7 @@ export async function exportProject(store: StudioStore, project: Project): Promi
   const avatars = candidates.filter((a) => found.has(a.photoAssetId));
   const clean = withoutMissing(project, (id) => found.has(id), new Set(avatars.map((a) => a.id)));
   const wanted = new Set([...projectAssetIds(clean), ...avatars.map((a) => a.photoAssetId)]);
-  const parts: string[] = [`{"format":"${FORMAT}","version":${VERSION},"project":${JSON.stringify(clean)},"avatars":${JSON.stringify(avatars.map(({ id, name, photoAssetId }) => ({ id, name, photoAssetId })))},"assets":[`];
+  const parts: string[] = [`{"format":"${FORMAT}","version":${VERSION},"project":${JSON.stringify(clean)},"avatars":${JSON.stringify(avatars.map(({ id, name, photoAssetId, illustration }) => ({ id, name, photoAssetId, illustration: illustration ?? (id.startsWith('illustrated-') ? id.slice(12) : undefined) })))},"assets":[`];
   let first = true;
   for (const { id, kind, name, blob } of found.values()) {
     if (!wanted.has(id)) continue;
@@ -67,6 +67,16 @@ function readBackground(v: unknown, at: string): Background {
   const b = obj(v, at);
   return oneOf(b.kind, at, ['color', 'image'] as const) === 'color' ? { kind: 'color', color: color(b.color, at) } : { kind: 'image', assetId: id(b.assetId, at) };
 }
+function readEffects(e: Obj, at: string) {
+  const choices = ['none','fade','rise','slide','grow'] as const;
+  return {
+    ...(e.opacity === undefined ? {} : { opacity: num(e.opacity, at, 0, 1) }),
+    ...(e.zoom === undefined ? {} : { zoom: bool(e.zoom, at) }),
+    ...(e.enter === undefined ? {} : { enter: oneOf(e.enter, at, choices) }),
+    ...(e.exit === undefined ? {} : { exit: oneOf(e.exit, at, choices) }),
+    ...(e.transitionMs === undefined ? {} : { transitionMs: num(e.transitionMs, at, 100, 2000) }),
+  };
+}
 function readCue(v: unknown, at: string): LayerCue {
   const cue = obj(v, at);
   const anchor = (value: unknown) => {
@@ -78,20 +88,32 @@ function readCue(v: unknown, at: string): LayerCue {
   if (typeof start === 'number' && typeof end === 'number' && start > end) throw damaged(at);
   return { start, end };
 }
+function readVideo(raw: unknown, at: string): VideoSettings {
+  const v = obj(raw, at);
+  const durationSec = num(v.durationSec, at, 0, 86400);
+  const inSec = num(v.inSec, at, 0, durationSec);
+  const outSec = num(v.outSec, at, inSec, durationSec);
+  if (inSec >= outSec) throw damaged(at);
+  return {
+    durationSec, inSec, outSec, fit: oneOf(v.fit, at, ['fit', 'fill'] as const),
+    volume: num(v.volume, at, 0, 1), loop: bool(v.loop, at),
+  };
+}
 function readElement(v: unknown, at: string): SceneElement {
   const e = obj(v, at);
   const base = {
     id: id(e.id, at), name: str(e.name, at), x: num(e.x, at, -10, 10), y: num(e.y, at, -10, 10), w: num(e.w, at, 0, 20), h: num(e.h, at, 0, 20),
-    from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
-    ...(e.cue === undefined ? {} : { cue: readCue(e.cue, `${at} cue`) }),
+    ...(e.cue === undefined ? {} : { cue: readCue(e.cue, at) }),
+    ...readEffects(e, at), from: num(e.from, at, 0, 1), to: num(e.to, at, 0, 1), ...(e.hidden === undefined ? {} : { hidden: bool(e.hidden, at) }),
   };
   switch (oneOf(e.type, at, ['text', 'shape', 'image'] as const)) {
     case 'text': return {
+      ...(e.font === undefined ? {} : {font: oneOf(e.font, at, ['Auto','Body','Title','Label','Studio','Serif','Mono'] as const)}),
       ...base, type: 'text', text: str(e.text, at, 20_000), color: color(e.color, at), size: num(e.size, at, 0, 10_000), weight: oneOf(e.weight, at, [400, 600, 800] as const),
       align: oneOf(e.align, at, ['left', 'center', 'right'] as const), ...(e.background === undefined ? {} : { background: color(e.background, at) }),
     };
     case 'shape': return { ...base, type: 'shape', shape: oneOf(e.shape, at, ['rect', 'circle', 'line'] as const), color: color(e.color, at) };
-    case 'image': return { ...base, type: 'image', assetId: id(e.assetId, at) };
+    case 'image': return { ...base, type: 'image', assetId: id(e.assetId, at), ...(e.clipAssetId != null ? {clipAssetId:id(e.clipAssetId,at), ...(e.video === undefined ? {} : {video:readVideo(e.video,at)})} : {}) };
   }
 }
 function readVoice(v: unknown, at: string): VoiceChoice {
@@ -105,16 +127,31 @@ function readTake(v: unknown, at: string): SceneTake {
     inputHash: str(t.inputHash, at), durationSec: num(t.durationSec, at, 0, DAY), createdAt: num(t.createdAt, at, 0, 1e14), talkingPhotoProviderId: maybe(t.talkingPhotoProviderId, (x) => str(x, at)),
     ...(t.redo === undefined ? {} : { redo: str(t.redo, at, 100) }), ...(t.ignoresMotion === undefined ? {} : { ignoresMotion: bool(t.ignoresMotion, at) }),
     segments: list(t.segments, at, 2000, (x) => { const s = obj(x, at); return { audioAssetId: id(s.audioAssetId, at), videoAssetId: maybe(s.videoAssetId, (y) => id(y, at)), durationSec: num(s.durationSec, at, 0, DAY) }; }),
-    words: list(t.words, at, 100_000, (x) => { const w = obj(x, at); return { text: str(w.text, at, 1000), start: num(w.start, at, 0, DAY), end: num(w.end, at, 0, DAY) }; }),
     ...(t.wordTiming === undefined ? {} : { wordTiming: oneOf(t.wordTiming, at, ['provider', 'estimated', 'mixed'] as const) }),
+    words: list(t.words, at, 100_000, (x) => { const w = obj(x, at); return { text: str(w.text, at, 1000), start: num(w.start, at, 0, DAY), end: num(w.end, at, 0, DAY) }; }),
   };
 }
 function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
+  const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
   const scene: Scene = {
+    ...(s.language !== undefined && { language: str(s.language, at, 120) }),
+    ...(s.waitForClick !== undefined && { waitForClick: bool(s.waitForClick, at) }),
+    ...(quiz && { quiz: {
+      question: str(quiz.question, at, 240), explanation: str(quiz.explanation, at, 600),
+      answers: list(quiz.answers, at, 12, x => {
+        const answer = obj(x, at);
+        return { label: str(answer.label, at, 160), correct: bool(answer.correct, at) };
+      }),
+    } }),
+    ...(s.interactions !== undefined && { interactions: list(s.interactions, at, 20, (x) => {
+      const action = obj(x,at);
+      return { label:str(action.label,at,80), target:id(action.target,at), question:str(action.question ?? '',at,240),
+        ...(action.url !== undefined && { url: str(action.url, at, 2048) }) };
+    }) }),
     id: id(s.id, at), script: str(s.script, at, 200_000), avatarId: maybe(s.avatarId, (x) => id(x, at)), voice: maybe(s.voice, (x) => readVoice(x, `${at} voice`)),
     audioAssetId: maybe(s.audioAssetId, (x) => id(x, at)), motionPrompt: str(s.motionPrompt, at, 10_000), background: readBackground(s.background, `${at} background`),
-    layout: { mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },
+    layout: { ...readEffects(l, at), ...(l.speechMotion === 'gentle' || l.speechMotion === 'lively' ? { speechMotion: l.speechMotion } : {}), mode: oneOf(l.mode, `${at} layout`, ['full', 'circle', 'closeup'] as const), radius: num(l.radius, at, 0, 10_000), x: num(l.x, at, -10, 10), y: num(l.y, at, -10, 10), scale: num(l.scale, at, 0, 100) },
     elements: list(s.elements, `${at} element`, 1000, readElement), take: maybe(s.take, (x) => readTake(x, `${at} take`)),
   };
   for (const { cue } of scene.elements) {
@@ -129,7 +166,11 @@ function readProject(v: unknown): Project {
   if (!scenes.length || new Set(scenes.map((s) => s.id)).size !== scenes.length) throw damaged('scenes');
   return {
     schemaVersion: oneOf(p.schemaVersion, 'project version', [PROJECT_SCHEMA_VERSION] as const), id: id(p.id, 'project'), title: str(p.title, 'title', 1000), aspect: oneOf(p.aspect, 'video shape', ['16:9', '9:16', '1:1'] as const),
-    scenes, captions: { enabled: bool(c.enabled, 'captions'), styleId: str(c.styleId, 'captions'), y: num(c.y, 'captions', 0, 1) },
+    scenes, captions: {
+      ...(c.scale === undefined ? {} : {scale:num(c.scale,'captions',.6,1.8)}),
+      ...(c.margin === undefined ? {} : {margin:num(c.margin,'captions',.05,.2)}),
+      ...(c.burnIn === undefined ? {} : {burnIn:bool(c.burnIn,'captions')}),
+      enabled: bool(c.enabled, 'captions'), styleId: str(c.styleId, 'captions'), y: num(c.y, 'captions', 0, 1) },
     music: maybe(p.music, (x) => { const m = obj(x, 'music'); return { assetId: id(m.assetId, 'music'), name: str(m.name, 'music'), volume: num(m.volume, 'music', 0, 5) }; }),
     ...(p.aiLabel === undefined ? {} : { aiLabel: bool(p.aiLabel, 'project') }), ...(p.notes === undefined ? {} : { notes: readNotes(p.notes, new Set(scenes.map((s) => s.id))) }),
     brandKitId: null, createdAt: num(p.createdAt, 'project', 0, 1e14), updatedAt: num(p.updatedAt, 'project', 0, 1e14),
@@ -140,6 +181,10 @@ const TYPES: Record<AssetKind, RegExp> = { image: /^image\/(png|jpeg|webp|gif|av
 export function parseProjectFile(text: string): ProjectFile {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { throw new Error('This is not a project file. Choose a .json file exported from the Projects page.'); }
+  return parseProjectData(raw);
+}
+
+export function parseProjectData(raw: unknown): ProjectFile {
   const root = typeof raw === 'object' && raw !== null ? raw as Obj : {};
   if (root.format !== FORMAT) throw new Error('This is not a project file. Choose a .json file exported from the Projects page.');
   if (typeof root.version === 'number' && root.version > VERSION) throw new Error('This file was made by a newer version of the app. Reload the page to update, then try again.');
@@ -150,7 +195,7 @@ export function parseProjectFile(text: string): ProjectFile {
     if (!TYPES[kind].test(type)) throw damaged(at);
     return { id: id(a.id, at), kind, name: str(a.name, at, 1000), type, data: str(a.data, at, MAX_FILE_BYTES) };
   });
-  const avatars = list(root.avatars, 'avatar', 1000, (x, at): FileAvatar => { const a = obj(x, at); return { id: id(a.id, at), name: str(a.name, at), photoAssetId: id(a.photoAssetId, at) }; });
+  const avatars = list(root.avatars, 'avatar', 1000, (x, at): FileAvatar => { const a = obj(x, at); return { id: id(a.id, at), name: str(a.name, at), ...(typeof a.illustration === 'string' ? { illustration: str(a.illustration, at) } : {}), photoAssetId: id(a.photoAssetId, at) }; });
   const kinds = new Map(assets.map((a) => [a.id, a.kind])); const people = new Set(avatars.map((a) => a.id));
   if (kinds.size !== assets.length || people.size !== avatars.length) throw damaged('repeated item');
   const need = (assetId: string | null | undefined, kind: AssetKind, at: string) => { if (assetId && kinds.get(assetId) !== kind) throw damaged(`${at} is missing`); };
@@ -159,13 +204,13 @@ export function parseProjectFile(text: string): ProjectFile {
   project.scenes.forEach((s, i) => {
     const at = `scene ${i + 1} media`;
     need(s.audioAssetId, 'audio', at); if (s.background.kind === 'image') need(s.background.assetId, 'image', at);
-    s.elements.forEach((e) => { if (e.type === 'image') need(e.assetId, 'image', at); });
+    s.elements.forEach((e) => { if (e.type === 'image') { need(e.assetId, 'image', at); need(e.clipAssetId, 'video', at); } });
     s.take?.segments.forEach((t) => { need(t.audioAssetId, 'audio', at); need(t.videoAssetId, 'video', at); });
     if (s.avatarId && !people.has(s.avatarId)) throw damaged(`scene ${i + 1} avatar is missing`);
   });
   return { project, assets, avatars };
 }
-function toBlob({ data, type }: FileAsset): Blob {
+export function toBlob({ data, type }: Pick<FileAsset,'data'|'type'>): Blob {
   let bytes: string;
   try { bytes = atob(data); } catch { throw damaged('media'); }
   return new Blob([Uint8Array.from(bytes, (c) => c.charCodeAt(0))], { type });
@@ -204,12 +249,12 @@ export async function importProject(store: StudioStore, text: string): Promise<{
     for (const a of file.avatars) {
       const newId = avatarIds.get(a.id)!;
       // attestedAt 0 means nobody here has confirmed permission yet, so the avatar cannot be animated.
-      if (newId !== a.id) people.push({ id: newId, name: a.name, photoAssetId: asset(a.photoAssetId), consent: { basis: 'permission', attestedAt: 0 }, createdAt: Date.now() });
+      if (newId !== a.id) people.push({ id: newId, name: a.name, ...(a.illustration && { illustration: a.illustration }), photoAssetId: asset(a.photoAssetId), consent: { basis: 'permission', attestedAt: 0 }, createdAt: Date.now() });
     }
     const scenes = await Promise.all(file.project.scenes.map((s) => rehash(s, {
       ...s, avatarId: s.avatarId && (avatarIds.get(s.avatarId) ?? null), audioAssetId: s.audioAssetId && asset(s.audioAssetId),
       background: s.background.kind === 'image' ? { kind: 'image', assetId: asset(s.background.assetId) } : s.background,
-      elements: s.elements.map((e) => (e.type === 'image' ? { ...e, assetId: asset(e.assetId) } : e)),
+      elements: s.elements.map((e) => (e.type === 'image' ? { ...e, assetId: asset(e.assetId), ...(e.clipAssetId && { clipAssetId: asset(e.clipAssetId) }) } : e)),
       take: s.take && { ...s.take, segments: s.take.segments.map((t) => ({ ...t, audioAssetId: asset(t.audioAssetId), videoAssetId: t.videoAssetId && asset(t.videoAssetId) })) },
     })));
     const project: Project = { ...file.project, id: crypto.randomUUID(), scenes, music: file.project.music && { ...file.project.music, assetId: asset(file.project.music.assetId) }, updatedAt: Date.now() };

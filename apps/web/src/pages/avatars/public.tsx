@@ -1,0 +1,67 @@
+import { people, publicPortrait, saveIllustration } from './illustration.ts';
+export { publicPortrait } from './illustration.ts';
+import { Notice } from '@openheygen/ui-theme';
+import { useMemo, useState } from 'react';
+import { useApp } from '../../services.tsx';
+import { useTask } from '../common/use-task.ts';
+import '../batch/choose.css';
+
+export function PublicAvatars({ list, onPick, used = [] }: { list: boolean; onPick: (id: string) => void; used?: string[] }) {
+  const task = useTask(),
+    { store } = useApp();
+  const [query, setQuery] = useState('');
+  const [group, setGroup] = useState('All');
+  const portraits = useMemo(() => people.map((name) => ({ name, src: publicPortrait(name), id: 'illustrated-' + name })), []);
+  const select = (person: (typeof portraits)[number]) =>
+    task.run(async ({ signal }) => {
+      onPick(await saveIllustration(store, person.name, signal));
+    });
+  const shown = portraits.filter(
+    (p) =>
+      p.name.toLowerCase().includes(query.trim().toLowerCase()) && (group === 'All' || (group === 'Saved') === used.includes(p.id)),
+  );
+  return (
+    <>
+      <div className="cw-row">
+        <label className="cw-find">
+          <input
+            aria-label="Search public avatars"
+            type="search"
+            placeholder="Search illustrations"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <select
+          className="input"
+          style={{ width: 'auto' }}
+          aria-label="Filter illustrations"
+          value={group}
+          onChange={(e) => setGroup(e.target.value)}
+        >
+          <option>All</option>
+          <option>Available</option>
+          <option value="Saved">Selected</option>
+        </select>
+      </div>
+      <p className="small muted">
+        Illustrations by Pablo Stanley via DiceBear. Selecting one saves it locally. Use Still photo and turn on Voice animation in Studio for moving mouths.
+      </p>
+      {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
+      {!shown.length ? <p>No illustrations match.</p> : null}
+      <ul className={list ? 'cw-list' : ''}>
+        {shown.map((p) => (
+          <li key={p.name}>
+            <button type="button" disabled={task.busy || used.includes(p.id)} onClick={() => void select(p)}>
+              <span>
+                <img src={p.src} alt="" />
+              </span>
+              <b>{p.name}</b>
+              {used.includes(p.id) ? <small>Added</small> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Notice } from '@openheygen/ui-theme';
+import { ArrowRight, FileAudio, Scissors, Upload } from 'lucide-react';
+import { Output, useUrl } from '../../modules/common/files.tsx';
+import { useApp } from '../../services.tsx';
+import { useTask } from '../common/use-task.ts';
+import { transcribeWords } from '../common/transcribe.ts';
+import { readTimed } from '../translate/timed.ts';
+import { processAudio, processVideo, readSource } from './media.ts';
+import { fillers, keepRanges, pauses, RATE, type Cut } from './speech.ts';
+import './cleanup.css';
+
+interface Recording { name: string; blob: Blob }
+type Source = Awaited<ReturnType<typeof readSource>>;
+type Result = Awaited<ReturnType<typeof processAudio>>;
+type Save = (blob: Blob, name: string) => Promise<void>;
+const time = (seconds: number) => seconds.toFixed(2) + 's';
+const cutId = (cut: Cut) => [cut.label, cut.start, cut.end].join('-');
+
+function Timeline({source, cuts, position, jump}: {source: Source; cuts: Cut[]; position: number; jump:(n:number)=>void}) {
+  const seconds = source.media.seconds;
+  const bars = useMemo(() => Array.from({length:160},(_,i) => {
+    const size = source.energy.length / 160;
+    const level = Math.max(0,...source.energy.slice(Math.floor(i*size),Math.ceil((i+1)*size)));
+    return Math.max(.025,Math.min(1,Math.sqrt(level)*1.65));
+  }),[source]);
+  return <div className="sc-wave">
+    <svg viewBox="0 0 800 96" preserveAspectRatio="none" aria-hidden="true">
+      {bars.map((height,i)=><rect key={i} x={i*5} width={3} height={90*height} y={48-45*height} fill="#127fa7" rx="1"/>)}
+      {cuts.map((cut,i)=><rect key={i} x={cut.start/seconds*800} width={(cut.end-cut.start)/seconds*800} height="96" fill="#ed696a77"/>)}
+      <line x1={position/seconds*800} x2={position/seconds*800} y1={0} y2={96} stroke="#111" strokeWidth={3}/>
+    </svg>
+    <input type="range" min={0} max={seconds} value={position} step=".01" aria-label="Original position" onChange={e=>jump(Number(e.target.value))}/>
+  </div>;
+}
+
+export function RecordingCleaner({file,apply,back}:{file:Recording;apply?:Save;back?:()=>void}) {
+  const task = useTask();
+  const [source,set] = useState<Source>();
+  useEffect(()=>{void task.run(async ({signal})=>{
+    const data = await readSource(file.blob,file.name,signal);
+    signal.throwIfAborted(); set(data);
+  });}, [file, task.run]);
+  return <div className="sc-editor">
+    <header><h2>{file.name}</h2>{back && <Button onClick={back}>Choose another file</Button>}</header>
+    {task.error && <Notice tone="danger">{task.error}</Notice>}
+    {task.busy && <p role="status">Reading the original audio…</p>}
+    {source && <Edit source={source} apply={apply}/>}
+  </div>;
+}
+
+function Edit({source,apply}:{source:Source;apply?:Save}) {
+  const {store} = useApp();
+  const task = useTask();
+  const {media,samples,energy} = source;
+  const original = useUrl(media.blob);
+  const player = useRef<HTMLMediaElement|null>(null);
+  const [position,at] = useState(0);
+  const [quiet,setQuiet] = useState(-38), [minimum,setMinimum] = useState(.65);
+  const [trim,setTrim] = useState(true), [reduction,reduce] = useState(18), [normalize,balance] = useState(true);
+  const [ignored,skip] = useState(new Set<string>());
+  const [words,setWords] = useState<Cut[]>([]), [manual,add] = useState<Cut[]>([]);
+  const [start,from] = useState('0'), [end,to] = useState('');
+  const [status,show] = useState('');
+  const [rendered,output] = useState<Result>();
+  const [movie,exported] = useState<Blob>();
+  const [saved,save] = useState(false);
+  const url = useUrl(rendered?.blob);
+  const name = media.name.replace(/\.[^.]+$/, '') + ' cleaned.wav';
+  const extra = useRef<HTMLInputElement>(null);
+  const reset = () => { output(undefined); exported(undefined); save(false); show(''); };
+  const jump = (second:number) => { if (player.current) player.current.currentTime = second; at(second); };
+  const review = useMemo(() => [...(trim ? pauses(energy,minimum,quiet) : []), ...words, ...manual]
+    .sort((a,b)=>a.start-b.start), [energy, minimum, quiet, trim, words, manual]);
+  const cuts = review.filter(c => !ignored.has(cutId(c)));
+  let duration = 0;
+  try { duration = keepRanges(cuts, samples.length).length / RATE; } catch { /* Show the inline validation below. */ }
+  const choose = (cut:Cut) => {
+    const id = cutId(cut), next = new Set(ignored);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    skip(next); reset();
+  };
+  const findWords = (file?:File) => void task.run(async ({signal}) => {
+    if (file && (file.size > 1024 ** 2 || !/\.(vtt|srt)$/i.test(file.name))) throw Error('Choose timed SRT or VTT captions under 1 MB.');
+    const rows = file ? readTimed(await file.text(), file.name,media.seconds)
+      : (await transcribeWords(media,signal,show)).flatMap(({text,timestamp:[start,end]})=>
+        start!==null && end!==null ? [{text,start,end}] : []);
+    signal.throwIfAborted();
+    const found = fillers(rows, media.seconds);
+    setWords(found); reset(); show(found.length ? found.length + ' suggested filler cuts. Review the marked words.' : 'No isolated filler words found. Mark individual ranges below.');
+  });
+  const originalProps = { src:original, controls:true, onTimeUpdate:()=>at(player.current?.currentTime ?? 0) };
+  const renderVideo = (result:Result,mp4:boolean) => void task.run(async ({signal})=>{
+    exported(undefined);
+    const blob = await processVideo(media,result,mp4,signal,n=>show('Encoding video · '+ Math.round(n*100)+'%'));
+    signal.throwIfAborted(); exported(blob); show('');
+  });
+  return <>
+    <div className="sc-columns">
+      <div>
+        <h3>Original · {time(media.seconds)}</h3>
+        {media.video ? <video ref={el=>{player.current=el;}} playsInline {...originalProps}/> : <audio ref={el=>{player.current=el;}} {...originalProps}/>}
+        <Timeline source={source} cuts={cuts} position={position} jump={jump}/>
+        <small>Red marks the parts to remove. Click the waveform to seek.</small>
+        <fieldset disabled={task.busy}>
+          <label><input type="checkbox" checked={trim} onChange={e=>{setTrim(e.target.checked);reset();}}/>Shorten long pauses</label>
+          {trim && <>
+            <label>Minimum pause · {minimum.toFixed(2)}s<input type="range" min=".3" max="2" step=".05" value={minimum} onChange={e=>{setMinimum(Number(e.target.value));reset();}}/></label>
+            <label>Quiet level · {quiet} dB<input type="range" min="-60" max="-18" value={quiet} onChange={e=>{setQuiet(Number(e.target.value));reset();}}/></label>
+          </>}
+          <label>Background noise
+            <select className="input" value={reduction} onChange={e=>{reduce(Number(e.target.value));reset();}}>
+              <option value={0}>Keep original</option><option value={9}>Light · 9 dB</option>
+              <option value={18}>Balanced · 18 dB</option><option value={30}>Strong · 30 dB</option>
+            </select>
+          </label>
+          <label><input type="checkbox" checked={normalize} onChange={e=>{balance(e.target.checked);reset();}}/>Normalize peak volume</label>
+          <details><summary>Find filler words</summary>
+            <p>Use word-level English subtitles with separate cues for “um”, “uh” or “you know”. Whole sentences stay untouched.</p>
+            <input ref={extra} hidden type="file" accept=".vtt,.srt" aria-label="Timed subtitles" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)findWords(file);}}/>
+            <Button onClick={()=>extra.current?.click()}>Import subtitles</Button>
+            <Button onClick={()=>{if(confirm('Download the local speech model from Hugging Face? Only the model is requested. The recording stays on this device.'))findWords();}}>Transcribe locally</Button>
+          </details>
+        </fieldset>
+      </div>
+      <div>
+        <h3>Review cuts · {cuts.length} selected</h3>
+        <fieldset disabled={task.busy}>
+          <div className="sc-cuts">
+            {review.map((cut,i) => <div key={cutId(cut)+i}>
+              <label><input type="checkbox" checked={!ignored.has(cutId(cut))} onChange={()=>choose(cut)}/>{cut.label}</label>
+              <button type="button" onClick={()=>jump(Math.max(0,cut.start-.25))} title="Seek to this cut">{time(cut.start)} – {time(cut.end)}</button>
+            </div>)}
+            {!review.length && <small>No pauses or filler words marked. Adjust the threshold or cut a retake below.</small>}
+          </div>
+          {!!review.length && <div className="sc-row"><Button onClick={()=>{skip(new Set());reset();}}>Select all</Button><Button onClick={()=>{skip(new Set(review.map(cutId)));reset();}}>Keep all</Button></div>}
+          <div className="sc-row">
+            <label>Start (s)<input className="input" type="number" step=".01" min="0" value={start} onChange={e=>from(e.target.value)}/></label>
+            <label>End (s)<input className="input" type="number" step=".01" min="0" value={end} onChange={e=>to(e.target.value)}/></label>
+          </div>
+          <div className="sc-row">
+            <Button onClick={()=>from(position.toFixed(2))}>Set start here</Button>
+            <Button onClick={()=>to(position.toFixed(2))}>Set end here</Button>
+            <Button disabled={!start||!end||Number(start)<0||Number(end)<=Number(start)||Number(end)>media.seconds}
+              onClick={()=>{add([...manual,{label:'Retake '+(manual.length+1),start:Number(start),end:Number(end)}]);from('0');to('');reset();}}>Add cut</Button>
+          </div>
+          <strong>{duration ? 'After cleanup · '+time(duration)+' · saves '+time(Math.max(0,media.seconds-duration)) : 'Keep at least 0.1 seconds of audio.'}</strong>
+          <Button variant="primary" disabled={!duration} onClick={()=>void task.run(async({signal})=>{
+            player.current?.pause(); show('Cleaning speech locally…');
+            const result = await processAudio(samples,cuts,reduction,normalize,signal);
+            signal.throwIfAborted();output(result);exported(undefined);save(false);show('');
+          })}><Scissors size={16}/> Clean speech</Button>
+        </fieldset>
+        {rendered && <div className="sc-result">
+          <h3>Cleaned · {time(rendered.seconds)}</h3>
+          <audio src={url} aria-label="Cleaned audio" controls onPlay={()=>player.current?.pause()}/>
+          <div className="sc-row">
+            <a className="btn" href={url} download={name}>Download WAV</a>
+            <Button disabled={task.busy||saved} onClick={()=>void task.run(async ()=>{
+              if (apply) await apply(rendered.blob,name);
+              else await store.addAsset({kind:'audio',blob:rendered.blob,name});
+              save(true);
+            })}>{apply ? 'Use cleaned recording' : saved ? 'Saved to Media' : 'Save to Media'}</Button>
+          </div>
+          {media.video && <>
+            <div className="sc-row">{[false,true].map(mp4=><Button disabled={task.busy} key={String(mp4)} onClick={()=>renderVideo(rendered,mp4)}>Export {mp4?'MP4':'WebM'}</Button>)}</div>
+            <small>Video uses the same cuts as the audio at 24 fps. Cuts can be visible.</small>
+          </>}
+          {movie && <Output blob={movie} title="Cleaned video"/>}
+        </div>}
+      </div>
+    </div>
+    {task.busy && <Button onClick={()=>{task.cancel();show('');}}>Cancel</Button>}
+    {status && !task.error && <p role="status">{status}</p>}
+    {task.error && <Notice tone="danger">{task.error}</Notice>}
+  </>;
+}
+
+export default function Cleanup() {
+  const [file,pick] = useState<Recording>();
+  const input = useRef<HTMLInputElement>(null);
+  return <>
+    <input type="file" hidden accept="audio/*,video/webm,video/mp4,video/quicktime" aria-label="Audio or video" ref={input}
+      onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)pick({name:file.name,blob:file});}}/>
+    {file ? <RecordingCleaner file={file} back={()=>pick(undefined)}/> :
+    <section className="sc-hero" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file)pick({name:file.name,blob:file});}}>
+      <div>
+        <nav><a href="#/">Home</a> → <a href="#/apps">Apps</a> → <span>Speech Cleanup</span></nav>
+        <h1>Speech Cleanup for Clearer Video Takes</h1>
+        <p>Cut long pauses and retakes, review filler words and reduce background noise. Keep your original recording and export a cleaned copy on this device.</p>
+        <button className="sc-start" onClick={()=>input.current?.click()}>Upload audio or video <ArrowRight size={18}/></button>
+        <small>Drop a file up to 250 MB and five minutes here.</small>
+      </div>
+      <button className="sc-art" aria-label="Choose a recording" onClick={()=>input.current?.click()}>
+        <img src="./showcase/model-cinema.jpg" alt=""/>
+        <span className="sc-art-window"><span><FileAudio size={23}/>Speech Cleanup <Upload size={17}/></span>
+          {[0,1].map(row=><svg key={row} viewBox="0 0 320 60" aria-hidden="true">{Array.from({length:94},(_,i)=>{
+            const h=(i%31 > 22 && !row ? .04 : Math.abs(Math.sin((i+2)*.21)*.5+.4)*(.5+.5*Math.cos(i*2)**2)) * 55;
+            return <rect key={i} x={i*3.4} y={30-h/2} width="2.2" height={Math.max(1,h)} rx="1" fill={row?'#70eada':'#ddf9ff'}/>;
+          })}</svg>)}
+        </span>
+      </button>
+    </section>}
+  </>;
+}

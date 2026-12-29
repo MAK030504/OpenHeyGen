@@ -26,7 +26,7 @@ export function Connection({ provider }: { provider: ProviderAdapter }) {
     <div className="pg-row"><Button onClick={test} disabled={task.busy || missing.length > 0}>{task.busy ? 'Testing...' : 'Test connection'}</Button>
       {keyUrl ? <a href={keyUrl} target="_blank" rel="noopener noreferrer">Get a key</a> : null}{docsUrl ? <a href={docsUrl} target="_blank" rel="noopener noreferrer">Read the guide</a> : null}
       {Object.values(values).some(Boolean) ? <Button variant="quiet" onClick={() => change({}, false)}>Forget what I entered</Button> : null}
-      {missing.length ? <span className="small muted">Fill in {missing.map((f) => f.label.toLowerCase()).join(' and ')} first.</span> : null}</div>
+      {missing.length ? <span className="small muted">Fill in {missing.map((f) => f.label).join(' and ')} first.</span> : null}</div>
     <div aria-live="polite">{result ? <Notice tone={result.ok ? 'info' : 'danger'} icon={result.ok ? <CircleCheck size={17} className="pg-ok" /> : <CircleX size={17} />}>{result.message}</Notice> : task.error ? <Notice tone="danger" icon={<CircleX size={17} />}>{task.error}</Notice> : null}</div>
   </div>;
 }

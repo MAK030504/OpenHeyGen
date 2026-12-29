@@ -1,6 +1,7 @@
 import type { LayerCue, SceneElement, WordAnchor } from '@openheygen/contracts';
 import { cueForTiming, layerTiming, scriptTrack, setLayerCue, type ScriptTrack } from '@openheygen/studio-core';
-import { IconButton, Notice, Popover, Segmented, Slider } from '@openheygen/ui-theme';
+import { Popover } from './menu.tsx';
+import { IconButton, Notice, Segmented, Slider } from '@openheygen/ui-theme';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Timer } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useEditor } from './context.tsx';

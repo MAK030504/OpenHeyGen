@@ -60,6 +60,10 @@ test('serves the page and nothing outside it', async (t) => {
   const { call, web } = await start(t);
   const home = await call('GET', '/', { auth: false });
   assert.equal(home.bytes.toString(), '<h1>page</h1>'); assert.equal(home.headers['content-security-policy'], CSP); assert.equal(home.headers['x-content-type-options'], 'nosniff');
+  await writeFile(join(web,'module.mjs'), 'export default 1');
+  await writeFile(join(web,'engine.wasm'), 'fixture');
+  assert.match((await call('GET','/module.mjs',{auth:false})).headers['content-type'], /^text\/javascript/);
+  assert.equal((await call('GET','/engine.wasm',{auth:false})).headers['content-type'], 'application/wasm');
   await symlink(join(web, '..', 'secret.txt'), join(web, 'link.txt')); await writeFile(join(web, '.env'), 'x');
   for (const p of ['/../secret.txt', '/assets/../../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/%2e%2e%2fsecret.txt', '/..%5csecret.txt', '/link.txt', '/.env', '/a%00b', '/%', '/assets', '//etc/passwd', `${web}/../secret.txt`]) {
     const r = await call('GET', p, { auth: false });
@@ -75,7 +79,7 @@ test('says what to do when the page is not built', async (t) => {
 
 test('policy matches the static build', () => {
   const source = readFileSync(new URL('../../web/vite.config.ts', import.meta.url), 'utf8');
-  const shared = [...source.matchAll(/"((?:default|script|style|font|img|media|connect|object|base|form)-[^"]+)"/g)].map((m) => m[1]);
+  const shared = [...source.matchAll(/"((?:default|script|worker|style|font|img|media|connect|object|base|form)-[^"]+)"/g)].map((m) => m[1]);
   assert.ok(shared.length > 5);
   assert.deepEqual(CSP.split('; ').filter((d) => !d.startsWith('frame-ancestors')), shared);
 });

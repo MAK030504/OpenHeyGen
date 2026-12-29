@@ -38,7 +38,7 @@ const voice: VoiceStage = {
     if (!Array.isArray(list)) throw c.fail('unknown', 'The local runner sent a voice list this app could not read. Update the runner.');
     return (list as unknown[]).flatMap((v): Voice[] => {
       const id = textAt(v, 'id');
-      return id ? [{ id, name: textAt(v, 'name') ?? id, language: textAt(v, 'language'), gender: textAt(v, 'gender'), description: textAt(v, 'description'), previewUrl: textAt(v, 'previewUrl') }] : [];
+      return id ? [{ id, name: textAt(v, 'name') ?? id, language: textAt(v, 'language'), age:textAt(v,'age'), style:textAt(v,'style'), use:textAt(v,'use'), gender: textAt(v, 'gender'), description: textAt(v, 'description'), previewUrl: textAt(v, 'previewUrl') }] : [];
     });
   },
   async speak({ text, voiceId, speed }, ctx) {
@@ -118,6 +118,10 @@ export const localRunner: ProviderAdapter = {
     const state = (on: boolean, what: string) => `${what}: ${on ? 'ready' : 'not set up'}.`;
     return [`Connected${version ? ` to version ${c.clean(version)}` : ''}.`, state(has.voice, 'Voice'), state(has.talkingPhoto, 'Talking photo'), ...has.notices].join(' ');
   }),
+  availableStages: async (ctx) => {
+    const has = await capabilities(connect(ctx));
+    return [...(has.voice ? ['voice' as const] : []), ...(has.talkingPhoto ? ['talking-photo' as const] : [])];
+  },
   prepare: async (ctx) => { await capabilities(connect(ctx)); },
   notices: () => licences,
   voice, talkingPhoto,

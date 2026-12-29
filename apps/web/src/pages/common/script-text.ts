@@ -31,5 +31,5 @@ export function titleFrom(text: string): string {
   const line = text.trim().split('\n')[0] ?? '';
   const words = line.split(/\s+/).filter(Boolean);
   const title = words.slice(0, 8).join(' ').slice(0, 60).replace(/[.,;:!?]+$/, '');
-  return title || 'Untitled video';
+  return title || 'Untitled Video';
 }

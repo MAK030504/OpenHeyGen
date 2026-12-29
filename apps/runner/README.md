@@ -109,3 +109,60 @@ Send `Authorization: Bearer <token>` with every call. Errors look like `{"error"
 `notice` is a licence warning for the page to show.
 
 Run the tests with `npm test -w @openheygen/runner`.
+
+## Render a saved Studio job
+
+This is a second command in the source checkout. It uses the repository's pinned Playwright package and a local Chrome installation. It does not need a voice service, access token, running server or model download. Use Node.js 22.18 or later and run the commands from the OpenHeyGen repository.
+
+1. In Studio, finish generating every scene, select WebM or MP4 and expand **Advanced · Render in the local runner**. Choose **Save render file**. If the button is missing, resolve any unfinished scenes first.
+2. Keep the downloaded file private. It contains the script, source media, generated takes, selected fonts, pronunciation text and the permission type and date for each referenced recording and avatar. It does not include permission notes, service settings or access tokens. A render file cannot replace a regular project backup.
+3. On the same computer, install dependencies and build Studio if this is a fresh checkout. Use the same revision of Studio for the file and the runner.
+
+```sh
+npm ci
+npm run build
+```
+
+Check the timing, audio settings and typeface measurements without recording anything. Substitute the path of your saved file.
+
+```sh
+npm run --silent render -- video.render.json --plan
+```
+
+To export, use a new output name ending in the format selected in Studio. For a WebM job, run
+
+```sh
+npm run render -- video.render.json result.webm
+```
+
+Keep the terminal open and the computer awake. The command starts an isolated, headless Chrome session with the production Studio compositor. Playback and recording take roughly the length of the video. You can leave the original Studio tab. Press Control-C to cancel. No port is opened. The runner intercepts its own requests for the local build and blocks external requests. A completed export goes to the destination you selected and an existing file is never replaced.
+
+If you see a plan mismatch, use the same Studio build, restore missing fonts on the computer and prepare a new job. A damaged job or missing permission record must be corrected in Studio. The file size limit is 350 MB. Very long projects can need substantial browser memory. Split the project into shorter parts if Chrome runs out of memory. MP4 and WebM availability depends on the local browser.
+
+See the [render comparison](../../docs/studio-check.md) for the production browser checks.
+
+## Unattended batches
+
+Use this from an installed source checkout with Chrome and a production build, as described above. In Studio, prepare each multi-scene project and save its private render file. Use one input folder and keep the `.render.json` extension on each filename. Choose a new, separate local output folder on a filesystem that supports hard links, such as APFS or NTFS.
+
+For example, to process the files under `jobs` into `exports`, use
+
+```sh
+npm run render:batch -- ./jobs ./exports
+```
+
+Chrome runs headlessly, one file at a time, without an account, a remote service or a listening port. Keep the terminal open and the computer awake. You may close the original Studio tabs. The runner uses each job's chosen MP4 or WebM format. It never replaces an existing video. It cannot create missing takes or confirm media permissions on your behalf.
+
+Read `exports/results.json` or check the current batch from a second terminal with
+
+```sh
+npm run --silent render:batch -- --status ./exports
+```
+
+The report lists the input and output names, state, progress, scene count, duration, dimensions, byte count and SHA-256 checksums. A failed entry includes a reason. Keep the report private since names and errors may describe your projects. Progress is recorded at scene export start, roughly every ten percentage points and at completion. The status command also reports whether the folder is currently locked.
+
+Press Control-C to stop. To resume, repeat the first command with the same two folders. Repair failed files under their original names. The job list is fixed on the first run and finished videos are checked against their saved checksums. For a different input list or a replacement of an already completed job, choose a new output folder. A lock from a crashed process may remain for 30 seconds.
+
+A final exit code of 0 means all jobs finished. Code 2 means at least one file failed and other jobs were allowed to finish. Code 1 indicates a problem starting or maintaining the queue. Code 130 indicates a stop request. The [browser and runner checks](../../docs/batch.md) exercise a partial run and resume.
+
+The command uses [proper-lockfile](https://github.com/moxystudio/node-proper-lockfile) 4.1.2 (MIT), with graceful-fs 4.2.11 (ISC), retry 0.12.0 (MIT) and signal-exit 3.0.7 (ISC). Their licence files accompany the installed Node packages. None of these packages ships with the browser app or is needed for the voice service.

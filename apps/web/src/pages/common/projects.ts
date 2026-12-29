@@ -1,10 +1,12 @@
+import { changeProject, nextRevision } from '../../lib/project-change.ts';
+import { workflowAssets } from '../workflows/plan.ts';
 import type { Aspect, Project, Scene, VoiceChoice } from '@openheygen/contracts';
 import { createProject, createScene, hasConsent, takeResolution, type StudioStore } from '@openheygen/studio-core';
 import { go } from '../../router.ts';
 import type { Settings } from '../../settings.ts';
 
 export interface Draft { title?: string; aspect?: Aspect; scripts?: string[]; avatarId?: string | null; voice?: VoiceChoice | null }
-export function draftProject({ title = 'Untitled video', aspect = '16:9', scripts = [], avatarId = null, voice = null }: Draft): Project {
+export function draftProject({ title = 'Untitled Video', aspect = '16:9', scripts = [], avatarId = null, voice = null }: Draft): Project {
   return { ...createProject(aspect, title), scenes: (scripts.length ? scripts : ['']).map((script) => ({ ...createScene(), script, avatarId, voice })) };
 }
 /** A presenter saved in a draft can be deleted or lose permission in another tab. */
@@ -23,10 +25,14 @@ export function duplicateProject(project: Project): Project {
   const now = Date.now();
   return { ...structuredClone(project), id: crypto.randomUUID(), title: `Copy of ${project.title}`, createdAt: now, updatedAt: now };
 }
+export function templateCopy(project:Project, title=project.title):Project {
+ const copy=duplicateProject(project);
+ return {...copy, title, template:true, folderId:null, notes:[], scenes:copy.scenes.map(s=>({...s,take:null}))};
+}
 export function projectAssetIds(p: Project): string[] {
   const ids = [p.music?.assetId, ...p.scenes.flatMap((s) => [
     s.audioAssetId, s.background.kind === 'image' ? s.background.assetId : null,
-    ...s.elements.map((e) => (e.type === 'image' ? e.assetId : null)),
+    ...s.elements.flatMap((e) => (e.type === 'image' ? [e.assetId,e.clipAssetId] : [])),
     ...(s.take?.segments.flatMap((t) => [t.audioAssetId, t.videoAssetId]) ?? []),
   ])];
   return [...new Set(ids.filter((id): id is string => Boolean(id)))];
@@ -38,20 +44,26 @@ export function projectAssetIds(p: Project): string[] {
 export async function removeUnusedAssets(store: StudioStore, candidates: string[], projectId?: string): Promise<void> {
   const [projects, avatars, kits, videos] = await Promise.all([store.projects.list(), store.avatars.list(), store.brandKits.list(), store.exports.list()]);
   const made = projectId ? (await store.assets.list()).filter((a) => a.ownerId === projectId).map((a) => a.id) : [];
-  const used = new Set([...projects.flatMap(projectAssetIds), ...avatars.map((a) => a.photoAssetId), ...kits.map((k) => k.logoAssetId), ...videos.map((v) => v.assetId)]);
+  const used = new Set([...workflowAssets(), ...projects.flatMap(projectAssetIds), ...avatars.map((a) => a.photoAssetId), ...kits.flatMap((k) => [k.logoAssetId,...k.assetIds??[],...k.logoAssetIds??[]]), ...videos.map((v) => v.assetId)]);
   for (const id of new Set([...candidates, ...made])) if (!used.has(id)) await store.assets.remove(id);
 }
 /** Changes where projects are kept, or their name. Reads each one again first, so newer edits from the studio are not lost. */
 export async function patchProjects(store: StudioStore, ids: string[], patch: Partial<Pick<Project, 'title' | 'folderId' | 'trashedAt' | 'updatedAt'>>): Promise<void> {
-  for (const id of ids) { const p = await store.projects.get(id); if (p) await store.projects.put({ ...p, ...patch }); }
+  for (const id of new Set(ids)) await changeProject(store, id, p => {
+    if (!p) return;
+    return { ...p, ...patch, updatedAt: nextRevision(p.updatedAt, patch.updatedAt) };
+  });
 }
 /** Only for projects that are in the trash. Exported videos stay. */
 export async function deleteForEver(store: StudioStore, ids: string[]): Promise<void> {
   for (const id of ids) {
-    const p = await store.projects.get(id);
-    if (!p?.trashedAt) continue;
-    await store.projects.remove(id);
-    await removeUnusedAssets(store, projectAssetIds(p), id);
+    let candidates: string[] | undefined;
+    await changeProject(store, id, p => {
+      if (!p?.trashedAt) return;
+      candidates = projectAssetIds(p);
+      return null;
+    });
+    if (candidates) await removeUnusedAssets(store, candidates, id);
   }
 }
 export interface TakeInputs { resolution: Settings['resolution']; provider: string }

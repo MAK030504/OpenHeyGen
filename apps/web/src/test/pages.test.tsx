@@ -5,6 +5,8 @@ import { createProject, openStore, type StudioStore } from '@openheygen/studio-c
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { parseRoute } from '../router.ts';
+import { publicScreen } from '../pages/platform/routes.ts';
 import { features } from '../features.ts';
 import { AppProvider } from '../services.tsx';
 import { App } from '../shell/app.tsx';
@@ -36,7 +38,7 @@ async function fill(): Promise<string[]> {
   const project = createProject('16:9', 'Tour'); await store.projects.put(project); await store.projects.put({ ...createProject('1:1', 'Old'), trashedAt: 1 });
   await store.exports.put({ id: 'e', title: 'Tour', projectId: project.id, assetId: video.id, mimeType: 'video/mp4', durationSec: 4, createdAt: 1 });
   localStorage.setItem('ov.folders', JSON.stringify([{ id: 'f', name: 'Spring', parentId: null, createdAt: 1 }]));
-  return ['projects/f', 'brand/new', 'brand/k', 'glossary/terms', 'watch/e', 'avatars?new=1', 'avatars?new=video', 'avatars?new=generate', 'settings?stage=voice', `translate?project=${project.id}`, `studio/${project.id}`];
+  return ['projects/f', 'brand/new', 'brand/k', 'glossary/terms', 'watch/e', 'avatars?tab=public', 'avatars?tab=mine', 'avatars?tab=how', 'avatars/a', 'avatars?new=1', 'avatars?new=video', 'avatars?new=generate', 'settings?stage=voice', `translate?project=${project.id}`, `studio/${project.id}`];
 }
 
 test.each([['with nothing saved', false], ['with something saved', true]])('every page opens, and its links lead somewhere, %s', async (_, full) => {
@@ -45,12 +47,16 @@ test.each([['with nothing saved', false], ['with something saved', true]])('ever
     await visit(path);
     expect(document.body.textContent, path).not.toMatch(/This page (stopped working|does not exist)/); expect(document.title, path).not.toBe('');
     if (!path.startsWith('studio') && path !== 'watch') expect(document.querySelectorAll('main h1').length, `main headings on ${path}`).toBe(1);
-    for (const a of document.querySelectorAll('a[href^="#"]')) { const page = /^#\/([\w-]+)/.exec(a.getAttribute('href')!)?.[1]; expect([...features.map((f) => f.page), 'studio'], `${path}: ${a.outerHTML.slice(0, 200)}`).toContain(page); }
+    for (const a of document.querySelectorAll('a[href^="#"]')) {
+      const {page,id} = parseRoute(a.getAttribute('href')!);
+      if (page === 'tool' || page === 'platform') expect(publicScreen(page,id), a.outerHTML).toBeDefined();
+      else expect([...features.map((f)=>f.page), 'studio'], path + ': ' + a.outerHTML.slice(0,200)).toContain(page);
+    }
     expect(errors.mock.calls, path).toEqual([]);
   }
 }, 60_000);
 
-test('a button without a working part opens a window that says what is missing', async () => {
+test('pages have no unfinished buttons or banners', async () => {
   const deeper = await fill(); await start(); const seen = new Set<string>();
   for (const path of [...features.map((f) => f.page), ...deeper]) {
     await visit(path);
@@ -63,7 +69,8 @@ test('a button without a working part opens a window that says what is missing',
     }
   }
   // The rest are inside menus and panels. The stub list has its own check that every id is used.
-  expect(seen.size).toBeGreaterThan(30);
+  expect([...seen]).toEqual([]);
+  expect(Object.keys(stubs)).toEqual([]);
 }, 60_000);
 
 test('what a stub offers instead leads to a page', () => {

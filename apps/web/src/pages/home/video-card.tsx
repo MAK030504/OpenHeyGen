@@ -13,4 +13,4 @@ export function VideoCard({ project }: { project: Project }) {
     <span className="hm-frame"><SceneThumb project={project} /></span>
     <span className="hm-caption"><b title={project.title}>{project.title}</b><small>{ready === undefined ? '' : ready ? 'Ready, ' : 'Draft, '}{relativeTime(project.updatedAt)}</small></span></a></li>;
 }
-export function EmptyCard() { return <li className="hm-card hm-empty" aria-hidden="true"><Video size={24} strokeWidth={1.75} /></li>; }
+export function EmptyCard() { return <li className="hm-card hm-empty" aria-hidden="true"><Video size={24} /></li>; }

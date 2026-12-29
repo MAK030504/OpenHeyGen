@@ -34,6 +34,11 @@ async function redSquare(page) {
 
 test('a repeated word keeps its layer after a script edit, reload and local export', async ({ page }) => {
   test.setTimeout(60_000);
+  // Chrome may prefer MP4. Exercise the WebM encoder path in either browser.
+  await page.addInitScript(() => {
+    const supported = MediaRecorder.isTypeSupported.bind(MediaRecorder);
+    MediaRecorder.isTypeSupported = type => !type.startsWith('video/mp4') && supported(type);
+  });
   await page.goto('./');
   await choosePresenter(page);
   const dialog = page.getByRole('dialog');
@@ -60,7 +65,10 @@ test('a repeated word keeps its layer after a script edit, reload and local expo
   await start.press('Enter');
   const field = page.getByLabel('Script for scene 1', { exact: true });
   const edited = 'Start early. Pack a compass. ' + script;
+  // Switching from a timing handle to text places the caret on the next animation frame.
+  await expect(field).toBeFocused();
   await field.fill(edited);
+  await expect(field).toHaveValue(edited);
   await button(page, 'Select marker.png').click();
   await expect(start).toHaveAttribute('aria-valuenow', '11');
   await button(page, /Save now/).click();
@@ -103,7 +111,8 @@ test('a repeated word keeps its layer after a script edit, reload and local expo
   await expect.poll(() => thumbnail.evaluate((video) => video.readyState)).toBe(0);
 
   // Sample each occurrence of "river" and the final word in the saved WebM.
-  const player = page.locator('video[controls]');
+  await expect(page.getByRole('group', { name: 'Player' }).getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  const player = page.locator('.wa-player video');
   await expect.poll(() => player.evaluate((v) => v.readyState)).toBeGreaterThanOrEqual(2);
   const marker = await player.evaluate(async (video) => {
     const canvas = document.createElement('canvas');

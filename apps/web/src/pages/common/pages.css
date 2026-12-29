@@ -2,11 +2,13 @@
 .pg { --side: 48px; max-width: calc(var(--page-max, 992px) + 2 * var(--side)); margin: 0 auto; padding: 24px var(--side) 90px; display: grid; gap: 22px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 /* The frame says when the second panel is open, and keeps room for its buttons beside the title. */
 .sh-app:not(.sh-wide) .pg { --page-max: 1248px; }
-.pg-head { display: grid; gap: 4px; } .pg-head h1 { display: flex; align-items: center; min-height: 40px; font-size: 36px; line-height: 40px; font-weight: 800; } .pg-head p { max-width: 68ch; }
+.pg-head { display: grid; gap: 4px; } .pg-head h1 { display: flex; align-items: center; min-height: 40px; font-size: 36px; line-height: 40px; font-family: var(--font-display); font-weight: 900; letter-spacing: var(--display-spacing); word-spacing: 0; } .pg-head p { max-width: 68ch; }
 /* The library pages: content starts at 96, whatever stands beside the title. */
-.pg-lib { gap: 32px; animation: fade 180ms var(--ease); } .pg-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 40px; } .pg-title-row > h1 { min-width: 0; overflow-wrap: anywhere; } .pg-title-row > .icon-btn { width: 40px; height: 40px; margin-left: -8px; }
+.pg-lib { gap: 32px; } .pg-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 40px; } .pg-title-row > h1 { min-width: 0; overflow-wrap: anywhere; } .pg-title-row > .icon-btn { width: 40px; height: 40px; margin-left: -8px; }
+/* Projects, videos and trash use the whole width, with a small title and a search box that fills its row. */
+@media (min-width: 800px) { .pg.pg-wide { max-width: none; padding-inline: 40px 44px; } .pg-wide .pg-head h1 { font: 700 24px/40px var(--font); letter-spacing: 0; } .pg-wide .pg-title-row { flex-wrap: nowrap; gap: 8px; } .pg-wide .pg-title-row > :not(h1, .pg-search) { flex: none; } .pg-wide .pg-title-row > .icon-btn:first-child { margin-left: -8px; } }
 /* In the free space beside the column, so that the title starts where it does on the other pages. */
-@media (min-width: 1400px) { .pg-title-row > .icon-btn:first-child { margin-left: -52px; } }
+@media (min-width: 1400px) { .pg:not(.pg-wide) > .pg-head > .pg-title-row > .icon-btn:first-child { margin-left: -52px; } }
 .pg-title-row > .pg-search { flex: 1 1 180px; max-width: none; } .pg-title-row > .btn { min-height: 40px; }
 .pg-actions, .pg-row, .pg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .pg-row > a:not(.btn) { padding: 3px 0; }
 .pg-bar > .pg-actions { margin-left: auto; } .pg-bar .btn { min-height: 40px; padding: 0 18px; }
@@ -27,6 +29,8 @@
 .pg-thumb { display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 300 / 207; padding: 0; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface-2); color: var(--ink-3); overflow: hidden; }
 .pg-canvas { position: absolute; inset: 0; margin: auto; max-width: calc(100% - 20px); max-height: calc(100% - 20px); border-radius: 12px; }
 
+.pg-menu { position: fixed; inset: auto; margin: 0; padding: 4px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: var(--float); }
+.pg-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font-weight: 500; text-align: left; } .pg-menu button:hover:not(:disabled) { background: var(--surface-3); } .pg-menu button:disabled { opacity: .5; } .pg-menu .pg-menu-danger { color: var(--danger); }
 .pg .empty { align-content: center; min-height: 268px; padding: 32px 20px; border-radius: var(--r-xl); background: var(--surface-2); } .pg .empty > p { max-width: 52ch; }
 .pg .empty > svg, .pg-icon { width: 48px; height: 48px; padding: 12px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); }
 
@@ -40,7 +44,7 @@
 .pg-set { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 9px; } .pg-set legend { padding: 0; margin-bottom: 9px; font-weight: 600; font-size: 13px; }
 .pg-choices { display: grid; gap: 4px; } .pg-choice { display: flex; align-items: flex-start; gap: 9px; padding: 5px 0; } .pg-choice input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--accent); } .pg-choice small { display: block; font-size: 12.5px; }
 .pg-attest { padding: 11px 13px; border-radius: var(--r-m); background: var(--surface-2); border: 1px solid var(--line); }
-.modal-close { position: absolute; top: 14px; right: 14px; z-index: 1; }
+.modal-close { position: absolute; top: 14px; right: 14px; z-index: 1; border: 0; border-radius: 12px; }
 
 .pg-scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; } .pg-scenes li { display: grid; gap: 7px; align-content: start; }
 
@@ -53,10 +57,10 @@
 .pg-options { border: 1px solid var(--line); border-radius: var(--r-l); } .pg-option + .pg-option { border-top: 1px solid var(--line); } .pg-option:first-child .pg-source { border-top-left-radius: 15px; border-top-right-radius: 15px; } .pg-option:last-child > .pg-source:last-child { border-bottom-left-radius: 15px; border-bottom-right-radius: 15px; }
 .pg-source { display: flex; align-items: flex-start; gap: 12px; padding: 13px 16px; cursor: pointer; } .pg-option:not(.pg-on) .pg-source:hover { background: var(--surface-2); } .pg-on .pg-source { background: var(--accent-soft); }
 .pg-source:focus-within:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; } .pg-source input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--accent); outline: none; }
-.pg-source b { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-weight: 650; } .pg-source small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--ink-2); }
+.pg-source b { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-weight: 600; } .pg-source small { display: block; text-wrap: pretty; margin-top: 1px; font-size: 12.5px; color: var(--ink-2); }
 .pg-option-more { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); padding: 16px 16px 20px 45px; }
 .pg-facts { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 7px 14px; margin: 0; } .pg-facts dt { font-weight: 600; } .pg-facts dd { margin: 0; color: var(--ink-2); }
-.pg-secret { display: flex; gap: 4px; align-items: center; } .field > .pg-secret { font-weight: 400; }
+.pg-secret { display: flex; gap: 4px; align-items: center; } .field > .pg-secret { font-weight: 350; }
 
 @media (max-width: 1100px) { .pg { --side: 32px; } .pg-stage, .pg-stage.pg-slim { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 799px) {
@@ -64,7 +68,3 @@
   .pg-proof li { grid-template-columns: minmax(0, 1fr); } .modal-close { background: var(--surface); }
 }
 @media (max-width: 480px) { .pg-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; } .pg-facts dd { margin-bottom: 9px; } .pg-panel, .pg-stage, .pg-option-more { padding: 16px; } .pg-search { flex-basis: 100%; max-width: none; } .pg .segmented button { padding: 5px 11px; } }
-.pg-menu-label { padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
-.pg-avatar-choice { min-width: 0; max-width: 100%; }
-.pg-avatar-choice span { overflow: hidden; text-overflow: ellipsis; }
-.pg-avatar-choice img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }

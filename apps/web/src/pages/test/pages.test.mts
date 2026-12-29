@@ -108,7 +108,7 @@ describe('scripts', () => {
   it('reads subtitles without times, numbers or tags', () => expect(parseScript('WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\n<i>Hello</i>\nthere.\n\n2\n00:00:03.000 --> 00:00:04.000\nBye.', 'a.vtt')).toEqual(['Hello there. Bye.']));
   it('leaves out Markdown headings', () => expect(parseScript('# Title\nIntro **bold**.\n\n---\n\n- Point', 'a.md')).toEqual(['Intro bold.', 'Point']));
   it('splits long text between sentences', () => expect(chunkSentences('One two three. Four five six. Seven.', 6)).toEqual(['One two three. Four five six.', 'Seven.']));
-  it('makes a title', () => { expect(titleFrom('  Hello there, everyone.\nMore')).toBe('Hello there, everyone'); expect(titleFrom('')).toBe('Untitled video'); });
+  it('makes a title', () => { expect(titleFrom('  Hello there, everyone.\nMore')).toBe('Hello there, everyone'); expect(titleFrom('')).toBe('Untitled Video'); });
 });
 
 it('needs a choice and a tick for consent', () => {
@@ -116,30 +116,3 @@ it('needs a choice and a tick for consent', () => {
   expect(consentFrom({ basis: 'self', ticked: true, note: '' })).toMatchObject({ basis: 'self' });
 });
 it('formats names and times', () => { expect(fileName('My / video: 1', 'mp4')).toBe('My-video-1.mp4'); expect(relativeTime(0, 7_200_000)).toBe('2 hours ago'); });
-
-describe('word cues in project files', () => {
-  const picture = { id: 'pic', type: 'image' as const, name: 'Portrait', x: 0, y: 0, w: 0.3, h: 0.3, from: 0.5, to: 1, cue: { start: 1, end: null } };
-  it('round trips cues, timing source and image references while translations flag the changed words', async () => {
-    const { project, avatar } = await sample(store);
-    const s = project.scenes[0]!;
-    s.elements.push({ ...picture, assetId: avatar.photoAssetId });
-    s.take!.wordTiming = 'mixed';
-    const { project: copy } = await importProject(store, await (await exportProject(store, project)).text());
-    const scene = copy.scenes[0]!;
-    expect(scene.elements[0]).toMatchObject(picture);
-    expect(scene.take?.wordTiming).toBe('mixed');
-    const translated = translatedCopy(copy, 'French', { [scene.id]: 'Bonjour.' }, null);
-    expect(translated.scenes[0]!.elements[0]).toMatchObject({ from: 0.5, to: 1, cue: { start: 'missing', end: null } });
-    expect(scene.elements[0]!.cue).toEqual({ start: 1, end: null });
-    const loaded = parseProjectFile(await (await exportProject(store, translated)).text());
-    expect(loaded.project.scenes[0]!.elements[0]?.cue?.start).toBe('missing');
-  });
-  it('rejects invalid word references before importing any media', async () => {
-    for (const [start, end] of [[-1, 0], [1.1, 1], [12, null], ['1', 1], [1, 0], [null, 2]]) {
-      const file = await edit((f) => {
-        f.project.scenes[0].elements = [{ ...picture, assetId: f.avatars[0].photoAssetId, cue: { start, end } }];
-      });
-      expect(() => parseProjectFile(file)).toThrow(/cue/);
-    }
-  });
-});

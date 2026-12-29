@@ -94,6 +94,7 @@ describe('saving', () => {
     expect(current().conflict).toBe('newer');
     expect(rows.get('p')!.scenes[0]!.script).toBe('theirs');
   });
+
   it('does not overwrite a newer copy from another tab', async () => {
     const other = (await openProject(store, 'p'))!;
     other.updateScene('a', { script: 'theirs' }); await other.flush();
@@ -134,6 +135,7 @@ describe('geometry', () => {
     const b = resize(box, 'nw', 0.1, 0.1); expect(b.x + b.w).toBeCloseTo(0.6); expect(b.y + b.h).toBeCloseTo(0.4);
     expect(resize(box, 'e', -9, 0)).toMatchObject({ x: 0.2, w: 0.02 });
   });
+  it('keeps the shape at an edge too, around the middle of the other side', () => { const b = resize(box, 'e', 0.4, 0, true); expect(b.w / b.h).toBeCloseTo(2); expect(b.x).toBeCloseTo(box.x); expect(b.y + b.h / 2).toBeCloseTo(box.y + box.h / 2); });
   it('keeps the shape when asked', () => { const b = resize(box, 'se', 0.4, 0, true); expect(b.w / b.h).toBeCloseTo(2); });
 });
 
@@ -151,4 +153,56 @@ it('groups typing with its cue edits in history, then reloads both from storage'
   await state.flush();
   const reopened = await openProject(store, 'p');
   expect(reopened!.getSnapshot().project.scenes[0]).toEqual(changed());
+});
+
+describe('project clipboard',()=>{
+  it('pastes independent scene and layer IDs, preserves self links and supports undo',()=>{
+    state.updateScene('a',s=>({...s,script:'Before',interactions:[{label:'Again',target:'a'},{label:'Next',target:'b'}]}));
+    expect(state.copy('a')).toBe(true);
+    state.updateScene('a',s=>({...s,script:'Changed'}));
+    expect(state.paste('b')).toBe(true);
+    const pasted=current().project.scenes.at(-1)!;
+    expect(pasted.script).toBe('Before');
+    expect(['a','b']).not.toContain(pasted.id);
+    expect(pasted.elements[0]!.id).not.toBe('a-t');
+    expect(pasted.interactions?.map(i=>i.target)).toEqual([pasted.id,'b']);
+    state.undo();
+    expect(current().project.scenes).toHaveLength(2);
+    expect(current().sceneId).toBe('b');
+    state.redo();
+    expect(current().project.scenes).toHaveLength(3);
+  });
+  it('pastes a layer across scenes without modifying the original or retaining the clipboard on a reload',async()=>{
+    expect(state.copy('a','a-t')).toBe(true);
+    expect(state.paste('missing')).toBe(false);
+    expect(state.paste('b')).toBe(true);
+    expect(current().project.scenes[0]!.elements).toHaveLength(1);
+    const target=current().project.scenes[1]!.elements;
+    expect(target).toHaveLength(2);
+    expect(target[1]!.id).not.toBe('a-t');
+    expect(current().elementId).toBe(target[1]!.id);
+    expect(await state.loadLatest()).toBeTruthy();
+    expect(state.paste('a')).toBe(false);
+    expect(current().clipKind).toBeUndefined();
+  });
+});
+
+it('keeps a late result on the matching undo step without replacing a different take',()=>{
+  const first=current().project.scenes[0]!;
+  state.updateScene('a',{script:'New words'});
+  state.setTake('a',current().project.scenes[0]!,take('new'));
+  state.setTake('a',first,take('late'));
+  expect(current().project.scenes[0]?.take?.inputHash).toBe('new');
+  state.undo();
+  expect(current().project.scenes[0]?.take?.inputHash).toBe('late');
+  state.redo();
+  expect(current().project.scenes[0]?.take?.inputHash).toBe('new');
+});
+
+it('a caption edit during recording preparation keeps the finished audio take',()=>{
+  state.updateScene('a',{audioAssetId:'recording'});
+  const first=current().project.scenes[0]!;
+  state.updateScene('a',{script:'Corrected captions'});
+  state.setTake('a',first,take('ready'));
+  expect(current().project.scenes[0]).toMatchObject({script:'Corrected captions',take:{inputHash:'ready'}});
 });

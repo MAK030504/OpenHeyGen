@@ -1,57 +1,72 @@
-/** The choices around the brief. Each one is a button that opens a short list. */
+/** The choices around the idea: who speaks, in which shape, and small windows for more. */
+import { Button, Modal } from '@openheygen/ui-theme';
 import type { Aspect, Avatar, BrandKit, VoiceChoice } from '@openheygen/contracts';
-import { Popover } from '@openheygen/ui-theme';
-import { AudioLines, Check, ChevronDown, CircleUserRound, SlidersHorizontal, SwatchBook, Text, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { useAssetUrl } from '../../services.tsx';
-import { StubButton } from '../../stubs/ui.tsx';
+import { ArrowUpRight, AudioLines, BookA, BookOpen, Check, ChevronDown, FolderOpen, Plus, Smartphone, Sparkles, Square, TextAlignStart, WandSparkles } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Lying, Screen, Somebody } from '../../shell/icons.tsx';
+import { AvatarPhoto, ChooseAvatar } from '../batch/choose.tsx';
 import { useVoices, voiceChoice } from '../common/sources.tsx';
-import { ASPECTS } from '../common/ui.tsx';
-import { lengthName, LENGTHS, STYLES, type PlanRequest } from './brief.ts';
+import { Drop, Item, type Sign } from '../creative/drop.tsx';
 
-function Option({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
-  return <button type="button" aria-pressed={on} onClick={onClick}><span>{children}</span>{on ? <Check size={16} aria-hidden="true" /> : null}</button>;
-}
-function Part({ icon: Icon, name, value, picture, children }: { icon: LucideIcon; name: string; value: string; picture?: string | null; children: (close: () => void) => ReactNode }) {
-  return <Popover label={`${name}: ${value}`} className="ag-part" width={260} trigger={<><i>{picture ? <img src={picture} alt="" /> : <Icon size={18} aria-hidden="true" />}</i><span><small>{name}</small> <b>{value}</b></span></>}>{(close) => <div className="ag-list">{children(close)}</div>}</Popover>;
-}
+const tick = (on: boolean) => (on ? <Check className="ag-tick" size={16} aria-hidden="true" /> : null);
+/** The window sits next to the button, so it has to stay outside of the form. */
 export function AvatarPart({ avatars, value, onChange }: { avatars: Avatar[]; value: Avatar | undefined; onChange: (id: string | null) => void }) {
-  const face = useAssetUrl(value?.photoAssetId);
-  return <Part icon={CircleUserRound} name="Avatar" value={value?.name ?? 'Choose later'} picture={face}>{(close) => <><Option on={!value} onClick={() => { onChange(null); close(); }}>Choose later</Option>
-    {avatars.map((a) => <Option key={a.id} on={a.id === value?.id} onClick={() => { onChange(a.id); close(); }}>{a.name}</Option>)}<a href="#/avatars?new=1">Create an avatar</a></>}</Part>;
+  const [open, setOpen] = useState(false);
+  return <><button type="button" className="ag-chip ag-part ag-who" aria-label={`Avatar: ${value?.name ?? 'Choose later'}`} aria-haspopup="dialog" onClick={() => setOpen(true)}><i>{value ? <AvatarPhoto assetId={value.photoAssetId} /> : <Somebody size={16} aria-hidden="true" />}</i><b>{value?.name ?? 'Auto'}</b></button>
+    <ChooseAvatar wide open={open} onClose={() => setOpen(false)} avatars={avatars} used={value ? [value.id] : []} onPick={(id) => { onChange(id); setOpen(false); }} onNone={value ? () => { onChange(null); setOpen(false); } : undefined} /></>;
 }
 export function VoicePart({ value, onChange }: { value: VoiceChoice | null; onChange: (v: VoiceChoice | null) => void }) {
-  return <Part icon={AudioLines} name="Voice" value={value?.name ?? 'Choose later'}>{(close) => <Voices value={value} onPick={(v) => { onChange(v); close(); }} />}</Part>;
+  return <Drop label={`Voice: ${value?.name ?? 'Choose later'}`} className="ag-chip ag-voice" align="start" width={260} panel="dr-dark ag-voices" trigger={<><AudioLines size={16} aria-hidden="true" /><b>{value?.name ?? 'Auto'}</b></>}>{(close) => <Voices value={value} onPick={(v) => { onChange(v); close(); }} />}</Drop>;
 }
 /** Asks the chosen source for its voices only once the list is opened. */
 function Voices({ value, onPick }: { value: VoiceChoice | null; onPick: (v: VoiceChoice | null) => void }) {
   const { source, voices, loading, error } = useVoices(); const id = source?.adapter.manifest.id;
-  return <><Option on={!value} onClick={() => onPick(null)}>Choose later</Option>
+  return <><Item on={!value} name="Auto" end={tick(!value)} onClick={() => onPick(null)} />
     {loading ? <p role="status">Getting the voice list</p> : error ? <p role="alert">{error}</p> : voices && !voices.length ? <p>This source has no voices.</p> : null}
-    {id ? voices?.map((v) => <Option key={v.id} on={v.id === value?.voiceId && id === value.providerId} onClick={() => onPick(voiceChoice(id, v))}>{v.name}</Option>) : null}
-    <a href={id ? '#/voices' : '#/settings?stage=voice'}>{id ? 'Listen to voices' : 'Set up a voice source'}</a></>;
+    {id ? voices?.map((v) => { const on = v.id === value?.voiceId && id === value.providerId; return <Item key={v.id} on={on} name={v.name} end={tick(on)} onClick={() => onPick(voiceChoice(id, v))} />; }) : null}
+    <Item href={id ? '#/voices' : '#/settings?stage=voice'} name={id ? 'Listen to voices' : 'Set up a voice source'} /></>;
 }
-export function BrandPart({ kits, value, onChange }: { kits: BrandKit[]; value: BrandKit | undefined; onChange: (id: string | null) => void }) {
-  return <Part icon={SwatchBook} name="Brand system" value={value?.name ?? 'None'}>{(close) => <><Option on={!value} onClick={() => { onChange(null); close(); }}>None</Option>
-    {kits.map((k) => <Option key={k.id} on={k.id === value?.id} onClick={() => { onChange(k.id); close(); }}>{k.name}</Option>)}<a href="#/brand">Open brand systems</a></>}</Part>;
+const SHAPES: Array<{ value: Aspect | null; name: string; icon: Sign }> = [{ value: null, name: 'Auto', icon: Screen }, { value: '9:16', name: 'Portrait', icon: Smartphone }, { value: '16:9', name: 'Landscape', icon: Lying }, { value: '1:1', name: 'Square', icon: Square }];
+export function ShapePart({ value, onChange }: { value: Aspect | null; onChange: (v: Aspect | null) => void }) {
+  const { name } = SHAPES.find((s) => s.value === value) ?? SHAPES[0]!;
+  return <Drop label={`Shape: ${name}`} className="ag-chip" width={128} panel="dr-dark" trigger={<><Screen /><b>{name}</b></>}>{(close) => SHAPES.map((s) => <Item key={s.name} on={s.value === value} icon={s.icon} name={s.name} end={tick(s.value === value)} onClick={() => { onChange(s.value); close(); }} />)}</Drop>;
+}
+export function FilmSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) { return <button type="button" role="switch" className="ag-film" aria-checked={on} aria-label="Cinematic" title="Use a gentle zoom and fade" onClick={() => onChange(!on)}>Cinematic<small>{on ? 'ON' : 'OFF'}</small></button>; }
+export function MorePart({ children,attach,link }: { children: ReactNode;attach:(kind:string)=>void;link:()=>void }) {
+  return <Drop label="Add more" className="ag-plus" box gap={4} width={145.7} panel="ag-more" trigger={<Plus size={18} aria-hidden="true" />}>{(close) => <><button type="button" onClick={()=>{close();attach('assets')}}><FolderOpen size={16}/>Assets</button><button type="button" onClick={()=>{close();attach('documents')}}><BookOpen size={16}/>Knowledge</button><button type="button" onClick={()=>{close();link()}}><ArrowUpRight size={16}/>Text link</button><a href="#/glossary"><BookA size={16} aria-hidden="true" />Glossary<ArrowUpRight size={16} aria-hidden="true" /></a>{children}</>}</Drop>;
+}
+export function ModePart({chat,choose}:{chat:boolean;choose:(value:boolean)=>void}) {
+  const mode = chat ? 'Chat' : 'Auto-pilot';
+  return <Drop label={'Way of working: ' + mode} className="ag-pill" above box width={201.7} panel="dr-dark ag-modes" trigger={<><WandSparkles size={16} aria-hidden="true" />{mode}<ChevronDown size={16} aria-hidden="true" /></>}>{(close) => <><Item on={chat} icon={TextAlignStart} name="Chat" note="Talk it through first." onClick={()=>{choose(true);close();}} /><Item on={!chat} icon={WandSparkles} name="Auto-pilot" note="Plan all scenes at once." onClick={()=>{choose(false);close();}} /></>}</Drop>;
+}
+/** Writes a first text into the field. That needs a script source, so without one it leads to the choice. */
+export function WriterPart({ writes, busy, onWrite }: { writes: boolean; busy: boolean; onWrite: (idea: string) => void }) {
+  const [idea, setIdea] = useState('');
+  return <Drop label="Script Writer" className="ag-pill" align="start" above gap={10} box width={400} panel="ag-writer" trigger={<><Sparkles size={16} fill="currentColor" aria-hidden="true" />Script Writer</>}>{(close) => <><label htmlFor="ag-idea">Describe your script</label>
+    <textarea id="ag-idea" placeholder="A tour of our new workshop in five short scenes, for people who visit us the first time" value={idea} onChange={(e) => setIdea(e.target.value)} />
+    {writes ? <button type="button" disabled={!idea.trim() || busy} onClick={() => { close(); onWrite(idea); }}>Generate</button> : <a href="#/settings?stage=script">Choose a script source first</a>}</>}</Drop>;
 }
 
-export type Choices = Required<Omit<PlanRequest, 'text'>> & { aspect: Aspect };
-export function SettingsPart({ value, onChange, writes }: { value: Choices; onChange: (patch: Partial<Choices>) => void; /** A script source is ready, so style and length count. */ writes: boolean }) {
-  const group = (name: string, options: ReactNode) => <><h3>{name}</h3><div role="group" aria-label={name}>{options}</div></>;
-  return <Popover label="Video settings" className="ag-round" width={304} trigger={<SlidersHorizontal size={17} aria-hidden="true" />}>{() => <div className="ag-set">
-    {group('Shape', ASPECTS.map(({ value: v, name }) => <button key={v} type="button" aria-pressed={v === value.aspect} onClick={() => onChange({ aspect: v })}>{name}</button>))}
-    {!writes && group('Split scenes', (['auto', 'paragraph', 'sentence'] as const).map((split) =>
-      <button key={split} type="button" aria-pressed={value.split === split} onClick={() => onChange({ split })}>
-        {{ auto: 'Auto', paragraph: 'Blank lines', sentence: 'Sentences' }[split]}
-      </button>))}
-    {group('Style', STYLES.map((s) => <button key={s.id} type="button" title={s.guide} disabled={!writes} aria-pressed={s.id === value.style} onClick={() => onChange({ style: s.id })}>{s.name}</button>))}
-    {group('Length', LENGTHS.map((s) => <button key={s} type="button" disabled={!writes} aria-pressed={s === value.seconds} onClick={() => onChange({ seconds: s })}>{lengthName(s)}</button>))}
-    {writes ? null : <p>Style and length need a script source. <a href="#/settings?stage=script">Choose one in AI sources</a></p>}
-  </div>}</Popover>;
-}
-export function ModePart() {
-  return <Popover label="Way of working: storyboard" className="ag-mode" width={260} align="end" trigger={<><Text size={16} aria-hidden="true" />Storyboard<ChevronDown size={14} aria-hidden="true" /></>}>{(close) => <div className="ag-list">
-    <Option on onClick={close}>Storyboard<small>All scenes at once, for you to change</small></Option>
-    <StubButton stub="agent-chat"><span>Chat<small>Asks you questions first. Not built yet</small></span></StubButton></div>}</Popover>;
+
+export function BriefOptions({kits,kit,onKit,notes,onNotes,attach,count,writes,disabled}:{
+  kits:BrandKit[];kit?:BrandKit;onKit:(id:string|null)=>void;
+  notes:string;onNotes:(text:string)=>void;attach:()=>void;count:number;writes:boolean;disabled:boolean;
+}) {
+  const [show,open]=useState(false);
+  const [draft,edit]=useState('');
+  return <div className="ag-options">
+    {!!kits.length && <select className="ag-pill" aria-label="Brand system" value={kit?.id??''} disabled={disabled} onChange={e=>onKit(e.target.value || null)}>
+      <option value="">{kits.length?'No brand':'Brand'}</option>
+      {kits.map(b=><option value={b.id} key={b.id}>{b.name}</option>)}
+    </select>}
+    {!kits.length && <a href="#/brand">Add brand</a>}
+    <button type="button" className="ag-pill" disabled={disabled} onClick={()=>{edit(notes);open(true);}}>{notes?'Edit instructions':'Instructions'}</button>
+    <button type="button" className="ag-pill" disabled={disabled} onClick={attach}>Attach files{count?' ('+count+')':''}</button>
+    <Modal title="Writing instructions" open={show} onClose={()=>open(false)}>
+      <p>Tell the writer how the words should sound. Instructions stay separate from the narration.</p>
+      {!writes && <p>Select a writer in <a href="#/settings?stage=script">AI Sources</a> and turn off exact wording to apply instructions.</p>}
+      <textarea className="input" data-focus="" rows={5} maxLength={1000} aria-label="Writing instructions" value={draft} onChange={e=>edit(e.target.value)} />
+      <Button variant="primary" type="button" onClick={()=>{onNotes(draft.trim());open(false);}}>Save instructions</Button>
+    </Modal>
+  </div>;
 }

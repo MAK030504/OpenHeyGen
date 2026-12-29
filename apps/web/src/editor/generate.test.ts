@@ -13,12 +13,21 @@ const scene = (script: string) => ({ ...createScene(), script, avatarId: 'a', vo
 const input = (scenes: ReturnType<typeof scene>[], over = {}) => ({ project: { ...createProject(), scenes }, avatars, resolution: '720p' as const, face, voiceFor: () => voice, ...over });
 
 describe('planScenes', () => {
-  it('keeps current scenes, prices changed ones and blocks broken ones', async () => {
-    const done = scene('Done.'); done.take = take(await sceneInputHash(done, '720p', 'f'));
-    const changed = { ...scene('New words.'), take: done.take }; const empty = scene(' ');
-    const plans = await planScenes(input([done, changed, empty]));
-    expect(plans.map((p) => p.state)).toEqual(['ready', 'needed', 'blocked']);
-    expect(plans[1]!.estimate!.usd).toBeCloseTo(0.02); expect(plans[2]!.problems.map((p) => p.code)).toEqual(['no-script']);
+  it('keeps the other line current when a pause, speaker or speed changes and reuses audio for volume only', async () => {
+    const a = scene('First line.'); const b = scene('Second line.');
+    a.take = take(await sceneInputHash(a, '720p', 'f'));
+    b.take = take(await sceneInputHash(b, '720p', 'f'));
+    const state = async () => (await planScenes(input([a, b]))).map(row => row.state);
+    a.voice.volume = .35;
+    expect(await state()).toEqual(['ready', 'ready']);
+    a.voice.speed = 1.25;
+    expect(await state()).toEqual(['needed', 'ready']);
+    a.voice.speed = 1; b.voice.voiceId = '2';
+    expect(await state()).toEqual(['ready', 'needed']);
+    b.voice.voiceId = '1'; b.script = 'Second… line.';
+    expect(await state()).toEqual(['ready', 'needed']);
+    b.script = 'Second line.';
+    expect(await state()).toEqual(['ready', 'ready']);
   });
   it('keeps the existing take when a word cue moves and generates only changed speech', async () => {
     const first = scene('Walk to the river.');
@@ -50,6 +59,13 @@ describe('planScenes', () => {
     expect(await render()).toEqual([1]);
     expect(first.take).toBe(original);
     expect(await render()).toEqual([]);
+  });
+  it('keeps current scenes, prices changed ones and blocks broken ones', async () => {
+    const done = scene('Done.'); done.take = take(await sceneInputHash(done, '720p', 'f'));
+    const changed = { ...scene('New words.'), take: done.take }; const empty = scene(' ');
+    const plans = await planScenes(input([done, changed, empty]));
+    expect(plans.map((p) => p.state)).toEqual(['ready', 'needed', 'blocked']);
+    expect(plans[1]!.estimate!.usd).toBeCloseTo(0.02); expect(plans[2]!.problems.map((p) => p.code)).toEqual(['no-script']);
   });
   it('prices making a finished scene again only when an AI source did the work', async () => {
     const done = scene('Done.'); done.take = take(await sceneInputHash(done, '720p', 'f'));
@@ -104,4 +120,20 @@ describe('runScenes', () => {
     const r = await run(async (id, abort) => { if (id === '2') { abort(); throw new Error('aborted'); } return take(id); });
     expect(r.kinds).toEqual(['done', 'cancelled', 'stopped']); expect(r.rows['2']).toMatchObject({ message: expect.stringMatching(/^Cancelled. v may still charge/) as string }); expect(r.takes).toEqual(['1']);
   });
+});
+
+it('distinguishes a lost input from a missing generated file in a complete inventory',async()=>{
+  const done=scene('Saved.');
+  done.take=take(await sceneInputHash(done,'720p','f'));
+  done.take.segments=[{audioAssetId:'words',videoAssetId:'clip',durationSec:1}];
+  const inventory=new Map([['p',{kind:'image'}],['words',{kind:'audio'}],['clip',{kind:'video'}]]);
+  const plan=async()=> (await planScenes(input([done],{inventory})))[0];
+  expect(await plan()).toMatchObject({state:'ready'});
+  inventory.delete('clip');
+  expect(await plan()).toMatchObject({state:'needed',repair:true});
+  inventory.delete('p');
+  expect(await plan()).toMatchObject({state:'blocked',problems:[{code:'no-avatar'}]});
+  inventory.set('p',{kind:'image'});
+  const rec={...done,audioAssetId:'absent'};
+  expect((await planScenes(input([rec],{inventory})))[0]).toMatchObject({state:'blocked',problems:[{code:'missing-recording'}]});
 });

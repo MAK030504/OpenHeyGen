@@ -1,11 +1,11 @@
 /** Projects and files, kept in the browser with IndexedDB. */
 import type { Asset, Avatar, BrandKit, Consent, ExportedVideo, Project } from '@openheygen/contracts';
-import type { Collection, PendingJob, StudioStore } from './api.ts';
+import type { Collection, PendingJob, StoredBoard, StudioStore } from './api.ts';
 import { probeMedia } from './media.ts';
 import { hasConsent, migrateProject } from './project.ts';
 
 const FIRST_COLLECTIONS = ['projects', 'avatars', 'assets', 'brandKits', 'exports'] as const;
-type CollectionName = (typeof FIRST_COLLECTIONS)[number] | 'jobs';
+type CollectionName = (typeof FIRST_COLLECTIONS)[number] | 'jobs' | 'storyboards';
 
 /**
  * Database upgrades. Entry n moves the database from version n to n + 1. Append only, never edit a released entry.
@@ -24,6 +24,7 @@ const DB_MIGRATIONS: DbMigration[] = [
       found.onsuccess = () => { if (found.result && !hasConsent(found.result)) assets.put({ ...found.result, consent: audioConsent }); };
     } };
   },
+  (db) => { db.createObjectStore('storyboards', {keyPath:'id'}); },
 ];
 
 const request = <T>(req: IDBRequest<T>) => new Promise<T>((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
@@ -114,6 +115,34 @@ export async function openStore(name = 'ov-studio', migrations: DbMigration[] = 
   const assets = collection<Asset>('assets', readAsset);
   assets.put = mediaWriter((row) => write('assets', (s) => s.put(row)));
   return {
+    async changeProject(id, edit) {
+      // A separate get then put can overwrite another tab, even two saves in the same millisecond.
+      const tx = (await connection()).transaction('projects', 'readwrite');
+      const projects = tx.objectStore('projects');
+      let changed = false;
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(writeError(tx.error));
+        const req = projects.get(id) as IDBRequest<Project | undefined>;
+        req.onsuccess = () => {
+          try {
+            const next = edit(req.result && migrateProject(req.result));
+            if (next === undefined) return;
+            if (next === null) projects.delete(id);
+            else {
+              if (next.id !== id) throw new Error('Cannot replace another project while saving.');
+              projects.put(next);
+            }
+            changed = true;
+          } catch (e) {
+            tx.abort();
+            reject(e instanceof DOMException ? writeError(e) : e);
+          }
+        };
+      });
+      if (changed) for (const listener of [...listeners]) listener('projects');
+    },
+    storyboards: collection<StoredBoard>('storyboards'),
     projects: collection<Project>('projects', migrateProject), avatars: collection<Avatar>('avatars'), assets,
     brandKits: collection<BrandKit>('brandKits'), exports: collection<ExportedVideo>('exports'), jobs: collection<PendingJob>('jobs'),
     async addAsset({ kind, name: assetName, blob }) {

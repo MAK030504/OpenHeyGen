@@ -68,18 +68,29 @@ const stamp = (ms: number) => {
   const pad = (n: number, size = 2) => String(n).padStart(size, '0');
   return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor(ms / 60_000) % 60)}:${pad(Math.floor(ms / 1000) % 60)},${pad(ms % 1000, 3)}`;
 };
-/** Subtitles for the whole project. Scenes that are not generated yet use estimated timing. */
-export function buildSrt(project: Project): string {
-  const blocks: string[] = [];
-  let offset = 0; let lastEnd = 0;
+/** One formatter for project exports and standalone subtitle tools. */
+export function subtitleText(cues: readonly { text:string; start:number; end:number }[], vtt=false): string {
+  if (!cues.length) return '';
+  const time = (ms:number) => vtt ? stamp(ms).replace(',', '.') : stamp(ms);
+  let lastEnd=0;
+  const blocks = cues.map((cue,i)=>{
+    const start=Math.max(lastEnd,Math.round(cue.start*1000));
+    lastEnd=Math.max(start+1,Math.round(cue.end*1000));
+    const line=cue.text.trim().replace(/\s*[\r\n]+\s*/g, ' ');
+    const text=vtt ? line.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;') : line.replaceAll('-->', '→');
+    return `${i+1}\n${time(start)} --> ${time(lastEnd)}\n${text}\n`;
+  });
+  return (vtt ? 'WEBVTT\n\n' : '') + blocks.join('\n');
+}
+/** Scenes without a generated take use the same estimated clock as the preview. */
+export function buildSrt(project: Project, vtt = false): string {
+  const cues: Word[] = [];
+  let offset = 0;
   for (const scene of project.scenes) {
     for (const cue of buildCues(sceneWords(scene), 74, 6)) {
-      const start = Math.max(lastEnd, Math.round((offset + cue.start) * 1000));
-      lastEnd = Math.max(start + 1, Math.round((offset + cue.end) * 1000));
-      const text = joinWords(cue.words.map((w) => w.text)).replaceAll('-->', '→');
-      blocks.push(`${blocks.length + 1}\n${stamp(start)} --> ${stamp(lastEnd)}\n${text}\n`);
+      cues.push({ start:offset+cue.start, end:offset+cue.end, text:joinWords(cue.words.map(w=>w.text)) });
     }
     offset += sceneDuration(scene);
   }
-  return blocks.join('\n');
+  return subtitleText(cues,vtt);
 }
