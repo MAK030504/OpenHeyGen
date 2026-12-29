@@ -8,7 +8,8 @@ const base = '/video/'+id+'/';
 const permalink = location.origin + location.pathname;
 const visitor = crypto.randomUUID();
 const stamp = time => Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0');
-let active = false, feedback = [], reply = null, pending = false, timer, last = '', loading = false;
+let active = false, feedback = [], reply = null, pending = false, timer, last = '';
+let generation = 0, loading, expiry, retry;
 $('external').href = permalink;
 document.documentElement.classList.toggle('embed',new URLSearchParams(location.search).get('embed') === '1');
 
@@ -24,9 +25,20 @@ async function request(path,body) {
 }
 function problem(error) {
   if ([401,404].includes(error.status)) {
+    generation++;
     active = false;
     clearInterval(timer);
+    clearTimeout(expiry);
     $('screen').hidden = true;
+    feedback = [];
+    last = '';
+    retry = undefined;
+    chooseReply(null);
+    $('comments').replaceChildren();
+    $('notice').textContent = '';
+    $('text').value = '';
+    $('download').removeAttribute('href');
+    document.title = document.querySelector('h1').textContent = 'Video review';
     video.pause();
     video.removeAttribute('src');
     video.replaceChildren();
@@ -35,6 +47,9 @@ function problem(error) {
   }
   $('status').textContent = error.status === 401 ? 'This video needs a password. If cookies are blocked, open it in another tab.' :
     (error.status ? error.message : 'Connection lost. Check your network and reload the page.');
+}
+function expire() {
+  problem({status:404,message:'This review has expired. Ask the sender for a new link.'});
 }
 function jump(time) { video.pause(); video.currentTime = time; video.focus(); }
 function action(label, fn) {
@@ -99,12 +114,23 @@ function controls() {
   $('submit').textContent = 'Send at ' + stamp(video.currentTime);
 }
 video.ontimeupdate = controls;
+video.onerror = () => {
+  if (active) $('status').textContent = 'This browser could not play the video. Reload or ask the sender for another format.';
+};
 
 async function refresh() {
-  if (loading) return;
-  loading = true;
+  if (loading === generation) return;
+  const version = loading = generation;
+  const started = performance.now();
   try {
     const data = await request('details');
+    if (version !== generation) return;
+    clearTimeout(expiry);
+    if (data.remainingMs != null) {
+      const remaining = data.remainingMs - (performance.now() - started);
+      if (remaining <= 0) return expire();
+      if (remaining < 2 ** 31) expiry = setTimeout(expire,remaining);
+    }
     if (!active) {
       $('lock').hidden = true;
       $('screen').hidden = false;
@@ -132,8 +158,8 @@ async function refresh() {
       draw();
       controls();
     }
-  } catch (e) { problem(e); }
-  finally { loading = false; }
+  } catch (e) { if (version === generation) problem(e); }
+  finally { if (version === generation) loading = undefined; }
 }
 async function connect() {
   await refresh();
@@ -141,11 +167,16 @@ async function connect() {
 }
 $('lock').onsubmit = async e => {
   e.preventDefault();
+  const submit = $('lock').querySelector('button');
+  submit.disabled = true;
   try {
     await request('unlock',{password:$('password').value});
     $('password').value = '';
     await connect();
-  } catch (error) { problem(error); }
+  } catch (error) {
+    if (error.status === 401) $('status').textContent = 'That password did not match. Try again or ask the sender.';
+    else problem(error);
+  } finally { submit.disabled = false; }
 };
 $('download').onclick = () => {
   setTimeout(()=>{ $('download').href = base+'media?download='+crypto.randomUUID(); },0);
@@ -159,18 +190,35 @@ $('copy').onclick = async () => {
 async function post(reaction) {
   if (!active || pending) return;
   video.pause();
+  const version = generation;
+  const draft = {time:video.currentTime,author:$('name').value,
+    reaction:!!reaction,text:reaction || $('text').value,reply:reaction ? null : reply?.id};
+  if (!draft.text.trim()) {
+    $('notice').textContent = 'Enter a comment before sending.';
+    return;
+  }
+  const key = JSON.stringify(draft);
+  if (retry?.key !== key) retry = {key,id:crypto.randomUUID()};
   pending = true;
-  $('submit').disabled = true;
+  $('notice').textContent = 'Sending…';
+  for (const control of $('send').elements) control.disabled = true;
   try {
-    const item = {id:crypto.randomUUID(),time:video.currentTime,author:$('name').value,
-      reaction:!!reaction,text:reaction || $('text').value, reply:reaction ? null : reply?.id};
-    const result = await request('feedback',item);
+    const result = await request('feedback',{id:retry.id,...draft});
+    if (generation !== version) return;
+    retry = undefined;
     if (!reaction) { $('text').value = ''; chooseReply(null); }
     $('notice').textContent = result.pending ? 'Sent for approval.' : 'Feedback sent.';
-    await refresh();
-  } catch (e) { problem(e); }
-  finally { pending = false; $('submit').disabled = false; }
+    void refresh();
+  } catch (e) {
+    if (generation !== version) return;
+    if ([401,404].includes(e.status)) problem(e);
+    else $('notice').textContent = e.status ? e.message : 'Could not confirm delivery. Check your connection and send again.';
+  } finally {
+    pending = false;
+    for (const control of $('send').elements) control.disabled = false;
+  }
 }
+$('text').onfocus = () => video.pause();
 $('send').onsubmit = event => { event.preventDefault(); void post(); };
 for (const [sign,label] of [['❤️','Love'],['👍','Like'],['👏','Applaud'],['🤔','Thinking'],['😂','Funny'],['👎','Dislike']]) {
   const button = action(sign,()=>post(sign));
@@ -186,4 +234,8 @@ observePlay(video, async frame => {
     setTimeout(()=>{ if (active) void request('event',data).catch(problem); },1500);
   }
 });
+document.addEventListener('visibilitychange',()=>{
+  if (active && !document.hidden) void refresh();
+});
+window.addEventListener('pageshow',event=>{ if (event.persisted) void connect(); });
 void connect();

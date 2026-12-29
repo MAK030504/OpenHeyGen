@@ -4,7 +4,7 @@ import { videoBlob } from '../videos/file.ts';
 
 export interface Link {
   id:string; source:string; title:string; created:number; seconds:number; expires:number|null; locked:number;
-  state:'draft'|'live'|'revoked'; comments:'off'|'open'|'moderated'; download:number; embed:string|null;
+  state:'draft'|'uploaded'|'live'|'revoked'; comments:'off'|'open'|'moderated'; download:number; embed:string|null;
 }
 export interface Entry {
   id:string; time:number; author:string; text:string; reaction:number; reply:string|null;
@@ -60,7 +60,7 @@ export function publisher(address:string, code:string) {
   const authorization = 'Bearer '+code.trim();
   async function api<T>(path:string, signal:AbortSignal, method='GET', body?:Blob|object) {
     const response = await fetch(origin+'/manage'+path,{
-      signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',method,
+      signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',method,keepalive:method === 'DELETE',
       headers:{authorization,...(body && {'Content-Type':body instanceof Blob ? body.type : 'application/json'})},
       body:body instanceof Blob ? body : body && JSON.stringify(body),
     }).catch(error => {
@@ -102,13 +102,18 @@ export function publisher(address:string, code:string) {
       const draft = await api<{id:string}>('',signal,'POST',metadata);
       const id = safeId(draft.id);
       try {
-        await api('/'+id,signal,'PUT',blob.slice(0,blob.size,mime));
+        await api('/'+id+'/upload',signal,'PUT',blob.slice(0,blob.size,mime));
         if (await checkShare(store,video) < expires) throw Error('Permission changed during upload. Check it and try again.');
         signal.throwIfAborted();
-        return id;
+        const {link} = await api<{link:Link}>('/'+id+'/publish',signal,'POST',{});
+        signal.throwIfAborted();
+        if (link?.id !== id || link.state !== 'live') throw Error('The review service could not confirm publication. Check the hosted copies.');
+        return link;
       } catch (error) {
-        // If the connection dropped shortly after acceptance, remove that copy too.
-        await api('/'+id,AbortSignal.timeout(10000),'DELETE').catch(()=>{});
+        try { await api('/'+id,AbortSignal.timeout(10000),'DELETE'); }
+        catch {
+          throw Error('Could not confirm removal of the upload. Reconnect and check Manage review links before sharing again.');
+        }
         throw error;
       }
     },

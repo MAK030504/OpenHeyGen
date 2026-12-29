@@ -29,6 +29,7 @@ export function originOf(value) {
   } catch { /* invalid */ }
 }
 async function json(c) {
+  required(c.req.header('content-type')?.split(';')[0] === 'application/json','Send the details as JSON.',415);
   const body = await c.req.json().catch(() => null);
   required(body && typeof body === 'object' && !Array.isArray(body),'Check the details and try again.');
   return body;
@@ -54,7 +55,8 @@ async function metadata(body, now) {
 // Keep videos on disk. ServeStatic handles byte ranges without buffering them in memory.
 async function receive(req,path,row) {
   required(req.body && req.headers.get('content-type')?.split(';')[0] === row.mime,'Upload the selected video.');
-  required(Number(req.headers.get('content-length') || 0) <= maxVideo,'The review limit is 512 MB.',413);
+  const length = req.headers.get('content-length');
+  required(Number(length) <= maxVideo,'The review limit is 512 MB.',413);
   const file = await open(path,'wx',0o600);
   try {
     let size = 0, header = Buffer.alloc(0);
@@ -64,6 +66,7 @@ async function receive(req,path,row) {
       if (header.length < 32) header = Buffer.concat([header,bytes.subarray(0,32-header.length)]);
       await file.writeFile(bytes);
     }
+    required(!req.signal.aborted && (length === null || size === Number(length)),'The upload was interrupted. Try again.');
     required(size > 32 && identify(header,'video')?.mime === row.mime,'The file does not match its video format.');
   } catch (error) {
     await rm(path,{force:true});
@@ -120,17 +123,28 @@ export function createReview({origin,studio,token,directory,now=Date.now}) {
     store.create(row);
     return c.json({id:row.id},201);
   });
-  manage.put('/:id',async c => {
+  // The Studio checks permissions again after transferring the file. Only
+  // the final request can make that upload available to guests.
+  function publish(c,id) {
+    required(!c.req.raw.signal.aborted && store.publish(id,now()),
+      'This upload was canceled, expired or already published. Refresh the links.',409);
+    return c.json({id,link:store.summary(id)});
+  }
+  async function upload(c, staged) {
     const row = find(c);
     required(row.state === 'draft','Choose a new link for a different video.',409);
+    required(!row.expires || row.expires > now(), 'This link has already expired. Choose a new expiry.',409);
     const path = mediaPath(row);
     await receive(c.req.raw,path,row);
-    if (!store.publish(row.id)) {
+    if (!store.uploaded(row.id)) {
       await rm(path,{force:true});
       return c.json({error:unavailable},409);
     }
-    return c.json({id:row.id});
-  });
+    return staged ? c.json({id:row.id}) : publish(c,row.id);
+  }
+  manage.put('/:id/upload',c => upload(c,true));
+  manage.post('/:id/publish',c => publish(c,find(c).id));
+  manage.put('/:id',c => upload(c,false));
   manage.get('/:id', c => {
     const row = find(c);
     return c.json({stats:store.stats(row), feedback:store.feedback(row.id,true)});
@@ -186,6 +200,7 @@ export function createReview({origin,studio,token,directory,now=Date.now}) {
       const grant = await getSignedCookie(c,sessionKey,'review');
       const [id,until] = String(grant).split('|');
       required(id === row.id && Number(until)>now(),'Enter the video password.',401);
+      find(c,true);
     }
     c.set('video',row);
     await next();
@@ -193,6 +208,7 @@ export function createReview({origin,studio,token,directory,now=Date.now}) {
   watch.get('/details',c => {
     const row = c.get('video');
     return c.json({title:row.title,seconds:row.seconds,download:!!row.download,comments:row.comments,
+      remainingMs:row.expires == null ? null : Math.max(0,row.expires-now()),
       captions:!!row.captions, feedback:store.feedback(row.id)});
   });
   watch.get('/captions',c => {

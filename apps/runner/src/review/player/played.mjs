@@ -68,5 +68,6 @@ export function observePlay(media, send, page = window) {
   media.addEventListener('seeked', () => { last = media.currentTime; });
   media.addEventListener('pause', flush);
   media.addEventListener('ended', () => { flush(); current = undefined; });
+  media.addEventListener('emptied', () => { current = last = undefined; });
   page.addEventListener('pagehide', flush);
 }

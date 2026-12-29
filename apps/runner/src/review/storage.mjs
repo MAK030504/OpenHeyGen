@@ -28,6 +28,7 @@ export function reviewStorage(file) {
   `);
   const publicFields = 'id, source, title, seconds, expires, embed, download, comments, state, created, secret IS NOT NULL AS locked';
   const selected = db.prepare('SELECT * FROM video WHERE id = ?');
+  const summary = db.prepare('SELECT ' + publicFields + ' FROM video WHERE id = ?');
   const all = db.prepare('SELECT ' + publicFields + ' FROM video ORDER BY created DESC');
   const visible = db.prepare(`SELECT id,time,author,text,reaction,reply,status,created FROM feedback f
     WHERE video = ? AND (? OR (status='visible' AND (reply IS NULL OR EXISTS
@@ -45,8 +46,11 @@ export function reviewStorage(file) {
           row.expires,row.embed,Number(row.download),row.comments,row.created);
     },
     get: id => selected.get(id),
+    summary: id => summary.get(id),
     list: () => all.all(),
-    publish: id => db.prepare("UPDATE video SET state='live' WHERE id=? AND state='draft'").run(id).changes,
+    uploaded: id => db.prepare("UPDATE video SET state='uploaded' WHERE id=? AND state='draft'").run(id).changes,
+    publish: (id, now) => db.prepare(`UPDATE video SET state='live' WHERE id=? AND state='uploaded'
+      AND (expires IS NULL OR expires>?)`).run(id,now).changes,
     revoke: id => db.prepare("UPDATE video SET state='revoked' WHERE id=?").run(id),
     purge: id => db.prepare('DELETE FROM video WHERE id=?').run(id),
     feedback: (id, owner=false) => visible.all(id,Number(owner)),
