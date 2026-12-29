@@ -5,6 +5,8 @@ export const endpoints = {
   lipsyncPro: 'fal-ai/sync-lipsync/v2/pro',
   film: 'fal-ai/wan/v2.2-a14b/text-to-video',
   animate: 'fal-ai/wan/v2.2-5b/image-to-video',
+  portrait: 'fal-ai/qwen-image-edit-plus',
+  cinematic: 'fal-ai/ltx-2.3/image-to-video',
   speech: 'fal-ai/kokoro/american-english',
   train: 'fal-ai/flux-lora-fast-training',
   mesh: 'fal-ai/trellis',
@@ -27,6 +29,7 @@ function buildInput({
   steps,
   rights,
   path,
+  duration,
   frames,
   resolution,
   video,
@@ -59,7 +62,7 @@ function buildInput({
     return { video_url, image_urls, prompt: [...lines, prompt].join(' ').trim(), keep_audio: true }
   }
   if (
-    ['film', 'animate', 'speech', 'style'].includes(kind) &&
+    ['film', 'animate', 'speech', 'style', 'portrait', 'cinematic'].includes(kind) &&
     (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000)
   )
     throw Error('Write a prompt of up to 2000 characters.')
@@ -83,6 +86,12 @@ function buildInput({
     return { prompt, loras: [{ path, scale: 1 }] }
   }
   const image = kind !== 'film' ? dataFile(source, /^data:image\/(?:png|jpeg|webp);base64,/) : null
+  if (kind === 'portrait' || kind === 'cinematic') {
+    if (rights !== true) throw Error('Confirm permission to edit and send this portrait.')
+    if (kind === 'portrait') return { prompt, image_urls: [image], image_size: 'square_hd', output_format: 'png' }
+    if (!['16:9', '9:16'].includes(ratio) || ![6, 8, 10].includes(duration)) throw Error('Choose a supported shape and duration.')
+    return { prompt, image_url: image, duration, aspect_ratio: ratio, resolution: '1080p', generate_audio: false }
+  }
   if (kind === 'remove' || kind === 'mesh') return { image_url: image }
   if (!['16:9', '9:16', '1:1'].includes(ratio)) throw Error('Invalid ratio.')
   const sizes = image ? ['580p', '720p'] : ['480p', '580p', '720p']
@@ -125,6 +134,8 @@ export async function runMedia(request, client) {
     lipsync: data.video,
     lipsyncPro: data.video,
     animate: data.video,
+    cinematic: data.video,
+    portrait: data.images?.[0],
     speech: data.audio,
     remove: data.image,
     style: data.images?.[0],
@@ -137,6 +148,7 @@ export default {
   contract: 'fal-media/1',
   version: '1.0.0',
   async run(input, env) {
+    if (input.action === 'availability') return { configured: Boolean(env.FAL_KEY) }
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
     const { createFalClient } = await import('@fal-ai/client')
     return runMedia(input, createFalClient({ credentials: env.FAL_KEY, retry: { maxRetries: 0 } }))
