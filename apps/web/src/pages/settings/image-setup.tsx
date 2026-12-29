@@ -28,8 +28,11 @@ export function DownloadModel({pick,busy,install}:{
 }
 
 export function ProviderStart() {
+  const names=useApp().providers.filter(p=>p.imageRunner?.keyVariable)
+    .map(p=>p.manifest.name.replace(' via image runner',''));
+  const choices=new Intl.ListFormat('en',{type:'disjunction'}).format(names);
   return <p>On your computer, open <strong>Start with provider</strong> in the unzipped OpenHeyGen folder.
-    Use the arrow keys to pick fal, Replicate or ImagineArt and press Enter. Paste your key in the hidden prompt.
+    Use the arrow keys to pick {choices || 'your provider'} and press Enter. Paste your key in the hidden prompt.
     Keep that window open for this session. Your provider may charge for each image.</p>;
 }
 
