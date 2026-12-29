@@ -110,3 +110,13 @@ npm run build
 node scripts/prove-image.mjs --record
 node scripts/prove-image.mjs
 ```
+
+## Private provider launcher
+
+The [public editor guide](https://help.heygen.com/en/articles/11049655-overview-our-new-ai-studio) describes a signed-in workspace. It does not show an equivalent provider launcher. We compared the surrounding workspace at both widths and kept this OpenHeyGen setup separate from the editor's script, canvas and timeline. The [desktop picker](screens/provider-manual-1440.jpg) keeps the workspace sidebar. The [phone picker](screens/provider-manual-390.jpg) collapses the sidebar and stacks both choices above the instructions. Neither asks for a key. The launcher uses a centered card on [desktop](screens/provider-ready-1440.jpg) and [phone](screens/provider-ready-390.jpg). **Create an image** is the main action after an explicit provider choice. A free local model is still available from the same screen.
+
+Chrome used simulated local status replies for fal, Replicate and ImagineArt. It checked unavailable, omitted and unknown choices, inspected storage, typed a description, switched back to a local model and verified that the app only requested status. These checks leave key validity, provider charges and hosted generation untested. To repeat them, build the app and run the following command.
+
+```sh
+PLAYWRIGHT_CHANNEL=chrome npm run test:browser -- scripts/browser/device.browser.mjs --workers=1
+```
