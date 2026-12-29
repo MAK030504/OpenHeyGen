@@ -22,6 +22,7 @@ export function DraftBar<T>({ draft, locked, snapshot, embedded }: {
   };
   const keydown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+    if (event.key.toLowerCase() !== 's' && event.target instanceof HTMLInputElement && ['password','url'].includes(event.target.type)) return;
     const parent = ref.current?.closest('[role=dialog],dialog');
     if (parent ? !parent.contains(event.target as Node) : document.querySelector('[role=dialog][aria-modal=true],dialog[open]')) return;
     const key = event.key.toLowerCase();

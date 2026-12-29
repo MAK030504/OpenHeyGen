@@ -12,3 +12,19 @@
 .cl-more { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; } .cl-more button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--accent-text); font-size: 14px; line-height: 20px; font-weight: 600; } .cl-more button svg { color: var(--accent); } .cl-more button:hover { background: var(--accent-soft); } .cl-set textarea { height: 96px; }
 @media (max-width: 1240px) { .cl { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .cl-video { height: 460px; padding: 16px; } .cl-drop { height: 350px; } .cl-row { grid-template-columns: minmax(0, 1fr); } .cl-row .md-switch button { padding: 0 8px; } .cl-styles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cl-controls { min-width:0; border:0; padding:0; margin:0; }
+.cl-video { height:auto; }
+.cl-drop { gap:8px; overflow-wrap:anywhere; min-height:350px; height:auto; }
+.cl-film { position:relative; background:#111; border-radius:14px; overflow:hidden; }
+.cl-film video,.cl-film canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.cl-film canvas { pointer-events:none; }
+.cl-buttons { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
+.cl-buttons .btn { white-space:normal; height:auto; min-height:36px; overflow-wrap:anywhere; }
+.cl-buttons label { display:grid; gap:4px; flex:1 1 96px; min-width:0; }
+.cl-buttons :is(input,select) { min-width:0; width:100%; }
+.cl-edit { display:grid; gap:12px; margin-block:24px; padding:16px; border:1px solid var(--line); border-radius:20px; grid-template-columns:minmax(0,1fr); }
+.cl-edit > button { justify-self:start; }
+.cl-transcript { display:grid; gap:8px; max-height:260px; overflow:auto; }
+.cl-line { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; }
+.cl-sample { object-fit:contain; background:#1b2735; }
+.cl-set > .md-label { margin-bottom:8px; }
