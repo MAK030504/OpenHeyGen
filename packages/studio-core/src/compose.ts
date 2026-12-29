@@ -282,6 +282,9 @@ function cuesFor(scene: Scene, maxChars: number): Cue[] {
 /** Characters that fit two caption lines comfortably. */
 const CAPTION_CHARS: Record<Aspect, number> = { '16:9': 56, '9:16': 30, '1:1': 40 };
 
+/** Turkish and Azerbaijani have two letters i. Go by the script, because the language of the browser says nothing about it. */
+const capitals = (text: string, script: string): string => text.toLocaleUpperCase(/[ıİğĞ]/u.test(script) ? 'tr' : 'en');
+
 /** captions.y is the middle of the caption as a fraction of the height. The caption always stays inside the frame. */
 function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSettings, time: number,family:string): void {
   const margin = clamp(settings.margin ?? .05, .05, .2);
@@ -290,7 +293,7 @@ function drawCaption(ctx: Ctx, scene: Scene, aspect: Aspect, settings: CaptionSe
   const cue = cueAt(cuesFor(scene, capacity), time);
   if (!cue) return;
   const frame = FRAME_SIZE[aspect]; const style = captionStyle(settings.styleId);
-  const words = cue.words.map((w) => (style.uppercase ? w.text.toLocaleUpperCase() : w.text));
+  const words = cue.words.map((w) => (style.uppercase ? capitals(w.text, scene.script) : w.text));
   let size = Math.min(frame.width, frame.height) * 0.06 * scale;
   const maxWidth = frame.width * (1 - 2*margin) - size * 1.2;
   let lines = captionLines(words, maxWidth, measurer(ctx, style.weight,family)(size));
