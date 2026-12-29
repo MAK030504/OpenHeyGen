@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useApp, useAssetUrl, useCollection } from '../../services.tsx';
 import { useTeam } from '../../pages/team/client.ts';
+import { SceneGlossary } from '../../pages/glossary/scene.tsx';
 import { applyRule, brandRule, policyIssue, presenterAllowed } from '../../pages/brand/policy.ts';
 import { pinBrand } from '../../pages/brand/kits.ts';
 import { useTask } from '../../pages/common/use-task.ts';
@@ -41,6 +42,7 @@ export default function BrandPanel() {
       {!!presenters.length && <h3>Brand presenters</h3>}
       {presenters.map(a=><button type="button" className="btn btn-block" key={a.id} onClick={()=>state.updateScene(scene.id,{avatarId:a.id})}>Use {a.name}</button>)}
     </section>}
+    <SceneGlossary scene={scene} change={language=>state.updateScene(scene.id,{language})}/>
     <section className="ed-part ed-media" aria-label="Brand Media"><h3>Brand Media</h3>
       <div className="ed-tabs" role="tablist" aria-label="Brand Media">{(['logos', 'assets'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t === 'logos' ? 'Logos' : 'Assets'}</button>)}</div>
       {shown.length || !kits ? null : <p className="small muted">{tab === 'logos' ? 'Add a logo to a brand system and it shows up here.' : 'Pictures that you upload in Media show up here.'}</p>}

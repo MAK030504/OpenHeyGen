@@ -1,4 +1,5 @@
 import type { Scene } from '@openheygen/contracts';
+import { voiceLocale } from './voice-locale.ts';
 
 export async function sha256(data: string | ArrayBuffer): Promise<string> {
   const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
@@ -20,6 +21,8 @@ export function sceneInputHash(scene: Scene, resolution: '480p' | '720p', talkin
   const voice = scene.audioAssetId
     ? ['recording', scene.audioAssetId]
     : ['speech', spokenText(scene), scene.voice?.providerId ?? null, scene.voice?.voiceId ?? null, scene.voice?.speed ?? null];
+  const language = !scene.audioAssetId && voiceLocale(scene.language);
+  if (language) voice.push(language);
   if (!scene.audioAssetId && (scene.voice?.pitch || scene.voice?.pauseSec)) {
     voice.push(scene.voice.pitch ?? 0, scene.voice.pauseSec ?? 0);
   }

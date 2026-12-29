@@ -1,5 +1,5 @@
 import { decodeAudio, encodeWav, type DecodedAudio } from '@openheygen/studio-core';
-import { termStore } from './terms.ts';
+import { termStore, type Entry } from './terms.ts';
 import { spokenRule } from './pronunciation.ts';
 
 /** Store short clips as mono PCM. The JSON backup includes them and can be used offline. */
@@ -20,10 +20,11 @@ export async function shortRecording(blob:Blob) {
 }
 
 /** Insert the actual clip in local narration. Only the chosen spelling is ever sent to other voice providers. */
-export async function withRecordings(text:string, signal:AbortSignal, speak:(words:string)=>Promise<Blob>) {
+export async function withRecordings(text:string, signal:AbortSignal, speak:(words:string)=>Promise<Blob>, draft?:Entry) {
   const parts = text.split(/(⟦rec[a-f\d]{32}⟧)/g);
   if (parts.length === 1) return speak(text);
-  const recordings = new Map(termStore.get().flatMap(t=>t.say.filter(e=>e.recording).map(e=>[spokenRule(e,'browser-voice'),e.recording!] as const)));
+  const entries = draft ? [draft] : termStore.get().flatMap(t=>t.say);
+  const recordings = new Map(entries.filter(e=>e.recording).map(e=>[spokenRule(e,'browser-voice'),e.recording!] as const));
   const clips:DecodedAudio[] = [];
   for (const [index,part] of parts.entries()) {
     signal.throwIfAborted();

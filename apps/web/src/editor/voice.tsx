@@ -1,6 +1,6 @@
 /** Hearing and choosing voices. */
 import type { Scene, Voice, VoiceChoice } from '@openheygen/contracts';
-import { spokenText, type BoundProvider } from '@openheygen/studio-core';
+import { spokenText, voiceLocale, type BoundProvider } from '@openheygen/studio-core';
 import { Button, IconButton, Notice, Slider } from '@openheygen/ui-theme';
 import { AudioLines, Check, Pause, Play } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
@@ -22,24 +22,24 @@ export function sampleText(script: string, maxChars = MAX_SAMPLE): string {
   const text = script.replace(/\s+/g, ' ').trim() || SAMPLE;
   if (text.length <= limit) return text;
   const cut = text.slice(0, limit + 1); const space = cut.lastIndexOf(' ');
-  return cut.slice(0, space > limit / 2 ? space : limit);
+  return cut.slice(0, space > limit / 2 ? space : limit).replace(/⟦(?:ipa|rec)[^⟧]*$/u,'').trimEnd();
 }
 /** Paid samples, kept until the page is reloaded so the same words in the same voice are never paid for twice. */
 const samples = new Map<string, Blob>();
-const sampleKey = (v: VoiceChoice, text: string) => JSON.stringify([v.providerId, v.voiceId, v.speed, text]);
+const sampleKey = (v: VoiceChoice, text: string, language?:string) => JSON.stringify([v.providerId, v.voiceId, v.speed, text, language]);
 
 export function VoiceSample({ scene, voice, source, className = 'ed-mini' }: { scene: Scene; voice: VoiceChoice; source: BoundProvider | null; className?: string }) {
   const { toast } = useApp(); const size = className === 'ed-mini' ? 13 : 16;
-  const stage = source?.adapter.voice; const text = sampleText(spokenText(scene), stage?.maxChars); const key = sampleKey(voice, text);
+  const stage = source?.adapter.voice; const text = sampleText(spokenText(scene), stage?.maxChars); const language = voiceLocale(scene.language); const key = sampleKey(voice, text, language);
   // Share cached words, not a playback session. A duplicate line or the other panel may still be playing.
   const playback = `${useId()}:${scene.id}:${key}:${voice.volume}`;
   const playing = usePlaying(playback); const { run, busy, error, cancel, progress, warning } = useTask();
   useEffect(() => () => { cancel(); stopSoundFor(playback); }, [playback, cancel]);
   if (!stage || !source) return null;
-  const { name, location } = source.adapter.manifest; const cost = stage.estimate({ text, voiceId: voice.voiceId, speed: voice.speed });
+  const { name, location } = source.adapter.manifest; const cost = stage.estimate({ text, voiceId: voice.voiceId, speed: voice.speed, ...(language && {language}) });
   const play = (blob: Blob) => playSound(playback, blob, voice.volume).catch((e: unknown) => toast(messageOf(e)));
   const make = async (close?: () => void) => {
-    const made = await run((ctx) => stage.speak({ text, voiceId: voice.voiceId, speed: voice.speed }, { credentials: source.credentials, ...ctx }));
+    const made = await run((ctx) => stage.speak({ text, voiceId: voice.voiceId, speed: voice.speed, ...(language && {language}) }, { credentials: source.credentials, ...ctx }));
     if (made) { samples.set(key, made.audio); close?.(); await play(made.audio); }
   };
   const saved = samples.get(key); const free = cost.usd === 0 && location !== 'remote';

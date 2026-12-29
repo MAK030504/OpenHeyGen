@@ -7,19 +7,26 @@ import { usePreview } from './preview.ts';
 export function PlayVoice({
   voice,
   text = 'Here is a short sample of my voice.',
+  language,
+  localSample,
   label,
   onChoose,
   className,
 }: {
   voice?: VoiceChoice | null;
   text?: string;
+  language?: string;
+  localSample?: (text:string, signal:AbortSignal, speak:(words:string)=>Promise<Blob>)=>Promise<Blob>;
   label: string;
   className?: string;
   onChoose?: () => void;
 }) {
   const app = useApp(),
     preview = usePreview();
-  const key = JSON.stringify([voice, text]);
+  const key = JSON.stringify([voice, text, language]);
+  const loading = preview.loading === key;
+  const playing = preview.playing === key;
+  const action = loading ? 'Cancel sample' : playing ? 'Stop sample' : label;
   const play = () => {
     if (!voice) return onChoose?.();
     const source = app.bound('voice'),
@@ -29,14 +36,17 @@ export function PlayVoice({
       return;
     }
     void preview.toggle(key, async (ctx) => {
-      const request = { voiceId: voice.voiceId, speed: voice.speed, text };
+      if (text.length > stage.maxChars) throw Error('Shorten the sample to '+stage.maxChars+' characters for this voice.');
+      const request = { voiceId: voice.voiceId, speed: voice.speed, text, ...(language && {language}) };
       const estimate = stage.estimate(request);
       if (
         (estimate.usd !== 0 || source.adapter.manifest.location === 'remote') &&
         !confirm(`Send this sample to ${source.adapter.manifest.name}? Estimate: ${money(estimate)}`)
       )
         throw Error('Sample cancelled.');
-      return (await stage.speak(request, { credentials: source.credentials, ...ctx })).audio;
+      const speak = async (words:string) =>
+        (await stage.speak({...request,text:words}, { credentials: source.credentials, ...ctx })).audio;
+      return localSample && voice.providerId==='browser-voice' ? localSample(text,ctx.signal,speak) : speak(text);
     });
   };
   return (
@@ -46,10 +56,11 @@ export function PlayVoice({
         className={className}
         onClick={play}
         disabled={!text.trim() || (!voice && !onChoose)}
-        aria-label={label}
-        title={label}
+        aria-label={action}
+        aria-busy={loading}
+        title={action}
       >
-        {preview.playing === key ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
+        {loading ? <i className="pg-spin" /> : playing ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
       </button>
       {preview.error ? (
         <span role="alert" className="small">

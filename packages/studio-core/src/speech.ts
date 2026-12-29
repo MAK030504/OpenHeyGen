@@ -33,7 +33,9 @@ export interface ChunkLimits { maxChars: number; maxSeconds: number; speed?: num
  * and cuts inside a word only when there is no other place. Nothing but whitespace at the cuts is dropped.
  */
 export function chunkScript(text: string, { maxChars, maxSeconds, speed = 1 }: ChunkLimits): string[] {
-  const chars = graphemes(text.trim());
+  // A local glossary recording or IPA pronunciation must reach the voice in one piece.
+  const chars = text.trim().split(/(⟦(?:rec[a-f\d]{32}|ipa[\p{L}ˈˌ]{1,80})⟧)/gu)
+    .flatMap((part,index)=>index%2 ? [part] : graphemes(part));
   const chunks: string[] = [];
   let start = 0;
   while (start < chars.length) {

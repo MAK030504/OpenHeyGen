@@ -9,6 +9,7 @@ import { hashBlob, sceneInputHash, seenBySource, sha256, spokenText } from './ha
 import { hasConsent, sceneProblems } from './project.ts';
 import { shapePhrase, voicePhrases } from './voice-delivery.ts';
 import { estimateSpeechSeconds } from './speech.ts';
+import { voiceLocale } from './voice-locale.ts';
 
 export interface GenerateExtras {
   /** Make a new version even if the finished parts are stored. This pays again. A failed redo can be retried without paying twice. */
@@ -65,9 +66,10 @@ export function estimateScene(scene: Scene, voice: BoundProvider | null, talking
   if (!voiceStage || !scene.voice) return { usd: null, note: 'Choose a voice to see the cost.' };
   const { voiceId, speed } = scene.voice;
   const parts = scriptParts(scene, voiceStage, stage);
+  const language = voiceLocale(scene.language);
   if (!parts.length) return { usd: null, note: 'Write a script to see the cost.' };
   const costs = parts.flatMap(({text, after}) => [
-    voiceStage.estimate({ text, voiceId, speed }),
+    voiceStage.estimate({ text, voiceId, speed, ...(language && {language}) }),
     ...(stage ? [stage.estimate({ durationSec: Math.max(stage.minSeconds, estimateSpeechSeconds(text, speed) + after), resolution })] : []),
   ]);
   return {
@@ -222,12 +224,13 @@ export async function generateScene(options: GenerateOptions & GenerateExtras): 
   // Both functions save a paid result before anything else can stop them, even if the user has just cancelled.
   async function speak(text: string, step: string, from: number, size: number): Promise<{ asset: VoiceAsset; audio: DecodedAudio }> {
     const { voiceId, speed } = scene.voice!;
-    const id = `voice-${await cacheKey(voice!, [voiceId, speed, text])}`;
+    const language = voiceLocale(scene.language);
+    const id = `voice-${await cacheKey(voice!, [voiceId, speed, text, ...(language ? [language] : [])])}`;
     const saved = await store.assets.get(id) as VoiceAsset | undefined;
     if (saved) return { asset: saved, audio: await decode(saved.blob, 'The saved voice') };
     throwIfCancelled(signal);
     let spoken!: { asset: VoiceAsset; audio: DecodedAudio };
-    await paid(voice!, id, run(voice!, step, from, size), (ctx) => voice!.adapter.voice!.speak({ text, voiceId, speed }, ctx), async (result) => {
+    await paid(voice!, id, run(voice!, step, from, size), (ctx) => voice!.adapter.voice!.speak({ text, voiceId, speed, ...(language && {language}) }, ctx), async (result) => {
       const audio = await decode(result.audio, 'The voice').catch(async (e: unknown) => { await store.jobs.remove(id); throw e; });
       const asset = { id, kind: 'audio' as AssetKind, name: 'Scene voice', blob: result.audio, durationSec: audio.durationSec, ...(result.words ? { words: result.words } : {}) };
       await save(asset);
