@@ -113,3 +113,25 @@ test('light is the look until someone chooses another one', () => {
   localStorage.setItem('ov.settings', JSON.stringify({ theme: 'system' })); expect(loadSettings().theme).toBe('light');
   for (const theme of ['system', 'dark'] as const) { saveSettings({ ...loadSettings(), theme }); expect(loadSettings().theme).toBe(theme); }
 });
+
+
+test('Spanish workspace navigation, app search, recovery and retained selection', async () => {
+  saveSettings({...loadSettings(),language:'es'});
+  await open('apps');
+  await named('h1','Biblioteca de apps');
+  await named('.sh-rail a','Inicio');
+  expect(document.documentElement.lang).toBe('es');
+  await press('Interactivo');
+  await named('.ap-group a','Probar Opciones del público');
+  const field = document.querySelector<HTMLInputElement>('input[aria-label="Buscar apps"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,'tarjeta');
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  expect(document.querySelectorAll('.ap-group li')).toHaveLength(1);
+  expect(history.state.catalog).toMatchObject({group:'interactive',query:'tarjeta'});
+  expect(document.querySelector('.ap-group a')?.getAttribute('href')).toBe('#/card');
+  await act(async () => { location.hash = '#/missing-destination'; });
+  await named('main a','Ir al inicio');
+  expect(loadSettings().language).toBe('es');
+});

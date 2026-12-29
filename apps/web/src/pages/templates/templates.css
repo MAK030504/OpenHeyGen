@@ -18,3 +18,14 @@
 @media (max-width: 1099px) { .tp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 799px) { .tp { padding: 14px 14px 24px; border-radius: 18px; } .tp-find { flex-wrap: wrap; } .tp-find .pg-search { flex: 1 1 100%; } .tp-tabs { gap: 8px; margin: 14px -5px 12px; } }
 @media (max-width: 520px) { .tp-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.tp-edit { display:grid; gap:16px; margin:0; padding:0; border:0; min-width:0; overflow-wrap:anywhere; }
+.tp-edit :is(.input,.tp-scene,.pg-scenes li) { min-width:0; max-width:100%; }
+.tp-edit summary { cursor:pointer; color:var(--ink-2); font-weight:600; padding-block:8px; }
+.tp-edit .tp-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:12px; }
+.tp-edit :is(.tp-fields,.tp-image) label:not(.pg-file) { display:grid; gap:4px; font-weight:600; font-size:14px; }
+.tp-image { display:flex; flex-wrap:wrap; align-items:end; gap:6px; margin-bottom:8px; }
+.tp-image label { min-width:0; max-width:100%; }
+.tp-fields .input { width:100%; }
+.tp-edit .pg-row { flex-wrap:wrap; }
+@media(max-width:540px){.tp-edit .pg-scenes li { display:grid; grid-template-columns:minmax(0,1fr); }}

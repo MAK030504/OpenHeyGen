@@ -46,6 +46,7 @@ export const TOOLS: Array<{ name: string; text: string; kind: Kind; Icon: Lucide
     Icon: CalendarDays,
     tint: '#f3a6ff',
   },
+  { name: 'Dropbox', text: 'Connect an account and schedule video uploads to your app folder.', kind: 'Send it on', Icon: Cloud, tint: '#88bcff' },
   { name: 'Cloud Storage', text: 'Save a finished video into a synced folder.', kind: 'Send it on', Icon: Cloud, tint: '#66eeff' },
   { name: 'Team Chat', text: 'Choose a chat app in the system share menu.', kind: 'Send it on', Icon: MessageSquare, tint: '#b78efa' },
   { name: 'Email', text: 'Download a video to attach or open the share menu.', kind: 'Send it on', Icon: Send, tint: '#ffc4cf' },
@@ -66,7 +67,7 @@ export const TOOLS: Array<{ name: string; text: string; kind: Kind; Icon: Lucide
   },
   {
     name: 'Webhooks',
-    text: 'Send a video.ready event for a finished export.',
+    text: 'Send a notice, receive signed requests or schedule delivery after you close this tab.',
     kind: 'Code and APIs',
     Icon: Webhook,
     tint: '#8b93ff',
