@@ -143,8 +143,8 @@ export function VideoCard({
     <div className="cr-card">
       <p className="cr-about">
         Wan 2.2 · Your fal account pays for each clip. Your description and any first frame go to fal.
-        {!ready && <> Open <strong>Start with provider</strong> on your computer and choose fal.{' '}
-          <a href="#/settings?stage=image">Connect your account</a></>}
+        {!ready && <> Choose fal under Use API.{' '}
+          <a href="#/settings?stage=image&kind=video">Connect your account</a></>}
       </p>
       <input
         disabled={task.busy}

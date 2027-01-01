@@ -122,3 +122,5 @@
 .hm-phone .hm-two :is(a,button) { height:auto; min-height:102px; overflow-wrap:anywhere; }
 .hm-phone .hm-recent header { flex-wrap:wrap; }
 .hm-phone .hm-recent header input { min-width:0; }
+
+.hm-setup { color: var(--accent-text); font-weight: 600; white-space: nowrap; text-underline-offset: 3px; }

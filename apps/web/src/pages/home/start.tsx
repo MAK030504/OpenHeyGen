@@ -19,7 +19,7 @@ const CARDS: Array<{ title: [string, string]; link: string; href: string; art: A
 export function StartHome() {
   const t = useT();
   return <div className="hm-start">
-    <h1>{t('Start with your words')}</h1><p className="hm-line">{t('Create and edit narrated videos from your script, slides or photos.')}</p>
+    <h1>{t('Start with your words')}</h1><p className="hm-line">{t('Create and edit narrated videos from your script, slides or photos.')} <a className="hm-setup" href="#/settings">{t('Set up AI')} ↗</a></p>
     <Composer />
     <ul className="hm-grid">{CARDS.map(({ title, link, href, art }) => <li key={href}><a className="hm-art" data-ink={inkOf(art)} href={href}><Art kind={art} /><b>{t(title[0])}<br />{t(title[1])}</b><span>{t(link)}<ArrowRight size={16} aria-hidden="true" /></span></a></li>)}</ul>
     <RecentCreations />

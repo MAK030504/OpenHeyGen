@@ -1,3 +1,4 @@
+import { GenerationSetup } from './settings/generation.tsx';
 import { officialProvider } from '@openheygen/providers';
 import type { Stage } from '@openheygen/contracts';
 import { BRAND, Button, Notice, Segmented } from '@openheygen/ui-theme';
@@ -21,16 +22,20 @@ export default function Settings() {
   const wanted = query.get('stage');
   const stage = STAGES.find(s=>s===wanted) ?? 'image';
   const deepLink = query.get('advanced')==='1';
+  const [manual,showManual] = useState(false);
   const [advanced,expand] = useState<Stage|undefined>(()=>deepLink ? stage : undefined);
-  useEffect(()=>{ if (deepLink) expand(stage); },[stage,deepLink]);
+  useEffect(()=>{ expand(deepLink ? stage : undefined); showManual(false); },[stage,deepLink]);
   useEffect(() => { if (advanced) document.getElementById('stage-'+advanced)?.scrollIntoView({ block:'start' }); }, [advanced]);
   // A source used for several jobs shows its key fields once, at the first of them.
   const firstUse = new Map<string, Stage>();
   for (const s of STAGES) { const id = settings.sources[s]; if (id && !firstUse.has(id)) firstUse.set(id, s); }
   const animator = providers.find((p) => p.manifest.id === settings.sources['talking-photo'])?.talkingPhoto;
-  return <Page title="AI Sources" intro="Start in your browser or use a model on your computer.">
+  return <Page title="AI Sources" intro="Choose where to run each task. Your other tools share these settings.">
     <div className="pg-row"><a href="#/imagine">{officialProvider} · Model studio</a><a href="#/rates">Compare model rates</a></div>
-    {!advanced && <QuickSetup key={stage} stage={stage} advanced={expand}/>}
+    {!advanced && (manual ? <>
+      <Button onClick={()=>showManual(false)}>← Back to setup</Button>
+      <QuickSetup key={stage} stage={stage} advanced={expand}/>
+    </> : <GenerationSetup key={stage+query.get('kind')} stage={stage} more={()=>showManual(true)}/>)}
     <Button aria-expanded={Boolean(advanced)} className="qs-advanced" onClick={()=>expand(advanced?undefined:stage)}>{advanced?'Close advanced settings':'Advanced'}</Button>
     {advanced && <>
     {STAGES.map((s) => <StageSection key={s} stage={s} keysShownIn={firstUse.get(settings.sources[s] ?? '') ?? s} />)}

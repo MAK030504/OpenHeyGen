@@ -178,7 +178,7 @@ export function MotionShot({
             </select>
           </label>
           {seconds === 6 && aspect === '1:1' && <p>A wide clip will fit inside your square project.</p>}
-          {seconds === 6 ? service.setup : !ready && <a href="#/settings?stage=image&advanced=1">Connect fal in AI Sources</a>}
+          {seconds === 6 ? service.setup : !ready && <a href="#/settings?stage=image">Connect fal in AI Sources</a>}
           <label className="field">
             Movement
             <textarea

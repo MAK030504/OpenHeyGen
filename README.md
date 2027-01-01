@@ -57,6 +57,24 @@ npm run dev
 
 **With Docker** — Run `docker compose up --build` from the repository root, then open `http://127.0.0.1:8080/`. See [self-hosting](docs/self-hosting.md) for runner setup.
 
+### Set up a model from source
+
+Select **Set up AI** on the homepage. Choose **Use API** or **Run on your own GPU**. From the repository root with Node.js 22.24 and npm, run one of these commands.
+
+| Goal | Command |
+| --- | --- |
+| Connect ImagineArt | `node runtime/setup.mjs api imagineart` |
+| Connect fal for video | `node runtime/setup.mjs api fal --video` |
+| Connect Replicate for images | `node runtime/setup.mjs api replicate` |
+| Set up Z-Image Turbo for images | `node runtime/setup.mjs image` |
+| Set up Wan 2.1 Compact for video | `node runtime/setup.mjs video` |
+
+Enter a provider key only at the masked prompt. Supported tools in the launched studio share it until you close the terminal. Rates in setup compare the same workload in December 2026. Check your actual model and settings before approving a paid run.
+
+For scripts or translation, choose a writing provider in **AI Sources**. Browser credentials last for the tab unless you turn on **Remember on this device**.
+
+Local setup needs Git and either Python or uv. Add `--check` to a GPU command to check memory and disk without downloading anything. The launcher installs ComfyUI and verifies the model files in `~/.imagineart/gpu`. The three studios share that folder and local port 8198. Run one managed GPU session at a time. The first model download is about 12.2 GB for images or 4.4 GB for video, plus the engine. Press Ctrl+C to stop.
+
 ## Models and rates
 
 | Where it runs | What you can do | How to start |

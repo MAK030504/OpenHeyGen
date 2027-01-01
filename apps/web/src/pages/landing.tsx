@@ -19,10 +19,14 @@ import { messageOf, useTask } from './common/use-task.ts';
 import { openNew } from './common/projects.ts';
 import { templates } from './templates-data.ts';
 import { projectFromTemplate } from './templates/build.ts';
+import { starters, type Starter } from './avatars/starters.ts';
+import { StarterPortrait } from './avatars/starter-portrait.tsx';
 import './landing.css';
+import './feature-front.css';
 
 import { ComposerControls } from './landing/controls.tsx';
 import { screens, type Screen } from './platform/routes.ts';
+const featuredPresenters = starters.filter(({ id }) => ['amara', 'jo', 'ellis', 'yuki'].includes(id));
 const PublicAvatars = lazy(async () => ({ default:(await import('./avatars/public.tsx')).PublicAvatars }));
 const Product = lazy(() => import('./platform/product.tsx'));
 
@@ -44,6 +48,7 @@ export default function Landing({screen}:{screen?:Screen}) {
   const setLocalOnly = (localOnly:boolean) => patch({localOnly});
   const [adding, setAdding] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [portrait, setPortrait] = useState<Starter>();
   const [url, setUrl] = useState('');
   const request = useTask();
   const [reference,setReference]=useState<Reference>();
@@ -303,16 +308,29 @@ export default function Landing({screen}:{screen?:Screen}) {
     <div className="hg-hero-bg">
 
       <section className="hg-hero">
-        <h1>Write a line. <span>Watch a scene take shape.</span></h1>
-        <p className="hg-hero-sub">Make and download a video from a script, pictures or a recording in this browser. Free and open source.</p>
+        <span className="hg-free">Free &amp; open source</span>
+        <h1>Write a script. <span>Pick a presenter.</span></h1>
+        <p className="hg-hero-sub">Turn your words, slides or photos into a narrated video.</p>
+        <div className="hg-cast" role="group" aria-label="Choose a sample presenter">
+          {featuredPresenters.map(person => {
+            const saved = avatars.find(avatar => avatar.starterId === person.id);
+            return <button type="button" key={person.id}
+              aria-label={'Choose ' + person.name + ' as presenter'}
+              aria-pressed={!!saved && saved.id === avatarId}
+              onClick={() => saved ? setAvatarId(saved.id) : setPortrait(person)}>
+              <img src={person.photo} alt="" />
+              <span>{person.name}</span>
+            </button>;
+          })}
+        </div>
         <nav className="hg-quick-start" aria-label="Start a video">
           <a href="#/tool/text-to-video">Try a first project</a>
-          <a href="#/tool/image-to-video">Animate a photo</a>
+          <a href="#/avatars?new=video">Animate a portrait</a>
           <a href="#/tool/ai-captions">Add captions</a>
-          <a href="#/tool">All tools <ArrowRight size={15}/></a>
+          <a href="#/settings">Set up AI <ArrowRight size={15}/></a>
         </nav>
-
       </section>
+      {portrait && <StarterPortrait person={portrait} close={() => setPortrait(undefined)} onPick={setAvatarId} />}
         <form className="hg-composer" onSubmit={(e) => { e.preventDefault(); submit(); }} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!files.busy)void files.add(Array.from(e.dataTransfer.files));}}>
           <label className="sr-only" htmlFor="hg-hero-prompt">Describe your video or paste a script</label>
           <textarea id="hg-hero-prompt" rows={2} maxLength={20_000} value={prompt} onChange={(e) => setPrompt(e.target.value)}
@@ -362,6 +380,13 @@ export default function Landing({screen}:{screen?:Screen}) {
         {choosing && <PublicAvatars list onPick={id=>{setAvatarId(id);setChoosing(false)}}/>}
       </Modal>
 
+      <nav className="hg-more-tools" aria-label="More video tools">
+        <a href="#/slides">Narrated slides</a>
+        <a href="#/translate">Translate a video</a>
+        <a href="#/podcast">Video podcast</a>
+        <a href="#/tool/image-to-video">Animate a photo</a>
+        <a href="#/tool">All tools <ArrowRight size={15}/></a>
+      </nav>
       <div className="hg-carousel-wrap" aria-label="Interactive showcase">
         <div className="hg-carousel-track" onTouchStart={e=>{const t=e.touches[0];swipe.current=e.touches.length===1 && t ? {x:t.clientX,y:t.clientY}: null;}}
           onTouchEnd={e=>{const t=e.changedTouches[0],start=swipe.current;swipe.current=null;if(!t||!start)return;const dx=t.clientX-start.x;if(Math.abs(dx)>48 && Math.abs(dx)>Math.abs(t.clientY-start.y)*1.3)setSlide(dx>0?prevIdx:nextIdx);}}>

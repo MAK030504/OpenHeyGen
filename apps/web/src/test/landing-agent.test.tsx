@@ -51,9 +51,19 @@ const scripts = () => [...document.querySelectorAll<HTMLTextAreaElement>('.ag-pl
 const saved = () => until('the project', async () => (await store.projects.list())[0]);
 const useWriter = () => { vi.spyOn(window,'confirm').mockReturnValue(true); localStorage.setItem('ov.settings', JSON.stringify({ sources: { script: 'writer' } })); sessionStorage.setItem('ov.keys.writer', '{"apiKey":"k"}'); };
 
+test('the portrait previews require permission before saving a presenter', async () => {
+  await open('');
+  await one('.hg-cast');
+  expect(document.querySelector('.hg-quick-start a[href="#/avatars?new=video"]')?.textContent).toBe('Animate a portrait');
+  await press('Choose Amara as presenter');
+  expect((await one('.hg-starter img')).getAttribute('src')).toBe('./presenters/amara.avif');
+  expect((await one<HTMLButtonElement>('.hg-starter button[type="button"]:last-child')).disabled).toBe(true);
+  expect(await store.avatars.list()).toHaveLength(0);
+});
+
 test('the bare address is the public page, always light, and the app takes over with the chosen theme', async () => {
   localStorage.setItem('ov.settings', JSON.stringify({ theme: 'dark' })); await open('');
-  expect((await one('.hg-page h1')).textContent).toBe('Write a line. Watch a scene take shape.'); expect(document.title).toMatch(/^OpenHeyGen: /);
+  expect((await one('.hg-page h1')).textContent).toBe('Write a script. Pick a presenter.'); expect(document.title).toMatch(/^OpenHeyGen: /);
   expect(document.documentElement.dataset.theme).toBe('light'); expect(document.querySelector('.hg-logo img')?.getAttribute('src')).toBe('./icon.svg');
   await act(async () => { location.hash = '#/home'; }); await one('.sh-app[data-page=home]'); await until('the dark theme', () => document.documentElement.dataset.theme === 'dark');
   await act(async () => { location.hash = '#/'; }); await one('.hg-page'); expect(document.documentElement.dataset.theme).toBe('light'); expect(errors.mock.calls).toEqual([]);

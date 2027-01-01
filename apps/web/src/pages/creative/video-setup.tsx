@@ -73,7 +73,7 @@ export function useVideoSetup(active: boolean) {
     <strong>{status?.name ?? 'Local video'} · Free {status && <span className="small muted">· {status.gb} GB · {status.license}</span>}</strong>
     {error && <p role="alert">{error}</p>}
     {app.checking || token && !status && !error && !action ? <p role="status">Checking your computer…</p>
-      : !token ? <p>Open the desktop studio to make video with a local model. <a href="#/settings?stage=image&advanced=1">Connect this computer</a></p>
+      : !token ? <p>Open the desktop studio to make video with a local model. <a href="#/settings?stage=image&kind=video">Connect this computer</a></p>
       : transferring ? <div className="pg-row">
           <span role="status">{action === 'stop' ? 'Stopping download…' : 'Downloading video model…'}</span>
           <progress aria-label="Video download progress" value={progress} max={100} />

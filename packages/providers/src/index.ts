@@ -7,16 +7,16 @@ import { fal } from './adapters/fal.ts';
 import { imagineart } from './adapters/imagineart.ts';
 import { imageRunners } from './adapters/image-runner.ts';
 import { localRunner } from './adapters/local-runner.ts';
-import { openaiCompatible } from './adapters/openai-compatible.ts';
+import { openaiCompatible, openRouter } from './adapters/openai-compatible.ts';
 import { stillPhoto } from './adapters/still-photo.ts';
 
 export { browserWriter, setBrowserWriter } from './adapters/browser-writer.ts';
 export { browserVoice, setBrowserSpeechEngine } from './adapters/browser-voice.ts';
 export { voices as browserVoices, speechFiles } from './adapters/voice-files.ts';
-export { textServiceId } from './adapters/openai-compatible.ts';
+export { textServiceId, defaultTextServer } from './adapters/openai-compatible.ts';
 export { STILL_PHOTO_ID } from './adapters/still-photo.ts';
 export { captionSpeech, type CaptionWord } from './adapters/caption-speech.ts';
-export const providers: ProviderAdapter[] = [stillPhoto, browserVoice, browserWriter, imagineart, localRunner, elevenlabs, openaiCompatible, fal, ...imageRunners.filter(p => p.imageRunner?.provider !== imagineart.manifest.id)];
+export const providers: ProviderAdapter[] = [stillPhoto, browserVoice, browserWriter, imagineart, localRunner, elevenlabs, openaiCompatible, openRouter, fal, ...imageRunners.filter(p => p.imageRunner?.provider !== imagineart.manifest.id)];
 export const getProvider = (id: string): ProviderAdapter | undefined => providers.find((p) => p.manifest.id === id);
 export const providersFor = (stage: Stage): ProviderAdapter[] => providers.filter((p) => p.manifest.stages.includes(stage));
 export { default as rates } from './rates.json' with { type: 'json' };
@@ -25,3 +25,16 @@ export { officialProvider, officialPricingUrl, loadImagineModels, savedImagineMo
   type ImagineModel, type ImagineField } from './adapters/imagineart-sdk.ts';
 export { catalogueWithRates } from './adapters/imagineart-sdk.ts';
 export type { PublicRate, PublicRateModel } from './imagineart-rates.mjs';
+
+// Same 1K image and date for all providers, independent of each adapter's default model.
+export const imageComparison = {
+  label: 'Nano Banana Pro · 1K image · Dec 2026',
+  usd: new Map([['imagineart', 0.09], ['fal', 0.15], ['replicate', 0.15]]),
+  reference: { name: 'fal', usd: 0.15 },
+};
+
+export const videoComparison = {
+  label: 'Kling 2.6 Pro · silent video per second · Dec 2026',
+  usd: new Map([['imagineart', 0.042], ['fal', 0.07]]),
+  reference: { name: 'fal', usd: 0.07 },
+};

@@ -38,7 +38,7 @@ export function SetupNotice({ stage, purpose, children }: { stage: Stage; purpos
   if (state.kind === 'incomplete' && [localVoiceId, portraitId].includes(state.provider.manifest.id))
     return <Notice tone="hint" icon={<Info size={17} />}>
       Connect this computer and finish setting up {state.provider.manifest.name}.{' '}
-      <a className="link-out" href={`#/settings?stage=${stage}&advanced=1`}>Open setup</a>.{children ? ` ${children}` : ''}
+      <a className="link-out" href={`#/settings?stage=${stage}`}>Open setup</a>.{children ? ` ${children}` : ''}
     </Notice>;
   return <Notice tone="hint" icon={<Info size={17} />}>
     {state.kind === 'none' ? `${purpose} needs an AI source.` : `${state.provider.manifest.name} is chosen, but its key or address is missing.`}{' '}

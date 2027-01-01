@@ -224,9 +224,9 @@ export function serve({ directory, html, token, origin, comfyOrigin, modelDirect
   })
 }
 
-export async function launch({ localPort = port, withProvider = false } = {}) {
+export async function launch({ localPort = port, withProvider = false, initialPage = '' } = {}) {
   const { providerStart, sessionEnvironment } = await import('./provider-prompt.mjs')
-  const choice = withProvider ? await providerStart() : undefined
+  const choice = withProvider ? await providerStart(typeof withProvider === 'string' ? withProvider : undefined) : undefined
   if (withProvider && !choice) return
   process.umask(0o077)
   const directory = (await stat(file('../site')).catch(() => null))?.isDirectory()
@@ -258,7 +258,7 @@ export async function launch({ localPort = port, withProvider = false } = {}) {
     })
     ui.listen(localPort, host)
     await once(ui, 'listening')
-    const url = 'http://' + host + ':' + ui.address().port + '/'
+    const url = 'http://' + host + ':' + ui.address().port + '/' + initialPage
     desktop.origin = () => new URL(url).origin
     console.log(
       studio +

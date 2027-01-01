@@ -27,7 +27,7 @@ export function Movement({ illustrated, mouth, directions, disabled, prompt, onC
   const browser = selected?.manifest.location === 'browser';
   const paid = selected?.manifest.location === 'remote' ? selected.manifest : undefined;
   const ready = selected && app.isReady(selected);
-  const setup = '#/settings?stage=talking-photo&advanced=1';
+  const setup = '#/settings?stage=talking-photo';
   return <div className="av-movement">
     <div>
       <label htmlFor={id}>Studio animation source</label>
@@ -53,7 +53,7 @@ export function Movement({ illustrated, mouth, directions, disabled, prompt, onC
     {local && !ready && (app.device
       ? <ModuleSetup id={portraitId} onReady={app.setPortraitReady} disabled={disabled} />
       : app.checking ? <p className="small" role="status">Checking this computer…</p>
-        : <p className="small"><a href="#/settings?stage=image&advanced=1">Connect this computer</a> to see the download size and set up InfiniteTalk.</p>)}
+        : <p className="small"><a href="#/settings?stage=image">Connect this computer</a> to see the download size and set up InfiniteTalk.</p>)}
     {directions && <>
       <label className="field">Expression and movement
         <input className="input" value={prompt} onChange={e => onChange(e.target.value)} disabled={disabled}

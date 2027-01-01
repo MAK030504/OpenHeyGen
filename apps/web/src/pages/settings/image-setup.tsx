@@ -1,3 +1,4 @@
+import { GenerationSetup } from './generation.tsx';
 import type { ImageModel, ImageRunnerStatus } from '@openheygen/contracts';
 import { BRAND, BrandMark, Button, Notice } from '@openheygen/ui-theme';
 import { ArrowRight, Check, ChevronDown, Download, Laptop, Sparkles } from 'lucide-react';
@@ -208,12 +209,14 @@ export function ImageSetup({first=false,advanced}:{first?:boolean; advanced:()=>
 }
 
 export default function FirstLaunch() {
+  const {device,checking}=useApp();
+  const [manual,setManual]=useState(false);
   const advanced = ()=>go('settings?stage=image&advanced=1');
   return <main className="qs-launch">
     <div className="qs">
       <div className="qs-logo"><BrandMark size={32}/>{BRAND.name}</div>
       <p>Make videos from a script, photos or a recording. You can edit and export without downloading a model.</p>
-      <ImageSetup first advanced={advanced}/>
+      {manual || checking || device?.installing || (device && (installed(device) || device.providers.length)) ? <ImageSetup first advanced={advanced}/> : <GenerationSetup stage="image" more={()=>setManual(true)}/>}
       <a className="qs-next" href="#/tool/text-to-video">Try a first project with captions <ArrowRight size={16}/></a>
       <div className="qs-links"><a href="#/home">Continue without a model</a><button type="button" onClick={advanced}>Advanced</button></div>
     </div>

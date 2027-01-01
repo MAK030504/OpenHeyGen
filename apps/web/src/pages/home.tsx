@@ -34,7 +34,7 @@ function FirstHome() {
   const { store } = useApp(); const task = useTask();
   return <div className="hm hm-dashboard">
     <h1>{t('What should happen in the first scene?')}</h1>
-    <p>{t('Create and edit narrated videos from your script, slides or photos.')}</p>
+    <p className="hm-line">{t('Create and edit narrated videos from your script, slides or photos.')} <a className="hm-setup" href="#/settings">{t('Set up AI')} ↗</a></p>
     <Composer initialMode="agent" />
     {task.error ? <Notice tone="danger">{task.error}</Notice> : null}
     <RecentCreations />

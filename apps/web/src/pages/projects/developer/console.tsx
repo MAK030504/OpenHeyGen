@@ -215,7 +215,7 @@ function Workspace({api,leave}:{api:Client;leave:()=>void}) {
             <strong>{job.requester} · {job.kind} · {job.status}</strong><code>{job.id}</code>
             <pre>{JSON.stringify(job.request,null,2)}</pre>
             <p>{plan.note}</p>
-            {!plan.ready&&plan.stage&&<a href={'#/settings?advanced=1&stage='+plan.stage}>Set up source</a>}
+            {!plan.ready&&plan.stage&&<a href={'#/settings?stage='+plan.stage}>Set up source</a>}
             <div className="dev-line">
               {plan.ready&&job.status==='queued'&&<Button variant="primary" onClick={()=>work(async({signal,onProgress})=>{
                 await approve(app,api,job,signal,onProgress);say('Result saved. Find it in Exports and results.');

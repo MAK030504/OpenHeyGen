@@ -4,8 +4,8 @@ const providers = { imagineart: 'ImagineArt', fal: 'fal', replicate: 'Replicate'
 function valid(value) {
   return typeof value === 'string' && /^[\x21-\x7e]{1,4096}$/.test(value.trim()) && !/[\r\n]/.test(value)
 }
-export async function chooseProvider({ select, password, isCancel }) {
-  const provider = await select({
+export async function chooseProvider({ select, password, isCancel }, requested) {
+  const provider = requested ?? await select({
     message: 'Which service do you want to use?',
     options: Object.entries(providers).map(([value, label]) => ({ value, label })),
   })
@@ -21,12 +21,12 @@ export async function chooseProvider({ select, password, isCancel }) {
   if (!valid(value)) throw Error('Check the key and try again.')
   return { provider, value: value.trim() }
 }
-export async function providerStart() {
+export async function providerStart(requested) {
   if (!process.stdin.isTTY || !process.stdout.isTTY)
     throw Error('Open Start with provider in a terminal on your computer.')
   const prompts = await import('@clack/prompts')
-  console.log('Choose with the arrow keys and press Enter. Esc cancels. Your provider may charge for a run.')
-  const choice = await chooseProvider(prompts)
+  console.log((requested ? '' : 'Choose with the arrow keys and press Enter. ') + 'Esc cancels. Your provider may charge for a run.')
+  const choice = await chooseProvider(prompts, requested)
   if (!choice) console.log('Cancelled. No service was contacted.')
   return choice
 }

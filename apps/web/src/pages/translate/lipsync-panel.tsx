@@ -192,7 +192,7 @@ export default function LipSyncPanel({ media, dubbed }: { media?: Media; dubbed?
         Confirm permission and charges before sending both to fal. Cancelling may still cost money.
       </p>
       {service.setup}
-      {!remote.ready && <a href="#/settings?stage=image&advanced=1">Connect fal for paid lip sync</a>}
+      {!remote.ready && <a href="#/settings?stage=image">Connect fal for paid lip sync</a>}
     </> : <>
       <p className="small">
         Use 1–30 seconds of video, up to 512 MB total. The result fits within 1280 × 720 or 720 × 1280.

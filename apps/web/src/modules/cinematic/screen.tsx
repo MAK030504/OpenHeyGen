@@ -77,7 +77,7 @@ export default function CinematicScreen() {
           <label><input type="checkbox" checked={online} onChange={e=>enable(e.target.checked)}/> Animate from a description with fal (paid)</label>
           {online ? <>
             <p className="mg-hint">fal receives your portrait and description after confirmation. Your account pays for each clip.</p>
-            {!ready && <p><a href="#/settings?stage=image&advanced=1">Connect fal in AI Sources</a> to generate a shot.</p>}
+            {!ready && <p><a href="#/settings?stage=image">Connect fal in AI Sources</a> to generate a shot.</p>}
             {person && !canShare && <ReviewSharing avatar={person} />}
             <textarea ref={field} aria-label="Describe the shot" maxLength={1950} placeholder="Describe the place and what the person does." value={text} onChange={(e) => setText(e.target.value)} />
           </> : <p className="mg-hint">Your portrait stays still. Choose a camera path and lighting filter, or use an example below to apply its settings. The clip is made on this device.</p>}

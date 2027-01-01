@@ -21,7 +21,7 @@ export function usePortraitService(active: boolean) {
   const setup = status === 'ready' ? null : status === 'checking' ? <p role="status">Checking connection…</p> :
     <div className="small muted">
       {status === 'key' ? 'Start the desktop studio with your fal key.' : 'Connect the desktop studio to use your fal account.'}
-      {' '}<a href="#/settings?advanced=1">Set up AI Sources</a>
+      {' '}<a href="#/settings?stage=talking-photo">Set up AI Sources</a>
       <details><summary>Advanced</summary>Open Start with provider, choose fal, and supply your key in the launcher. If pairing manually, set FAL_KEY before starting the runner.</details>
     </div>;
   return { ready:status === 'ready', setup };

@@ -289,7 +289,7 @@ export default function RemixScreen() {
             </div>
           </div>
           {service.setup}
-          {service.ready && !edit.ready && <a href="#/settings?stage=image&advanced=1">Connect fal in AI Sources to use paid video editing</a>}
+          {service.ready && !edit.ready && <a href="#/settings?stage=image">Connect fal in AI Sources to use paid video editing</a>}
           <p className="mg-hint">Recasting sends your clip and portraits to Kling through fal. It needs a paid fal account. Use a 3–10 second MP4 or MOV at 24–60 frames per second, 720–2160 pixels per side, up to 11 MB with photos.</p>
           <p className="mg-hint">Confirm permission separately for each portrait. Unchecking one stops the edit and hides the result. Already sent or saved copies cannot be recalled.</p>
         </>}

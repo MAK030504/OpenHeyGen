@@ -1,0 +1,18 @@
+.gs-panel,.gs-command {display:grid;gap:14px;min-width:0;overflow-wrap:anywhere}
+.gs-panel {background:var(--surface-2);padding:clamp(14px,3vw,30px);border-radius:22px;border:1px solid var(--accent-line)}
+.gs-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.gs-choices button,.gs-provider,.gs-panel button[data-kind]{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--accent-line);background:var(--surface);padding:18px;color:var(--ink);border-radius:15px;font-size:17px;font-weight:650;cursor:pointer}
+.gs-choices button svg,.gs-provider svg {color:var(--accent-text);flex:none}
+.gs-choices button svg:last-child,.gs-provider svg:last-child {margin-left:auto}
+.gs-choices button small {display:block;font-size:13px;font-weight:450;line-height:1.45;color:var(--ink-2);margin-top:6px}
+.gs-choices button:hover,.gs-provider:hover,.gs-panel button[aria-pressed=true]{border-color:var(--accent-text);background:var(--accent-soft)}
+.gs-panel .gs-link {justify-self:start;background:none;border:0;padding:4px 0;color:var(--accent-text);cursor:pointer;font-weight:600}
+.gs-panel .gs-provider {flex-wrap:wrap;padding:14px;font-size:15px}
+.gs-provider strong {margin-left:auto}
+.gs-provider strong+svg:last-child {margin:0}
+.gs-provider em {font-size:12px;font-style:normal;color:var(--accent-text)}
+.gs-panel button[data-kind] {font-size:14px;padding:9px 18px}
+.gs-command code {display:block;padding:15px;border-radius:11px;background:#10141c;color:#f5f7ff;white-space:pre-wrap;user-select:all;font-size:14px}
+.gs-command .btn {justify-self:start}
+.gs .pg-stack,.gs-panel>* {min-width:0}
+@media(max-width:520px) {.gs .gs-provider em{order:2;width:100%}.gs nav a{padding:7px 11px}.gs h2{font-size:22px}}

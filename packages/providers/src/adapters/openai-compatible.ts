@@ -8,7 +8,7 @@ import { ProviderError, type ProviderAdapter, type RunContext, type ScriptStage,
 import { at, baseUrl, checked, createClient, secretFrom, setting, submit, textAt, type Client } from '../http.ts';
 
 const ID = 'openai-compatible'; export const textServiceId = ID; const NAME = 'The AI server';
-const BASE = 'https://api.openai.com/v1'; const TEXT_MODEL = 'gpt-6-luna'; const SPEECH_MODEL = 'gpt-4o-mini-tts';
+export const defaultTextServer = "https://api.openai.com/v1"; const BASE = defaultTextServer; const TEXT_MODEL = 'gpt-6-luna'; const SPEECH_MODEL = 'gpt-4o-mini-tts';
 const VOICES = 'marin, cedar, alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse';
 const MAX_CHARS = 4096;
 const NO_SPEECH = 'OpenAI is switching off its speech models on January 6, 2027, so this app does not use them. Set the address of another server, or choose another voice source.';
@@ -126,4 +126,31 @@ export const openaiCompatible: ProviderAdapter = {
     return noSpeech ? `${found} For voices, use another server or voice source.` : found;
   }),
   voice, script, translate,
+};
+
+// Keep the hosted writer's key isolated from custom compatible-server credentials.
+const routerContext = (ctx: RunContext): RunContext => ({
+  ...ctx, credentials: {
+    apiKey: secretFrom(ctx, 'apiKey', 'openrouter', 'OpenRouter'),
+    textModel: setting(ctx, 'textModel', 'openai/gpt-4.1-mini'),
+    baseUrl: 'https://openrouter.ai/api/v1',
+  },
+});
+export const openRouter: ProviderAdapter = {
+  manifest: {
+    id: 'openrouter', name: 'OpenRouter', location: 'remote', stages: ['script', 'translate'], worksInBrowser: true,
+    tagline: 'Write scripts and translations with a model on OpenRouter.',
+    credentials: [
+      { key: 'apiKey', label: 'API key', secret: true, required: true, help: 'Use a key from your OpenRouter account.' },
+      { key: 'textModel', label: 'Writing model', secret: false, required: false, defaultValue: 'openai/gpt-4.1-mini', help: 'Choose a model that supports structured output.' },
+    ],
+    keyUrl: 'https://openrouter.ai/settings/keys',
+    dataSent: 'Text goes to OpenRouter and the provider serving your model. Your account may be charged.',
+  },
+  check: (ctx) => checked(async () => {
+    await connect(routerContext(ctx)).get('/key');
+    return 'Connected to OpenRouter. This does not check model access or balance.';
+  }),
+  script: { async write(input, ctx) { return script.write(input, routerContext(ctx)); } },
+  translate: { async translate(input, ctx) { return translate.translate(input, routerContext(ctx)); } },
 };

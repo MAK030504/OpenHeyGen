@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { openaiCompatible as ai } from '../src/adapters/openai-compatible.ts';
+import { openaiCompatible as ai, openRouter } from '../src/adapters/openai-compatible.ts';
 import { bytes, context, failure, json, server, useFastClock } from './helpers.ts';
 
 useFastClock();
@@ -70,4 +70,16 @@ it('check on OpenAI asks only for the writing model and says voices need another
   const ok = await ai.check(setup(json({ data: [{ id: 'gpt-6-luna' }] })).ctx);
   expect(ok).toMatchObject({ ok: true, message: expect.stringMatching(/^Connected\. .*For voices, use another server/) as string }); expect(ok.message).not.toContain('gpt-4o-mini-tts');
   expect((await ai.check(setup(json({ data: [{ id: 'other' }] })).ctx)).message).toMatch(/does not list gpt-6-luna\./);
+});
+
+it('isolates writing keys from custom server addresses and supports translation with the same key', async () => {
+  const t = setup(answer({ scenes: ['A line.'], texts: ['Bonjour'] }), OTHER);
+  expect(await openRouter.script!.write({ instruction: 'Hello' }, t.ctx)).toEqual({ scenes: ['A line.'] });
+  expect(await openRouter.translate!.translate({ texts: ['Hello'], targetLanguage: 'French' }, t.ctx)).toEqual({ texts: ['Bonjour'] });
+  expect(t.calls).toHaveLength(2);
+  for (const call of t.calls) {
+    expect(call.url).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(call.headers.get('authorization')).toBe('Bearer '+KEY);
+    expect(call.body).toMatchObject({ model: 'openai/gpt-4.1-mini' });
+  }
 });
