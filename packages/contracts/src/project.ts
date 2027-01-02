@@ -80,7 +80,11 @@ export interface SceneTake { inputHash: string; segments: TakeSegment[]; words: 
 
 export interface SceneAction { label: string; target: string; question?: string; url?: string }
 export interface SceneQuiz { question: string; answers: { label: string; correct: boolean }[]; explanation: string }
+/** Plays over the start of a scene, from the last picture of the scene before it. */
+export interface SceneTransition { kind: 'fade' | 'black' | 'push' | 'wipe'; ms: number }
 export interface Scene {
+  /** How this scene follows the one before it. A cut when missing, and always for the first scene. */
+  transition?: SceneTransition;
   /** Length of a scene made without narration. A voice, recording or take uses its own clock. */
   silentDurationSec?: number;
   compositions?: {id:string;name:string;html:string}[];

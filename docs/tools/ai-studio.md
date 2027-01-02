@@ -9,7 +9,7 @@ Build a video scene by scene. Choose **Start blank** or edit the sample script a
 1. Rename the video and choose its shape. In **Script**, enter a line such as “Welcome to the workshop.”
 2. Open **Avatar** and choose a [presenter](avatars.md) with confirmed permission. Select a [voice](voices.md) or use **Upload audio** or **Record narration** for that scene. Check **Motion Engine** to see how the portrait will move. While you record, the scene's script scrolls on a teleprompter with its own speed, text size and countdown.
 3. Choose **Add scene**. Give the second scene a new line, such as “First, open the exercise file.” Check its avatar and voice. **Use in All Scenes** can apply the current presenter, voice, layout or background across the project.
-4. Add a title in [Elements](elements.md) or an image in [Media](media.md). Use [Layers](layers.md) to time the title and [Captions](captions.md) to style subtitles. Use **Undo** or **Redo** to compare changes.
+4. Add a title in [Elements](elements.md) or an image in [Media](media.md). Use [Layers](layers.md) to time the title and [Captions](captions.md) to style subtitles. Choose a [transition](transitions.md) between the two scenes. Use **Undo** or **Redo** to compare changes.
 5. Wait for **Saved** before closing. You can reopen the project in this browser. For a portable copy, choose **Project menu → Share project file → Download project file**.
 
 ## Generate and export

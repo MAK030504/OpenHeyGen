@@ -44,6 +44,7 @@ Select a scene before opening a panel. Some panels also have a library you can u
 | [AI Tools](ai-tools.md) | Draft scripts, direct motion and voice, and edit pictures |
 | [Media](media.md) | Add an image or trim a video layer |
 | [Elements](elements.md) | Add a title or shape |
+| [Transitions](transitions.md) | Fade, push or wipe from one scene to the next |
 | [Music](music.md) | Mix a background track with the narration |
 | [Captions](captions.md) | Style subtitles and export timed text |
 | [Screen Recorder](screen-recorder.md) | Add a screen demonstration to a scene |

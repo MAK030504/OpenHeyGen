@@ -23,3 +23,15 @@ test('project backups preserve source trims, volume and typefaces and validate t
     expect(()=>parseProjectFile(JSON.stringify(file))).toThrow(/damaged/);
   }
 });
+
+test('a transition comes back from a project file, and a damaged one is refused',async()=>{
+  const store=await openStore('transition-backup');
+  const p=createProject();
+  p.scenes[0]!.transition={kind:'wipe',ms:900};
+  const raw=await (await exportProject(store,p)).text();
+  expect((await importProject(store,raw)).project.scenes[0]!.transition).toEqual({kind:'wipe',ms:900});
+  for (const transition of [{kind:'spin',ms:900},{kind:'fade',ms:0},{kind:'fade',ms:9000},{kind:'fade'},'fade',null]) {
+    const file=JSON.parse(raw); file.project.scenes[0].transition=transition;
+    expect(()=>parseProjectFile(JSON.stringify(file)),JSON.stringify(transition)).toThrow(/damaged/);
+  }
+});

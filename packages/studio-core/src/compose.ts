@@ -1,6 +1,7 @@
 import { motionAt } from './motion.ts';
 /** Paints one frame. The canvas, thumbnails, preview and export all use drawFrame, so they always match. */
 import { FRAME_SIZE, type Aspect, type AvatarLayout, type LayerEffects, type CaptionSettings, type Project, type Scene, type SceneElement, type TextElement } from '@openheygen/contracts';
+import { blendScenes, transitionAt } from './transitions.ts';
 import { visibleLayers, layerTiming } from './layer-timing.ts';
 import {brandFont} from './brand-fonts.ts';
 import type { FrameImages } from './api.ts';
@@ -169,6 +170,25 @@ function applyEffects(ctx: Ctx, e: LayerEffects, frame: Size, x: number, y: numb
   }
 }
 export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, sceneIndex: number, timeSec: number, images: FrameImages): void {
+  paintFrame(ctx, project, sceneIndex, timeSec, images, (frame) => drawLabels(ctx, project, frame));
+}
+/** Everything in a scene except the labels that are on every frame. */
+export function drawScene(ctx: CanvasRenderingContext2D, project: Project, sceneIndex: number, timeSec: number, images: FrameImages): void {
+  paintFrame(ctx, project, sceneIndex, timeSec, images);
+}
+/** A frame while one scene takes over from another. `before` is the last picture of the old scene from drawScene, so the labels are painted once and stay still. */
+export function drawTransitionFrame(ctx: CanvasRenderingContext2D, project: Project, sceneIndex: number, timeSec: number, images: FrameImages, before: CanvasImageSource): void {
+  const now = transitionAt(project, sceneIndex, timeSec);
+  paintFrame(ctx, project, sceneIndex, timeSec, images, (frame) => {
+    if (now) blendScenes(ctx, now.kind, now.progress, before, frame.width, frame.height);
+    drawLabels(ctx, project, frame);
+  });
+}
+function drawLabels(ctx: Ctx, project: Project, frame: Size): void {
+  if (project.aiLabel !== false) drawAiLabel(ctx, frame);
+  if (project.brandWatermark) drawAiLabel(ctx, frame, project.brandWatermark, true);
+}
+function paintFrame(ctx: Ctx, project: Project, sceneIndex: number, timeSec: number, images: FrameImages, onTop?: (frame: Size) => void): void {
   const frame = FRAME_SIZE[project.aspect];
   const scene = project.scenes[sceneIndex];
   ctx.save();
@@ -194,8 +214,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, project: Project, scene
       drawElement(ctx, e, frame, images, project.brandSnapshot?.id ?? project.brandKitId); ctx.restore();
     }
     if (project.captions.enabled) drawCaption(ctx, scene, project.aspect, project.captions, timeSec,brandFont(project.brandSnapshot?.id ?? project.brandKitId,'Label',FRAME_FONT_FAMILY));
-    if (project.aiLabel !== false) drawAiLabel(ctx, frame);
-    if (project.brandWatermark) drawAiLabel(ctx,frame,project.brandWatermark,true);
+    onTop?.(frame);
   }
   ctx.restore();
 }

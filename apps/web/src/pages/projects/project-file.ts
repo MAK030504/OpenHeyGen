@@ -2,7 +2,7 @@
 import {
   MOTION_CURVES, PROJECT_SCHEMA_VERSION, readNotes, type Asset, type AssetKind, type Avatar, type Background, type LayerCue, type Project, type Scene, type SceneElement, type SceneTake, type VideoSettings, type VoiceChoice,
 } from '@openheygen/contracts';
-import { checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, validCaptionTiming, type StudioStore } from '@openheygen/studio-core';
+import { checkReferences, hasConsent, references, sceneInputHash, scriptTrack, seenBySource, TRANSITION_MS, validCaptionTiming, type StudioStore } from '@openheygen/studio-core';
 import { decodeEdition, projectBrand, remapEdition, validateFiles } from '../brand/portable.ts';
 import { projectAssetIds, takeInputs } from '../common/projects.ts';
 
@@ -165,6 +165,7 @@ function readScene(v: unknown, at: string): Scene {
   const s = obj(v, at); const l = obj(s.layout, at);
   const style = s.interactionStyle === undefined ? null : obj(s.interactionStyle, at);
   if (style && !/^#[0-9a-f]{6}$/i.test(str(style.accent, at, 7))) throw damaged(at);
+  const transition = s.transition === undefined ? null : obj(s.transition, at);
   const quiz = s.quiz !== undefined ? obj(s.quiz, at) : null;
   const captionTiming = maybe(s.captionTiming, (value) => {
     const timing = obj(value, `${at} caption timing`);
@@ -178,6 +179,7 @@ function readScene(v: unknown, at: string): Scene {
   });
   const scene: Scene = {
     ...(captionTiming && { captionTiming }),
+    ...(transition && { transition: { kind: oneOf(transition.kind, at, ['fade', 'black', 'push', 'wipe'] as const), ms: num(transition.ms, at, TRANSITION_MS.min, TRANSITION_MS.max) } }),
     ...(s.silentDurationSec !== undefined && { silentDurationSec: num(s.silentDurationSec, at, 0.1, 3600) }),
     ...(s.compositions!==undefined&&{compositions:list(s.compositions,at,16,(value,part)=>{
       const item=obj(value,part);

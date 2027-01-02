@@ -5,7 +5,7 @@ import { layerTiming, isVisible } from './layer-timing.ts';
 import { FRAME_SIZE, type Project, type TakeSegment } from '@openheygen/contracts';
 import type { FrameImages, PreviewHandle, RenderOptions, RenderResult, StudioStore } from './api.ts';
 import {loadBrand} from './brand-fonts.ts';
-import { assetKey, avatarKey, drawFrame, loadFrameFonts, projectText, stillFrameKey } from './compose.ts';
+import { assetKey, avatarKey, drawFrame, drawScene, drawTransitionFrame, loadFrameFonts, projectText, stillFrameKey } from './compose.ts';
 import { cancellable, throwIfCancelled } from './errors.ts';
 import { isTakeCurrent } from './hash.ts';
 import { FrameVideo, loadImage } from './media.ts';
@@ -15,6 +15,7 @@ import { buildTimeline, clipIndexAt, speechRanges, withCurrentTakes, type Clip, 
 import { sceneDuration } from './captions.ts';
 import { musicWindow } from './music-window.ts';
 import { audibleParts, clipAudio, videoAt } from './video-timing.ts';
+import { transitionAt, transitionInto } from './transitions.ts';
 import { addWebmDuration } from './webm.ts';
 
 export const EXPORT_TAB_HINT = 'Keep this tab visible until your video is ready. Some browsers pause export in the background.';
@@ -69,7 +70,9 @@ class Player {
   private nodes: AudioNode[] = [];
   private readonly layers = new Map<string, FrameVideo>();
   private readonly videos = new Map<number, FrameVideo>();
-  private readonly holds = new Set<'video' | 'hidden'>();
+  private readonly holds = new Set<'video' | 'hidden' | 'transition'>();
+  /** The last picture of the scene before the numbered one, for its transition. Null when it could not be read. */
+  private readonly endings = new Map<number, { work: Promise<void>; picture?: HTMLCanvasElement | null }>();
   private readonly paint: CanvasRenderingContext2D;
   private lastStill?: string;
 
@@ -109,7 +112,7 @@ class Player {
       if (turn !== this.turn) return;
       throw new Error('The sound on this device did not start. Check your sound settings, then try again.');
     }
-    await this.show(this.position, turn);
+    await this.show(this.position, turn, true);
     if (turn !== this.turn) return;
     this.playing = true;
     this.startedAt = this.audio.currentTime + 0.03; this.startedFrom = this.position;
@@ -149,11 +152,11 @@ class Player {
     if (this.destroyed) return;
     this.turn++; this.halt(this.position); this.destroyed = true;
     for (const v of [...this.videos.values(), ...this.layers.values()]) v.destroy();
-    this.speakers.clear(); this.layers.clear(); this.videos.clear(); this.speech.clear(); this.clipSounds.clear(); this.videoBlobs.clear(); this.images.clear();
+    this.endings.clear(); this.speakers.clear(); this.layers.clear(); this.videos.clear(); this.speech.clear(); this.clipSounds.clear(); this.videoBlobs.clear(); this.images.clear();
     if (this.audio.state !== 'closed') void this.audio.close();
   }
 
-  hold(reason: 'video' | 'hidden', on: boolean): void {
+  hold(reason: 'video' | 'hidden' | 'transition', on: boolean): void {
     const before = this.holds.size > 0;
     if (on) this.holds.add(reason); else this.holds.delete(reason);
     const now = this.holds.size > 0;
@@ -188,29 +191,71 @@ class Player {
     return current;
   }
   /** Each layer has its own clock, including copies of the same clip with different in points. */
-  private activeLayers(index: number, time: number) {
+  private layersAt(index: number, time: number) {
     const clip = this.timeline.clips[index]!;
     const scene = this.project.scenes[clip.sceneIndex]!;
     const elapsed = clip.inScene + time - clip.start;
     const duration = sceneDuration(scene);
-    const active = new Map<string, { video: FrameVideo; offset: number; frozen: boolean; trimmed: boolean }>();
+    const found: Array<{ key: string; blob: Blob; offset: number; frozen: boolean; trimmed: boolean }> = [];
     for (const e of scene.elements) {
       if (e.type !== 'image' || !e.clipAssetId) continue;
       const timing = e.cue ? layerTiming(scene,e) : e;
       if (!isVisible(e,elapsed/(duration || 1),timing)) continue;
       const blob = this.videoBlobs.get(e.clipAssetId);
       if (!blob) continue;
-      const key = 'clip:' + e.id;
+      found.push({ key: 'clip:' + e.id, blob, trimmed: !!e.video, ...videoAt(e.video, elapsed - timing.from * duration) });
+    }
+    return found;
+  }
+  private activeLayers(index: number, time: number) {
+    const active = new Map<string, { video: FrameVideo; offset: number; frozen: boolean; trimmed: boolean }>();
+    for (const { key, blob, ...at } of this.layersAt(index, time)) {
       let video = this.layers.get(key);
       if (!video) this.layers.set(key, video = new FrameVideo(blob));
-      active.set(key, { video, trimmed: !!e.video, ...videoAt(e.video, elapsed - timing.from * duration) });
+      active.set(key, { video, ...at });
     }
     for (const [key, video] of this.layers) if (!active.has(key)) { video.destroy(); this.layers.delete(key); }
     return active.values();
   }
-  /** Paints a still moment, waiting for the right video frame. */
-  private async show(time: number, turn: number): Promise<void> {
+  private inScene(index: number, time: number): number { const clip = this.timeline.clips[index]!; return clip.inScene + (time - clip.start); }
+  /** Starts once for each scene, and keeps only the pictures that are needed now or next. */
+  private ending(sceneIndex: number) {
+    for (const key of this.endings.keys()) if (key !== sceneIndex && key !== sceneIndex - 1) this.endings.delete(key);
+    let ending = this.endings.get(sceneIndex);
+    if (!ending) {
+      const made: { work: Promise<void>; picture?: HTMLCanvasElement | null } = { work: Promise.resolve() };
+      made.work = this.paintEnding(sceneIndex - 1).catch(() => null).then((picture) => { made.picture = picture; });
+      this.endings.set(sceneIndex, ending = made);
+    }
+    return ending;
+  }
+  /** Opens its own videos, because the ones in use already belong to the next scene. */
+  private async paintEnding(sceneIndex: number): Promise<HTMLCanvasElement | null> {
+    const index = this.timeline.clips.findLastIndex((c) => c.sceneIndex === sceneIndex); const clip = this.timeline.clips[index]!;
+    const time = clip.start + Math.max(0, clip.duration - 0.001);
+    const opened: FrameVideo[] = []; const layers = new Map<string, FrameVideo>();
+    const open = async (blob: Blob, at: number) => { const video = new FrameVideo(blob); opened.push(video); if (!await video.seek(at)) throw new Error('unreadable'); return video; };
+    try {
+      const blob = clip.segment?.videoAssetId ? this.videoBlobs.get(clip.segment.videoAssetId) : undefined;
+      const presenter = blob && await open(blob, time - clip.start);
+      for (const layer of this.layersAt(index, time)) layers.set(layer.key, await open(layer.blob, layer.offset));
+      if (this.destroyed) return null;
+      const picture = document.createElement('canvas'); picture.width = this.canvas.width; picture.height = this.canvas.height;
+      const ctx = picture.getContext('2d');
+      if (!ctx) return null;
+      this.withFrames(time, index, presenter, layers, (frames) => drawScene(ctx, this.project, sceneIndex, this.inScene(index, time), frames));
+      return picture;
+    } finally { for (const video of opened) video.destroy(); }
+  }
+  /** Paints a still moment, waiting for the right video frame. Transitions are left out of a paused preview, so the scene being edited is never covered by another. */
+  private async show(time: number, turn: number, moving = false): Promise<void> {
     const index = clipIndexAt(this.timeline, time);
+    const { sceneIndex } = this.timeline.clips[index]!;
+    if (moving && transitionAt(this.project, sceneIndex, this.inScene(index, time))) {
+      const ending = this.ending(sceneIndex); await ending.work;
+      if (turn !== this.turn) return;
+      if (!ending.picture && this.hooks.strict) throw this.endingError(sceneIndex);
+    }
     const video = this.openAround(index);
     if (video && !await video.seek(time - this.timeline.clips[index]!.start) && this.hooks.strict) throw this.videoError(index);
     if (turn !== this.turn) return;
@@ -218,24 +263,33 @@ class Player {
       if (!await layer.video.seek(layer.offset) && this.hooks.strict) throw this.videoError(index);
       if (turn !== this.turn) return;
     }
-    this.draw(time, index);
+    this.draw(time, index, moving);
   }
   /** Export can reuse an unchanged still, but a talking portrait, speaker pose or video layer must advance every frame. */
   async drawExportFrame(time: number): Promise<boolean> {
     const clip = this.timeline.clips[clipIndexAt(this.timeline, time)]!;
     const scene = this.project.scenes[clip.sceneIndex]!;
-    const moving = !!clip.segment?.videoAssetId || this.speakers.has(clip.sceneIndex)
+    const moving = transitionAt(this.project, clip.sceneIndex, clip.inScene + (time - clip.start)) !== null || !!clip.segment?.videoAssetId || this.speakers.has(clip.sceneIndex)
       || scene.elements.some((e) => e.type === 'image' && e.clipAssetId && !e.hidden);
     const key = moving ? undefined : stillFrameKey(this.project, clip.sceneIndex, clip.inScene + (time - clip.start));
     if (key && key === this.lastStill) return false;
-    await this.show(time, this.turn);
+    await this.show(time, this.turn, true);
     this.lastStill = key;
     return true;
   }
-  private draw(time: number, index: number): void {
+  private draw(time: number, index: number, moving = true): void {
     const clip = this.timeline.clips[index];
     if (!clip) return;
-    const video = this.videos.get(index); const key = avatarKey(clip.sceneIndex);
+    const inScene = this.inScene(index, time);
+    const before = moving && transitionAt(this.project, clip.sceneIndex, inScene) ? this.endings.get(clip.sceneIndex)?.picture : null;
+    this.withFrames(time, index, this.videos.get(index), this.layers, (frames) => {
+      if (before) drawTransitionFrame(this.paint, this.project, clip.sceneIndex, inScene, frames, before);
+      else drawFrame(this.paint, this.project, clip.sceneIndex, inScene, frames);
+    });
+  }
+  /** The pictures for one moment. A copied video frame is released after use. */
+  private withFrames(time: number, index: number, video: FrameVideo | undefined, layers: Map<string, FrameVideo>, use: (frames: FrameImages) => void): void {
+    const clip = this.timeline.clips[index]!; const key = avatarKey(clip.sceneIndex);
     const speaker = this.speakers.get(clip.sceneIndex);
     const offset = time - clip.start;
     const speech = clip.segment && this.speech.get(clip.segment.audioAssetId);
@@ -244,8 +298,8 @@ class Player {
       : undefined;
     const frame = video?.snapshot();
     const presenter = frame ?? (video && !video.failed && video.el.readyState >= 2 ? video.el : pose);
-    const frames: FrameImages = { get: (k) => (k === key && presenter ? presenter : this.layers.get(k)?.ready ? this.layers.get(k)!.el : this.images.get(k)) };
-    try { drawFrame(this.paint, this.project, clip.sceneIndex, clip.inScene + (time - clip.start), frames); }
+    const frames: FrameImages = { get: (k) => (k === key && presenter ? presenter : layers.get(k)?.ready ? layers.get(k)!.el : this.images.get(k)) };
+    try { use(frames); }
     finally { frame?.close(); }
   }
 
@@ -318,6 +372,13 @@ class Player {
       return;
     }
     const index = clipIndexAt(this.timeline, time); const clip = this.timeline.clips[index]!;
+    // Get the next transition ready while this scene still plays, so it starts without a pause.
+    const scene = clip.sceneIndex; const next = this.timeline.sceneStarts[scene + 1];
+    if (transitionAt(this.project, scene, this.inScene(index, time))) {
+      const ending = this.ending(scene);
+      if (ending.picture === undefined) { void this.waitForEnding(ending.work); return; }
+      if (!ending.picture && this.hooks.strict) { this.fail(this.endingError(scene)); return; }
+    } else if (next !== undefined && next - time < 3 && transitionInto(this.project, scene + 1)) this.ending(scene + 1);
     const video = this.openAround(index);
     for (const [i, v] of this.videos) if (i !== index) v.el.pause();
     if (video && !video.failed) {
@@ -347,6 +408,15 @@ class Player {
     if (turn !== this.turn) return;
     if (!ok && this.hooks.strict) { this.fail(this.videoError(index)); return; }
     this.hold('video', false);
+  }
+  private async waitForEnding(work: Promise<void>): Promise<void> {
+    const { turn } = this;
+    this.hold('transition', true);
+    await work;
+    if (turn === this.turn) this.hold('transition', false);
+  }
+  private endingError(sceneIndex: number): Error {
+    return new Error(`The end of scene ${sceneIndex} cannot be read for the transition into scene ${sceneIndex + 1}. Remove the transition or generate scene ${sceneIndex} again.`);
   }
   private videoError(index: number): Error {
     return new Error(`The video of scene ${this.timeline.clips[index]!.sceneIndex + 1} cannot be played in this browser. Generate the scene again or try another browser.`);

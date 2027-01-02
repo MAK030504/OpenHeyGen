@@ -11,6 +11,7 @@ import { stamp } from './geometry.ts';
 import { Popover } from './menu.tsx';
 import { PREVIEW_RATES } from './position.ts';
 import type { EditorState } from './state.ts';
+import { TransitionButton } from './transition.tsx';
 
 /** A new scene keeps the presenter and look of the one before it, but not its words or recording. */
 export function addSceneAfter(state: EditorState, id: string): void {
@@ -79,6 +80,7 @@ export function Strip() {
       <button type="button" className="ed-fold" aria-label={open ? 'Hide the scenes' : 'Show the scenes'} title={open ? 'Hide the scenes' : 'Show the scenes'} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={16} /></button></div>
     {open ? <div className="ed-scenes"><div ref={lane} className="ed-lane">
       <ol>{project.scenes.map((s, i) => { const found = problems.get(s.id)?.[0]; const actions = interactions(s); const seconds = lengthOf(i); const estimated = !live.scenes[i]?.take && !isSilentScene(s); const length = `${seconds.toFixed(1)}s`; return <li key={s.id}>
+        {i > 0 ? <TransitionButton index={i} /> : null}
         <button type="button" data-scene-id={s.id} className={`ed-tile ${SHAPE[project.aspect]}`} aria-current={s.id === scene.id} aria-label={`Scene ${i + 1}, ${estimated ? 'about ' : ''}${seconds.toFixed(1)} seconds${actions ? `. ${actions}` : ''}${found ? `. ${found.message}` : ''}`} title={[actions,found?.message ?? (estimated ? 'The length is an estimate until this scene is generated.' : '')].filter(Boolean).join('. ') || undefined} onClick={() => state.select(s.id)}>
           <Thumb project={live} index={i} images={images} width={278} /><span className="ed-num">{i + 1}</span>{actions && <span className="ed-flow" aria-hidden="true"><GitBranch size={12}/></span>}{found ? <span className="ed-warn"><TriangleAlert size={10} /><span>{PROBLEM_LABEL[found.code]}</span></span> : <span className="ed-len">{estimated ? `~${length}` : length}</span>}</button>
         {s.id === scene.id ? <Playhead length={seconds} /> : null}</li>; })}</ol>

@@ -1,5 +1,5 @@
 import type { StubId } from '../stubs/index.ts';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 interface PopoverProps {
   label: string; trigger: ReactNode; className?: string; title?: string; disabled?: boolean;
@@ -18,6 +18,12 @@ export function Popover({ label, trigger, className = 'btn', title, disabled, me
     p.style.left = `${Math.max(8, Math.min(b.left, innerWidth - width - 8))}px`;
     p.style.top = `${below + h > innerHeight - 8 ? Math.max(8, b.top - h - 6) : below}px`;
   };
+  // A choice can add fields below it. Move up then, so the last one stays on screen.
+  useEffect(() => {
+    if (!open || !panel.current) return;
+    const watch = new ResizeObserver(place); watch.observe(panel.current);
+    return () => watch.disconnect();
+  }, [open]);
   const close = () => { panel.current?.hidePopover(); button.current?.focus(); };
   const arrows = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!menu || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
